@@ -98,10 +98,17 @@ describe("roadworks rows as the API sends them", () => {
         : "- A7: Roadworks (Baustelle) · km 340.0 · 24/03/2024, 00:00 – 01/07/2029, 00:00");
     });
   }
+  for (const language of ["de", "en"] as const) {
+    it(`a publisher text and a kilometre: both, the text first (${language})`, () => {
+      const row = { ...real.data.situations[0]!, subtitle: "AS Beispiel-Nord (aus Richtung Beispiel-West) nach A7" };
+      expect(roadworksLine(row, language)).toContain(` · AS Beispiel-Nord (aus Richtung Beispiel-West) nach A7, km ${language === "de" ? "340,0" : "340.0"} · `);
+    });
+  }
   it("between junctions where named, a point where no kilometre, nothing where neither", () => {
     const row = real.data.situations[0]!;
     expect(roadPlace({ ...row, position: { fromKm: 1, toKm: 2, junctionFrom: "AS Beispiel-Nord", junctionTo: "AS Beispiel-Süd" } }, "de")).toBe("zwischen AS Beispiel-Nord und AS Beispiel-Süd");
     expect(roadPlace({ ...row, position: { fromKm: 340, toKm: 350, junctionFrom: null, junctionTo: null } }, "en")).toBe("km 340.0–350.0");
+    expect(roadPlace({ ...row, position: { fromKm: 340, toKm: null, junctionFrom: "AS Beispiel-Nord", junctionTo: null } }, "de")).toBe("km 340,0");
     expect(roadPlace({ ...row, position: null }, "en")).toBe("at 50.300, 9.800");
     expect(roadPlace({ ...row, position: null, location: null }, "de")).toBeNull();
   });
