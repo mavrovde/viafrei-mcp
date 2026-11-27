@@ -1,0 +1,143 @@
+{
+  "_about": "The shape of the API 2.0.7 answer of getMotorwayConditions for A7, kinds=roadworks: its lamp, its counts per source family and three roadworks rows in the shape the API sends (the answer's meta is the contract example's), no subtitle and no description, only the chainage and a point. The rows' ids, points, validity and kilometres are synthetic.",
+  "data": {
+    "lamp": "amber",
+    "lampReason": "narrowing",
+    "lampReasons": [
+      {
+        "reason": "narrowing",
+        "lamp": "amber",
+        "count": 3
+      },
+      {
+        "reason": "limited_sight",
+        "lamp": "amber",
+        "count": 8
+      }
+    ],
+    "counts": [
+      {
+        "sourceFamily": "ald_14d",
+        "situations": 31
+      },
+      {
+        "sourceFamily": "roadworks_akd",
+        "situations": 27
+      },
+      {
+        "sourceFamily": "roadworks_bast",
+        "situations": 34
+      }
+    ],
+    "situations": [
+      {
+        "id": "synthetic:roadworks-1",
+        "kind": "roadworks",
+        "severity": "lane_closed",
+        "road": "A7",
+        "roadType": "motorway",
+        "direction": "unknown",
+        "directionText": null,
+        "location": {
+          "lat": 50.3,
+          "lon": 9.8
+        },
+        "validity": {
+          "from": "2024-03-23T23:00:00Z",
+          "fromLocal": "2024-03-24T00:00:00+01:00",
+          "until": "2029-06-30T22:00:00Z",
+          "untilLocal": "2029-07-01T00:00:00+02:00"
+        },
+        "lanes": null,
+        "delayMin": null,
+        "lengthM": null,
+        "headline": "constructionWorks",
+        "description": null,
+        "textLanguage": "de",
+        "subtitle": null,
+        "blocked": false,
+        "updatedAt": "2026-11-11T16:00:00.000Z",
+        "updatedAtLocal": "2026-11-11T17:00:00+01:00",
+        "position": {
+          "fromKm": 340,
+          "toKm": null,
+          "junctionFrom": null,
+          "junctionTo": null
+        },
+        "sourceFamily": "ald_14d"
+      },
+      {
+        "id": "synthetic:roadworks-2",
+        "kind": "roadworks",
+        "severity": "lane_closed",
+        "road": "A7",
+        "roadType": "motorway",
+        "direction": "unknown",
+        "directionText": null,
+        "location": {
+          "lat": 50.2,
+          "lon": 9.9
+        },
+        "validity": {
+          "from": "2024-10-01T22:00:00Z",
+          "fromLocal": "2024-10-02T00:00:00+02:00",
+          "until": "2027-09-30T22:00:00Z",
+          "untilLocal": "2027-10-01T00:00:00+02:00"
+        },
+        "lanes": null,
+        "delayMin": null,
+        "lengthM": null,
+        "headline": "constructionWorks",
+        "description": null,
+        "textLanguage": "de",
+        "subtitle": null,
+        "blocked": false,
+        "updatedAt": "2026-11-11T16:00:00.000Z",
+        "updatedAtLocal": "2026-11-11T17:00:00+01:00",
+        "position": {
+          "fromKm": 320,
+          "toKm": null,
+          "junctionFrom": null,
+          "junctionTo": null
+        },
+        "sourceFamily": "ald_14d"
+      },
+      {
+        "id": "synthetic:roadworks-3",
+        "kind": "roadworks",
+        "severity": "lane_closed",
+        "road": "A7",
+        "roadType": "motorway",
+        "direction": "unknown",
+        "directionText": null,
+        "location": {
+          "lat": 50.4,
+          "lon": 9.7
+        },
+        "validity": {
+          "from": "2025-09-15T06:00:00Z",
+          "fromLocal": "2025-09-15T08:00:00+02:00",
+          "until": "2030-03-31T22:00:00Z",
+          "untilLocal": "2030-04-01T00:00:00+02:00"
+        },
+        "lanes": null,
+        "delayMin": null,
+        "lengthM": null,
+        "headline": "constructionWorks",
+        "description": null,
+        "textLanguage": "de",
+        "subtitle": null,
+        "blocked": false,
+        "updatedAt": "2026-11-11T21:00:00.000Z",
+        "updatedAtLocal": "2026-11-11T22:00:00+01:00",
+        "position": {
+          "fromKm": 360,
+          "toKm": null,
+          "junctionFrom": null,
+          "junctionTo": null
+        },
+        "sourceFamily": "roadworks_bast"
+      }
+    ]
+  }
+}
