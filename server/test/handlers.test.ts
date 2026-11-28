@@ -331,6 +331,47 @@ describe("check_autobahn_traffic leads with the jams", () => {
   });
 });
 
+describe("check_autobahn_traffic with a place beside the road (#289 AC 7)", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-03-30T10:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+  const far = situation({ id: "far", kind: "roadworks", road: "A3", headline: "Baustelle Altdorf" });
+  const near2 = situation({ id: "near2", kind: "roadworks", road: "A3", headline: "Baustelle Offenbach", distanceM: 900 });
+  const near1 = situation({ id: "near1", kind: "closure", road: "A3", headline: "Sperrung Frankfurt-Süd", distanceM: 200 });
+  const other = situation({ id: "other", kind: "roadworks", road: "A5", headline: "Baustelle A5", distanceM: 100 });
+  const ask = async (language: "de" | "en", counts?: unknown) => {
+    serve("getMotorwayConditions", { ...roads([far, near2]), ...(counts === undefined ? {} : { counts }) });
+    serve("listRoadConditions", roads([near2, other, near1]));
+    return body(await call("check_autobahn_traffic", { roads: ["A3"], place: "Frankfurt", lat: 50.1, lon: 8.7, radius_km: 20, language })).split("\n");
+  };
+  it("the road's entries near the place lead, nearest first, and the headline counts them beside the road-wide total", async () => {
+    const l = await ask("de", [{ sourceFamily: "autobahn", situations: 38 }, { sourceFamily: "roadworks_bast", situations: 3 }]);
+    expect(l[1]).toBe("2 Meldungen im Umkreis von 20 km um Frankfurt, 41 auf der gesamten A3.");
+    expect(l.filter((x) => x.startsWith("• ")).map((x) => (x.includes("Frankfurt-Süd") ? "near1" : x.includes("Offenbach") ? "near2" : x.includes("Altdorf") ? "far" : x))).toEqual(["near1", "near2", "far"]);
+    expect(query("listRoadConditions")).toEqual([{ at: "50.1,8.7", radius_m: "20000", limit: "100", road_class: "motorway", lang: "de" }]);
+    expect((await ask("en", []))[1]).toBe("2 reports within 20 km of Frankfurt, 2 on the whole A3.");
+  });
+  it("one report, and a position without a place's name", async () => {
+    serve("getMotorwayConditions", roads([far]));
+    serve("listRoadConditions", roads([near1]));
+    const l = body(await call("check_autobahn_traffic", { roads: ["a 3"], lat: 50.1, lon: 8.7, language: "en" })).split("\n");
+    expect(l[1]).toBe("1 report within 25 km, 8 on the whole a 3.");
+    expect(l.filter((x) => x.startsWith("• "))).toHaveLength(2);
+  });
+  it("without a place nothing is read around a position", async () => {
+    serve("getMotorwayConditions", roads([far]));
+    await call("check_autobahn_traffic", { roads: ["A3"], language: "de" });
+    expect(paths("listRoadConditions")).toEqual([]);
+  });
+  it("credits the families of the read around the place too", async () => {
+    const POLICE = { family: "traffic_hessen", domain: "roads", text: "Verkehrsmeldungen: Land Hessen", licence: "dl-de/by-2-0" };
+    serve("getMotorwayConditions", roads([far]), { attribution: [ROADS] });
+    serve("listRoadConditions", roads([near1]), { attribution: [POLICE] });
+    const credits = ((await call("check_autobahn_traffic", { roads: ["A3"], lat: 50.1, lon: 8.7, language: "de" }))._meta as { attribution: string }).attribution;
+    expect(credits).toContain(POLICE.text);
+    expect(credits).toContain(ROADS.text);
+  });
+});
+
 describe("check_autobahn_traffic's lamp, as today's ampel says it", () => {
   for (const language of LANGS) {
     it(`names the first reason, and no count until the API folds the reasons as today's ampel does (${language})`, async () => {

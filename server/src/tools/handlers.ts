@@ -568,11 +568,40 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons">, rows: 
 }
 
 /** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry as today's line, the jams leading. */
-function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false): string {
+/** The entries of one road near the asked place, nearest first, and where they were looked for. */
+export type LocalEntries = { readonly label: string | null; readonly radiusKm: number; readonly items: readonly T.RoadSituation[] };
+
+/** A road reference compared as the API writes it: upper case, no spaces ("a 3" is "A3"). */
+const roadKey = (road: string | null | undefined): string => (road ?? "").replace(/\s+/gu, "").toUpperCase();
+
+/** The road's entries within the radius of the asked position, nearest first (#289 AC 7). */
+export function localEntries(road: string, near: readonly T.RoadSituation[], label: string | null, radiusKm: number): LocalEntries {
+  const items = near.filter((s) => roadKey(s.road) === roadKey(road)).sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity));
+  return { label, radiusKm, items };
+}
+
+/**
+ * The local count beside the road-wide one (#289 AC 7): "3 Meldungen im Umkreis von 25 km um Frankfurt, 41 auf der
+ * gesamten A3". The road-wide figure is what the API counted on the road (its counts per family), else the entries read.
+ */
+export function localLine(road: string, local: LocalEntries, d: Pick<T.RoadConditionsData, "counts" | "situations">, language: Language): string {
+  const total = d.counts === undefined || d.counts.length === 0 ? d.situations.length : d.counts.reduce((n, c) => n + c.situations, 0);
+  const n = local.items.length;
+  const where = local.label === null
+    ? L(language, `im Umkreis von ${local.radiusKm} km`, `within ${local.radiusKm} km`)
+    : L(language, `im Umkreis von ${local.radiusKm} km um ${local.label}`, `within ${local.radiusKm} km of ${local.label}`);
+  return L(language, `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${road}.`, `${n} ${n === 1 ? "report" : "reports"} ${where}, ${total} on the whole ${road}.`);
+}
+
+function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false, local?: LocalEntries): string {
   const page = d.situations.slice(0, limit ?? 20);
-  const rows = [...page.filter(isJam), ...page.filter((s) => !isJam(s))];
+  const byKind = [...page.filter(isJam), ...page.filter((s) => !isJam(s))];
+  // With a place asked, the road's entries near it lead, nearest first; the rest of the road follows (#289 AC 7).
+  const nearIds = new Set(local?.items.map((s) => s.id) ?? []);
+  const rows = local === undefined ? byKind : [...local.items, ...byKind.filter((s) => !nearIds.has(s.id))].slice(0, limit ?? 20);
   const now = new Date();
-  const head = [jamHeadline(d, rows, language), `${lampText(d, language)}.`, road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
+  const head = [jamHeadline(d, byKind, language), local === undefined || road === undefined ? null : localLine(road, local, d, language), `${lampText(d, language)}.`,
+    road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => x !== null).join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
   return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(nextPage ? [NEXT_PAGE[language]] : [])].join("\n");
@@ -585,6 +614,14 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
   const limit = num(args["limit"]);
   if (roads.length > 0) {
     const asked = roads.slice(0, 5);
+    // A place beside the roads: each road's entries near it come first, counted beside the road-wide total (#289 AC 7).
+    const placed = str(args["place"]) !== undefined || (num(args["lat"]) !== undefined && num(args["lon"]) !== undefined);
+    const pos = placed ? await position(args, ctx) : undefined;
+    if (pos !== undefined && isResult(pos)) return pos;
+    const radiusKm = num(args["radius_km"]) ?? 25;
+    const near = pos === undefined ? undefined
+      : await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at: atParam(pos.at), radius_m: radiusM(radiusKm), kinds, limit: 100, road_class: ["motorway"] });
+    const localOf = (road: string): LocalEntries | undefined => (pos === undefined || near === undefined ? undefined : localEntries(road, near.data.situations, pos.label ?? str(args["place"]) ?? null, radiusKm));
     const all = await Promise.all(asked.map((road) => ctx.api.get<T.RoadConditionsData>("getMotorwayConditions", { road, kinds, limit, cursor: str(args["cursor"]) })
       .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; })));
     const registered = all.includes(null) ? (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road) : [];
@@ -592,8 +629,9 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     if (known.length === 0) {
       return toolError(UNKNOWN_ROAD.all(asked.join(", "), registered.length, asked.length === 1 ? nearestMotorways(asked[0]!, registered).join(", ") : "", language), "not_found");
     }
-    const body = all.map((r, i) => (r === null ? UNKNOWN_ROAD.one(asked[i]!, nearestMotorways(asked[i]!, registered).join(", "), language) : `${asked[i]} — ${autobahnBody(r.data, language, limit, asked[i], all.length === 1 && (r.meta.page?.nextCursor ?? null) !== null)}`)).join("\n\n");
-    return toolResult(body, known.flatMap((r) => roadWeatherCredits([r.meta], r.data)), language, { nextCursor: all.length === 1 ? (known[0]!.meta.page?.nextCursor ?? null) : null });
+    const body = all.map((r, i) => (r === null ? UNKNOWN_ROAD.one(asked[i]!, nearestMotorways(asked[i]!, registered).join(", "), language) : `${asked[i]} — ${autobahnBody(r.data, language, limit, asked[i], all.length === 1 && (r.meta.page?.nextCursor ?? null) !== null, localOf(asked[i]!))}`)).join("\n\n");
+    const nearCredits = near === undefined ? [] : roadWeatherCredits([near.meta], near.data);
+    return toolResult(body, [...known.flatMap((r) => roadWeatherCredits([r.meta], r.data)), ...nearCredits], language, { nextCursor: all.length === 1 ? (known[0]!.meta.page?.nextCursor ?? null) : null });
   }
   const land = str(args["land"]);
   if (land !== undefined) {
