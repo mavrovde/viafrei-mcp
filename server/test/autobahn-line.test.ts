@@ -29,8 +29,8 @@ describe("check_autobahn_traffic's entry, as today's line", () => {
     expect(autobahnLine(sit({ validity: { from: "2025-02-28T21:00:00Z", until: null } }), "de", now)).toBe("• Sperrung: AS Weißenfels, seit 28.02.2025");
   });
   it("a provider code is said by its kind; nothing quoted, no road, the road stands in German", () => {
-    expect(autobahnLine(sit({ kind: "jam", headline: "abnormalTraffic", validity: { from: null, until: null } }), "en", now)).toBe("• Jam (Stau): A9");
-    expect(autobahnLine(sit({ kind: "jam", headline: "abnormalTraffic", validity: { from: null, until: null } }), "de", now)).toBe("• Stau: A9");
+    expect(autobahnLine(sit({ kind: "jam", headline: "abnormalTraffic", validity: { from: null, until: null } }), "en", now)).toBe("• Jam (Stau): A9, place not given");
+    expect(autobahnLine(sit({ kind: "jam", headline: "abnormalTraffic", validity: { from: null, until: null } }), "de", now)).toBe("• Stau: A9, Ort nicht angegeben");
     expect(autobahnLine(sit({ kind: "other", road: null, headline: "Meldung", distanceM: 2500, validity: { from: null, until: null } }), "en", now)).toBe("• Report (Meldung): about 2.5 km away — Provider text (German): \"Meldung\"");
   });
 });
