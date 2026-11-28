@@ -101,7 +101,7 @@ describe("check_autobahn_traffic", () => {
     calls.length = 0;
     const one = await call("check_autobahn_traffic", { roads: ["A1"], language: "en" });
     expect(meta(one)["nextCursor"]).toBe("next-1");
-    expect(body(one)).toBe("A1 — traffic light yellow: roadworks narrowing the carriageway.\n… more entries on the next page.");
+    expect(body(one)).toBe("A1 — No jam reported.\ntraffic light yellow: roadworks narrowing the carriageway.\n… more entries on the next page.");
   });
 
   it("without a limit lists twenty situations", async () => {
@@ -116,13 +116,13 @@ describe("check_autobahn_traffic", () => {
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
     expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "1", lang: "en" }]);
-    expect(body(r)).toBe("traffic light yellow: traffic report.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
+    expect(body(r)).toBe("No jam reported.\ntraffic light yellow: traffic report.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {
     const r = await call("check_autobahn_traffic", { ...at, radius_km: 3, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "3000", road_class: "motorway", lang: "en" }]);
-    expect(body(r)).toBe("traffic light yellow: roadworks narrowing the carriageway.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
+    expect(body(r)).toBe("No jam reported.\ntraffic light yellow: roadworks narrowing the carriageway.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
   });
 
   for (const language of LANGS) {
@@ -301,11 +301,41 @@ const WX_ROAD = { family: "dwd_road_forecast", domain: "weather", text: "Quelle:
 const LORRY = { family: "lorry_bast_langlkw", domain: "rules", text: "Lang-Lkw-Netz: BASt", licence: "dl-de/by-2-0" };
 const ROADS = { family: "autobahn", domain: "roads", text: "Verkehrsdaten: Autobahn GmbH des Bundes", licence: "open data" };
 
+describe("check_autobahn_traffic leads with the jams", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-03-30T10:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+  const jam = (o: Sit = {}): Sit => situation({ kind: "jam", road: "A3", headline: "abnormalTraffic", subtitle: null, description: null, delayMin: null, position: null, location: null, ...o });
+  const works = situation({ kind: "roadworks", road: "A3", headline: "Baustelle Metten" });
+  const reasons = (jams: number) => [{ reason: "narrowing", lamp: "amber", count: 1 }, ...(jams > 0 ? [{ reason: "jam", lamp: "amber", count: jams - 1 }, { reason: "long_jam", lamp: "amber", count: 1 }] : [])];
+  const lines = async (situations: Sit[], lampReasons: unknown, language: "de" | "en" = "de") => {
+    serve("getMotorwayConditions", { ...roads(situations), lampReasons });
+    return body(await call("check_autobahn_traffic", { roads: ["A3"], language })).split("\n");
+  };
+  it("the first line counts the jams (jam and long_jam reasons) and names them with place and delay; the jams lead the list", async () => {
+    const l = await lines([works, jam({ subtitle: "AS Metten", delayMin: 12 }), jam()], reasons(4));
+    expect(l[0]).toBe("A3 — 4 Staus: A3 AS Metten +12 min; A3 Ort nicht angegeben; 2 weitere.");
+    expect(l[1]).toBe("Ampel Gelb: Baustelle, Fahrbahn eingeengt.");
+    expect(l.filter((x) => x.startsWith("• ")).map((x) => x.split(":")[0])).toEqual(["• Stau", "• Stau", "• Baustelle"]);
+    expect(l[3]).toMatch(/^• Stau: A3, Ort nicht angegeben/u);
+    expect((await lines([jam({ subtitle: "AS Metten", delayMin: 12 })], reasons(1), "en"))[0]).toBe("A3 — 1 jam: A3 AS Metten +12 min.");
+  });
+  it("no jam is said, never left out; without the API's reasons only the listed reports are known; a jam's place falls back to its road position", async () => {
+    expect((await lines([works], reasons(0)))[0]).toBe("A3 — Kein Stau gemeldet.");
+    expect((await lines([works], reasons(0), "en"))[0]).toBe("A3 — No jam reported.");
+    expect((await lines([works], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+    expect((await lines([works], undefined))[0]).toBe("A3 — Kein Stau unter den gelisteten Meldungen.");
+    expect((await lines([jam({ position: { junctionFrom: "Deggendorf", junctionTo: "Hengersberg" }, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — 1 jam: A3 between Deggendorf and Hengersberg.");
+    // A headline that is only the road's number says no place.
+    expect((await lines([jam({ headline: "A3" })], reasons(1), "en"))[0]).toBe("A3 — 1 jam: A3 place not given.");
+    expect((await lines([jam({ headline: "Stau zwischen A und B" }), jam(), jam(), jam()], reasons(2), "en"))[0]).toBe("A3 — 4 jams: A3 Stau zwischen A und B; A3 place not given; A3 place not given; 1 more.");
+  });
+});
+
 describe("check_autobahn_traffic's lamp, as today's ampel says it", () => {
   for (const language of LANGS) {
     it(`names the first reason, and no count until the API folds the reasons as today's ampel does (${language})`, async () => {
       serve("getMotorwayConditions", { ...roads([]), lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 5 }, { reason: "jam", lamp: "amber", count: 3 }] });
-      expect(body(await call("check_autobahn_traffic", { roads: ["A9"], language })).split("\n")[0]).toBe(language === "de" ? "A9 — Ampel Rot: Vollsperrung." : "A9 — traffic light red: full closure.");
+      expect(body(await call("check_autobahn_traffic", { roads: ["A9"], language })).split("\n").slice(0, 2)).toEqual(language === "de" ? ["A9 — 3 Staus.", "Ampel Rot: Vollsperrung."] : ["A9 — 3 jams.", "traffic light red: full closure."]);
     });
   }
 
@@ -2495,7 +2525,7 @@ describe("motorway numbers no register knows, and the lamp in words", () => {
     const r = await call("check_autobahn_traffic", { roads: ["A8", "A9"], language: "en" });
     expect(r.isError).toBeFalsy();
     expect(body(r).split("\n\n")[0]).toEqual("A8: not a known motorway number — not a German motorway I can say anything about. Nearest real numbers: A3, A9.");
-    expect(body(r).split("\n\n")[1]!.startsWith("A9 — traffic light ")).toBe(true);
+    expect(body(r).split("\n\n")[1]!.split("\n")[1]!.startsWith("traffic light ")).toBe(true);
   });
 
   it("the nearest numbers: the number without its last digit first, then the closest, in number order", () => {

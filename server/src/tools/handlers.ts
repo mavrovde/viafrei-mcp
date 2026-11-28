@@ -522,6 +522,8 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   const jam = s.jam === undefined || s.jam === null ? "" : jamWords(language, s.jam, now).slice(2);
   const parts = [
     de ? (where === "" ? s.road : where) : s.road,
+    // A jam is said with where it is; the source giving no place is said, not left out (#289 AC 6).
+    isJam(s) && jamPlace(s, language) === null ? L(language, "Ort nicht angegeben", "place not given") : null,
     jam,
     fromText === null ? null : started ? L(language, `seit ${fromText}`, `since ${fromText}`) : L(language, `ab ${fromText}`, `from ${fromText}`),
     s.phase !== undefined && s.phase !== null ? phaseEndWords(s.phase, language).slice(2) : s.validity.until === null ? null : L(language, `bis ${standTime(s.validity.until, language, now)}`, `until ${standTime(s.validity.until, language, now)}`),
@@ -535,11 +537,42 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   return `• ${kind}: ${parts.join(", ")}${segments}${facts.length === 0 ? "" : ` — ${facts.join(", ")}`}${quote}`;
 }
 
-/** check_autobahn_traffic's body: the lamp's line, then each entry as today's line. */
+const isJam = (s: T.RoadSituation): boolean => s.kind === "jam";
+
+/** Where a jam is, in the publisher's words (its junction subtitle, else its headline), else on its road (roadPlace); null where neither says. */
+export function jamPlace(s: T.RoadSituation, language: Language): string | null {
+  const head = isCode(s.headline) ? "" : s.headline.trim();
+  const named = [(s.subtitle ?? "").trim(), head].find((x) => x !== "" && x !== s.road);
+  return named ?? roadPlace(s, language);
+}
+
+/**
+ * The answer's first line: the jams (round 2.7.8 Q1-Q4: the lamp led and a jam, if any, came at line 18). The count
+ * is the API's (its lamp reasons jam and long_jam, every situation unfolded), at least the jams listed; the first
+ * three are named with place and delay, "place not given" where the source gives neither. With no lamp reasons
+ * from the API only the listed reports are known, and the line says so.
+ */
+export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons">, rows: readonly T.RoadSituation[], language: Language): string {
+  const jams = rows.filter(isJam);
+  const counted = d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0);
+  const total = Math.max(counted ?? 0, jams.length);
+  if (total === 0) return counted === undefined ? L(language, "Kein Stau unter den gelisteten Meldungen.", "No jam among the listed reports.") : L(language, "Kein Stau gemeldet.", "No jam reported.");
+  const said = jams.slice(0, 3).map((s) => {
+    const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
+    return `${s.road === null ? "" : `${s.road} `}${jamPlace(s, language) ?? L(language, "Ort nicht angegeben", "place not given")}${delay}`;
+  });
+  const more = total - said.length;
+  const count = language === "de" ? (total === 1 ? "1 Stau" : `${total} Staus`) : total === 1 ? "1 jam" : `${total} jams`;
+  const rest = more > 0 && said.length > 0 ? L(language, `; ${more} weitere`, `; ${more} more`) : "";
+  return `${count}${said.length === 0 ? "" : `: ${said.join("; ")}`}${rest}.`;
+}
+
+/** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry as today's line, the jams leading. */
 function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false): string {
-  const rows = d.situations.slice(0, limit ?? 20);
+  const page = d.situations.slice(0, limit ?? 20);
+  const rows = [...page.filter(isJam), ...page.filter((s) => !isJam(s))];
   const now = new Date();
-  const head = [`${lampText(d, language)}.`, road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
+  const head = [jamHeadline(d, rows, language), `${lampText(d, language)}.`, road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => x !== null).join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
   return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(nextPage ? [NEXT_PAGE[language]] : [])].join("\n");
