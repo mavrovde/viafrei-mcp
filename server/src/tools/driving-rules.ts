@@ -10,6 +10,7 @@ import type * as T from "../api/types.js";
 import { toolResult, type Language } from "../presentation.js";
 import { atParam, isResult, num, position, str, type Handler } from "./context.js";
 import { zoneHead } from "./location.js";
+import { holidayName, landByCode, landBySlug, lorryBanOutlook, type BanDay, type BanOutlook } from "../rules/lorry-ban-calendar.js";
 
 /**
  * The zone verdict of an asked place, in describe_location's words with the place's name (round Q56: the rules
@@ -117,14 +118,90 @@ export const lezNoBoundaryCaveat = (where: string, language: Language): string =
   `Achtung: Für ${where} liegt uns keine Umweltzonen-Grenze vor. Daraus folgt NICHT, dass Sie dort ohne Plakette fahren dürfen — es kann dort eine Umweltzone geben; maßgeblich ist die Beschilderung (Zeichen 270.1), die vollständige Liste der Zonen führt das Umweltbundesamt.`,
   `Caution: we hold no low-emission-zone boundary for ${where}. That does NOT mean you may drive there without a plaque — there may be a zone; the signs (sign 270.1) decide, and the Umweltbundesamt keeps the complete list of zones.`);
 
+/** The law the computed ban days rest on, linked as a curated rule links its sourceUrl. */
+export const STVO_30_URL = "https://www.gesetze-im-internet.de/stvo_2013/__30.html";
+export const FERREISEV_URL = "https://www.gesetze-im-internet.de/ferreisev_1985/";
+
+/** "Sonntag, 29. November 2026" / "Sunday, 29 November 2026". */
+export function banDate(iso: string, language: Language): string {
+  const at = new Date(`${iso}T12:00:00Z`);
+  const locale = language === "de" ? "de-DE" : "en-GB";
+  const wd = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" }).format(at);
+  const day = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(at);
+  return `${wd}, ${day}`;
+}
+
+const landNames = (codes: readonly string[], language: Language): string => {
+  const names = codes.map((c) => landByCode(c)?.[language] ?? c);
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${L(language, "und", "and")} ${names.at(-1)}`;
+};
+
+/** The day with its holiday's name: "Freitag, 25. Dezember 2026 (1. Weihnachtstag)". */
+const dayWords = (d: BanDay, language: Language): string =>
+  d.holidays.length === 0 ? banDate(d.date, language) : `${banDate(d.date, language)} (${d.holidays.map((h) => holidayName(h.key, language)).join(", ")})`;
+
+/**
+ * The computed line of topic truck_ban: the next ban day (today, until 22:00, while it lasts), a Land-only
+ * holiday before it with its Länder when no Land was asked, a Ferienreiseverordnung Saturday before it, and
+ * where it comes from. Informational, as the curated rules are.
+ */
+export function banDayLine(o: BanOutlook, language: Language): string {
+  const land = o.land === null ? undefined : landByCode(o.land);
+  const where = land === undefined ? "" : ` in ${land[language]}`;
+  const next = o.next.today
+    ? L(language, `Lkw-Fahrverbot heute${where}: ${dayWords(o.next, language)}, bis 22:00 Uhr.`, `Lorry ban today${where}: ${dayWords(o.next, language)}, until 22:00.`)
+    : L(language, `Nächster Lkw-Fahrverbotstag${where}: ${dayWords(o.next, language)}, 00:00–22:00 Uhr.`, `Next lorry ban day${where}: ${dayWords(o.next, language)}, 00:00–22:00.`);
+  // A Land-only day today is its own sentence; the later ones share one "before that", each with its Länder.
+  const todays = o.landOnlyBefore.filter((d) => d.today).map((d) => L(language,
+    `Heute schon, bis 22:00 Uhr, nur in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}.`,
+    `Already today, until 22:00, only in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}.`));
+  const later = o.landOnlyBefore.filter((d) => !d.today).map((d) => L(language,
+    `nur in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}, 00:00–22:00 Uhr`,
+    `only in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}, 00:00–22:00`));
+  const before = [...todays, ...(later.length === 0 ? [] : [L(language, `Davor ${later.join("; und ")}.`, `Before that, ${later.join("; and ")}.`)])];
+  const s = o.summerSaturday;
+  const summer = s === null ? [] : [L(language,
+    `${s.today ? "Heute," : "Außerdem"} ${banDate(s.date, language)}, 07:00–20:00 Uhr: Samstagsfahrverbot der Ferienreiseverordnung auf den dort aufgeführten Autobahn- und Bundesstraßenabschnitten (${FERREISEV_URL}).`,
+    `${s.today ? "Today," : "Also"} ${banDate(s.date, language)}, 07:00–20:00: the summer Saturday ban (Ferienreiseverordnung) on the motorway and federal-road sections it lists (${FERREISEV_URL}).`)];
+  const basis = L(language,
+    `(§ 30 Abs. 3 und 4 StVO, ${STVO_30_URL}; aus dem Kalender berechnet, informativ, keine Rechtsberatung)`,
+    `(§ 30 Abs. 3 and 4 StVO, ${STVO_30_URL}; computed from the calendar, informational, not legal advice)`);
+  return bullet([next, ...before, ...summer, basis].join(" "));
+}
+
+const banDayJson = (d: BanDay, language: Language): Record<string, unknown> => ({
+  date: d.date, from: d.from, until: d.until, today: d.today, sunday: d.sunday,
+  holidays: d.holidays.map((h) => ({ key: h.key, name: holidayName(h.key, language) })),
+  ...(d.lands === null ? {} : { lands: d.lands.map((c) => landByCode(c)?.slug ?? c) }),
+});
+
+/** The computed ban days as structured content, beside the curated facts. */
+export function banDayJsonOf(o: BanOutlook, language: Language): Record<string, unknown> {
+  return {
+    land: o.land === null ? null : (landByCode(o.land)?.slug ?? o.land),
+    next: banDayJson(o.next, language),
+    landOnlyBefore: o.landOnlyBefore.map((d) => banDayJson(d, language)),
+    summerSaturday: o.summerSaturday === null ? null : { ...o.summerSaturday, legalBasis: "§ 1 FerReiseV", source: FERREISEV_URL },
+    // Searched only up to `next`: null is no summer Saturday before the next ban day, never "no Saturday ban".
+    summerSaturdayScope: L(language,
+      "Nur bis zum nächsten Fahrverbotstag gesucht: null heißt, davor liegt kein Samstag der Ferienreiseverordnung (1. Juli–31. August) — nicht, dass später keiner gilt.",
+      "Searched only up to the next ban day: null means no Ferienreiseverordnung Saturday (1 July–31 August) falls before it — not that none applies later."),
+    computed: true,
+    legalBasis: "§ 30 Abs. 3 und 4 StVO",
+    source: STVO_30_URL,
+  };
+}
+
 const oldest = (dates: readonly string[]): string => [...dates].sort()[0] ?? "";
 
 export const getDrivingRules: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
   const city = str(args["city"]);
   const hasPoint = str(args["place"]) !== undefined || (num(args["lat"]) !== undefined && num(args["lon"]) !== undefined);
-  // A point with no topic is a zone question: the one rule that depends on where.
-  const topic = str(args["topic"]) ?? (hasPoint ? "lez" : undefined);
+  const landArg = str(args["land"]);
+  const land = landArg === undefined ? undefined : landBySlug(landArg);
+  // A point with no topic is a zone question: the one rule that depends on where; a Land with none, the lorry ban's.
+  const topic = str(args["topic"]) ?? (hasPoint ? "lez" : land !== undefined ? "truck_ban" : undefined);
   let at: string | undefined;
   let placeLabel: string | null = null;
   if (hasPoint && topic === "lez") {
@@ -140,6 +217,7 @@ export const getDrivingRules: Handler = async (args, ctx): Promise<CallToolResul
   let zoneCity: T.ZoneCity | undefined;
   let zoneVerdict: T.ZoneVerdict | undefined;
   let zoneRows: T.RulesZone[] | undefined;
+  let banDays: BanOutlook | undefined;
   if (topic === undefined) {
     // The overview: the first rule of every topic, under the topic's title.
     const reads = await Promise.all(RULE_TOPICS.map((t) => ctx.api.get<T.DrivingRulesData>("getDrivingRules", { topic: t, city: t === "lez" ? city : undefined })));
@@ -166,6 +244,11 @@ export const getDrivingRules: Handler = async (args, ctx): Promise<CallToolResul
     lines.push(...d.rules.map((x) => ruleLine(x, language)));
     used.push(...d.rules.map((rule) => ({ rule, topic: d.topic })));
     if (topic === "lez") lines.push({ key: "lez.list_caveat", text: bullet(LEZ_LIST_CAVEAT[language]) });
+    // First: "when is the next ban day" is the question, and the computed date must survive the bound.
+    if (topic === "truck_ban") {
+      banDays = lorryBanOutlook(new Date(), land?.code);
+      lines.unshift({ key: "truck_ban.next_day", text: banDayLine(banDays, language) });
+    }
     // First, not last: "may I park free with an E plate" is the question, and "the city decides" must survive the bound.
     if (topic === "ev" && city !== undefined) {
       lines.unshift({ key: "ev.city_caveat", text: bullet(L(language,
@@ -210,6 +293,7 @@ export const getDrivingRules: Handler = async (args, ctx): Promise<CallToolResul
       ? { lezCity: { name: zoneCity.name, ...(zoneCity.zone === null ? {} : { zone: zoneCity.zone }), ...(zoneCity.plakette === null ? {} : { plakette: zoneCity.plakette }), covered: zoneCity.covered } }
       : {}),
     ...(pointNote === null ? {} : { pointNote }),
+    ...(banDays === undefined ? {} : { banDays: banDayJsonOf(banDays, language) }),
     ...(said === null ? {} : { zoneVerdict: { kind: verdict!.kind, text: said } }),
     toVerify: usedFacts.flatMap((u) => (u.rule.unconfirmed === null ? [] : [{ key: u.rule.id, note: u.rule.unconfirmed }])),
     disclaimer: disclaimer(reviewedAt, language),
