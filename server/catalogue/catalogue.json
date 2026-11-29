@@ -1,5 +1,5 @@
 {
-  "$comment": "Captured from the PRODUCTION ViaFrei MCP server with initialize, tools/list, resources/list, resources/templates/list and prompts/list. No tool was invoked, so no data provider was contacted. ONE field is removed rather than stored: every tool's inputSchema carried a $schema URI naming the JSON Schema draft-07 dialect. It is dropped because storing it would put a host on this repository's allow-list that nothing else needs, and the dialect is a property of every draft-07 schema rather than a fact about this catalogue - API.md states it in words instead. Nothing else is altered: every tool, parameter, constraint, resource, template and prompt is as the server returned it. A SECOND substitution, for a different reason: two input schemas carried a 288-character regular expression validating an ISO-8601 date including leap years. Each is stored as patternLength rather than as its text, because such a regex spells its arithmetic as character classes of selected digits, and the leak sweep that guards this repository cannot tell a class of five digits from a five-digit internal value. The two ways to keep the text would both have been falsehoods - narrowing the sweep for every file, or an allow-list entry claiming a character class is a number this project publishes - so the text is not kept. Nothing about the constraint is hidden by this: API.md already summarised a pattern of over 60 characters by its length, which is what a reader gets either way, and the server hands anyone the full expression in tools/list. A THIRD, by hand and until the first capture of a server built here: serverInfo.version is the release's version, which release-please writes at each release, not the captured one; versionSetByHand names the version the capture is of. A FOURTH change by hand: the get_departures limit description carries the 2.7.3 text (with only a place or a position it counts per stop, for each of up to 8 nearest stops), which the captured server does not yet say. Nothing else of the capture was changed. It is re-captured after a deploy of a server built here, and that capture drops versionSetByHand and this note.",
+  "$comment": "Captured from the PRODUCTION ViaFrei MCP server with initialize, tools/list, resources/list, resources/templates/list and prompts/list. No tool was invoked, so no data provider was contacted. ONE field is removed rather than stored: every tool's inputSchema carried a $schema URI naming the JSON Schema draft-07 dialect. It is dropped because storing it would put a host on this repository's allow-list that nothing else needs, and the dialect is a property of every draft-07 schema rather than a fact about this catalogue - API.md states it in words instead. Nothing else is altered: every tool, parameter, constraint, resource, template and prompt is as the server returned it. A SECOND substitution, for a different reason: two input schemas carried a 288-character regular expression validating an ISO-8601 date including leap years. Each is stored as patternLength rather than as its text, because such a regex spells its arithmetic as character classes of selected digits, and the leak sweep that guards this repository cannot tell a class of five digits from a five-digit internal value. The two ways to keep the text would both have been falsehoods - narrowing the sweep for every file, or an allow-list entry claiming a character class is a number this project publishes - so the text is not kept. Nothing about the constraint is hidden by this: API.md already summarised a pattern of over 60 characters by its length, which is what a reader gets either way, and the server hands anyone the full expression in tools/list. A THIRD, by hand and until the first capture of a server built here: serverInfo.version is the release's version, which release-please writes at each release, not the captured one; versionSetByHand names the version the capture is of. A FOURTH change by hand: the get_departures limit description carries the 2.7.3 text (with only a place or a position it counts per stop, for each of up to 8 nearest stops), which the captured server does not yet say. A FIFTH change by hand: get_driving_rules carries the next lorry ban day - its description names it and the land argument (\"land gives that Bundesland's lorry ban day\"), the truck_ban topic says \"with the next ban day\", and the optional land parameter (the sixteen slugs check_autobahn_traffic's land takes) is added; the captured server does not yet have them. Nothing else of the capture was changed. It is re-captured after a deploy of a server built here, and that capture drops versionSetByHand and this note.",
   "capturedAt": "2026-11-20",
   "versionSetByHand": "2.6.40",
   "source": "https://mcp.viafrei.de/mcp",
@@ -1195,12 +1195,12 @@
     },
     {
       "name": "get_driving_rules",
-      "description": "Returns the German road rules a visitor needs: low-emission zones (Umweltzone) and the Feinstaubplakette, speed limits (advisory 130), winter tyres, alcohol, the Sunday lorry ban, tolls, Rettungsgasse, what must be in the car, electric cars. Use when someone drives through Germany or asks whether they may enter a city or street. Do NOT use for live traffic or closures: check_autobahn_traffic; to FIND a charger: find_charging_station. city narrows to its zone; place or lat+lon checks a point against the published zone boundaries. Sourced, dated; show the attribution. Not legal advice.",
+      "description": "Returns the German road rules a visitor needs: low-emission zones (Umweltzone) and the Feinstaubplakette, speed limits (advisory 130), winter tyres, alcohol, the Sunday and holiday lorry ban with the next ban day, tolls, Rettungsgasse, what must be in the car, electric cars. Use when someone drives through Germany or asks whether they may enter a city or street. Do NOT use for live traffic or closures: check_autobahn_traffic; to FIND a charger: find_charging_station. city narrows to its zone; place or lat+lon checks a point against the published zone boundaries; land gives that Bundesland's lorry ban day. Sourced, dated; show the attribution. Not legal advice.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "topic": {
-            "description": "Which rule to answer. \"lez\" = low-emission zone and Feinstaubplakette, \"speed\" = speed limits including the Autobahn advisory 130, \"winter\" = winter-tyre duty, \"alcohol\" = alcohol and drugs, \"toll\" = car and lorry toll, \"truck_ban\" = Sunday and holiday lorry ban, \"equipment\" = what the law requires in the car, \"emergency\" = 112/110, rescue lane, breakdown, crash, \"ev\" = electric car (E-Kennzeichen, charging payment, plugs). Omit for a one-line overview of all nine; with place or lat+lon, omitted means \"lez\".",
+            "description": "Which rule to answer. \"lez\" = low-emission zone and Feinstaubplakette, \"speed\" = speed limits including the Autobahn advisory 130, \"winter\" = winter-tyre duty, \"alcohol\" = alcohol and drugs, \"toll\" = car and lorry toll, \"truck_ban\" = Sunday and holiday lorry ban with the next ban day, \"equipment\" = what the law requires in the car, \"emergency\" = 112/110, rescue lane, breakdown, crash, \"ev\" = electric car (E-Kennzeichen, charging payment, plugs). Omit for a one-line overview of all nine; with place or lat+lon, omitted means \"lez\".",
             "type": "string",
             "enum": [
               "lez",
@@ -1245,6 +1245,28 @@
             "enum": [
               "de",
               "en"
+            ]
+          },
+          "land": {
+            "description": "The Bundesland the lorry drives in, for topic \"truck_ban\": Fronleichnam, Reformationstag and Allerheiligen ban lorries only in some Länder (§ 30 Abs. 4 StVO). Omit when none was named: the answer then gives the next nationwide ban day and names any Land-only holiday before it with its Länder. With no topic, a land means \"truck_ban\".",
+            "type": "string",
+            "enum": [
+              "schleswig-holstein",
+              "hamburg",
+              "niedersachsen",
+              "bremen",
+              "nordrhein-westfalen",
+              "hessen",
+              "rheinland-pfalz",
+              "baden-wuerttemberg",
+              "bayern",
+              "saarland",
+              "berlin",
+              "brandenburg",
+              "mecklenburg-vorpommern",
+              "sachsen",
+              "sachsen-anhalt",
+              "thueringen"
             ]
           }
         }
