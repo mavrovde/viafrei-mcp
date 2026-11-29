@@ -5,7 +5,7 @@
  */
 import type { Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { createMcpApp, MCP_ENDPOINT_ALLOW, RATE_LIMITED_CODE, type McpApp, type McpAppOptions } from "../../src/app.js";
 import { SECURITY_TXT_URL, SERVER_CARD_MEDIA_TYPE } from "../../src/server-card.js";
 import { transportDeps } from "./deps.js";
@@ -35,14 +35,18 @@ const ACCEPT = "application/json, text/event-stream";
 const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "status-table", version: "0" } } };
 const LIST = { jsonrpc: "2.0", id: 2, method: "tools/list" };
 
-let plain: Booted;
-let liveSession = "";
-beforeAll(async () => {
-  plain = await boot();
-  const r = await fetch(`${plain.origin}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: ACCEPT }, body: JSON.stringify(INIT) });
+// The shared app and its live session are opened by the first case that needs them, inside that case, never in a
+// beforeAll: a request a hook sends runs src/app.ts outside any test, and Stryker (perTest coverage) then counts
+// every mutant on its path as static, each run against the whole suite (the 2.8.1 release run's gate refused
+// app.ts at 418 static mutants, its initialize path among them).
+let plainBoot: Promise<Booted> | undefined;
+const plainApp = (): Promise<Booted> => (plainBoot ??= boot());
+let liveOpen: Promise<string> | undefined;
+const liveSession = (): Promise<string> => (liveOpen ??= (async () => {
+  const r = await fetch(`${(await plainApp()).origin}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: ACCEPT }, body: JSON.stringify(INIT) });
   await r.text();
-  liveSession = r.headers.get("mcp-session-id") ?? "";
-});
+  return r.headers.get("mcp-session-id") ?? "";
+})());
 
 type Row = {
   readonly name: string;
@@ -96,8 +100,9 @@ const ROWS: readonly Row[] = [
 
 describe("every status the HTTP surface answers", () => {
   it.each(ROWS)("$name: $status", async (row) => {
-    const b = row.app === undefined ? plain : await row.app();
-    const headers = Object.fromEntries(Object.entries(row.headers ?? {}).map(([k, v]) => [k, v === "LIVE" ? liveSession : v]));
+    const b = row.app === undefined ? await plainApp() : await row.app();
+    const live = Object.values(row.headers ?? {}).includes("LIVE") ? await liveSession() : "";
+    const headers = Object.fromEntries(Object.entries(row.headers ?? {}).map(([k, v]) => [k, v === "LIVE" ? live : v]));
     const send = async (): Promise<Response> => fetch(`${b.origin}${row.path}`, {
       method: row.method ?? "GET",
       headers,
