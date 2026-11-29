@@ -480,14 +480,19 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
   const rows = kept.slice(0, limit ?? 20);
   const head = lampLine(d, language, new Date());
   const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
-  const total = page?.total === undefined ? (page?.hasMore === true ? null : rows.length) : Math.max(rows.length, page.total - (d.situations.length - kept.length));
+  const dropped = d.situations.length - kept.length;
+  const total = page?.total === undefined ? (page?.hasMore === true ? null : rows.length) : Math.max(rows.length, page.total - dropped);
+  // More beyond this page: its rows outside the window were not checked here, so the total is a ceiling.
+  const atMost = page?.hasMore === true;
   const count = rows.length === 0
     ? L(language, `Im Zeitraum ${span} ist keine Baustelle gemeldet.`, `No roadworks are reported for ${span}.`)
     : total === null
       ? L(language, `Im Zeitraum ${span} mindestens ${rows.length + 1} Baustellen; hier die ersten ${rows.length}:`, `At least ${rows.length + 1} roadworks sites for ${span}; the first ${rows.length}:`)
       : total === rows.length
         ? L(language, `Im Zeitraum ${span} ${total === 1 ? "eine Baustelle" : `${total} Baustellen`}:`, `${total === 1 ? "One roadworks site" : `${total} roadworks sites`} for ${span}:`)
-        : L(language, `Im Zeitraum ${span} ${total} Baustellen; hier die ersten ${rows.length}:`, `${total} roadworks sites for ${span}; the first ${rows.length}:`);
+        : atMost
+          ? L(language, `Im Zeitraum ${span} höchstens ${total} Baustellen; hier die ersten ${rows.length}:`, `At most ${total} roadworks sites for ${span}; the first ${rows.length}:`)
+          : L(language, `Im Zeitraum ${span} ${total} Baustellen; hier die ersten ${rows.length}:`, `${total} roadworks sites for ${span}; the first ${rows.length}:`);
   return [head, count, ...rows.map((s) => roadworksLine(s, language))].join("\n");
 }
 
@@ -615,7 +620,11 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
 
 /** A jam: its kind, a jam block from the publisher, or a delay on the entry (a hazard with +12 min holds traffic up too). */
 function isJam(s: T.RoadSituation): boolean {
-  return s.kind === "jam" || (s.jam !== undefined && s.jam !== null) || (s.delayMin !== null && s.delayMin > 0);
+  if (s.kind === "jam") return true;
+  // A delay or a jam block makes a jam of a hazard, an accident or an unmapped message only; roadworks and
+  // closures carry a delay of their own and stay what they are (#289 AC 6).
+  if (s.kind !== "hazard" && s.kind !== "accident" && s.kind !== "other") return false;
+  return (s.jam !== undefined && s.jam !== null) || (s.delayMin !== null && s.delayMin > 0);
 }
 
 /** Where a jam is, in the publisher's words (its junction subtitle, else its headline), else on its road (roadPlace); null where neither says. */
@@ -879,7 +888,7 @@ export function parkingNoOccupancy(language: Language, where: ParkingWhere): str
     : `No site I hold ${whereText} publishes its occupancy, so I cannot say whether spaces are free right now. Asked without the free-spaces filter, I list what is there.`;
 }
 
-export function parkingEmpty(language: Language, where: ParkingWhere, kind: string | null, facilities: boolean, freeOnly: boolean, filter?: readonly string[]): ((meta: DataMeta) => CallToolResult) | null {
+export function parkingEmpty(language: Language, where: ParkingWhere, kind: string | null, facilities: boolean, freeOnly: boolean, filter?: readonly string[]): ((meta: DataMeta, publishers?: ReadonlyMap<string, string>) => CallToolResult) | null {
   if (facilities || ("place" in where && freeOnly)) return null;
   const whereText = parkingWhereText(language, where);
   const wider = "road" in where ? "" : L(language, ` — ein größerer Radius (bis ${PARKING_MAX_RADIUS_KM} km) hilft oft`, ` — a larger radius (up to ${PARKING_MAX_RADIUS_KM} km) often helps`);
@@ -888,16 +897,18 @@ export function parkingEmpty(language: Language, where: ParkingWhere, kind: stri
     : `I know of no ${kind === null ? "parking" : (KIND_EN[kind] ?? "parking area (Parkplatz)")} ${whereText}. Coverage is nationwide but not complete${wider}.`;
   const unfiltered = kind === null && !freeOnly;
   // A lorry park asked where none is held says which sources were searched (#295, round Q40 Kassel).
-  const searched = (meta: DataMeta): string => {
+  const searched = (meta: DataMeta, publishers: ReadonlyMap<string, string> | undefined): string => {
     if (kind !== "truck") return "";
     const named = [...new Set((meta.attribution ?? []).map((a) => a.text.trim().replace(/\.$/u, "")))];
-    // No attribution on an empty read: the families the API looked at (its freshness), else that none was named.
+    // No attribution on an empty read: the publishers of the families the API looked at (its freshness, named by
+    // the source register); a family no publisher names, or none at all, is the "not named" sentence, never an id.
     const families = [...new Set((meta.freshness ?? []).map((f) => f.family))];
-    const list = named.length > 0 ? named : families;
+    const byName = families.map((f) => publishers?.get(f));
+    const list = named.length > 0 ? named : families.length > 0 && byName.every((x) => x !== undefined) ? [...new Set(byName as string[])] : [];
     if (list.length > 0) return L(language, ` Durchsucht: ${list.join("; ")}.`, ` Searched: ${list.join("; ")}.`);
     return L(language, " Die durchsuchten Quellen nennt die Antwort nicht.", " The answer does not name the sources searched.");
   };
-  return (meta) => toolResult(`${text}${searched(meta)}`, [], language, {
+  return (meta, publishers) => toolResult(`${text}${searched(meta, publishers)}`, [], language, {
     asOf: meta.generatedAt,
     structured: {
       place: "place" in where ? where.place : null, road: "road" in where ? where.road : null, kind: kind ?? "any", radiusKm: "place" in where ? where.radiusKm : null,
@@ -956,14 +967,14 @@ const findParking: Handler = async (args, ctx) => {
     const facilities = common.facilities !== undefined;
     const freeOnly = common.free_min !== undefined;
     const empty = parkingEmpty(language, where, kind ?? null, facilities, freeOnly);
-    if (empty !== null) return empty(r.meta);
+    if (empty !== null) return empty(r.meta, await publishersOf(ctx, r.meta, kind));
     // A filter emptied the answer. Where nothing at all is held, today's server says so, as it does without the
     // filter (free spaces around a place: no site publishes an occupancy); where sites are held, its sentence
     // counts them by kind and stated facility, which the API does not carry yet.
     const any = await ctx.api.get<T.ParkingSite[]>(op, { ...scope, limit: 1 } as never);
     if (any.data.length === 0) {
       if ("place" in where && freeOnly) return toolResult(parkingNoOccupancy(language, where), [], language, { asOf: r.meta.generatedAt });
-      return parkingEmpty(language, where, kind ?? null, false, freeOnly, common.facilities)!(r.meta);
+      return parkingEmpty(language, where, kind ?? null, false, freeOnly, common.facilities)!(r.meta, await publishersOf(ctx, r.meta, kind));
     }
     return none(language, [r.meta], L(language, "Parkplätze", "car parks"));
   }
@@ -972,6 +983,21 @@ const findParking: Handler = async (args, ctx) => {
   const lines = [parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)])];
   return toolResult(lines.join("\n"), [r.meta], language, { note: NOT_FULL_NOTE[language], ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }), ...(osm.length === 0 ? {} : { structured: osmStructured }) });
 };
+
+/**
+ * The publishers of the families an empty lorry read looked at, by the source register (listSources), read only
+ * where the read names none itself; undefined where it is not needed or the register does not answer.
+ */
+async function publishersOf(ctx: ToolContext, meta: DataMeta, kind: string | undefined): Promise<ReadonlyMap<string, string> | undefined> {
+  if (kind !== "truck" || (meta.attribution ?? []).length > 0 || (meta.freshness ?? []).length === 0) return undefined;
+  try {
+    const rows = (await ctx.api.get<{ family: string; publisher: string | null }[]>("listSources", {})).data;
+    return new Map(rows.filter((x) => typeof x.publisher === "string" && x.publisher.trim() !== "").map((x) => [x.family, x.publisher!.trim()]));
+  } catch (err) {
+    if (err instanceof ApiError) return undefined;
+    throw err;
+  }
+}
 
 /** Today's find_poi words (main packages/mcp/src/tools/find_poi.ts COPY), verbatim. */
 const POI_WORDS = {
@@ -1045,7 +1071,9 @@ const findPoi: Handler = async (args, ctx) => {
   // The page's first number is known on the first page only: a cursor's offset is the API's.
   const pageLine = total === undefined || str(args["cursor"]) !== undefined || total <= r.data.length ? null : next === null ? w.page(total, 1, r.data.length) : w.pageNext(total, 1, r.data.length);
   const days = r.data.map((p) => p.dataAsOf).filter((d): d is string => typeof d === "string").sort();
-  // Around a position the page is said nearest first, as find_nearby says its groups (#294).
+  // Around a position the page is said nearest first, as find_nearby says its groups (#294). The contract does
+  // not order by distance (listPois: the name spelt as asked first, then one that begins with it, then the
+  // nearest), so the order is made true here, within this page only; a distance order across pages is an API need.
   const rows = at === undefined ? r.data : nearestFirst(r.data);
   const lines = [
     w.head(str(args["name"]) ?? "", where),

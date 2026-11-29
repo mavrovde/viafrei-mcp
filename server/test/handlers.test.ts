@@ -349,8 +349,15 @@ describe("check_autobahn_traffic leads with the jams", () => {
     expect(l[2]).toMatch(/^• Hazard/u);
     // The jam block is proposed, not yet in the API contract: the headline reads it where it comes.
     const blocked = { ...hazard, headline: "Stau", subtitle: null, delayMin: null, jam: { lengthKm: 2, endText: null, endPlace: null, trend: null, usual: null, howLong: null } } as T.RoadSituation;
-    expect(jamHeadline({}, [blocked], "de")).toBe("1 Stau: A3 Ort nicht angegeben.");
+    expect(jamHeadline({ lampReason: null }, [blocked], "de")).toBe("1 Stau: A3 Ort nicht angegeben.");
     expect((await lines([situation({ ...hazard, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+    // An accident or an unmapped message with a delay is one too; roadworks and a closure never are (#289 AC 6).
+    for (const kind of ["accident", "other"] as const) expect((await lines([situation({ ...hazard, kind })], undefined, "en"))[0]).toBe("A3 — 1 jam: A3 AS Metten +15 min.");
+    for (const kind of ["roadworks", "closure"] as const) {
+      const own = situation({ ...hazard, kind, headline: kind === "roadworks" ? "Baustelle" : "Sperrung", delayMin: 8 });
+      expect((await lines([own], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+      expect(jamHeadline({ lampReason: null }, [{ ...own, jam: blocked.jam } as T.RoadSituation], "en")).toBe("No jam among the listed reports.");
+    }
   });
   it("a jam the API's lamp names but this read does not list is said, not denied", async () => {
     const { lampReasons: _r, ...plain } = roads([works]);
@@ -732,9 +739,23 @@ describe("find_parking", () => {
       expect(body(shower)).toBe(language === "de"
         ? "Ich kenne um 52.520, 13.405 (Umkreis 10 km) keinen Lkw-Parkplatz. Die Abdeckung ist bundesweit, aber nicht lückenlos — ein größerer Radius (bis 25 km) hilft oft. Durchsucht: Synthetic data from family alpha, licence CC BY 4.0."
         : "I know of no lorry parking (Lkw-Parkplatz) around 52.520, 13.405 (within 10 km). Coverage is nationwide but not complete — a larger radius (up to 25 km) often helps. Searched: Synthetic data from family alpha, licence CC BY 4.0.");
-      // No attribution on the empty read: the families the API looked at, else that no source was named.
-      serve("listParkingOptions", [], { attribution: [], freshness: [{ family: "lorry_alpha", dataAsOf: null }] });
-      expect(body(await call("find_parking", { ...at, kind: "truck", language }))).toMatch(language === "de" ? / Durchsucht: lorry_alpha\.$/u : / Searched: lorry_alpha\.$/u);
+      // No attribution on the empty read: the publishers of the families the API looked at, by the source register;
+      // a family the register names no publisher for (or does not hold) is the "not named" sentence, never its id.
+      const register = (rows: { family: string; publisher: string | null }[]) => mockServer.use(handlerFor("listSources", () => {
+        const ex = exampleOf<{ data: Record<string, unknown>[] }>("listSources");
+        return Response.json({ ...ex, data: rows.map((r) => ({ ...ex.data[0]!, ...r })) });
+      }));
+      register([{ family: "lorry_alpha", publisher: "Alpha Lorry Parks" }, { family: "lorry_beta", publisher: "Beta Rest Areas" }]);
+      serve("listParkingOptions", [], { attribution: [], freshness: [{ family: "lorry_alpha", dataAsOf: null }, { family: "lorry_beta", dataAsOf: null }] });
+      const named = body(await call("find_parking", { ...at, kind: "truck", language }));
+      expect(named).toMatch(language === "de" ? / Durchsucht: Alpha Lorry Parks; Beta Rest Areas\.$/u : / Searched: Alpha Lorry Parks; Beta Rest Areas\.$/u);
+      expect(named).not.toContain("lorry_alpha");
+      register([{ family: "lorry_alpha", publisher: "Alpha Lorry Parks" }]);
+      expect(body(await call("find_parking", { ...at, kind: "truck", language }))).toMatch(language === "de" ? / Die durchsuchten Quellen nennt die Antwort nicht\.$/u : / The answer does not name the sources searched\.$/u);
+      register([{ family: "lorry_alpha", publisher: "Alpha Lorry Parks" }, { family: "lorry_beta", publisher: " " }]);
+      expect(body(await call("find_parking", { ...at, kind: "truck", language }))).toMatch(language === "de" ? / Die durchsuchten Quellen nennt die Antwort nicht\.$/u : / The answer does not name the sources searched\.$/u);
+      mockServer.use(handlerFor("listSources", () => Response.json({ error: { code: "unavailable", message: "down" } }, { status: 503 })));
+      expect(body(await call("find_parking", { ...at, kind: "truck", language }))).toMatch(language === "de" ? / Die durchsuchten Quellen nennt die Antwort nicht\.$/u : / The answer does not name the sources searched\.$/u);
       serve("listParkingOptions", [], { attribution: [], freshness: [] });
       expect(body(await call("find_parking", { ...at, kind: "truck", language }))).toMatch(language === "de" ? / Die durchsuchten Quellen nennt die Antwort nicht\.$/u : / The answer does not name the sources searched\.$/u);
       serve("listParkingOptions", []);

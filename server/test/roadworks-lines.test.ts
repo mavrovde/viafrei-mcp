@@ -71,11 +71,16 @@ describe("the answer: the window's count, the listed, nearest first for a place"
     expect(t[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 eine Baustelle:");
     expect(t.slice(2).map((l) => l.split(" · ")[1])).toEqual(["drin"]);
   });
-  it("the head says how many the window holds and how many are listed (page total)", async () => {
+  it("the head says how many the window holds and how many are listed (page total; at most while more are held)", async () => {
     world([site(), site({ id: "w2" })], { total: 20, hasMore: true });
     const t = body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", limit: 2, language: "de" })).split("\n");
-    expect(t[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 20 Baustellen; hier die ersten 2:");
+    expect(t[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 höchstens 20 Baustellen; hier die ersten 2:");
     expect(t.slice(2)).toHaveLength(2);
+    // More held beyond the page: a ceiling, less this page's rows outside the window; all on this page: the count.
+    world([site(), site({ id: "w2" }), site({ id: "out", validity: { from: "2026-12-07T05:00:00Z", until: null } })], { total: 20, hasMore: true });
+    expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", limit: 2, language: "en" })).split("\n")[1]).toBe("At most 19 roadworks sites for 2026-11-30–2026-12-06; the first 2:");
+    world([site(), site({ id: "w2" }), site({ id: "w3" })], { total: 3 });
+    expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", limit: 2, language: "en" })).split("\n")[1]).toBe("3 roadworks sites for 2026-11-30–2026-12-06; the first 2:");
   });
   it("no total sent and more held: at least one more; all listed: the count; one; none", async () => {
     world([site(), site({ id: "w2" })], { hasMore: true });
