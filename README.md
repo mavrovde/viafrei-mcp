@@ -2299,6 +2299,14 @@ claude mcp add --transport sse viafrei https://mcp.viafrei.de/sse
 A client that speaks Streamable HTTP but was given the `/sse` address works
 there too: its POST opens a Streamable HTTP session, as on `/mcp`.
 
+**Answers by stream, or JSON on request.** `/mcp` answers every POST as an
+event stream (`text/event-stream`), as the specification's clients expect, and
+the truck-parking question rides that stream. A client that wants one JSON
+document per answer instead sends `Accept: application/json` (without
+`text/event-stream`) on its `initialize`; that session then answers each POST
+as `application/json`. A JSON session cannot carry a question during a call,
+so it lists lorry parks without their occupancy.
+
 Restart the client and ask one of the questions above.
 
 ### Where to find ViaFrei

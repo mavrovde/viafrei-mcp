@@ -31,12 +31,12 @@ import { inputCheck } from "./validate.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
 /**
- * Where a server→client request made during a tool call can go (the empty-stream report). "request": on the call's own
- * stream (the legacy SSE door, a Streamable HTTP POST answered as a stream). "standalone": the session's
- * GET stream, the one stream a Streamable HTTP session in JSON response mode holds open. "none": no stream
- * reaches the client, so nothing is sent and the question counts as unsupported at once, never a wait.
+ * Whether a server→client request made during a tool call can reach the client (the empty-stream report). "request": on the
+ * call's own stream (every stream session, the legacy SSE door). "none": the call is answered as one JSON
+ * document (a JSON-only session, the stateless path), where the SDK sends nothing tied to the call before its
+ * answer, so the question is not sent and counts as unsupported at once, never a 120 s wait.
  */
-export type AskPath = "request" | "standalone" | "none";
+export type AskPath = "request" | "none";
 export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly askPath?: () => AskPath; readonly fuelAsks?: RefreshBudget };
 
 const RULES_TOPICS: Readonly<Record<string, readonly string[]>> = {
@@ -114,11 +114,8 @@ export function createServer(deps: ServerDeps): McpServer {
       // The process's one budget (depsFromEnv); deps without one never ask for a fuel refresh.
       ...(deps.fuelAsks === undefined ? {} : { fuelAsks: deps.fuelAsks }),
       askSidConsent: (lang) => {
-        const path = deps.askPath?.() ?? "request";
-        // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer), so
-        // the question goes on the session's GET stream, unrelated to the call, or is not asked at all.
-        const send = path === "none" ? undefined
-          : path === "standalone" ? (params: Parameters<typeof server.server.elicitInput>[0]) => server.server.request({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS })
+        // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer): no send.
+        const send = (deps.askPath?.() ?? "request") === "none" ? undefined
           : (params: Parameters<typeof server.server.elicitInput>[0]) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS });
         return consent.ask(lang, send);
       },
