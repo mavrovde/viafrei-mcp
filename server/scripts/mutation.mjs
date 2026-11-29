@@ -47,11 +47,12 @@ export const SHARDS = 20;
  * no report, so the gather cannot see it; test/static-tables.test.ts refuses such a table before any run.
  * STATIC_CEILING holds the files over it today, each at today's count: the 2.7.5 run (run 45792986175) and,
  * for its cancelled shard 6, a local Stryker run of that shard's other pieces. It is a ratchet: lower a ceiling
- * when a file sheds static mutants, never raise one to pass.
+ * when a file sheds static mutants, never raise one to pass. src/tools/handlers.ts: 211, as the 2.7.8 release run
+ * measured it (run 45968962929) and the 2.7.13 run again (run 46083856068), after #286 moved 36 into functions.
  */
 export const STATIC_MAX = 40;
 export const STATIC_CEILING = Object.freeze({
-  "src/app.ts": 385, "src/tools/handlers.ts": 220, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
+  "src/app.ts": 385, "src/tools/handlers.ts": 211, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
   "src/prompts/types.ts": 48, "src/server-card.ts": 45, "src/tools/nearby.ts": 45, "src/tools/fuel.ts": 41,
 });
 /** A piece holds consecutive top-level statements up to this weight; one heavier statement is a piece alone. */

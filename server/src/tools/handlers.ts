@@ -1386,7 +1386,9 @@ const CHARGER_RADIUS_KM = 10;
 const CHARGER_LIST = 5;
 
 /** A site a charger watch can wait on: its place reports a live status (find_charging_station's "Site id" rule), else its record does. */
-const chargerLive = (s: T.ChargingSite): boolean => (s.place === undefined ? s.summary.availableNow !== null : s.place.status !== null && !s.place.sourceEnded);
+function chargerLive(s: T.ChargingSite): boolean {
+  return s.place === undefined ? s.summary.availableNow !== null : s.place.status !== null && !s.place.sourceEnded;
+}
 
 /**
  * A charger watch on a place waits on the nearest site find_charging_station lists that reports a live
