@@ -331,6 +331,23 @@ describe("check_autobahn_traffic leads with the jams", () => {
   });
 });
 
+describe("the road answers say the lamp of what is in force (#289 A)", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-27T11:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+  const planned = situation({ kind: "closure", severity: "road_closed", road: "A9", headline: "Vollsperrung", validity: { from: "2026-12-03T19:00:00Z", until: null } });
+  const red = { lamp: "red", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] };
+  it("check_autobahn_traffic: a closure valid only next week never turns the headline red", async () => {
+    serve("getMotorwayConditions", { ...roads([planned], "road_closed"), ...red });
+    const l = body(await call("check_autobahn_traffic", { roads: ["A9"], language: "de" })).split("\n");
+    expect(l[1]).toMatch(/^Ampel Grün: nichts in Kraft gemeldet; Vollsperrung geplant ab .*20:00, jetzt nicht in Kraft\.$/u);
+  });
+  it("find_roadworks_ahead heads with the same lamp", async () => {
+    serve("getMotorwayConditions", { ...roads([planned], "road_closed"), ...red });
+    const l = body(await call("find_roadworks_ahead", { road: "A9", language: "en" })).split("\n");
+    expect(l[0]).toMatch(/^traffic light green: nothing in force reported; full closure planned from/u);
+  });
+});
+
 describe("check_autobahn_traffic with a place beside the road (#289 AC 7)", () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-03-30T10:00:00Z")); });
   afterEach(() => { vi.useRealTimers(); });
