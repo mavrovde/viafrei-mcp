@@ -12,7 +12,7 @@ import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, date
 import { SID_CONDITION_NOTE, type ConsentOutcome } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
-import { findNearby, kmText } from "./nearby.js";
+import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
 import { flixBlock } from "./flix-words.js";
@@ -157,15 +157,20 @@ type LampOf = Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasons" |
  * planned start is said beside it. A ramp closure alone is yellow at most. Otherwise the API's lamp is kept.
  */
 export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal"> & { plannedFrom?: string } {
-  if (d.lamp !== "red") return d;
-  const reasons = (d.lampReasons ?? []).filter((r) => r.count > 0);
+  if (d.lamp !== "red" || d.lampReasons === undefined) return d;
+  const reasons = d.lampReasons.filter((r) => r.count > 0);
   const reds = reasons.filter((r) => r.lamp === "red");
   if (reds.length > 0 && reds.every((r) => r.reason === "ramp_closed")) return { lamp: "amber", lampReason: "ramp_closed", ...(d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: d.lampReasonsTotal }) };
   if (d.lampReason !== "road_closed") return d;
+  // Every closure the API counted (its road and ramp closures) must be among the entries read. A closure in force
+  // keeps the red unless it may be one of the counted ramp closures: no road_closed severity, no more than they.
   const closures = d.situations.filter(isClosure);
-  const counted = reds.filter((r) => r.reason === "road_closed").reduce((n, r) => n + r.count, 0);
-  if (closures.length === 0 || closures.length < counted || closures.some((s) => inForce(s, now))) return d;
-  const starts = closures.map((s) => s.validity.from).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
+  const counted = (k: string): number => reasons.filter((r) => r.reason === k).reduce((n, r) => n + r.count, 0);
+  const ramps = counted("ramp_closed");
+  if (closures.length === 0 || closures.length < counted("road_closed") + ramps) return d;
+  const live = closures.filter((s) => inForce(s, now));
+  if (live.some((s) => s.severity === "road_closed") || live.length > ramps) return d;
+  const starts = closures.filter((s) => !inForce(s, now)).map((s) => s.validity.from).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
   const rest = reasons.filter((r) => r.reason !== "road_closed");
   const next = rest.find((r) => r.lamp === "red" && r.reason !== "ramp_closed") ?? rest[0];
   const lamp = next === undefined ? "green" : next.reason === "ramp_closed" ? "amber" : next.lamp;
@@ -579,11 +584,15 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   return `• ${kind}: ${parts.join(", ")}${segments}${facts.length === 0 ? "" : ` — ${facts.join(", ")}`}${quote}`;
 }
 
-const isJam = (s: T.RoadSituation): boolean => s.kind === "jam";
+/** A jam: its kind, a jam block from the publisher, or a delay on the entry (a hazard with +12 min holds traffic up too). */
+function isJam(s: T.RoadSituation): boolean {
+  return s.kind === "jam" || (s.jam !== undefined && s.jam !== null) || (s.delayMin !== null && s.delayMin > 0);
+}
 
 /** Where a jam is, in the publisher's words (its junction subtitle, else its headline), else on its road (roadPlace); null where neither says. */
 export function jamPlace(s: T.RoadSituation, language: Language): string | null {
-  const head = isCode(s.headline) ? "" : s.headline.trim();
+  // A bare kind word ("Stau") names no place.
+  const head = isCode(s.headline) || /^(?:stau|gefahr|unfall|verkehrsmeldung)$/iu.test(s.headline.trim()) ? "" : s.headline.trim();
   const named = [(s.subtitle ?? "").trim(), head].find((x) => x !== "" && x !== s.road);
   return named ?? roadPlace(s, language);
 }
@@ -594,10 +603,13 @@ export function jamPlace(s: T.RoadSituation, language: Language): string | null 
  * three are named with place and delay, "place not given" where the source gives neither. With no lamp reasons
  * from the API only the listed reports are known, and the line says so.
  */
-export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons">, rows: readonly T.RoadSituation[], language: Language): string {
+export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampReason">, rows: readonly T.RoadSituation[], language: Language): string {
   const jams = rows.filter(isJam);
   const counted = d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0);
   const total = Math.max(counted ?? 0, jams.length);
+  if (total === 0 && counted === undefined && (d.lampReason === "jam" || d.lampReason === "long_jam")) {
+    return L(language, "Ein Stau ist gemeldet, steht aber nicht unter den gelisteten Meldungen.", "A jam is reported, but it is not among the listed entries.");
+  }
   if (total === 0) return counted === undefined ? L(language, "Kein Stau unter den gelisteten Meldungen.", "No jam among the listed reports.") : L(language, "Kein Stau gemeldet.", "No jam reported.");
   const said = jams.slice(0, 3).map((s) => {
     const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
@@ -609,12 +621,13 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons">, rows: 
   return `${count}${said.length === 0 ? "" : `: ${said.join("; ")}`}${rest}.`;
 }
 
-/** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry as today's line, the jams leading. */
 /** The entries of one road near the asked place, nearest first, and where they were looked for. */
 export type LocalEntries = { readonly label: string | null; readonly radiusKm: number; readonly items: readonly T.RoadSituation[] };
 
 /** A road reference compared as the API writes it: upper case, no spaces ("a 3" is "A3"). */
-const roadKey = (road: string | null | undefined): string => (road ?? "").replace(/\s+/gu, "").toUpperCase();
+function roadKey(road: string | null | undefined): string {
+  return (road ?? "").replace(/\s+/gu, "").toUpperCase();
+}
 
 /** The road's entries within the radius of the asked position, nearest first (#289 AC 7). */
 export function localEntries(road: string, near: readonly T.RoadSituation[], label: string | null, radiusKm: number): LocalEntries {
@@ -629,12 +642,14 @@ export function localEntries(road: string, near: readonly T.RoadSituation[], lab
 export function localLine(road: string, local: LocalEntries, d: Pick<T.RoadConditionsData, "counts" | "situations">, language: Language): string {
   const total = d.counts === undefined || d.counts.length === 0 ? d.situations.length : d.counts.reduce((n, c) => n + c.situations, 0);
   const n = local.items.length;
+  const name = roadKey(road);
   const where = local.label === null
     ? L(language, `im Umkreis von ${local.radiusKm} km`, `within ${local.radiusKm} km`)
     : L(language, `im Umkreis von ${local.radiusKm} km um ${local.label}`, `within ${local.radiusKm} km of ${local.label}`);
-  return L(language, `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${road}.`, `${n} ${n === 1 ? "report" : "reports"} ${where}, ${total} on the whole ${road}.`);
+  return L(language, `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${name}.`, `${n} ${n === 1 ? "report" : "reports"} ${where}, ${total} on the whole ${name}.`);
 }
 
+/** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry as today's line, the jams leading. */
 function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false, local?: LocalEntries): string {
   const page = d.situations.slice(0, limit ?? 20);
   const byKind = [...page.filter(isJam), ...page.filter((s) => !isJam(s))];
@@ -845,8 +860,13 @@ export function parkingEmpty(language: Language, where: ParkingWhere, kind: stri
   const unfiltered = kind === null && !freeOnly;
   // A lorry park asked where none is held says which sources were searched (#295, round Q40 Kassel).
   const searched = (meta: DataMeta): string => {
+    if (kind !== "truck") return "";
     const named = [...new Set((meta.attribution ?? []).map((a) => a.text.trim().replace(/\.$/u, "")))];
-    return kind !== "truck" || named.length === 0 ? "" : L(language, ` Durchsucht: ${named.join("; ")}.`, ` Searched: ${named.join("; ")}.`);
+    // No attribution on an empty read: the families the API looked at (its freshness), else that none was named.
+    const families = [...new Set((meta.freshness ?? []).map((f) => f.family))];
+    const list = named.length > 0 ? named : families;
+    if (list.length > 0) return L(language, ` Durchsucht: ${list.join("; ")}.`, ` Searched: ${list.join("; ")}.`);
+    return L(language, " Die durchsuchten Quellen nennt die Antwort nicht.", " The answer does not name the sources searched.");
   };
   return (meta) => toolResult(`${text}${searched(meta)}`, [], language, {
     asOf: meta.generatedAt,
@@ -996,9 +1016,11 @@ const findPoi: Handler = async (args, ctx) => {
   // The page's first number is known on the first page only: a cursor's offset is the API's.
   const pageLine = total === undefined || str(args["cursor"]) !== undefined || total <= r.data.length ? null : next === null ? w.page(total, 1, r.data.length) : w.pageNext(total, 1, r.data.length);
   const days = r.data.map((p) => p.dataAsOf).filter((d): d is string => typeof d === "string").sort();
+  // Around a position the page is said nearest first, as find_nearby says its groups (#294).
+  const rows = at === undefined ? r.data : nearestFirst(r.data);
   const lines = [
     w.head(str(args["name"]) ?? "", where),
-    ...r.data.map((p, i) => poiLine(p, i, from, language)),
+    ...rows.map((p, i) => poiLine(p, i, from, language)),
     ...(pageLine === null ? [] : ["", pageLine]),
     ...(days[0] === undefined ? [] : ["", w.stand(days[0])]),
   ];
@@ -1389,9 +1411,8 @@ export async function watchTarget(kind: string, key: string, ctx: ToolContext): 
   return isResult(r) ? r : r.target;
 }
 
-/** find_charging_station's defaults: the site a place's charger watch takes is one that list would show. */
+/** find_charging_station's default radius: the site a place's charger watch takes is one that list would show. */
 const CHARGER_RADIUS_KM = 10;
-const CHARGER_LIST = 5;
 
 /** A site a charger watch can wait on: its place reports a live status (find_charging_station's "Site id" rule), else its record does. */
 function chargerLive(s: T.ChargingSite): boolean {
@@ -1407,20 +1428,25 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
   const pos = await position({ place: key }, ctx);
   if (isResult(pos)) return pos;
   // The finder's read (#292, round Q39 Würzburg: the finder showed three live sites, the watch refused): its place
-  // grouping, where a place's live counts are its status and its watch id is its siteId, as its "Site id" line says.
-  const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: CHARGER_RADIUS_KM * 1000, limit: CHARGER_LIST, group: "place" });
+  // grouping and its limit (the API's default page), where a place's live counts are its status and its watch id is its siteId, as its "Site id" line says.
+  const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: CHARGER_RADIUS_KM * 1000, group: "place" });
   const label = pos.label ?? key;
   const site = r.data.find(chargerLive);
   if (site === undefined) {
     const reason = r.data.length === 0 ? "no_site_near" : "no_live_site";
-    const inRadius = r.meta["inRadius"];
-    const n = typeof inRadius === "number" && inRadius >= r.data.length ? inRadius : r.data.length;
+    // The page holds the nearest sites; with more beyond it (page.hasMore) the answer says "the n nearest", no total.
+    const n = r.data.length;
+    const more = r.meta.page?.hasMore === true;
+    const known = more
+      ? L(language, `Unter den ${n} nächsten Ladestandorten im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} meldet keiner eine`, `Of the ${n} nearest charging sites within ${CHARGER_RADIUS_KM} km of ${label}, none reports`)
+      : L(language, `Im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} kenne ich ${n === 1 ? "einen Ladestandort, er meldet keine" : `${n} Ladestandorte, keiner meldet eine`}`,
+        `I know ${n === 1 ? "one charging site" : `${n} charging sites`} within ${CHARGER_RADIUS_KM} km of ${label}, and ${n === 1 ? "it does not report" : "none reports"}`);
     const text = r.data.length === 0
       ? L(language, `Im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} kenne ich keinen Ladestandort, deshalb öffne ich keine Lade-Beobachtung. Bitte einen anderen Ort nennen.`,
         `I know no charging site within ${CHARGER_RADIUS_KM} km of ${label}, so I am not opening a charger watch. Name another place.`)
-      : L(language, `Im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} kenne ich ${n === 1 ? "einen Ladestandort" : `${n} Ladestandorte`}, ${n === 1 ? "er meldet keine" : "keiner meldet eine"} Live-Belegung — eine Beobachtung würde nie auslösen, deshalb öffne ich keine. Die Standorte dort zeigt find_charging_station.`,
-        `I know ${n === 1 ? "one charging site" : `${n} charging sites`} within ${CHARGER_RADIUS_KM} km of ${label}, and ${n === 1 ? "it does not report" : "none reports"} live occupancy — a watch would never fire, so I am not opening one. find_charging_station shows the sites there.`);
-    return toolResult(text, [r.meta], language, { structured: { watchOpened: false, reason, sites: n } });
+      : L(language, `${known} Live-Belegung — eine Beobachtung würde nie auslösen, deshalb öffne ich keine. Die Standorte dort zeigt find_charging_station.`,
+        `${known} live occupancy — a watch would never fire, so I am not opening one. find_charging_station shows the sites there.`);
+    return toolResult(text, [r.meta], language, { structured: { watchOpened: false, reason, sites: n, ...(more ? { more: true } : {}) } });
   }
   for (const a of r.meta.attribution ?? []) creditPlace([a]);
   const name = site.name?.trim() || site.operator?.trim() || L(language, "Ladestandort", "charging site");

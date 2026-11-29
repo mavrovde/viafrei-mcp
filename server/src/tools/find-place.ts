@@ -135,7 +135,12 @@ export function qualifiedName(q: string): { base: string; qualifier: string } | 
   if (m === null) return null;
   const qualifier = foldName(m[2]!);
   const land = Object.values(LAENDER()).some((l) => foldName(l.de) === qualifier || foldName(l.en) === qualifier);
-  return land || /kreis|kreisfreie stadt/u.test(qualifier) ? { base: m[1]!.trim(), qualifier } : null;
+  return land || (/kreis/u.test(qualifier) && kreisCore(qualifier) !== "") ? { base: m[1]!.trim(), qualifier } : null;
+}
+
+/** A folded Kreis name without its "Kreis", "Landkreis" or "kreisfreie Stadt" prefix ("" when nothing else is left). */
+function kreisCore(kreis: string): string {
+  return kreis.replace(/^(?:kreisfreie stadt|(?:land)?kreis)(?:\s+|$)/u, "").trim();
 }
 
 /** The namesakes of a qualified name that lie in the asked Land or Kreis. */
@@ -143,9 +148,10 @@ export function inQualifier(towns: readonly T.PlaceItem[], qualifier: string): T
   return towns.filter((p) => {
     const code = p.districtCode ?? "";
     const land = /^\d{2}/u.test(code) ? LAENDER()[code.slice(0, 2)] : undefined;
-    const kreis = foldName(p.kreis ?? "");
+    const kreis = kreisCore(foldName(p.kreis ?? ""));
+    const want = kreisCore(qualifier);
     return (land !== undefined && (foldName(land.de) === qualifier || foldName(land.en) === qualifier))
-      || (kreis !== "" && (kreis === qualifier || kreis.includes(qualifier.replace(/^(land)?kreis\s+/u, ""))));
+      || (kreis !== "" && want !== "" && (kreis === want || kreis.includes(want)));
   });
 }
 

@@ -8,6 +8,7 @@ const closure = (from: string | null, until: string | null, o: Partial<T.RoadSit
   id: `c-${from}-${until}`, kind: "closure", severity: "road_closed", road: "A9", direction: null, directionText: null,
   validity: { from, until }, headline: "Vollsperrung", description: null, delayMin: null, lengthM: null, ...o,
 });
+const ramp = (id: string, until: string | null): T.RoadSituation => ({ ...closure(null, until), id, severity: "major", headline: "AS gesperrt" });
 const works: T.RoadSituation = { ...closure(null, null), id: "w", kind: "roadworks", severity: "narrowing" };
 const red = (situations: T.RoadSituation[], closed = 1, extra: T.LampReason[] = []) => ({
   lamp: "red", lampReason: "road_closed", situations, lampReasons: [{ reason: "road_closed", lamp: "red", count: closed }, ...extra],
@@ -54,10 +55,27 @@ describe("lampNow (#289 A)", () => {
     expect(lampNow(red([works]), NOW).lamp).toBe("red");
   });
   it("another red reason leads when the full closure is only planned", () => {
-    const d = red([closure("2026-12-03T19:00:00Z", null)], 1, [{ reason: "ramp_closed", lamp: "red", count: 2 }, { reason: "safety", lamp: "red", count: 1 }]);
+    const read = [closure("2026-12-03T19:00:00Z", null), ramp("r1", null), ramp("r2", "2026-12-04T00:00:00Z")];
+    const d = red(read, 1, [{ reason: "ramp_closed", lamp: "red", count: 2 }, { reason: "safety", lamp: "red", count: 1 }]);
     expect(lampNow(d, NOW)).toMatchObject({ lamp: "red", lampReason: "safety" });
-    const ramps = red([closure("2026-12-03T19:00:00Z", null)], 1, [{ reason: "ramp_closed", lamp: "red", count: 2 }]);
-    expect(lampNow(ramps, NOW)).toMatchObject({ lamp: "amber", lampReason: "ramp_closed" });
+    const ramps = red(read, 1, [{ reason: "ramp_closed", lamp: "red", count: 2 }]);
+    expect(lampNow(ramps, NOW)).toMatchObject({ lamp: "amber", lampReason: "ramp_closed", plannedFrom: "2026-12-03T19:00:00Z" });
+  });
+  it("a ramp closure in force does not keep the full closure's red; one more closure in force than ramps does", () => {
+    const d = red([closure("2026-12-03T19:00:00Z", null), ramp("r1", null)], 1, [{ reason: "ramp_closed", lamp: "amber", count: 1 }]);
+    expect(lampNow(d, NOW)).toMatchObject({ lamp: "amber", lampReason: "ramp_closed", plannedFrom: "2026-12-03T19:00:00Z" });
+    expect(lampLine(d, "de", NOW)).toMatch(/^Ampel Gelb: Anschlussstelle gesperrt; Vollsperrung geplant ab /u);
+    const two = red([closure("2026-12-03T19:00:00Z", null), ramp("r1", null), ramp("r2", null)], 1, [{ reason: "ramp_closed", lamp: "amber", count: 1 }]);
+    expect(lampNow(two, NOW).lamp).toBe("red");
+    // A closure in force with the road_closed severity may be the full one: red stands.
+    expect(lampNow(red([closure("2026-12-03T19:00:00Z", null), closure(null, null)], 1, [{ reason: "ramp_closed", lamp: "amber", count: 1 }]), NOW).lamp).toBe("red");
+  });
+  it("the counted ramp closures must be read too: a planned full closure beside unread ramp closures keeps red", () => {
+    expect(lampNow(red([closure("2026-12-03T19:00:00Z", null), ramp("r1", null)], 1, [{ reason: "ramp_closed", lamp: "red", count: 2 }]), NOW).lamp).toBe("red");
+  });
+  it("without the API's lamp reasons, its lamp is kept", () => {
+    const d = { lamp: "red", lampReason: "road_closed", situations: [closure("2026-12-03T19:00:00Z", null)] };
+    expect(lampNow(d, NOW)).toBe(d);
   });
   it("a ramp closure alone is yellow at most, named as a ramp closure", () => {
     const d = { lamp: "red", lampReason: "ramp_closed", situations: [], lampReasons: [{ reason: "ramp_closed", lamp: "red", count: 3 }, { reason: "jam", lamp: "amber", count: 1 }] };
