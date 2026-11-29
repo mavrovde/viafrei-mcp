@@ -13,7 +13,7 @@ import { pinned } from "./pinned.js";
 import { haversineM } from "../src/tools/location.js";
 import { connect, textOf } from "./harness.js";
 import { placeZoneVerdict } from "../src/tools/driving-rules.js";
-import { GAPS, HANDLERS, jamHeadline, lampText, lorryLine, nearestMotorways, roadworksWindow } from "../src/tools/handlers.js";
+import { GAPS, HANDLERS, jamHeadline, lampText, lorryLine, nearestMotorways, poiOrder, roadworksWindow } from "../src/tools/handlers.js";
 import type * as T from "../src/api/types.js";
 import { noMobileLine, SPEED_NOTICE_DE } from "../src/tools/speed-cameras.js";
 import { kmText } from "../src/tools/nearby.js";
@@ -1087,18 +1087,19 @@ describe("find_place, find_poi, find_address", () => {
       const poi = (o: Record<string, unknown>) => ({ ...ex<Record<string, unknown>[]>("listPois")[0], ...o });
       serve("listPois", [poi({ name: "Hauptbahnhof", category: "amenity", kind: "bus_station", brand: "BSAG", distanceM: 733, dataAsOf: "2026-10-27" }), poi({ name: "Hbf", brand: "Hbf", kind: "no_such_value", category: "shop", dataAsOf: "2026-10-20" })], { page: { limit: 2, nextCursor: "n2", total: 10 } });
       const r = await call("find_poi", { name: "Hauptbahnhof", near: "Köln", limit: 2, language });
+      // The name spelt as asked first, though farther than the shorter "Hbf".
       expect(body(r)).toBe(language === "de" ? [
         '"Hauptbahnhof" im Umkreis von 10 km um Matfienland:',
-        "1. Hbf — Geschäft, Marktweg 1, 10001 Kansilkamp, 0,2 km von Matfienland, 47.60983, 7.89724",
-        "2. Hauptbahnhof (BSAG) — Busbahnhof, Marktweg 1, 10001 Kansilkamp, 0,7 km von Matfienland, 47.60983, 7.89724",
+        "1. Hauptbahnhof (BSAG) — Busbahnhof, Marktweg 1, 10001 Kansilkamp, 0,7 km von Matfienland, 47.60983, 7.89724",
+        "2. Hbf — Geschäft, Marktweg 1, 10001 Kansilkamp, 0,2 km von Matfienland, 47.60983, 7.89724",
         "",
         "10 Treffer, hier 1–2 — die nächsten auf der nächsten Seite.",
         "",
         "Stand der OpenStreetMap-Daten: 2026-10-20",
       ].join("\n") : [
         '"Hauptbahnhof" within 10 km of Matfienland:',
-        "1. Hbf — no such value, Marktweg 1, 10001 Kansilkamp, 0.2 km from Matfienland, 47.60983, 7.89724",
-        "2. Hauptbahnhof (BSAG) — bus station, Marktweg 1, 10001 Kansilkamp, 0.7 km from Matfienland, 47.60983, 7.89724",
+        "1. Hauptbahnhof (BSAG) — bus station, Marktweg 1, 10001 Kansilkamp, 0.7 km from Matfienland, 47.60983, 7.89724",
+        "2. Hbf — no such value, Marktweg 1, 10001 Kansilkamp, 0.2 km from Matfienland, 47.60983, 7.89724",
         "",
         "10 matches, 1–2 shown — the next on the next page.",
         "",
@@ -1123,6 +1124,16 @@ describe("find_place, find_poi, find_address", () => {
     expect(near).toEqual(["1. Nah", "2. Mitte", "3. Fern"]);
     const inTown = body(await call("find_poi", { name: "Apotheke", in: "Köln", language: "en" })).split("\n").slice(1, 4).map((l) => l.split(" — ")[0]);
     expect(inTown).toEqual(["1. Fern", "2. Nah", "3. Mitte"]);
+  });
+
+  it("find_poi around a position keeps the name rank, nearest first within it: an exact match farther away stays first", async () => {
+    const poi = (name: string, distanceM: number | null) => ({ ...ex<Record<string, unknown>[]>("listPois")[0], name, brand: null, distanceM });
+    serve("listPois", [poi("Rathaus-Apotheke", 100), poi("Apotheke am Markt", 500), poi("Apotheke", 900), poi("Apotheke am Bahnhof", 200)]);
+    const near = body(await call("find_poi", { name: "apotheke", near: "Köln", language: "en" })).split("\n").slice(1, 5).map((l) => l.split(" — ")[0]);
+    expect(near).toEqual(["1. Apotheke", "2. Apotheke am Bahnhof", "3. Apotheke am Markt", "4. Rathaus-Apotheke"]);
+    // The fold: case, ß and diacritics; a nameless object and an unknown distance last in their rank.
+    const rows = [{ name: null, distanceM: 1 }, { name: "Straßencafé", distanceM: null }, { name: "Strassencafe Süd", distanceM: 50 }, { name: "STRASSENCAFE", distanceM: 700 }];
+    expect(poiOrder(rows, "Straßencafé").map((x) => x.name)).toEqual(["STRASSENCAFE", "Straßencafé", "Strassencafe Süd", null]);
   });
 
   it("find_poi near a named place resolves it", async () => {
