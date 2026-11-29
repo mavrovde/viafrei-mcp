@@ -5,6 +5,23 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.8.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.8.0...v2.8.1) (2026-11-29)
+
+
+### Fixed
+
+* the release mutation stage fits its shards (RefreshBudget test, 26 shards) ([5285ed0](https://github.com/mavrovde/viafrei-mcp/commit/5285ed0ade4a368cb60a3752b1192cdd18c48573))
+
+
+### Documentation
+
+* the mutation run's docs and comments say 26 shards and the two-wave wait ([b9909ae](https://github.com/mavrovde/viafrei-mcp/commit/b9909ae1551b354cba5e1b1be19d696386305bd6))
+
+
+### Build and CI
+
+* mutation run in 26 shards on weights re-measured in the 2.8.0 release run ([b602618](https://github.com/mavrovde/viafrei-mcp/commit/b602618a49847403c4168b93120a2a55b910e711))
+
 ## [2.8.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.7.13...v2.8.0) (2026-11-29)
 
 
