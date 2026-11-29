@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { API_BASE, calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
-import { FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../src/refresh-budget.js";
+import { FUEL_REFRESH_PER_MINUTE, FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../src/refresh-budget.js";
 import { depsFromEnv } from "../src/deps.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -30,9 +30,9 @@ function prices(ageMin: number): void {
 }
 /** The bodies createRefresh was posted, in order. */
 const bodies: unknown[] = [];
-function refresh(state: string): void {
+function refresh(state: string, reused = false): void {
   bodies.length = 0;
-  mockServer.use(handlerFor("createRefresh", () => HttpResponse.json({ data: { id: "r1", source: "fuel-prices-de", state, createdAt: NOW.toISOString(), settledAt: null, reason: null, reused: false, queue: null }, meta: exampleOf<Body>("createRefresh").meta }, { status: 201 })));
+  mockServer.use(handlerFor("createRefresh", () => HttpResponse.json({ data: { id: "r1", source: "fuel-prices-de", state, createdAt: NOW.toISOString(), settledAt: null, reason: null, reused, queue: null }, meta: exampleOf<Body>("createRefresh").meta }, { status: 201 })));
   // Registered last, so it is asked first: it records the body and lets the contract handler answer.
   mockServer.use(http.post(`${API_BASE}/v1/refreshes`, async ({ request }) => { bodies.push(await request.json()); return undefined; }));
 }
@@ -87,6 +87,48 @@ describe("fuel prices older than 30 min are refreshed (stale fuel prices)", () =
     expect(textOf(await ask("find_cheapest_fuel", undefined))).not.toContain(SAID.en);
     expect(asks()).toHaveLength(0);
   });
+  for (const tool of ["find_cheapest_fuel", "find_fuel_station"] as const) {
+    it(`${tool}: each refresh state is said as it is (refreshed: read again; failed: said; none_due and reused: nothing)`, async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW);
+      // The first read holds a price two hours old; a read after the refresh holds the new one.
+      const sequence = (afterRefresh: number) => {
+        let n = 0;
+        mockServer.use(handlerFor("listFuelOptions", () => {
+          const ex = exampleOf<Body>("listFuelOptions");
+          const fresh = n++ > 0;
+          const reportedAt = new Date(NOW.getTime() - (fresh ? 1 : 120) * 60e3).toISOString();
+          return HttpResponse.json({ ...ex, data: [{ ...ex.data[0]!, prices: [{ fuel: "e10", priceEur: fresh ? afterRefresh : 1.633, reportedAt, reportedAtLocal: reportedAt, current: fresh }] }] });
+        }));
+      };
+      const reads = () => calls.filter((c) => c.operationId === "listFuelOptions").length;
+      sequence(1.555);
+      refresh("refreshed");
+      let r = textOf(await ask(tool, new RefreshBudget()));
+      expect(r).toContain("1.555");
+      expect(r).not.toContain("1.633");
+      expect(r).not.toContain(SAID.en);
+      calls.length = 0;
+      sequence(1.555);
+      refresh("refreshed", true);
+      r = textOf(await ask(tool, new RefreshBudget()));
+      expect([r.includes("1.633"), r.includes(SAID.en), r.includes("did not answer")]).toEqual([true, false, false]);
+      // A refresh another ask made is not read again here.
+      expect(reads()).toBe(1);
+      sequence(1.555);
+      refresh("none_due");
+      r = textOf(await ask(tool, new RefreshBudget()));
+      expect([r.includes("1.633"), r.includes(SAID.en), r.includes("did not answer")]).toEqual([true, false, false]);
+      sequence(1.555);
+      refresh("failed");
+      r = textOf(await ask(tool, new RefreshBudget(), "de"));
+      expect(r).toContain("1,633");
+      expect(r).toContain("Die Preisquelle hat auf die Aktualisierung nicht geantwortet; die Preise oben sind die zuletzt gemeldeten.");
+      sequence(1.555);
+      refresh("failed");
+      expect(textOf(await ask(tool, new RefreshBudget()))).toContain("The price source did not answer the refresh; the prices above are the last reported.");
+    });
+  }
   it("the process's deps carry one budget, shared by every session", () => {
     expect(depsFromEnv({ VIAFREI_API_URL: "http://127.0.0.1:1", VIAFREI_API_KEY: "k" }).fuelAsks).toBeInstanceOf(RefreshBudget);
   });
@@ -103,13 +145,20 @@ describe("RefreshBudget", () => {
     expect(b.take("p", FUEL_REFRESH_WINDOW_MS)).toBe(true);
     expect(FUEL_REFRESH_WINDOW_MS).toBe(30 * 60e3);
   });
-  it("stays bounded: asks past the window are dropped once it is full, and it never holds more than 1e4", () => {
+  it("at most 20 asks a minute over every place; a place refused by the ceiling is asked once the minute has room", () => {
     const b = new RefreshBudget();
+    for (let i = 0; i < 20; i++) expect(b.take(`m${i}`, i)).toBe(true);
+    expect(b.take("m20", 59_999)).toBe(false);
+    expect(b.take("m20", 60_000)).toBe(true);
+    expect(FUEL_REFRESH_PER_MINUTE).toBe(20);
+  });
+  it("stays bounded: asks past the window are dropped once it is full, and it never holds more than 1e4", () => {
+    const b = new RefreshBudget(FUEL_REFRESH_WINDOW_MS, Infinity);
     for (let i = 0; i < 1e3; i++) b.take(`a${i}`, 0);
     expect(b.size).toBe(1e3);
     b.take("late", FUEL_REFRESH_WINDOW_MS);
     expect(b.size).toBe(1);
-    const c = new RefreshBudget();
+    const c = new RefreshBudget(FUEL_REFRESH_WINDOW_MS, Infinity);
     for (let i = 0; i < 1.2e4; i++) c.take(`b${i}`, i);
     expect(c.size).toBeLessThanOrEqual(1e4);
     expect(c.take("b11999", 1.2e4)).toBe(false);
