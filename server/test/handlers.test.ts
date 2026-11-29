@@ -700,8 +700,8 @@ describe("find_parking", () => {
       serve("listParkingOptions", []);
       const shower = await call("find_parking", { ...at, kind: "truck", facilities: ["shower"], language });
       expect(body(shower)).toBe(language === "de"
-        ? "Ich kenne um 52.520, 13.405 (Umkreis 10 km) keinen Lkw-Parkplatz. Die Abdeckung ist bundesweit, aber nicht lückenlos — ein größerer Radius (bis 25 km) hilft oft."
-        : "I know of no lorry parking (Lkw-Parkplatz) around 52.520, 13.405 (within 10 km). Coverage is nationwide but not complete — a larger radius (up to 25 km) often helps.");
+        ? "Ich kenne um 52.520, 13.405 (Umkreis 10 km) keinen Lkw-Parkplatz. Die Abdeckung ist bundesweit, aber nicht lückenlos — ein größerer Radius (bis 25 km) hilft oft. Durchsucht: Synthetic data from family alpha, licence CC BY 4.0."
+        : "I know of no lorry parking (Lkw-Parkplatz) around 52.520, 13.405 (within 10 km). Coverage is nationwide but not complete — a larger radius (up to 25 km) often helps. Searched: Synthetic data from family alpha, licence CC BY 4.0.");
       expect(body(await call("find_parking", { ...at, only_with_free_spaces: true, language }))).toBe(language === "de"
         ? "Um 52.520, 13.405 (Umkreis 10 km) meldet keine Anlage, die ich führe, eine Belegung — ob gerade Plätze frei sind, kann ich nicht sagen. Ohne die Einschränkung auf freie Plätze nenne ich, was es dort gibt."
         : "No site I hold around 52.520, 13.405 (within 10 km) publishes its occupancy, so I cannot say whether spaces are free right now. Asked without the free-spaces filter, I list what is there.");
@@ -742,7 +742,8 @@ describe("find_parking", () => {
   it("none held along a motorway: the kind named, no radius offered, nothing credited", async () => {
     serve("listMotorwayParking", []);
     const r = await call("find_parking", { road: "A7", kind: "truck", only_with_free_spaces: true, language: "de" });
-    expect(textOf(r)).toMatch(/^Ich kenne an der A7 keinen Lkw-Parkplatz\. Die Abdeckung ist bundesweit, aber nicht lückenlos\.\n\nStand [\d. :]+$/u);
+    // #295 A2: which sources were searched, for a lorry park none of them lists.
+    expect(textOf(r)).toMatch(/^Ich kenne an der A7 keinen Lkw-Parkplatz\. Die Abdeckung ist bundesweit, aber nicht lückenlos\. Durchsucht: Synthetic data from family alpha, licence CC BY 4\.0\.\n\nStand [\d. :]+$/u);
     serve("listMotorwayParking", []);
     expect(textOf(await call("find_parking", { road: "A2", language: "en" })).split("\n")[0]).toBe("I know of no parking along the A2. Coverage is nationwide but not complete.");
   });
@@ -774,6 +775,25 @@ describe("find_parking", () => {
     expect(meta(r)["conditionNote"]).toBeUndefined();
   });
 
+  // #295 A3 (round Q40): occupancy withheld says why, with the sites; free lorry spaces asked are read without the filter.
+  const lorry = (o: Record<string, unknown> = {}) => ({ ...ex<Record<string, unknown>[]>("listMotorwayParking")[0], kind: "truck", termsRequired: true, occupancy: null, ...o });
+  it("a client that cannot show the question: the lorry parks without occupancy, and why", async () => {
+    serve("listMotorwayParking", [lorry()], { terms });
+    const r = await call("find_parking", { road: "A7", language: "de" });
+    expect(textOf(r)).toContain("dieser Client kann die Frage nicht anzeigen, daher stehen die Lkw-Parkplätze hier ohne Belegung.");
+    expect(query("listMotorwayParking")).toEqual([{ lang: "de" }]);
+  });
+  it("the terms declined: why, in English; free spaces asked: the sites read again without the filter", async () => {
+    let n = 0;
+    mockServer.use(handlerFor("listMotorwayParking", () => HttpResponse.json({ data: n++ === 0 ? [] : [lorry()], meta: { ...exampleOf<Body>("listMotorwayParking").meta, terms } })));
+    const r = await call("find_parking", { road: "A7", only_with_free_spaces: true, language: "en" }, { elicit: () => ({ action: "decline" }) });
+    expect(query("listMotorwayParking")).toEqual([{ free_min: "1", lang: "en" }, { lang: "en" }]);
+    expect(textOf(r)).toContain("I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; they were not, so the lorry parks are listed without occupancy.");
+  });
+  it("no lorry park in the answer: no withheld sentence", async () => {
+    serve("listMotorwayParking", [lorry({ kind: "rest_area", termsRequired: false })], { terms });
+    expect(textOf(await call("find_parking", { road: "A7", language: "en" }))).not.toContain("Toll Collect SID");
+  });
   it("no terms in the answer: nobody is asked", async () => {
     let asked = 0;
     await call("find_parking", { road: "A7", language: "en" }, { elicit: () => (asked++, { action: "accept", content: { accept: true } }) });
