@@ -2694,6 +2694,8 @@ stops listening, writes its last usage counts and exits 143.
 - **Contributing:** yes, please. See [CONTRIBUTING.md](https://github.com/mavrovde/viafrei-mcp/blob/main/CONTRIBUTING.md)
   and [CODE_OF_CONDUCT.md](https://github.com/mavrovde/viafrei-mcp/blob/main/CODE_OF_CONDUCT.md).
   The bridge is small and self-contained, which makes it a good place for a first patch.
+- **Architecture:** how the bridge, the server and the API fit together, in
+  [ARCHITECTURE.md](https://github.com/mavrovde/viafrei-mcp/blob/main/ARCHITECTURE.md).
 - **Security:** never open a public issue for a key, a token or anything that
   looks like one. [SECURITY.md](https://github.com/mavrovde/viafrei-mcp/blob/main/SECURITY.md)
   has the private reporting path.
