@@ -1,7 +1,9 @@
-A1 — Ampel Gelb: Baustelle, Fahrbahn eingeengt.
+A1 — 1 Stau: A1 bei 52.201, 9.149 +12 min.
+Ampel Gelb: Baustelle, Fahrbahn eingeengt.
 • Gefahr: Stau · Richtung Köln, seit 10:00, bis 12:00, +12 min, ca. 1,8 km entfernt
 • Gefahr: Unfall, seit 28.03. 19:09, ca. 0,4 km entfernt
 
-A7 — Ampel Gelb: Baustelle, Fahrbahn eingeengt.
+A7 — 1 Stau: A1 bei 52.201, 9.149 +12 min.
+Ampel Gelb: Baustelle, Fahrbahn eingeengt.
 • Gefahr: Stau · Richtung Köln, seit 10:00, bis 12:00, +12 min, ca. 1,8 km entfernt
 • Gefahr: Unfall, seit 28.03. 19:09, ca. 0,4 km entfernt

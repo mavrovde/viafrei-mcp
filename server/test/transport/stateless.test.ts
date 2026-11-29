@@ -313,14 +313,17 @@ describe("the stateless tools/list takes any Accept that covers JSON", () => {
     expect(b.mcp.sessions.size).toBe(0);
   });
 
-  it("does not leak: an initialize, and a session's own requests, still need the dual Accept", async () => {
+  it("does not leak: an initialize, and a stream session's own requests, still need the dual Accept (JSON-only opens a JSON session, the empty-stream report)", async () => {
     const b = await boot();
-    for (const headers of [{}, { accept: "*/*" }, { accept: "application/json" }]) {
+    for (const headers of [{}, { accept: "*/*" }]) {
       const r = await rawPost(b, INIT, headers);
       expect(r.status, JSON.stringify(headers)).toBe(406);
       expect(r.sid).toBeUndefined();
     }
     expect(b.mcp.sessions.size).toBe(0);
+    // An explicit JSON-only initialize is the opt-in: a session answering JSON (json-response.test.ts).
+    const json = await rawPost(b, INIT, { accept: "application/json" });
+    expect([json.status, json.sid === undefined, b.mcp.sessions.get(json.sid ?? "")?.json]).toEqual([200, false, true]);
     // A real session, then a tools/list ON it with JSON-only Accept: strict.
     const init = await rawPost(b, INIT, { accept: ACCEPT });
     expect(init.status).toBe(200);

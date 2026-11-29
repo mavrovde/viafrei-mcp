@@ -2299,6 +2299,14 @@ claude mcp add --transport sse viafrei https://mcp.viafrei.de/sse
 A client that speaks Streamable HTTP but was given the `/sse` address works
 there too: its POST opens a Streamable HTTP session, as on `/mcp`.
 
+**Answers by stream, or JSON on request.** `/mcp` answers every POST as an
+event stream (`text/event-stream`), as the specification's clients expect, and
+the truck-parking question rides that stream. A client that wants one JSON
+document per answer instead sends `Accept: application/json` (without
+`text/event-stream`) on its `initialize`; that session then answers each POST
+as `application/json`. A JSON session cannot carry a question during a call,
+so it lists lorry parks without their occupancy.
+
 Restart the client and ask one of the questions above.
 
 ### Where to find ViaFrei
@@ -2344,7 +2352,7 @@ Restart the client and ask one of the questions above.
 
 | tool | what it answers |
 |---|---|
-| [`check_autobahn_traffic`](API.md#check_autobahn_traffic--autobahn-traffic) — Autobahn traffic | Per motorway (≤ 5), or one Bundesland's motorways with land: an Ampel, then jams, closures, roadworks in force, with place/delay/speed/map. |
+| [`check_autobahn_traffic`](API.md#check_autobahn_traffic--autobahn-traffic) — Autobahn traffic | Per motorway (≤ 5), or one Bundesland's motorways with land: the jams first (count, place, delay), then an Ampel, closures, roadworks in force, with place/speed/map. |
 | [`check_road_status`](API.md#check_road_status--road-status-and-closures) — Road status and closures | If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, Hamburg traffic cameras; lorry limits, Lang-Lkw (vehicle). |
 | [`find_roadworks_ahead`](API.md#find_roadworks_ahead--planned-roadworks) — Planned roadworks | Returns roadworks PLANNED on one motorway, one Bundes-/Landesstraße in NI, NW, HE, BW, MV, SN or TH (BY: B only), or city streets by place, in a date window: where, impact, dates, map links. |
 | [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place, a coordinate or along one motorway: lorry parks, car parks, P+R and disabled-badge bays, with total spaces, stated amenities (WC, shower) and published free spaces. |
@@ -2694,6 +2702,8 @@ stops listening, writes its last usage counts and exits 143.
 - **Contributing:** yes, please. See [CONTRIBUTING.md](https://github.com/mavrovde/viafrei-mcp/blob/main/CONTRIBUTING.md)
   and [CODE_OF_CONDUCT.md](https://github.com/mavrovde/viafrei-mcp/blob/main/CODE_OF_CONDUCT.md).
   The bridge is small and self-contained, which makes it a good place for a first patch.
+- **Architecture:** how the bridge, the server and the API fit together, in
+  [ARCHITECTURE.md](https://github.com/mavrovde/viafrei-mcp/blob/main/ARCHITECTURE.md).
 - **Security:** never open a public issue for a key, a token or anything that
   looks like one. [SECURITY.md](https://github.com/mavrovde/viafrei-mcp/blob/main/SECURITY.md)
   has the private reporting path.

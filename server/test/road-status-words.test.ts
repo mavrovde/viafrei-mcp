@@ -22,16 +22,27 @@ const status = (o: Partial<T.RoadStatus> = {}): T.RoadStatus => ({
 
 describe("the head line", () => {
   it("the tally, who counted the current roadworks, the window", () => {
-    expect(roadStatusHead("A7", status(), "en")).toBe("A7: 24 closures, 141 restrictions, 38 planned roadworks sites, 41 current roadworks sites per BASt and Autobahn GmbH — window until 2026-11-28.");
+    expect(roadStatusHead("A7", status(), "en")).toBe("A7: partly closed within the window — 24 closures, 141 restrictions, 38 planned roadworks sites, 41 current roadworks sites per BASt and Autobahn GmbH — window until 2026-11-28.");
     expect(roadStatusHead("A7", status({ counts: { closed: 1, restricted: 1, planned: 1, current: 1, currentBy: ["BASt"] }, windowEnd: null }), "de"))
-      .toBe("A7: 1 Sperrung, 1 Einschränkung, 1 geplante Arbeitsstelle, 1 laufende Arbeitsstelle laut BASt — Zeitraum: jetzt.");
-    expect(roadStatusHead("A7", status({ counts: { closed: 2, restricted: 0, planned: 2, current: 0, currentBy: [] } }), "de")).toBe("A7: 2 Sperrungen, 0 Einschränkungen, 2 geplante Arbeitsstellen — Zeitraum bis 28.11.2026.");
+      .toBe("A7: teilweise gesperrt — 1 Sperrung, 1 Einschränkung, 1 geplante Arbeitsstelle, 1 laufende Arbeitsstelle laut BASt — Zeitraum: jetzt.");
+    expect(roadStatusHead("A7", status({ counts: { closed: 2, restricted: 0, planned: 2, current: 0, currentBy: [] } }), "de")).toBe("A7: im Zeitraum teilweise gesperrt — 2 Sperrungen, 0 Einschränkungen, 2 geplante Arbeitsstellen — Zeitraum bis 28.11.2026.");
     expect(roadStatusHead("A7", status({ counts: { closed: 1, restricted: 1, planned: 1, current: 2, currentBy: ["A", "B", "C"] }, windowEnd: null }), "en"))
-      .toBe("A7: 1 closure, 1 restriction, 1 planned roadworks site, 2 current roadworks sites per A, B and C — window: right now.");
+      .toBe("A7: partly closed — 1 closure, 1 restriction, 1 planned roadworks site, 2 current roadworks sites per A, B and C — window: right now.");
     expect(roadStatusHead("A7", status({ counts: { closed: 0, restricted: 0, planned: 0, current: 1, currentBy: ["A", "B"] } }), "de")).toMatch(/1 laufende Arbeitsstelle laut A und B — /u);
     expect(roadStatusHead("A7", status({ counts: { closed: 0, restricted: 0, planned: 0, current: 3, currentBy: ["A"] } }), "de")).toMatch(/3 laufende Arbeitsstellen laut A — /u);
-    expect(roadStatusHead("A7", status({ counts: { closed: 0, restricted: 0, planned: 0, current: 0, currentBy: [] } }), "en")).toBe("A7: 0 closures, 0 restrictions, 0 planned roadworks sites — window until 2026-11-28.");
+    expect(roadStatusHead("A7", status({ counts: { closed: 0, restricted: 0, planned: 0, current: 0, currentBy: [] } }), "en")).toBe("A7: open as far as reported — 0 closures, 0 restrictions, 0 planned roadworks sites — window until 2026-11-28.");
     expect(roadStatusHead("A7", status({ counts: { closed: 0, restricted: 0, planned: 0, current: 1, currentBy: ["A"] } }), "en")).toMatch(/, 1 current roadworks site per A — /u);
+ 
+  });
+  it("the verdict first, for \"is the A7 open?\": any closure is partly closed, a restriction alone open with restrictions, neither open as reported", () => {
+    const head = (closed: number, restricted: number, language: "de" | "en", windowEnd: string | null = null) => roadStatusHead("A7", status({ counts: { closed, restricted, planned: 3, current: 0, currentBy: [] }, windowEnd }), language).split(" — ")[0];
+    // A window past now counts planned closures too: the verdict is said for the window, not for now (review of #289).
+    expect([head(1, 0, "de", "2026-12-05"), head(1, 0, "en", "2026-12-05"), head(0, 2, "de", "2026-12-05"), head(0, 2, "en", "2026-12-05"), head(0, 0, "en", "2026-12-05")]).toEqual([
+      "A7: im Zeitraum teilweise gesperrt", "A7: partly closed within the window", "A7: offen, im Zeitraum mit Einschränkungen", "A7: open, with restrictions within the window", "A7: open as far as reported",
+    ]);
+    expect([head(1, 0, "de"), head(1, 5, "en"), head(0, 1, "de"), head(0, 1, "en"), head(0, 0, "de"), head(0, 0, "en")]).toEqual([
+      "A7: teilweise gesperrt", "A7: partly closed", "A7: offen, mit Einschränkungen", "A7: open, with restrictions", "A7: offen, soweit gemeldet", "A7: open as far as reported",
+    ]);
   });
 });
 
@@ -102,7 +113,7 @@ describe("API 2.0.4's roadStatus, as prod sent it for the A7", () => {
     expect(isError).toBe(false);
     const lines = text.split("\n");
     // The tally names who counted (the publisher), not the dataset's "title: holder" line.
-    expect(lines).toContain("A7: 20 closures, 137 restrictions, 22 planned roadworks sites, 38 current roadworks sites per Autobahn GmbH des Bundes and Bundesanstalt für Straßen- und Verkehrswesen (BASt) — window until 2026-11-28.");
+    expect(lines).toContain("A7: partly closed within the window — 20 closures, 137 restrictions, 22 planned roadworks sites, 38 current roadworks sites per Autobahn GmbH des Bundes and Bundesanstalt für Straßen- und Verkehrswesen (BASt) — window until 2026-11-28.");
     // The road operator's entry: title · junction — description; another publisher's: its message, the road named.
     expect(lines).toContain('• Closure (Sperrung): Provider text (German): "Via Erhalt A7 von Harz (Raststaette) nach Schwalenberg (Parkplatz) Fahrbahninstandsetzung · AS Seesen (Harz) (aus Richtung Harz) nach A7 — Die Baustelle ist zu…" (2026-11-28, whole measure until 2026-11-28)');
     expect(lines.some((l) => l.startsWith('• Closure (Sperrung) A7: Provider text (German): "A7 Hamburg Richtung Flensburg Einfahrt Neumünster-Mitte gesperrt,'))).toBe(true);

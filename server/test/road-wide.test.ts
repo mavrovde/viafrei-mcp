@@ -69,13 +69,14 @@ describe("check_autobahn_traffic's head and last line", () => {
   };
   it("the road-wide line under the lamp, the next page said last", async () => {
     const lines = await run({ roadWide: wide() }, "5");
-    expect(lines[0]).toBe("A9 — traffic light yellow: jam.");
-    expect(lines[1]).toMatch(/^A9, road-wide: 0 jams/u);
-    expect(lines[2]).toBe("… more entries on the next page.");
+    expect(lines[0]).toBe("A9 — A jam is reported, but it is not among the listed entries.");
+    expect(lines[1]).toBe("traffic light yellow: jam.");
+    expect(lines[2]).toMatch(/^A9, road-wide: 0 jams/u);
+    expect(lines[3]).toBe("… more entries on the next page.");
   });
   it("neither without the figures and a next page, nor for several roads", async () => {
-    expect((await run({ roadWide: null }, null))[1]).toBe("");
-    expect((await run({}, null))[1]).toBe("");
+    expect((await run({ roadWide: null }, null))[2]).toBe("");
+    expect((await run({}, null))[2]).toBe("");
     expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual([]);
   });
 });
@@ -103,7 +104,7 @@ describe("the short-duration roadworks planned now", () => {
   it("after the entries, before the next page", async () => {
     const get = async () => ({ data: { lamp: "amber", lampReason: "jam", situations: [], plannedNow: [plan("W", null, null)] }, meta: { generatedAt: "2026-03-30T09:59:00Z", language: "en", asOf: "2026-03-30T09:58:00Z", freshness: [], attribution: [], page: { limit: 5, hasMore: true, nextCursor: "5" } } });
     const r = await HANDLERS["check_autobahn_traffic"]!({ roads: ["A9"], language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get } } as never);
-    expect((r.content[0] as { text: string }).text.split("\n").slice(1, 3)).toEqual(["• Short-duration roadworks (Autobahn GmbH plan) A9: W", "… more entries on the next page."]);
+    expect((r.content[0] as { text: string }).text.split("\n").slice(2, 4)).toEqual(["• Short-duration roadworks (Autobahn GmbH plan) A9: W", "… more entries on the next page."]);
   });
 });
 

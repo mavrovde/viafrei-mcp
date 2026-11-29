@@ -3,6 +3,7 @@
  * prompts as the moved prompt module registers them. State lives in memory: the session's watches and
  * its truck-parking consent. Nothing here reads a database.
  */
+import type { RefreshBudget } from "./refresh-budget.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   CallToolRequestSchema,
@@ -29,7 +30,14 @@ import { HANDLERS } from "./tools/handlers.js";
 import { inputCheck } from "./validate.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
-export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait };
+/**
+ * Whether a server→client request made during a tool call can reach the client (the empty-stream report). "request": on the
+ * call's own stream (every stream session, the legacy SSE door). "none": the call is answered as one JSON
+ * document (a JSON-only session, the stateless path), where the SDK sends nothing tied to the call before its
+ * answer, so the question is not sent and counts as unsupported at once, never a 120 s wait.
+ */
+export type AskPath = "request" | "none";
+export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly askPath?: () => AskPath; readonly fuelAsks?: RefreshBudget };
 
 const RULES_TOPICS: Readonly<Record<string, readonly string[]>> = {
   "viafrei://rules/driving-in-germany": ["speed", "alcohol", "winter", "equipment", "toll", "truck_ban"],
@@ -103,8 +111,14 @@ export function createServer(deps: ServerDeps): McpServer {
       refreshWait: deps.refreshWait ?? REFRESH_WAIT,
       language,
       watches,
-      askSidConsent: (lang) =>
-        consent.ask(lang, (params) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS })),
+      // The process's one budget (depsFromEnv); deps without one never ask for a fuel refresh.
+      ...(deps.fuelAsks === undefined ? {} : { fuelAsks: deps.fuelAsks }),
+      askSidConsent: (lang) => {
+        // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer): no send.
+        const send = (deps.askPath?.() ?? "request") === "none" ? undefined
+          : (params: Parameters<typeof server.server.elicitInput>[0]) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS });
+        return consent.ask(lang, send);
+      },
     };
     const started = Date.now();
     try {
