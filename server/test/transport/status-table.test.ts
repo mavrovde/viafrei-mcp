@@ -45,7 +45,11 @@ let liveOpen: Promise<string> | undefined;
 const liveSession = (): Promise<string> => (liveOpen ??= (async () => {
   const r = await fetch(`${(await plainApp()).origin}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: ACCEPT }, body: JSON.stringify(INIT) });
   await r.text();
-  return r.headers.get("mcp-session-id") ?? "";
+  // The LIVE rows mean a live session: without one they would pass on the no-session answers.
+  expect(r.status).toBe(200);
+  const id = r.headers.get("mcp-session-id") ?? "";
+  expect(id).toMatch(/^[0-9a-f-]{36}$/u);
+  return id;
 })());
 
 type Row = {
