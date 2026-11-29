@@ -15,8 +15,11 @@
 # run (19,778 mutants in the 19 shards of the 2.8.0 run that started Stryker, ~255 minutes) is cut into 26
 # parallel shards of PIECES, dealt by each piece's measured seconds (server/scripts/mutation-weights.json),
 # under 10 minutes each as planned; 26 exceed GitHub's 20 concurrent jobs, so at least six shards (eight
-# beside Snyk and the end-to-end job, more while a pull request's CI holds runners) wait for the first
-# shards to end, ~6 minutes (shard 5 of the 2.8.0 run), and the run still ends inside the 30-minute pipeline: a piece is
+# beside Snyk and the end-to-end job, more while a pull request's CI holds runners) wait for a runner. The
+# shards are balanced, so the first wave ends together and a waiting shard waits about one whole shard
+# (~10 minutes plus its ~1.5 minutes of setup) and then runs one more: the plan job (~1-2 minutes), two shard
+# waves (~2 x 11-12 minutes) and the gate (~1-2 minutes) come to about 25-28 minutes, inside the 30-minute
+# pipeline with little room, which is why the shards are planned at 10 minutes and not more: a piece is
 # a run of one file's top-level statements, as a Stryker line range, so a large
 # file is spread over several shards; the pieces are dealt heaviest first to the
 # lightest shard (mutation.mjs shard k/26; disjoint, together every piece and none
