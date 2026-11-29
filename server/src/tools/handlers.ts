@@ -142,6 +142,47 @@ export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "
   return L(language, `Ampel ${lamp}: ${REASON.de[d.lampReason] ?? d.lampReason}${tail}`, `traffic light ${lamp}: ${REASON.en[d.lampReason] ?? d.lampReason}${tail}`);
 }
 
+/** A situation in force at `now`: begun (a start exactly now is begun) and not ended (an end exactly now is ended). */
+export function inForce(s: Pick<T.RoadSituation, "validity">, now: Date): boolean {
+  const t = now.getTime();
+  return (s.validity.from === null || Date.parse(s.validity.from) <= t) && (s.validity.until === null || Date.parse(s.validity.until) > t);
+}
+
+type LampOf = Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasons" | "lampReasonsTotal" | "situations">;
+
+/**
+ * The lamp as the answer may say it now (#289 A, round 2.7.8 Q1-Q4: red over a closure valid only from next week,
+ * and over ramp closures). Red for a full closure stands only while a closure in force is among the entries read;
+ * when every closure the API counted is read and none is in force, the lamp is the next reason's, and the earliest
+ * planned start is said beside it. A ramp closure alone is yellow at most. Otherwise the API's lamp is kept.
+ */
+export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal"> & { plannedFrom?: string } {
+  if (d.lamp !== "red") return d;
+  const reasons = (d.lampReasons ?? []).filter((r) => r.count > 0);
+  const reds = reasons.filter((r) => r.lamp === "red");
+  if (reds.length > 0 && reds.every((r) => r.reason === "ramp_closed")) return { lamp: "amber", lampReason: "ramp_closed", ...(d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: d.lampReasonsTotal }) };
+  if (d.lampReason !== "road_closed") return d;
+  const closures = d.situations.filter(isClosure);
+  const counted = reds.filter((r) => r.reason === "road_closed").reduce((n, r) => n + r.count, 0);
+  if (closures.length === 0 || closures.length < counted || closures.some((s) => inForce(s, now))) return d;
+  const starts = closures.map((s) => s.validity.from).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
+  const rest = reasons.filter((r) => r.reason !== "road_closed");
+  const next = rest.find((r) => r.lamp === "red" && r.reason !== "ramp_closed") ?? rest[0];
+  const lamp = next === undefined ? "green" : next.reason === "ramp_closed" ? "amber" : next.lamp;
+  const total = d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: Math.max(1, d.lampReasonsTotal - 1) };
+  return { lamp, lampReason: next?.reason ?? null, ...total, ...(starts[0] === undefined ? {} : { plannedFrom: starts[0] }) };
+}
+
+/** The lamp's sentence for the answer: lampNow's lamp, and the planned full closure's start where only it had turned it red. */
+export function lampLine(d: LampOf, language: Language, now: Date): string {
+  const l = lampNow(d, now);
+  const at = l.plannedFrom === undefined ? null : standTime(l.plannedFrom, language, now);
+  if (at === null) return `${lampText(l, language)}.`;
+  const planned = L(language, `Vollsperrung geplant ab ${at}, jetzt nicht in Kraft`, `full closure planned from ${at}, not in force now`);
+  if (l.lamp === "green") return L(language, `Ampel Grün: nichts in Kraft gemeldet; ${planned}.`, `traffic light green: nothing in force reported; ${planned}.`);
+  return `${lampText(l, language)}; ${planned}.`;
+}
+
 /** Today's count words (check_autobahn_traffic's COPY). */
 const N_WORDS: Record<Language, Record<"jams" | "warnings" | "closures" | "roadworks" | "reports" | "restrictions", (n: number) => string>> = {
   de: {
@@ -402,7 +443,7 @@ export function roadworksWindow(from: string | undefined, to: string | undefined
  */
 function situationsBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }): string {
   const rows = d.situations.slice(0, limit ?? 20);
-  const head = `${lampText(d, language)}.`;
+  const head = lampLine(d, language, new Date());
   const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
   const total = page?.total ?? (page?.hasMore === true ? null : rows.length);
   const count = rows.length === 0
@@ -600,7 +641,7 @@ function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number
   const nearIds = new Set(local?.items.map((s) => s.id) ?? []);
   const rows = local === undefined ? byKind : [...local.items, ...byKind.filter((s) => !nearIds.has(s.id))].slice(0, limit ?? 20);
   const now = new Date();
-  const head = [jamHeadline(d, byKind, language), local === undefined || road === undefined ? null : localLine(road, local, d, language), `${lampText(d, language)}.`,
+  const head = [jamHeadline(d, byKind, language), local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now),
     road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => x !== null).join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
