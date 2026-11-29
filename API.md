@@ -448,11 +448,12 @@ The server's own instructions to a connecting client, verbatim:
 
 **Read-only** — it changes nothing. Answers from data this service already holds (closed world). Idempotent: true. Destructive: false.
 
-> Returns the German road rules a visitor needs: low-emission zones (Umweltzone) and the Feinstaubplakette, speed limits (advisory 130), winter tyres, alcohol, the Sunday lorry ban, tolls, Rettungsgasse, what must be in the car, electric cars. Use when someone drives through Germany or asks whether they may enter a city or street. Do NOT use for live traffic or closures: check_autobahn_traffic; to FIND a charger: find_charging_station. city narrows to its zone; place or lat+lon checks a point against the published zone boundaries. Sourced, dated; show the attribution. Not legal advice.
+> Returns the German road rules a visitor needs: low-emission zones (Umweltzone) and the Feinstaubplakette, speed limits (advisory 130), winter tyres, alcohol, the Sunday and holiday lorry ban with the next ban day, tolls, Rettungsgasse, what must be in the car, electric cars. Use when someone drives through Germany or asks whether they may enter a city or street. Do NOT use for live traffic or closures: check_autobahn_traffic; to FIND a charger: find_charging_station. city narrows to its zone; place or lat+lon checks a point against the published zone boundaries. Sourced, dated; show the attribution. Not legal advice.
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |
 | `city` | string | no | — | min length 2; max length 60 |
+| `land` | string | no | — | one of `"schleswig-holstein"`, `"hamburg"`, `"niedersachsen"`, `"bremen"`, `"nordrhein-westfalen"`, `"hessen"`, `"rheinland-pfalz"`, `"baden-wuerttemberg"`, `"bayern"`, `"saarland"`, `"berlin"`, `"brandenburg"`, `"mecklenburg-vorpommern"`, `"sachsen"`, `"sachsen-anhalt"`, `"thueringen"` |
 | `language` | string | no | `"de"` | one of `"de"`, `"en"` |
 | `lat` | number | no | — | min -90; max 90 |
 | `lon` | number | no | — | min -180; max 180 |
@@ -460,11 +461,12 @@ The server's own instructions to a connecting client, verbatim:
 | `topic` | string | no | — | one of `"lez"`, `"speed"`, `"winter"`, `"alcohol"`, `"toll"`, `"truck_ban"`, `"equipment"`, `"emergency"`, `"ev"` |
 
 - **`city`** — City the question is about, e.g. "Stuttgart", "München", "Munich". Narrows "lez" to that city's zone and adds the per-city caveat for "ev". Other topics are nationwide. Omit when the question is not about one city.
+- **`land`** — The Bundesland the lorry drives in, for topic "truck_ban": Fronleichnam, Reformationstag and Allerheiligen ban lorries only in some Länder (§ 30 Abs. 4 StVO). Omit when none was named: the answer then gives the next nationwide ban day and names any Land-only holiday before it with its Länder. With no topic, a land means "truck_ban".
 - **`language`** — Set this on every call to the language the person is writing in: "en" if they wrote English, "de" if they wrote German. Do not leave it out: it defaults to German ("de"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.
 - **`lat`** — Latitude (WGS 84) of the point to check against the zone boundaries. Use with lon; otherwise use place.
 - **`lon`** — Longitude (WGS 84) of the point to check against the zone boundaries. Use with lat; otherwise use place.
 - **`place`** — A street address, district, station or other point ("Alexanderplatz, Berlin", "Kölner Dom") to check against the published low-emission-zone boundaries: inside, outside with the distance, or unknown. Given with lat+lon, lat+lon is checked and the place is its label, unless the two lie further apart than 10 km plus the town's extent.
-- **`topic`** — Which rule to answer. "lez" = low-emission zone and Feinstaubplakette, "speed" = speed limits including the Autobahn advisory 130, "winter" = winter-tyre duty, "alcohol" = alcohol and drugs, "toll" = car and lorry toll, "truck_ban" = Sunday and holiday lorry ban, "equipment" = what the law requires in the car, "emergency" = 112/110, rescue lane, breakdown, crash, "ev" = electric car (E-Kennzeichen, charging payment, plugs). Omit for a one-line overview of all nine; with place or lat+lon, omitted means "lez".
+- **`topic`** — Which rule to answer. "lez" = low-emission zone and Feinstaubplakette, "speed" = speed limits including the Autobahn advisory 130, "winter" = winter-tyre duty, "alcohol" = alcohol and drugs, "toll" = car and lorry toll, "truck_ban" = Sunday and holiday lorry ban with the next ban day, "equipment" = what the law requires in the car, "emergency" = 112/110, rescue lane, breakdown, crash, "ev" = electric car (E-Kennzeichen, charging payment, plugs). Omit for a one-line overview of all nine; with place or lat+lon, omitted means "lez".
 
 ### `check_transit_disruption` — Public-transport disruption in a region
 
