@@ -195,7 +195,7 @@ describe("check_road_status", () => {
   it("no road at a position keeps every situation", async () => {
     serve("listRoadConditions", roads(rich, "narrowing"));
     const r = await call("check_road_status", { ...at, language: "en" });
-    expect(body(r).split("\n")).toHaveLength(4);
+    expect(body(r).split("\n")).toHaveLength(5);
   });
 
   for (const language of LANGS) {
@@ -247,7 +247,10 @@ describe("check_road_status", () => {
     ] });
     const lines = body(await call("check_road_status", { place: "Köln", language: "de" })).split("\n");
     // Whether a jam is reported leads: a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
-    expect(lines.slice(0, 3)).toEqual(["Kein Stau gemeldet.", "- Straßensperrung · 400 m", "- A46: Baustelle · 1,5 km"]);
+    // And which sources report jams at all: city streets have none throughout, so "no jam" is not "no jam in town".
+    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · 400 m", "- A46: Baustelle · 1,5 km"]);
+    // A road asked at the place, or a Land, says no city-street note.
+    expect(body(await call("check_road_status", { place: "Köln", road: "A46", language: "de" }))).not.toContain("Stadtstraßen");
   });
 
   it("a jam at the place is named first, with its delay (#290 D7)", async () => {
@@ -261,7 +264,7 @@ describe("check_road_status", () => {
     serve("listLorryRules", []);
     const r = await call("check_road_status", { ...at, vehicle: "long_lorry", language: "en" });
     expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", lang: "en" }]);
-    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\n- A103: Roadworks (Baustelle) · 500 m`);
+    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · 500 m`);
     expect(meta(r)["sources"]).toEqual(["roads_alpha", "lorry_bast_langlkw"]);
   });
 
