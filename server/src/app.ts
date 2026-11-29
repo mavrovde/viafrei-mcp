@@ -27,7 +27,7 @@ import type { ReadyState } from "./readiness.js";
 
 /** A connection pool's counts. */
 export type PoolCounts = { readonly total: number; readonly idle: number; readonly waiting: number };
-import { createServer, type ServerDeps } from "./server.js";
+import { type AskPath, createServer, type ServerDeps } from "./server.js";
 import { isServerCardPath, SECURITY_TXT_URL, SERVER_CARD_MEDIA_TYPE, SERVER_CARD_PATHS, serverCard } from "./server-card.js";
 import type { UsageEvent } from "./usage.js";
 import { MCP_USAGE_CLIENT_STATELESS, normaliseClientName, toolErrorCodeOf, toolErrorReasonOf, type ToolErrorCode, type ToolErrorReason } from "./usage-names.js";
@@ -51,6 +51,8 @@ export type Session = {
    * A session holding a stream is not idle, it is listening.
    */
   streams: number;
+  /** A Streamable HTTP session opened by a JSON-only initialize: its POSTs are answered as one JSON document. */
+  readonly json?: true;
   /**
    * Legacy door only: requests posted to `/messages` whose answer has not yet
    * left on the stream, by JSON-RPC id. The POST itself is answered `202` at
@@ -107,6 +109,27 @@ function isErrorResult(result: unknown): boolean {
  * `this._transport.send` — goes through it; the original is called unchanged
  * and a slot nobody registered is ignored.
  */
+/**
+ * Whether a POST asks for JSON answers only (the empty-stream report, owner decision): its Accept names application/json and
+ * not text/event-stream (nor a wildcard that covers it). Every other client, the spec's default of both
+ * included, is answered by stream as before; JSON is an opt-in beside it, never the default.
+ */
+export function wantsJsonOnly(accept: string | undefined): boolean {
+  const types = (accept ?? "").split(",").map((t) => t.split(";")[0]!.trim().toLowerCase());
+  return types.includes("application/json") && !types.some((t) => t === "text/event-stream" || t === "text/*" || t === "*/*");
+}
+
+/**
+ * The SDK refuses (406) a POST whose Accept does not list both types, whatever the session's mode. A JSON-only
+ * session's POSTs are therefore handed on listing both; the session answers JSON either way. Both the parsed
+ * header and the raw pairs are set, as the SDK's Node adapter reads the raw ones.
+ */
+function acceptBoth(req: Request): void {
+  const both = "application/json, text/event-stream";
+  req.headers.accept = both;
+  for (let i = 0; i < req.rawHeaders.length; i += 2) if (req.rawHeaders[i]!.toLowerCase() === "accept") req.rawHeaders[i + 1] = both;
+}
+
 function watchAnswers(transport: StreamableHTTPServerTransport, answers: Map<string | number, AnswerOutcome>): void {
   const send = transport.send.bind(transport);
   transport.send = async (message, options) => {
@@ -833,7 +856,8 @@ export function createMcpApp(o: McpAppOptions): McpApp {
         allowedHosts: [...allowedHosts],
         allowedOrigins: [...allowedOrigins],
       });
-      const server = createServer(deps);
+      // No session, no stream: a question a tool would ask cannot reach the client.
+      const server = createServer({ ...deps, askPath: (): AskPath => "none" });
       // A close that rejects after the answer has left has nobody to tell; it
       // must never surface as an unhandled rejection.
       res.on("close", () => { transport.close().catch(() => undefined); server.close().catch(() => undefined); });
@@ -883,8 +907,14 @@ export function createMcpApp(o: McpAppOptions): McpApp {
       const owner = ownerOf(req);
       if (!makeRoom(req, res, owner)) return;
       const answers = new Map<string | number, AnswerOutcome>();
+      // The response mode is chosen once, at initialize (the empty-stream report): a client whose Accept asks for JSON only
+      // gets ONE JSON document per POST; every other client is answered by stream, as before. The GET stream
+      // stays either way.
+      const json = wantsJsonOnly(req.headers.accept);
+      if (json) acceptBoth(req);
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
+        enableJsonResponse: json,
         // Passed so the two doors cannot drift apart: this transport arms its
         // own keep-alive on the standalone GET stream and would otherwise run
         // at the SDK's default while the legacy door ran at ours.
@@ -892,12 +922,13 @@ export function createMcpApp(o: McpAppOptions): McpApp {
         enableDnsRebindingProtection: true,
         allowedHosts: [...allowedHosts],
         allowedOrigins: [...allowedOrigins],
-        onsessioninitialized: (id) => { sessions.set(id, { transport, transportKind: "streamable", touched: Date.now(), streams: 0, client: line.client, answers, ...(owner === undefined ? {} : { owner }) }); },
+        onsessioninitialized: (id) => { sessions.set(id, { transport, transportKind: "streamable", touched: Date.now(), streams: 0, client: line.client, answers, ...(owner === undefined ? {} : { owner }), ...(json ? { json: true as const } : {}) }); },
         onsessionclosed: (id) => { sessions.delete(id); },
       });
       watchAnswers(transport, answers);
       register(answers);
-      const server = createServer(deps);
+      // A question a tool asks (the SID consent) rides the call's own stream; a JSON answer carries none.
+      const server = createServer({ ...deps, askPath: (): AskPath => (json ? "none" : "request") });
       opening += 1;
       try {
         await server.connect(transport as unknown as Parameters<typeof server.connect>[0]);
@@ -909,6 +940,7 @@ export function createMcpApp(o: McpAppOptions): McpApp {
     }
     s.touched = Date.now();
     register(s.answers);
+    if (s.json === true) acceptBoth(req);
     await (s.transport as StreamableHTTPServerTransport).handleRequest(req, res, req.body);
   };
   app.post("/mcp", postMcp);

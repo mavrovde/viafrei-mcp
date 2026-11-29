@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { classify, clockish, judgeOld, main, normalise, schedule, viewOf } from "./parity-mcp.mjs";
+import { classify, classOf, clockish, judgeOld, main, normalise, schedule, viewOf } from "./parity-mcp.mjs";
 import { keyOf } from "./parity-fake-server.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +70,7 @@ const rowOf = (out, tool, lang = "de") => {
   check("an instant differing → marked clock?", /^clock\? /u.test(rowOf(r.out, "clock")?.first ?? ""), rowOf(r.out, "clock")?.first);
   check("a real difference is not marked clock?", !/clock\?/u.test(rowOf(r.out, "nested")?.first ?? "x"));
   check("a call missing on the new side → differing, never identical", rowOf(r.out, "missing")?.differing === 1 && rowOf(r.out, "missing")?.identical === 0);
+  check("#262: the summary counts the classes by meaning (order and clock B, every other planted case A)", /\(A 12, B 4, C 0, D 0\)/u.test(r.err), r.err);
   check("de and en are rows of their own", rowOf(r.out, "same", "de")?.calls === 1 && rowOf(r.out, "same", "en")?.calls === 1);
 }
 
@@ -115,12 +116,44 @@ check("schedule: the ordered tools' calls leave the pool for their own lane, in 
 check("schedule: no ordered tool leaves the ordered lane empty", schedule([{ tool: "a" }], []).ordered.length === 0);
 check("normalise drops asOf/requestId at every depth and sorts keys", JSON.stringify(normalise({ b: 1, asOf: 1, a: { requestId: 2, z: [{ asOf: 3, y: 1 }] } })) === '{"a":{"z":[{"y":1}]},"b":1}');
 check("viewOf keeps only the compared _meta members", JSON.stringify(viewOf(res("x", null, { other: 1, shareAlike: true })).meta) === '{"attribution":"Quelle: X","license":"CC BY 4.0","shareAlike":true}');
+check("viewOf keeps errorCode and errorReason (#262)", JSON.stringify(viewOf(res("x", null, { errorCode: "not_found", errorReason: "region" }, true)).meta) === '{"attribution":"Quelle: X","errorCode":"not_found","errorReason":"region","license":"CC BY 4.0"}');
 check("a missing old answer is empty", judgeOld(null).empty === true);
 check("an error answer is empty", judgeOld(viewOf(res("x", null, {}, true))).empty === true);
 check("answered:false is stale", judgeOld(viewOf(res("x", { departures: [1], dbTimetables: { answered: false } }))).stale === true);
 check("classify: missing on either side is differing", classify(null, viewOf(res("x", {}))).verdict === "differing" && classify(viewOf(res("x", {})), null).verdict === "differing");
 check("clockish: an HH:MM in two text lines", clockish({ path: "text line 2", old: "- 10:05 RE 1", new: "- 10:06 RE 1" }));
 check("clockish: a plain word is not", !clockish({ path: "text line 1", old: "Pkw", new: "Lkw" }));
+
+{
+  // mcp #262: a refusal with a planted wrong code (or reason) is differing, class A, counted per tool.
+  const NOT_FOUND = res("No station.", undefined, { errorCode: "not_found", errorReason: "region" }, true);
+  const ERR_O = [["e1", { place: "Q" }, NOT_FOUND], ["e2", { place: "R" }, NOT_FOUND], ["t1", { place: "A" }, res("A", { items: [1] })]];
+  const ERR_N = [["e1", { place: "Q" }, res("No station.", undefined, { errorCode: "unavailable", errorReason: "region" }, true)], ["e2", { place: "R" }, res("No station.", undefined, { errorCode: "not_found" }, true)],
+    ["t1", { place: "A" }, res("A\nmore", { items: [1], extra: 2 })]];
+  const r = await run(["--old", sameServer("oe.json", ERR_O), "--new", sameServer("ne.json", ERR_N), "--calls", sameCalls(ERR_O), "--langs", "de"]);
+  const cls = (tool) => { const l = r.out.split("\n").find((x) => x.startsWith(`| ${tool} | de |`)); return l?.split(/(?<!\\)\|/u).slice(1, -1).map((x) => x.trim()).slice(10).join(","); };
+  check("#262: a wrong errorCode → differing, class A", rowOf(r.out, "e1")?.differing === 1 && /errorCode/u.test(rowOf(r.out, "e1")?.first ?? "") && cls("e1") === "1,0,0,0", `${r.out}`);
+  check("#262: a missing errorReason → class A", cls("e2") === "1,0,0,0", r.out);
+  check("#262: everything old says and more → class C", cls("t1") === "0,0,1,0", r.out);
+  check("#262: a refusal-only seed still stops the run (exit 2), classes counted all the same", r.code === 2 && /e1, e2/u.test(r.err), r.err);
+}
+const v = (text, meta = {}, sc = { items: [1] }) => viewOf(res(text, sc, meta));
+const J = { empty: false, stale: false };
+check("classOf: identical has no class", classOf(v("x"), v("x"), "identical", null, J, "t") === null);
+check("classOf: order only is B", classOf(v("a\nb"), v("b\na"), "order only", { path: "text line 1" }, J, "t")?.class === "B");
+check("classOf: a clock between the calls is B", classOf(v("10:05"), v("10:06"), "numeric only", { path: "text line 1", old: "- 10:05 RE", new: "- 10:06 RE" }, J, "t")?.class === "B");
+{
+  // The review of #262: the first difference a clock, a real one behind it — the pair is A, never B.
+  const d = { path: "text line 1", old: "- 10:05 RE 1", new: "- 10:06 RE 1" };
+  check("classOf: a clock first, then another train → A", classOf(v("- 10:05 RE 1\n- 10:20 RE 2"), v("- 10:06 RE 1\n- 10:20 RE 7"), "differing", d, J, "t")?.class === "A");
+  check("classOf: a clock first, then another price → A", classOf(v("Stand 10:05", {}, { price: 1.789 }), v("Stand 10:06", {}, { price: 1.689 }), "differing", d, J, "t")?.class === "A");
+  check("classOf: a clock in the text and in a time field only → B", classOf(v("Stand 10:05", {}, { asOfAt: "x1" }), v("Stand 10:06", {}, { asOfAt: "x2" }), "differing", d, J, "t")?.class === "B");
+}
+check("classOf: a declared equivalence is B, with its reason", classOf(v("Kein Stau."), v("Kein Stau gemeldet."), "differing", { path: "text line 1" }, J, "t", [{ old: /^Kein Stau\.$/u, new: /^Kein Stau gemeldet\.$/u, reason: "same fact" }])?.reason === "same fact");
+check("classOf: a declared equivalence of another tool does not apply", classOf(v("Kein Stau."), v("Kein Stau gemeldet."), "differing", { path: "text line 1" }, J, "t", [{ tool: "u", old: /^Kein Stau\.$/u, new: /^Kein Stau gemeldet\.$/u, reason: "r" }])?.class === "A");
+check("classOf: an empty old answer is D", classOf(v("x"), v("y"), "differing", { path: "text line 1" }, { empty: true, stale: false }, "t")?.class === "D");
+check("classOf: a fact dropped is A", classOf(v("a\nb"), v("a"), "differing", { path: "text line 2" }, J, "t")?.class === "A");
+check("classOf: one side missing is A", classOf(null, v("a"), "differing", null, J, "t")?.class === "A");
 
 rmSync(dir, { recursive: true, force: true });
 console.log(`parity-mcp self-test: ${failed === 0 ? "pass" : "FAIL"} (${passed} passed, ${failed} failed)`);

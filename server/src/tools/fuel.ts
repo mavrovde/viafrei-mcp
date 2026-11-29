@@ -17,6 +17,7 @@ import type * as T from "../api/types.js";
 import { standTime, toolResult, type Language } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, type Args, type Handler, type ToolContext } from "./context.js";
 import { kmText } from "./nearby.js";
+import { FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../refresh-budget.js";
 
 /** The provider's radius ceiling (MAX_RADIUS_KM) and the default radius of a fuel question. */
 export const FUEL_MAX_RADIUS_KM = 25;
@@ -188,6 +189,50 @@ async function discover(ctx: ToolContext, at: LatLon): Promise<DiscoveryOutcome>
   return "settled";
 }
 
+/** What a refresh ask came to, as the answer may say it: none says nothing. */
+type RefreshOutcome = "asked" | "fresh" | "failed" | "none";
+
+/**
+ * The held prices refreshed where they are old (stale fuel prices: price rows come only from asks, and the
+ * tools asked only where no station was held, so held prices aged for days). Main's refreshPricesNow rule: a
+ * listed price older than 30 min (or none) asks the live refresher about the place, within the process's budget.
+ * Each state is said only as it is: pending is "asked" (fresh prices follow), refreshed by this ask is "fresh"
+ * (the caller reads the prices again), failed is "the source did not answer"; none_due, a refresh another ask
+ * made (reused), a refusal and an API error say nothing.
+ */
+async function refreshOld(ctx: ToolContext, at: LatLon, rows: readonly T.FuelStation[], fuel: string | undefined): Promise<RefreshOutcome> {
+  const times = rows.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => Date.parse(p.reportedAt)));
+  const now = Date.now();
+  if (times.length > 0 && Math.min(...times) >= now - FUEL_REFRESH_WINDOW_MS) return "none";
+  if (ctx.fuelAsks === undefined || !ctx.fuelAsks.take(RefreshBudget.placeKey(at), now)) return "none";
+  let d: T.RefreshData;
+  try {
+    d = (await ctx.api.post<T.RefreshData>("createRefresh", { source: FUEL_SOURCE, subject: { at: `pt:${at.lat},${at.lon}` } })).data;
+  } catch (err) {
+    if (err instanceof ApiError) return "none";
+    throw err;
+  }
+  if (d.state === "pending") return "asked";
+  if (d.state === "refreshed" && !d.reused) return "fresh";
+  if (d.state === "failed") return "failed";
+  return "none";
+}
+
+/** The sentence beside held prices for a refresh outcome; none for "none" and "fresh" (the prices shown are new). */
+function refreshingText(outcome: RefreshOutcome, language: Language): string[] {
+  if (outcome === "asked") {
+    return [language === "de"
+      ? "Ich habe frische Preise für diese Gegend angefragt; eine neue Frage in ein, zwei Minuten zeigt sie."
+      : "I have asked for fresh prices for this area; asking again in a minute or two shows them."];
+  }
+  if (outcome === "failed") {
+    return [language === "de"
+      ? "Die Preisquelle hat auf die Aktualisierung nicht geantwortet; die Preise oben sind die zuletzt gemeldeten."
+      : "The price source did not answer the refresh; the prices above are the last reported."];
+  }
+  return [];
+}
+
 /** emptyAnswerText: what an empty cheapest-fuel answer may say, from the two numbers and the area state. */
 function emptyAnswerText(language: Language, around: string, grade: string, radiusKm: number, c: Coverage, area: FuelAreaWording | undefined): string {
   const de = language === "de";
@@ -244,6 +289,12 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
       });
     }
   }
+  // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (stale fuel prices).
+  const refreshed = await refreshOld(ctx, pos.at, r.data, fuel);
+  if (refreshed === "fresh") {
+    const again = await cheapestRead(ctx, args, pos.at, radiusKm, fuel, limit);
+    if (again.data.length > 0) r = again;
+  }
   // Cheapest first is said, so it is made true here (round 2.7.9 Q18, Q20: with no current price the API's rows
   // came in distance order): current prices first, each part by the asked grade's price, ties in the API's order.
   const rows = cheapestOrder(r.data, fuel);
@@ -290,7 +341,8 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
   const observed = rows.flatMap((s) => s.prices.filter((p) => p.fuel === fuel).map((p) => p.reportedAt)).sort();
   // Today's stamp: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
   const stamp = observed.length === 0 ? {} : { asOf: observed[0]! };
-  return toolResult(`${head}\n${lines.join("\n")}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}`, [r.meta], language, stamp);
+  const refreshing = refreshingText(refreshed, language).map((x) => `\n${x}`).join("");
+  return toolResult(`${head}\n${lines.join("\n")}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, stamp);
 };
 
 /** The rows cheapest first by `fuel`: current prices before older ones, unpriced last, equal prices in the API's order (the sort is stable). */
@@ -329,10 +381,17 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   if (isResult(pos)) return pos;
   const radiusKm = num(args["radius_km"]) ?? FUEL_DEFAULT_RADIUS_KM;
   const fuel = str(args["fuel"]);
-  const r = await ctx.api.get<T.FuelStation[]>("listFuelOptions", {
+  const read = () => ctx.api.get<T.FuelStation[]>("listFuelOptions", {
     at: atParam(pos.at), radius_m: radiusKm * 1000, fuel, brand: str(args["brand"]), name: str(args["name"]),
     open_now: bool(args["open_now"]), open_at: str(args["open_at"]), whole_day: bool(args["whole_day"]), sort: str(args["sort"]) ?? "distance", limit: num(args["limit"]),
   });
+  let r = await read();
+  // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (stale fuel prices).
+  const refreshed = r.data.length === 0 ? "none" : await refreshOld(ctx, pos.at, r.data, fuel);
+  if (refreshed === "fresh") {
+    const again = await read();
+    if (again.data.length > 0) r = again;
+  }
   const around = aroundOf(pos.label, pos.at);
   const q = ((r.meta as { query?: Record<string, unknown> }).query ?? {}) as { droppedClosed?: number; droppedUnknown?: number; droppedNotWholeDay?: number; openAt?: string | null };
   const filterWords: string[] = [];
@@ -395,5 +454,6 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   const osm = osmFuelLines(language, (q as { osmUnpriced?: readonly T.OsmFuelStation[] }).osmUnpriced ?? []);
   // Today's stamp: the newest price observation among the stations shown, not the feed's last write.
   const newest = r.data.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => p.reportedAt)).sort().at(-1);
-  return toolResult([head, ...lines, ...notes, ...osm].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
+  const refreshing = refreshingText(refreshed, language);
+  return toolResult([head, ...lines, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
 };

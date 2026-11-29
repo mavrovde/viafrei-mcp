@@ -9,7 +9,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { NAMESAKES_SHOWN, namesakes, onePerPlace, SAME_PLACE_M } from "../src/tools/find-place.js";
+import { inQualifier, NAMESAKES_SHOWN, namesakes, onePerPlace, qualifiedName, SAME_PLACE_M } from "../src/tools/find-place.js";
 import { SPEED_NOTICE_DE, speedNotice } from "../src/tools/speed-cameras.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -135,5 +135,52 @@ describe("find_place: a place held twice said once, nearest first with near", ()
     mockServer.use(handlerFor("listPlaces", () => HttpResponse.json({ data: km.map((k, i) => place({ name: `Neustadt ${i}`, lat: 50 + i, lon: 9, distanceM: k * 1000 })), meta: meta() })));
     const r = await call("find_place", { query: "Neustadt", lat: 53.55, lon: 9.99, language: "en" });
     expect(textOf(r).split("\n").slice(1, 6).map((l) => /(\d+) km/u.exec(l)?.[1] + /Neustadt (\d)/u.exec(l)![1]!)).toEqual(["10", "492", "494", "963", "2341"]);
+  });
+});
+
+describe("a shared name asked with its Land or Kreis (mcp #291 A3)", () => {
+  const SH = place({ name: "Neustadt", lat: 54.1, lon: 10.8, districtCode: "01055033", kreis: "Kreis Ostholstein" });
+  const BY = [place({ name: "Neustadt", lat: 49.73, lon: 12.17, districtCode: "09374140", kreis: "Kreis Neustadt a.d.Waldnaab" }), place({ name: "Neustadt", lat: 50.3, lon: 11.1, districtCode: "09473150", kreis: "Kreis Coburg" })];
+  it("the one namesake in the asked Land is answered at once, the base name searched", async () => {
+    world([...NEUSTADT, SH]);
+    mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
+    const r = await call("find_speed_cameras", { place: "Neustadt, Thüringen", language: "en" });
+    expect(r.isError).toBeFalsy();
+    expect(ops()).toEqual(["resolvePlace", "listPlaces", "listSpeedCameras"]);
+    expect(calls[1]!.url.searchParams.get("q")).toBe("Neustadt");
+    expect(calls[2]!.url.searchParams.get("at")).toBe("51.46725,10.46726");
+  });
+  it("the Kreis named, in English or German Land words", async () => {
+    world([...NEUSTADT, SH]);
+    mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
+    await call("find_speed_cameras", { place: "Neustadt, Kreis Ostholstein", language: "de" });
+    expect(calls.at(-1)!.url.searchParams.get("at")).toBe("54.1,10.8");
+  });
+  it("two namesakes in the asked Land are asked between, only those two", async () => {
+    world([...NEUSTADT, SH, ...BY]);
+    const r = await call("find_parking", { place: "Neustadt, Bavaria", language: "en" });
+    expect(textOf(r).startsWith('2 places are called "Neustadt, Bavaria"')).toBe(true);
+    expect((r.structuredContent as { candidates: unknown[] }).candidates).toHaveLength(2);
+  });
+  it("the base name is read at the API's largest page (10): the one Land match tenth in it is found", async () => {
+    const others = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => place({ name: "Neustadt", lat: 48 + i / 10, lon: 8, districtCode: "08111000", kreis: `Kreis K${i}` }));
+    world([...others, SH]);
+    mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
+    await call("find_speed_cameras", { place: "Neustadt, Schleswig-Holstein", language: "en" });
+    expect(calls[1]!.url.searchParams.get("limit")).toBe("10");
+    expect(calls.at(-1)!.url.searchParams.get("at")).toBe("54.1,10.8");
+  });
+  it("the Kreis prefixes (Kreis, Landkreis, kreisfreie Stadt) are matched without them; a bare \"Kreis\" qualifies nothing", async () => {
+    const town = place({ name: "Neustadt", lat: 49.35, lon: 8.14, districtCode: "07316000", kreis: "kreisfreie Stadt Neustadt an der Weinstraße" });
+    expect(inQualifier([town, SH], qualifiedName("Neustadt, kreisfreie Stadt Neustadt an der Weinstraße")!.qualifier)).toEqual([town]);
+    expect(inQualifier([town, SH], "landkreis ostholstein")).toEqual([SH]);
+    expect(inQualifier([town, SH], "kreis")).toEqual([]);
+    expect(qualifiedName("Neustadt, Kreis")).toBeNull();
+    expect(qualifiedName("Neustadt, Landkreis Ostholstein")?.base).toBe("Neustadt");
+  });
+  it("an address keeps its comma: no Land and no Kreis after it, no base search", async () => {
+    world([]);
+    await call("find_parking", { place: "Herborner Str. 52, Niederweimar", language: "en" });
+    expect(calls.filter((c) => c.operationId === "listPlaces").map((c) => c.url.searchParams.get("q"))).not.toContain("Herborner Str. 52");
   });
 });

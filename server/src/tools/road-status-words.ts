@@ -24,7 +24,19 @@ const n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? on
 const names = (language: Language, xs: readonly string[]): string =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${L(language, "und", "and")} ${xs[xs.length - 1]!}`;
 
-/** Today's head line: the tally, its publishers, the window. */
+/**
+ * The verdict a "is the A7 open?" asks for, said before the tally (round 2.7.8 Q6 gave the counts and no verdict):
+ * a closure in the window is "partly closed" ("within the window" where the window reaches past now) (a section or a junction, never the whole road), a restriction alone
+ * "open with restrictions", neither "open as far as reported" — the publishers' reports, not a guarantee.
+ */
+export function roadVerdict(c: Pick<T.RoadStatus["counts"], "closed" | "restricted">, language: Language, windowed = false): string {
+  // A window beyond now counts what is planned in it too: the verdict says so, never "closed" for a closure next week.
+  if (c.closed > 0) return windowed ? L(language, "im Zeitraum teilweise gesperrt", "partly closed within the window") : L(language, "teilweise gesperrt", "partly closed");
+  if (c.restricted > 0) return windowed ? L(language, "offen, im Zeitraum mit Einschränkungen", "open, with restrictions within the window") : L(language, "offen, mit Einschränkungen", "open, with restrictions");
+  return L(language, "offen, soweit gemeldet", "open as far as reported");
+}
+
+/** Today's head line: the verdict, then the tally, its publishers, the window. */
 export function roadStatusHead(road: string, s: T.RoadStatus, language: Language): string {
   const c = s.counts;
   const list = language === "de"
@@ -33,7 +45,7 @@ export function roadStatusHead(road: string, s: T.RoadStatus, language: Language
     : [n(c.closed, "closure", "closures"), n(c.restricted, "restriction", "restrictions"), `${c.planned} planned roadworks ${c.planned === 1 ? "site" : "sites"}`,
       ...(c.current > 0 ? [`${c.current} current roadworks ${c.current === 1 ? "site" : "sites"} per ${names(language, c.currentBy)}`] : [])];
   const window = s.windowEnd === null ? L(language, "Zeitraum: jetzt", "window: right now") : L(language, `Zeitraum bis ${dayText(s.windowEnd, language)}`, `window until ${dayText(s.windowEnd, language)}`);
-  return `${road}: ${list.join(", ")} — ${window}.`;
+  return `${road}: ${roadVerdict(c, language, s.windowEnd !== null)} — ${list.join(", ")} — ${window}.`;
 }
 
 /** Today's entry line: the label, the road where it is named, the publisher's words, the facts, the span. */
