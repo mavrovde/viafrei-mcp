@@ -97,7 +97,7 @@ export function nearestFirst<X extends { distanceM?: number | null }>(rows: read
 
 /**
  * An everyday place with what it is, where its group holds several kinds (#294, round Q81: "health" holds pharmacies
- * beside doctors, "money" cash machines beside banks): "Rathaus-Apotheke (0,2 km)", "Dr. Weber (Arztpraxis, 0,4 km)".
+ * beside doctors, "money" cash machines beside banks): "Rathaus-Apotheke (0,2 km)", "Dr. Mustermann (Arztpraxis, 0,4 km)".
  * Its kind is left out where its name already says it.
  */
 export function needPlaceText(p: T.NeedPlace, language: Language): string {
