@@ -29,7 +29,14 @@ import { HANDLERS } from "./tools/handlers.js";
 import { inputCheck } from "./validate.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
-export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait };
+/**
+ * Where a server→client request made during a tool call can go (the empty-stream report). "request": on the call's own
+ * stream (the legacy SSE door, a Streamable HTTP POST answered as a stream). "standalone": the session's
+ * GET stream, the one stream a Streamable HTTP session in JSON response mode holds open. "none": no stream
+ * reaches the client, so nothing is sent and the question counts as unsupported at once, never a wait.
+ */
+export type AskPath = "request" | "standalone" | "none";
+export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly askPath?: () => AskPath };
 
 const RULES_TOPICS: Readonly<Record<string, readonly string[]>> = {
   "viafrei://rules/driving-in-germany": ["speed", "alcohol", "winter", "equipment", "toll", "truck_ban"],
@@ -103,8 +110,15 @@ export function createServer(deps: ServerDeps): McpServer {
       refreshWait: deps.refreshWait ?? REFRESH_WAIT,
       language,
       watches,
-      askSidConsent: (lang) =>
-        consent.ask(lang, (params) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS })),
+      askSidConsent: (lang) => {
+        const path = deps.askPath?.() ?? "request";
+        // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer), so
+        // the question goes on the session's GET stream, unrelated to the call, or is not asked at all.
+        const send = path === "none" ? undefined
+          : path === "standalone" ? (params: Parameters<typeof server.server.elicitInput>[0]) => server.server.request({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS })
+          : (params: Parameters<typeof server.server.elicitInput>[0]) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS });
+        return consent.ask(lang, send);
+      },
     };
     const started = Date.now();
     try {
