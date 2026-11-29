@@ -5,6 +5,14 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.8.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.8.1...v2.8.2) (2026-11-29)
+
+
+### Fixed
+
+* the status table opens its shared session inside a case, so app.ts's initialize path is no static mutant ([726c87f](https://github.com/mavrovde/viafrei-mcp/commit/726c87f5c8a01cccae5ad7692351fd84bce3919b))
+* the transport status table opens its live session inside a test (static mutants) ([0484b40](https://github.com/mavrovde/viafrei-mcp/commit/0484b40a1e2a8d0525f61f9b6669531fb687216d))
+
 ## [2.8.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.8.0...v2.8.1) (2026-11-29)
 
 
