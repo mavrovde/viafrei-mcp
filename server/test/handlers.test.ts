@@ -187,13 +187,14 @@ describe("check_road_status", () => {
     serve("listRoadConditions", roads(rich, "narrowing"));
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", horizon_days: "2", lang: "en" }]);
-    expect(body(r)).toBe("- B 27: Baustelle");
+    // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
+    expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle");
   });
 
   it("no road at a position keeps every situation", async () => {
     serve("listRoadConditions", roads(rich, "narrowing"));
     const r = await call("check_road_status", { ...at, language: "en" });
-    expect(body(r).split("\n")).toHaveLength(3);
+    expect(body(r).split("\n")).toHaveLength(4);
   });
 
   for (const language of LANGS) {
@@ -244,14 +245,22 @@ describe("check_road_status", () => {
       situation({ road: "A46", directionText: null, headline: "maintenanceWorks", kind: "roadworks", validity: { from: null, until: null }, distanceM: 1_500 }),
     ] });
     const lines = body(await call("check_road_status", { place: "Köln", language: "de" })).split("\n");
-    expect(lines.slice(0, 2)).toEqual(["- Straßensperrung · 400 m", "- A46: Baustelle · 1,5 km"]);
+    // Whether a jam is reported leads: a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
+    expect(lines.slice(0, 3)).toEqual(["Kein Stau gemeldet.", "- Straßensperrung · 400 m", "- A46: Baustelle · 1,5 km"]);
+  });
+
+  it("a jam at the place is named first, with its delay (#290 D7)", async () => {
+    serve("listRoadConditions", { ...ex<Record<string, unknown>>("listRoadConditions"), lampReasons: [{ reason: "jam", lamp: "amber", count: 1 }], situations: [
+      situation({ road: "A3", kind: "jam", headline: "Stau", subtitle: "AS Köln-Mülheim", delayMin: 9, validity: { from: null, until: null }, distanceM: 2_000 }),
+    ] });
+    expect(body(await call("check_road_status", { place: "Köln", language: "en" })).split("\n")[0]).toBe("1 jam: A3 AS Köln-Mülheim +9 min.");
   });
 
   it("a long lorry at a position passes the position to the lorry rules; none found adds nothing", async () => {
     serve("listLorryRules", []);
     const r = await call("check_road_status", { ...at, vehicle: "long_lorry", language: "en" });
     expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", lang: "en" }]);
-    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\n- A103: Roadworks (Baustelle) · 500 m`);
+    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\n- A103: Roadworks (Baustelle) · 500 m`);
     expect(meta(r)["sources"]).toEqual(["roads_alpha", "lorry_bast_langlkw"]);
   });
 
@@ -272,7 +281,7 @@ describe("check_road_status", () => {
       const r = await call("check_road_status", { road, horizon_days: 2, language: "de" });
       expect(paths("getMotorwayConditions")).toEqual([`/v1/motorways/${road.replace(" ", "").toUpperCase()}/conditions`]);
       expect(query("getMotorwayConditions")).toEqual([{ horizon_days: "2", lang: "de" }]);
-      expect(body(r)).toBe("- B 27: Baustelle");
+      expect(body(r)).toBe("Kein Stau gemeldet.\n- B 27: Baustelle");
     });
   }
 

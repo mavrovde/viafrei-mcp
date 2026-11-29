@@ -315,7 +315,8 @@ function roadStatusBody(d: T.RoadConditionsData, language: Language, limit: numb
   if (rows.length === 0) {
     return L(language, `${what}: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.`, `${what}: there is no report — which explicitly does not mean the road is clear.`);
   }
-  if (!detail) return rows.map((s) => situationLine(s, language)).join("\n");
+  // A place or Land asked: whether a jam is reported leads, so a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
+  if (!detail) return [jamHeadline(d, all, language), ...rows.map((s) => situationLine(s, language))].join("\n");
   // A motorway asked by its number: today's counts head, one entry per event with its provider text, and the rest counted.
   // The road's own reports by reason; a source's limited sight and the DWD's warnings are no road event.
   const counts = (d.lampReasons ?? []).filter((r) => r.count > 0 && r.reason !== "limited_sight" && !WEATHER_REASONS.has(r.reason));
@@ -685,6 +686,13 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
   return toolResult(autobahnBody(r.data, language, limit), roadWeatherCredits([r.meta], r.data), language);
 };
 
+/** The read kept to the asked road's rows; the API's lamp reasons counted every road, so they go with the others. */
+function onRoad(d: T.RoadConditionsData, rows: T.RoadSituation[], asked: string | undefined): T.RoadConditionsData {
+  if (asked === undefined) return { ...d, situations: rows };
+  const { lampReasons: _all, ...rest } = d;
+  return { ...rest, situations: rows };
+}
+
 const checkRoadStatus: Handler = async (args, ctx) => {
   const { language } = ctx;
   const road = str(args["road"]);
@@ -721,7 +729,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: land.code, horizon_days: horizon, limit });
     metas.push(r.meta);
     const rows = asked === undefined ? r.data.situations : r.data.situations.filter((s) => (s.road ?? "").replace(/\s/g, "").toUpperCase() === asked);
-    body = roadStatusBody({ ...r.data, situations: rows }, language, limit, asked === undefined ? land.name : L(language, `${asked} in ${land.name}`, `${asked} in ${land.name}`));
+    body = roadStatusBody(onRoad(r.data, rows, asked), language, limit, asked === undefined ? land.name : L(language, `${asked} in ${land.name}`, `${asked} in ${land.name}`));
   } else {
     // A lorry question is today's lorry answer (check_road_status.lorry.ts), which words a place it cannot find
     // in its own sentence.
@@ -733,7 +741,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const r = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at, horizon_days: horizon, limit });
     metas.push(r.meta);
     const rows = asked === undefined ? r.data.situations : r.data.situations.filter((s) => (s.road ?? "").replace(/\s/g, "").toUpperCase() === asked);
-    body = roadStatusBody({ ...r.data, situations: rows }, language, limit, asked === undefined ? aroundText(pos.label, pos.at) : L(language, `${asked} bei ${aroundText(pos.label, pos.at)}`, `${asked} near ${aroundText(pos.label, pos.at)}`));
+    body = roadStatusBody(onRoad(r.data, rows, asked), language, limit, asked === undefined ? aroundText(pos.label, pos.at) : L(language, `${asked} bei ${aroundText(pos.label, pos.at)}`, `${asked} near ${aroundText(pos.label, pos.at)}`));
   }
   if (vehicle === "lorry" || vehicle === "long_lorry") {
     const rules = await ctx.api.get<T.LorryRule[]>("listLorryRules", { vehicle, road, at });
