@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { API_BASE, calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
-import { FUEL_REFRESH_PER_MINUTE, FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../src/refresh-budget.js";
+import { FUEL_REFRESH_CAP, FUEL_REFRESH_PER_MINUTE, FUEL_REFRESH_PRUNE_AT, FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../src/refresh-budget.js";
 import { depsFromEnv } from "../src/deps.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -152,15 +152,22 @@ describe("RefreshBudget", () => {
     expect(b.take("m20", 60_000)).toBe(true);
     expect(FUEL_REFRESH_PER_MINUTE).toBe(20);
   });
-  it("stays bounded: asks past the window are dropped once it is full, and it never holds more than 1e4", () => {
-    const b = new RefreshBudget(FUEL_REFRESH_WINDOW_MS, Infinity);
-    for (let i = 0; i < 1e3; i++) b.take(`a${i}`, 0);
-    expect(b.size).toBe(1e3);
+  // The bound is proven on a small map (prune at 10, cap 100): the same rule as the defaults' 1e3 and 1e4, without
+  // the 1e4+ asks whose every take walks the full map, which timed out under Stryker's per-test coverage.
+  it("stays bounded: asks past the window are dropped once it is full, and it never holds more than its cap (1e4 by default)", () => {
+    expect([FUEL_REFRESH_PRUNE_AT, FUEL_REFRESH_CAP]).toEqual([1e3, 1e4]);
+    const b = new RefreshBudget(FUEL_REFRESH_WINDOW_MS, Infinity, 10, 100);
+    for (let i = 0; i < 9; i++) b.take(`a${i}`, 0);
+    b.take("a9", FUEL_REFRESH_WINDOW_MS);
+    expect(b.size).toBe(10);
     b.take("late", FUEL_REFRESH_WINDOW_MS);
-    expect(b.size).toBe(1);
-    const c = new RefreshBudget(FUEL_REFRESH_WINDOW_MS, Infinity);
-    for (let i = 0; i < 1.2e4; i++) c.take(`b${i}`, i);
-    expect(c.size).toBeLessThanOrEqual(1e4);
-    expect(c.take("b11999", 1.2e4)).toBe(false);
+    expect(b.size).toBe(2);
+    expect(b.take("a9", FUEL_REFRESH_WINDOW_MS + 1)).toBe(false);
+    const c = new RefreshBudget(FUEL_REFRESH_WINDOW_MS, Infinity, 10, 100);
+    for (let i = 0; i < 120; i++) c.take(`b${i}`, i);
+    expect(c.size).toBe(100);
+    expect(c.take("b119", 120)).toBe(false);
+    expect(c.take("b20", 121)).toBe(false);
+    expect(c.take("b19", 122)).toBe(true);
   });
 });

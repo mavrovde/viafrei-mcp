@@ -27,18 +27,23 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 20: the pieces are dealt by the seconds they cost
+ * The shards of the release run (mutation.yml's matrix). 26 since the 2.8.0 run (46300913376): re-measured,
+ * the scope is ~255 minutes, and 20 shards planned at ~10 minutes each on stale weights ran up to 16.5 and,
+ * shard 16, past its 20; 26 is the fewest that deal every shard under 10 minutes (the self-test holds both).
+ * Before it, 20: the pieces are dealt by the seconds they cost
  * (scripts/mutation-weights.json, measured in the 2.7.10 and 2.7.11 release runs, a static mutant weighed
  * apart from the others), ~192 minutes in all, under 10 a shard as planned. 18 held shard 7 of the 2.7.11
  * run past its 20 minutes: its static mutants were weighed like any other and dealt together. A word or pattern table is built inside a
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 20 shards beside the npm run's Snyk and end-to-end jobs exceed GitHub's 20 concurrent jobs while those
- * two run, so up to two shards wait for them; a pull request's CI running at the same time still holds
- * runners (shards waited up to 6.5 minutes in run 45157220742).
+ * 26 shards exceed GitHub's 20 concurrent jobs: at least 6 shards wait for a runner, 8 beside the npm run's
+ * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
+ * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
+ * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
+ * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 20;
+export const SHARDS = 26;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its
