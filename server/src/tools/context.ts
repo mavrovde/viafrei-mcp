@@ -4,7 +4,7 @@ import { ApiError, atParam } from "../api/client.js";
 import type { PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
 import type { ConsentOutcome } from "../sid-consent.js";
-import { namesakeAnswer, namesakes } from "./find-place.js";
+import { inQualifier, namesakeAnswer, namesakes, qualifiedName } from "./find-place.js";
 import { placeWords } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -149,6 +149,17 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   }
   const resolved = await resolvePlace(q, ctx);
   if (resolved !== undefined) return resolved;
+  // A shared name asked with its Land or Kreis ("Neustadt, Thüringen"): the namesakes there; one is answered at once.
+  const qualified = qualifiedName(q);
+  if (qualified !== null) {
+    const base = await ctx.api.get<PlaceItem[]>("listPlaces", { q: qualified.base, limit: PLACE_CANDIDATES });
+    const there = inQualifier(namesakes(qualified.base, base.data), qualified.qualifier);
+    if (there.length > 1) return namesakeAnswer(q, there, base.meta, ctx.language);
+    if (there.length === 1) {
+      pickPlace(qualified.base, { data: there, meta: base.meta });
+      return { at: there[0]!.location, label: there[0]!.name };
+    }
+  }
   const found = await ctx.api.get<PlaceItem[]>("listPlaces", { q, limit: PLACE_CANDIDATES });
   // The resolver named no one place: where several towns carry exactly this name, the question must say which.
   const towns = namesakes(q, found.data);

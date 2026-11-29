@@ -126,6 +126,30 @@ export function namesakes(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[
 }
 
 /**
+ * A name asked with its Land or Kreis after a comma ("Neustadt, Thüringen", "Neustadt, Kreis Eichsfeld"; #291 A3):
+ * the base name and the qualifier, or null where the part after the comma names no Land and no Kreis (an address
+ * keeps its comma and is searched whole).
+ */
+export function qualifiedName(q: string): { base: string; qualifier: string } | null {
+  const m = /^(.+?),\s*(.+)$/u.exec(q.trim());
+  if (m === null) return null;
+  const qualifier = foldName(m[2]!);
+  const land = Object.values(LAENDER()).some((l) => foldName(l.de) === qualifier || foldName(l.en) === qualifier);
+  return land || /kreis|kreisfreie stadt/u.test(qualifier) ? { base: m[1]!.trim(), qualifier } : null;
+}
+
+/** The namesakes of a qualified name that lie in the asked Land or Kreis. */
+export function inQualifier(towns: readonly T.PlaceItem[], qualifier: string): T.PlaceItem[] {
+  return towns.filter((p) => {
+    const code = p.districtCode ?? "";
+    const land = /^\d{2}/u.test(code) ? LAENDER()[code.slice(0, 2)] : undefined;
+    const kreis = foldName(p.kreis ?? "");
+    return (land !== undefined && (foldName(land.de) === qualifier || foldName(land.en) === qualifier))
+      || (kreis !== "" && (kreis === qualifier || kreis.includes(qualifier.replace(/^(land)?kreis\s+/u, ""))));
+  });
+}
+
+/**
  * The candidates answer for a name several towns share (round Q50 "Neustadt": the API's resolver names no one
  * place, and the tool took the search's first, a Hamburg district, without asking). The towns are listed with
  * Land, Kreis and coordinate, credited by the place search, and the assistant is told how to ask again.
