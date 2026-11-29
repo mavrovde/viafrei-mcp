@@ -1361,6 +1361,9 @@ export async function watchTarget(kind: string, key: string, ctx: ToolContext): 
 const CHARGER_RADIUS_KM = 10;
 const CHARGER_LIST = 5;
 
+/** A site a charger watch can wait on: its place reports a live status (find_charging_station's "Site id" rule), else its record does. */
+const chargerLive = (s: T.ChargingSite): boolean => (s.place === undefined ? s.summary.availableNow !== null : s.place.status !== null && !s.place.sourceEnded);
+
 /**
  * A charger watch on a place waits on the nearest site find_charging_station lists that reports a live
  * status: a site that never reports would make a watch that never fires, so none is opened then.
@@ -1369,24 +1372,29 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
   const { language } = ctx;
   const pos = await position({ place: key }, ctx);
   if (isResult(pos)) return pos;
-  const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: CHARGER_RADIUS_KM * 1000, limit: CHARGER_LIST });
+  // The finder's read (#292, round Q39 Würzburg: the finder showed three live sites, the watch refused): its place
+  // grouping, where a place's live counts are its status and its watch id is its siteId, as its "Site id" line says.
+  const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: CHARGER_RADIUS_KM * 1000, limit: CHARGER_LIST, group: "place" });
   const label = pos.label ?? key;
-  const site = r.data.find((x) => x.summary.availableNow !== null);
+  const site = r.data.find(chargerLive);
   if (site === undefined) {
     const reason = r.data.length === 0 ? "no_site_near" : "no_live_site";
+    const inRadius = r.meta["inRadius"];
+    const n = typeof inRadius === "number" && inRadius >= r.data.length ? inRadius : r.data.length;
     const text = r.data.length === 0
       ? L(language, `Im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} kenne ich keinen Ladestandort, deshalb öffne ich keine Lade-Beobachtung. Bitte einen anderen Ort nennen.`,
         `I know no charging site within ${CHARGER_RADIUS_KM} km of ${label}, so I am not opening a charger watch. Name another place.`)
-      : L(language, `Im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} meldet kein Ladestandort eine Live-Belegung — eine Beobachtung würde nie auslösen, deshalb öffne ich keine. Die Standorte dort zeigt find_charging_station.`,
-        `No charging site within ${CHARGER_RADIUS_KM} km of ${label} reports live occupancy — a watch would never fire, so I am not opening one. find_charging_station shows the sites there.`);
-    return toolResult(text, [r.meta], language, { structured: { watchOpened: false, reason } });
+      : L(language, `Im Umkreis von ${CHARGER_RADIUS_KM} km um ${label} kenne ich ${n === 1 ? "einen Ladestandort" : `${n} Ladestandorte`}, ${n === 1 ? "er meldet keine" : "keiner meldet eine"} Live-Belegung — eine Beobachtung würde nie auslösen, deshalb öffne ich keine. Die Standorte dort zeigt find_charging_station.`,
+        `I know ${n === 1 ? "one charging site" : `${n} charging sites`} within ${CHARGER_RADIUS_KM} km of ${label}, and ${n === 1 ? "it does not report" : "none reports"} live occupancy — a watch would never fire, so I am not opening one. find_charging_station shows the sites there.`);
+    return toolResult(text, [r.meta], language, { structured: { watchOpened: false, reason, sites: n } });
   }
   for (const a of r.meta.attribution ?? []) creditPlace([a]);
   const name = site.name?.trim() || site.operator?.trim() || L(language, "Ladestandort", "charging site");
   const away = kmText(site.distanceM ?? 0, language);
-  return { target: site.id, resolved: { from: key, label: name, what: {
-    de: `nächster Ladestandort mit Live-Belegung, ${name} (${away} entfernt), Standort-ID ${site.id}`,
-    en: `the nearest charging site with live occupancy, ${name} (${away} away), site id ${site.id}`,
+  const id = site.place?.siteId ?? site.id;
+  return { target: id, resolved: { from: key, label: name, what: {
+    de: `nächster Ladestandort mit Live-Belegung, ${name} (${away} entfernt), Standort-ID ${id}`,
+    en: `the nearest charging site with live occupancy, ${name} (${away} away), site id ${id}`,
   } } };
 }
 
