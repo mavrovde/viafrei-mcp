@@ -289,7 +289,7 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
       });
     }
   }
-  // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (#126).
+  // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (stale fuel prices).
   const refreshed = await refreshOld(ctx, pos.at, r.data, fuel);
   if (refreshed === "fresh") {
     const again = await cheapestRead(ctx, args, pos.at, radiusKm, fuel, limit);
@@ -386,7 +386,7 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
     open_now: bool(args["open_now"]), open_at: str(args["open_at"]), whole_day: bool(args["whole_day"]), sort: str(args["sort"]) ?? "distance", limit: num(args["limit"]),
   });
   let r = await read();
-  // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (#126).
+  // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (stale fuel prices).
   const refreshed = r.data.length === 0 ? "none" : await refreshOld(ctx, pos.at, r.data, fuel);
   if (refreshed === "fresh") {
     const again = await read();

@@ -34,7 +34,7 @@ import { describeLocation } from "./location.js";
 import { findDisabledBays } from "./parking-bays.js";
 import { NOT_FULL_NOTE, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
-import { addressAnswer } from "./address-words.js";
+import { addressAnswer, normalizeName } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
 
@@ -1044,6 +1044,19 @@ export function poiLine(p: T.Poi, i: number, from: string | null, language: Lang
   return `${i + 1}. ${p.name ?? what}${brand} — ${[p.name === null ? null : what, address === "" ? null : address, landShown, distance, point].filter((x): x is string => x !== null).join(", ")}`;
 }
 
+/**
+ * Around a position: the contract's name rank kept (0 the folded name is the asked one, 1 it begins with it,
+ * 2 any other or none), the nearest first within a rank, ties in the API's order.
+ */
+export function poiOrder<X extends { name: string | null; distanceM?: number | null }>(rows: readonly X[], asked: string): X[] {
+  const want = normalizeName(asked);
+  const tier = (x: X): number => {
+    const n = x.name === null ? null : normalizeName(x.name);
+    return n === want ? 0 : n?.startsWith(want) === true ? 1 : 2;
+  };
+  return nearestFirst(rows).map((x) => ({ x, t: tier(x) })).sort((a, b) => a.t - b.t).map((e) => e.x);
+}
+
 const findPoi: Handler = async (args, ctx) => {
   const { language } = ctx;
   const w = POI_WORDS[language];
@@ -1071,10 +1084,10 @@ const findPoi: Handler = async (args, ctx) => {
   // The page's first number is known on the first page only: a cursor's offset is the API's.
   const pageLine = total === undefined || str(args["cursor"]) !== undefined || total <= r.data.length ? null : next === null ? w.page(total, 1, r.data.length) : w.pageNext(total, 1, r.data.length);
   const days = r.data.map((p) => p.dataAsOf).filter((d): d is string => typeof d === "string").sort();
-  // Around a position the page is said nearest first, as find_nearby says its groups (#294). The contract does
-  // not order by distance (listPois: the name spelt as asked first, then one that begins with it, then the
-  // nearest), so the order is made true here, within this page only; a distance order across pages is an API need.
-  const rows = at === undefined ? r.data : nearestFirst(r.data);
+  // Around a position the page keeps the contract's name rank (listPois: the name spelt as asked first, then one
+  // that begins with it, then the rest) and is said nearest first within each rank (#294); a distance order
+  // across pages is an API need.
+  const rows = at === undefined ? r.data : poiOrder(r.data, str(args["name"]) ?? "");
   const lines = [
     w.head(str(args["name"]) ?? "", where),
     ...rows.map((p, i) => poiLine(p, i, from, language)),
