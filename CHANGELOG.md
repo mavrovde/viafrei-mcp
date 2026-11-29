@@ -5,6 +5,42 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.8.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.7.13...v2.8.0) (2026-11-29)
+
+
+### Added
+
+* **rules:** get_driving_rules names the next lorry ban day, computed from § 30 StVO ([a93e814](https://github.com/mavrovde/viafrei-mcp/commit/a93e814ce1fb90ac8e84c2d4df8f4b7fec650773))
+* **rules:** get_driving_rules names the next lorry ban day, computed from § 30 StVO ([e4032ec](https://github.com/mavrovde/viafrei-mcp/commit/e4032ec5ebe3bda5b05bf15ef41ed820942b301d))
+* **rules:** the computed lorry ban line links the law; review fixes ([041f304](https://github.com/mavrovde/viafrei-mcp/commit/041f3045aa86c597959bd5c875c875eeaacebbb9))
+
+
+### Fixed
+
+* **answers:** review of the 2.7.14 lane - jams, lamp, charger watch, verdict, qualifier, parity class B, nearest first ([3595b25](https://github.com/mavrovde/viafrei-mcp/commit/3595b25dcb33241bc2efd44fd05ae6ee2657b5fc))
+* **answers:** review round 2 - roadworks never a jam, at most N, publishers searched, typecheck ([b5111cc](https://github.com/mavrovde/viafrei-mcp/commit/b5111cc578202f9feca4b937a424d7a646813049))
+* **answers:** the milestone answers, stale fuel prices refreshed, JSON as an opt-in transport ([a90f9a5](https://github.com/mavrovde/viafrei-mcp/commit/a90f9a5eb0ded85bc903b997c140816abc0fe80f))
+* **fuel:** a refresh is said only as it is; a fresh one is read and answered; at most 20 asks a minute (stale fuel prices) ([e20c15c](https://github.com/mavrovde/viafrei-mcp/commit/e20c15cac3d873a3d028acea89fb8a9ea870afd2))
+* **fuel:** held prices older than 30 min ask the live refresher, once per place per 30 min (stale fuel prices) ([d3c2d34](https://github.com/mavrovde/viafrei-mcp/commit/d3c2d34795bdf4e8b9c9702f98c531439b167cb2))
+* **nearby:** find_nearby lists nearest first and says what each everyday place is ([#294](https://github.com/mavrovde/viafrei-mcp/issues/294)) ([129c6c1](https://github.com/mavrovde/viafrei-mcp/commit/129c6c1a6d08d191591393105f737ab5985fefc4))
+* **parity:** the runner compares errorCode and errorReason and classes each difference A to D ([#262](https://github.com/mavrovde/viafrei-mcp/issues/262)) ([398e85f](https://github.com/mavrovde/viafrei-mcp/commit/398e85f7e889edfe8afae719019c12e60bfc994f))
+* **parking:** lorry parking says why its occupancy is withheld and which sources found none ([#295](https://github.com/mavrovde/viafrei-mcp/issues/295)) ([e4b7f02](https://github.com/mavrovde/viafrei-mcp/commit/e4b7f02fd2f5279d744ecb2539b7988eaadef10b))
+* **poi:** around a position the name rank is kept, nearest first within it ([#294](https://github.com/mavrovde/viafrei-mcp/issues/294)) ([b74bcee](https://github.com/mavrovde/viafrei-mcp/commit/b74bceed57c242edc4cae8ef3ce2bc48aebcaace))
+* **resolver:** a shared town name asked with its Land or Kreis is answered there ([#291](https://github.com/mavrovde/viafrei-mcp/issues/291)) ([5462be1](https://github.com/mavrovde/viafrei-mcp/commit/5462be149051b64d72ee5166cd81bff0c5ac4500))
+* **roads:** roadworks outside the asked window are neither listed nor counted; a place's road answer says which sources report jams ([#290](https://github.com/mavrovde/viafrei-mcp/issues/290)) ([833f112](https://github.com/mavrovde/viafrei-mcp/commit/833f1128d4d755490b0b80e9b4b524ea67afe66c))
+* **tools:** a motorway asked with a place lists the entries near it first and counts them beside the road-wide total ([5934421](https://github.com/mavrovde/viafrei-mcp/commit/5934421cc1ee005c3426659c6c44342f437919a7))
+* **tools:** check_road_status for a place or Land says whether a jam is reported before its entries ([#290](https://github.com/mavrovde/viafrei-mcp/issues/290)) ([adcec48](https://github.com/mavrovde/viafrei-mcp/commit/adcec484d61b17526922a2ed7f36e4d9ef25e942))
+* **tools:** the motorway answer leads with its jams, and "is the A7 open?" gets a verdict first ([246a9a2](https://github.com/mavrovde/viafrei-mcp/commit/246a9a225691bbadd2ef1163345a0c5b5cd6675c))
+* **tools:** the motorway lamp is red for a full closure only while one is in force ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([c04f668](https://github.com/mavrovde/viafrei-mcp/commit/c04f668570441abc47dda5faa200fe8057fbebaf))
+* **transport:** every client is answered by stream again; JSON only on an explicit Accept (the empty-stream report) ([674bdcc](https://github.com/mavrovde/viafrei-mcp/commit/674bdccc6900a840a2d451a6416a830f273b6446))
+* **transport:** Streamable HTTP POST answers are one JSON document (the empty-stream report) ([f96a92b](https://github.com/mavrovde/viafrei-mcp/commit/f96a92b5574825f47f9460cc5cdedd6ca9c1b6c5))
+* **watch:** a charger watch on a place waits on the sites find_charging_station shows live ([#292](https://github.com/mavrovde/viafrei-mcp/issues/292)) ([23505f2](https://github.com/mavrovde/viafrei-mcp/commit/23505f21e1bf4d2ba21ac3c48a0854bca720d6e5))
+
+
+### Documentation
+
+* an ARCHITECTURE page for the bridge, the server and the API they read ([#244](https://github.com/mavrovde/viafrei-mcp/issues/244)) ([5c26205](https://github.com/mavrovde/viafrei-mcp/commit/5c26205df59901821c17154371947dda75d40e76))
+
 ## [2.7.13](https://github.com/mavrovde/viafrei-mcp/compare/v2.7.12...v2.7.13) (2026-11-27)
 
 
