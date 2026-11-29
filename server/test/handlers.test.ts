@@ -1163,10 +1163,22 @@ describe("find_nearby and find_sharing", () => {
     expect(query("listNearby")).toEqual([{ at: "48.24375,7.01625", radius_m: "5000", categories: "groceries,food,money", lang: "de" }]);
     expect(body(r).split("\n")).toEqual([
       "In der Nähe von Matfienland (Umkreis 5 km):",
-      "- Lebensmittel (Umkreis 5,0 km): A (0,1 km); B (2,0 km)",
-      "- Essen (wenige in der Nähe, Umkreis 8,0 km): C (30 m)",
+      "- Lebensmittel (Umkreis 5,0 km): A (Supermarkt, 0,1 km); B (Supermarkt, 2,0 km)",
+      "- Essen (wenige in der Nähe, Umkreis 8,0 km): C (Supermarkt, 30 m)",
       "- Geld & Post: nichts im Umkreis von 2,0 km in den OpenStreetMap-Daten",
     ]);
+  });
+  it("find_nearby lists nearest first and says what each everyday place is (#294, round Q68, Q81)", async () => {
+    const p = (name: string, kind: string, distanceM: number) => ({ name, kind, street: null, houseNo: null, location: at, distanceM, sourceFamily: "osm" });
+    serve("listNearby", { needs: [
+      { need: "health", radiusM: 2000, widened: false, places: [p("Dom-Apotheke", "amenity=pharmacy", 1000), p("Dr. Weber", "amenity=doctors", 1100), p("Hbf", "amenity=pharmacy", 100), p("Zwei", "amenity=pharmacy", 1000)] },
+      { need: "money", radiusM: 2000, widened: false, places: [p("Sparkasse", "amenity=bank", 300), p("Sparkasse", "amenity=atm", 200)] },
+    ] });
+    const de = body(await call("find_nearby", { place: "Kassel", categories: ["health", "money"], language: "de" })).split("\n");
+    expect(de[1]).toMatch(/: Hbf \(Apotheke, 0,1 km\); Dom-Apotheke \(1,0 km\); Zwei \(Apotheke, 1,0 km\); Dr\. Weber \(Arztpraxis, 1,1 km\)$/u);
+    expect(de[2]).toMatch(/: Sparkasse \(Geldautomat, 0,2 km\); Sparkasse \(Bank, 0,3 km\)$/u);
+    const en = body(await call("find_nearby", { place: "Kassel", categories: ["health", "money"], language: "en" })).split("\n");
+    expect(en[1]).toMatch(/: Hbf \(pharmacy, 0\.1 km\); Dom-Apotheke \(pharmacy, 1\.0 km\); Zwei \(pharmacy, 1\.0 km\); Dr\. Weber \(doctor's practice, 1\.1 km\)$/u);
   });
 
   for (const language of LANGS) {

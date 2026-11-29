@@ -9,6 +9,7 @@ import { toolResult, type Language } from "../presentation.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
 import { fuelAreaText, fuelCoverage, readOnlyAreaWording } from "./fuel.js";
 import { osmFuelInline } from "./fuel-words.js";
+import { poiCategoryWord } from "./osm-words.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 const HOUR_MS = 60 * 60 * 1000;
@@ -89,6 +90,23 @@ const OSM_PARKING = {
 const onMotorway = (j: T.NearbyJunction): boolean => j.road !== null && /^A\s?\d/u.test(j.road);
 const junctionName = (j: T.NearbyJunction): string => (j.road === null || j.name.includes(j.road) ? j.name : `${j.name} (${j.road})`);
 
+/** Rows nearest first; equal distances (and rows without one, last) keep the API's order. */
+export function nearestFirst<X extends { distanceM?: number | null }>(rows: readonly X[]): X[] {
+  return rows.map((x, i) => ({ x, i })).sort((a, b) => (a.x.distanceM ?? Infinity) - (b.x.distanceM ?? Infinity) || a.i - b.i).map((e) => e.x);
+}
+
+/**
+ * An everyday place with what it is, where its group holds several kinds (#294, round Q81: "health" holds pharmacies
+ * beside doctors, "money" cash machines beside banks): "Rathaus-Apotheke (0,2 km)", "Dr. Weber (Arztpraxis, 0,4 km)".
+ * Its kind is left out where its name already says it.
+ */
+export function needPlaceText(p: T.NeedPlace, language: Language): string {
+  const [category = "", value = ""] = p.kind.split("=");
+  const word = value === "" ? null : poiCategoryWord(category, value, language);
+  const said = word === null || p.name.toLocaleLowerCase("de").includes(word.toLocaleLowerCase("de").split(" (")[0]!);
+  return `${p.name} (${said ? "" : `${word}, `}${kmText(p.distanceM, language)})`;
+}
+
 export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
   const c = COPY[language];
@@ -104,7 +122,8 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   const order = [...VEHICLE_ORDER.filter((x) => wanted.includes(x)), ...wanted.filter((x) => !(VEHICLE_ORDER as readonly string[]).includes(x))];
   const around = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const lines: string[] = [c.head(around, radiusKm)];
-  const list = <X>(rows: readonly X[], one: (x: X) => string): string => rows.map(one).join("; ");
+  // Nearest first in every line, equal distances in the API's order (#294, round Q68: 0.1, 1.0, … 1.5, 0.2 km).
+  const list = <X extends { distanceM?: number | null }>(rows: readonly X[], one: (x: X) => string): string => nearestFirst(rows).map(one).join("; ");
   const parts = (r.meta["parts"] as readonly T.NearbyPartStatus[] | undefined) ?? [];
   const failed = new Set(parts.filter((p) => p.status !== "ok" && p.status !== "not_requested").map((p) => p.part));
   for (const cat of order) {
@@ -151,7 +170,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       const n = needs.get(cat);
       if (n === undefined) continue;
       if (n.places.length === 0) { lines.push(`- ${label}: ${c.needNone(kmText(n.radiusM, language))}`); continue; }
-      lines.push(`- ${label} (${c.needRadius(kmText(n.radiusM, language), n.widened)}): ${list(n.places, (p) => `${p.name} (${kmText(p.distanceM, language)})`)}`);
+      lines.push(`- ${label} (${c.needRadius(kmText(n.radiusM, language), n.widened)}): ${list(n.places, (p) => needPlaceText(p, language))}`);
     }
   }
   // A category that did not answer is said, never dropped (meta.parts).
