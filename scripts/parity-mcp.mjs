@@ -35,7 +35,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const DROPPED = new Set(["asOf", "requestId"]);
-const META_KEYS = ["attribution", "license", "purposeNote", "conditionNote", "shareAlike"];
+// errorCode and errorReason too: a refusal with the wrong code is a wrong fact, never "identical" (mcp #262).
+const META_KEYS = ["attribution", "license", "purposeNote", "conditionNote", "shareAlike", "errorCode", "errorReason"];
 
 /** The value with asOf/requestId left out at every depth and object keys sorted. */
 export function normalise(v) {
@@ -121,6 +122,44 @@ export function classify(oldView, newView) {
   return { verdict: "differing", diff };
 }
 
+/**
+ * Declared equivalences (owner 2026-11-25, semantic parity): two wordings of the same fact, each with its reason. A
+ * pair whose texts become equal once every declared line pair is set aside is class B. Empty until one is declared.
+ */
+export const EQUIVALENCES = [];
+
+const isSubsetOf = (a, b) => {
+  if (a === null || typeof a !== "object") return canon(a) === canon(b);
+  if (b === null || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  return Object.keys(a).every((k) => k in b && isSubsetOf(a[k], b[k]));
+};
+const strip = (text, side, eq) => lines(text).filter((l) => !eq.some((e) => e[side].test(l))).join("\n");
+
+/**
+ * The class of a judged pair by meaning (mcp #262): null when identical; D when the old answer is empty or stale (the
+ * seed or fixture, not the server, a refusal aside); A when the fact is wrong or missing, which a different isError, errorCode or
+ * errorReason always is; B for the same meaning (another order, a clock between the two calls, a declared
+ * equivalence, its reason given); C when the new answer says everything the old one does and more.
+ */
+export function classOf(oldView, newView, verdict, diff, judged, tool, equivalences = EQUIVALENCES) {
+  if (verdict === "identical") return null;
+  if (oldView === null || newView === null) return { class: "A", reason: "one side did not answer" };
+  // A refusal is judged by its code first: an old error answer counts as "empty", yet a wrong code is a wrong fact.
+  for (const k of ["errorCode", "errorReason"]) if (canon(oldView.meta[k]) !== canon(newView.meta[k])) return { class: "A", reason: `_meta.${k} differs` };
+  if (oldView.isError !== newView.isError) return { class: "A", reason: "isError differs" };
+  if (!oldView.isError && (judged.empty || judged.stale)) return { class: "D", reason: judged.stale ? "old answer stale" : "old answer empty" };
+  if (verdict === "order only") return { class: "B", reason: "order only" };
+  if (clockish(diff)) return { class: "B", reason: "a clock between the two calls" };
+  const sameRest = canon(oldView.meta) === canon(newView.meta) && canon(oldView.structuredContent) === canon(newView.structuredContent);
+  const eq = equivalences.find((e) => (e.tool === undefined || e.tool === tool) && sameRest && strip(oldView.text, "old", [e]) === strip(newView.text, "new", [e]));
+  if (eq !== undefined) return { class: "B", reason: eq.reason };
+  const newLines = new Set(lines(newView.text));
+  if (lines(oldView.text).every((l) => newLines.has(l)) && canon(oldView.meta) === canon(newView.meta) && isSubsetOf(oldView.structuredContent, newView.structuredContent)) {
+    return { class: "C", reason: "new says all of old, and more" };
+  }
+  return { class: "A", reason: diff === null ? "differs" : `differs at ${diff.path}` };
+}
+
 const findDeep = (v, pred) => {
   if (Array.isArray(v)) return v.some((x) => findDeep(x, pred));
   if (v !== null && typeof v === "object") return Object.entries(v).some(([k, x]) => pred(k, x) || findDeep(x, pred));
@@ -147,17 +186,18 @@ export function tableOf(rows) {
   const by = new Map();
   for (const r of rows) {
     const key = `${r.tool}\u0000${r.lang}`;
-    if (!by.has(key)) by.set(key, { tool: r.tool, lang: r.lang, calls: 0, identical: 0, "order only": 0, "numeric only": 0, differing: 0, empty: 0, stale: 0, first: "" });
+    if (!by.has(key)) by.set(key, { tool: r.tool, lang: r.lang, calls: 0, identical: 0, "order only": 0, "numeric only": 0, differing: 0, empty: 0, stale: 0, first: "", A: 0, B: 0, C: 0, D: 0 });
     const t = by.get(key);
     t.calls++;
     t[r.verdict]++;
     if (r.old.empty) t.empty++;
     if (r.old.stale) t.stale++;
+    if (r.class) t[r.class.class]++;
     if (t.first === "" && r.verdict !== "identical" && r.diff) t.first = `${clockish(r.diff) ? "clock? " : ""}${r.diff.path}: ${short(r.diff.old)} → ${short(r.diff.new)}`;
   }
-  const out = ["| tool | lang | calls | identical | order only | numeric only | differing | empty | stale | first diff |", "|-|-|-|-|-|-|-|-|-|-|"];
+  const out = ["| tool | lang | calls | identical | order only | numeric only | differing | empty | stale | first diff | A | B | C | D |", "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"];
   for (const t of [...by.values()].sort((a, b) => (a.tool === b.tool ? a.lang.localeCompare(b.lang) : a.tool.localeCompare(b.tool)))) {
-    out.push(`| ${t.tool} | ${t.lang} | ${t.calls} | ${t.identical} | ${t["order only"]} | ${t["numeric only"]} | ${t.differing} | ${t.empty} | ${t.stale} | ${cell(t.first)} |`);
+    out.push(`| ${t.tool} | ${t.lang} | ${t.calls} | ${t.identical} | ${t["order only"]} | ${t["numeric only"]} | ${t.differing} | ${t.empty} | ${t.stale} | ${cell(t.first)} | ${t.A} | ${t.B} | ${t.C} | ${t.D} |`);
   }
   return out.join("\n");
 }
@@ -254,7 +294,8 @@ async function main(argv) {
   const pair = async (call) => {
     const [a, b] = await Promise.all([ask(oldS, call, timeoutMs), ask(newS, call, timeoutMs)]);
     const oldView = a === null ? null : viewOf(a), newView = b === null ? null : viewOf(b);
-    rows.push({ tool: call.tool, lang: call.lang, kind: call.kind ?? "golden", ...classify(oldView, newView), old: judgeOld(oldView), ...(process.env.PARITY_ROWS ? { args: call.args, views: { old: oldView, new: newView } } : {}) });
+    const judged = classify(oldView, newView), old = judgeOld(oldView);
+    rows.push({ tool: call.tool, lang: call.lang, kind: call.kind ?? "golden", ...judged, old, class: classOf(oldView, newView, judged.verdict, judged.diff, old, call.tool), ...(process.env.PARITY_ROWS ? { args: call.args, views: { old: oldView, new: newView } } : {}) });
   };
   const worker = async () => {
     while (next < lanes.parallel.length) {
@@ -292,7 +333,8 @@ async function main(argv) {
   if (gaps.length > 0) console.error(`parity: no old answer that is neither empty nor stale for: ${gaps.join(", ")} (the seed does not reach them)`);
   if (outOfTime || unknown.length > 0 || gaps.length > 0) return 2;
   const off = rows.filter((r) => r.verdict !== "identical").length;
-  console.error(`parity: ${rows.length} pairs, ${rows.length - off} identical, ${off} not`);
+  const n = (c) => rows.filter((r) => r.class?.class === c).length;
+  console.error(`parity: ${rows.length} pairs, ${rows.length - off} identical, ${off} not (A ${n("A")}, B ${n("B")}, C ${n("C")}, D ${n("D")})`);
   return off === 0 ? 0 : 1;
 }
 
