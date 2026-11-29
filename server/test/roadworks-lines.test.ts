@@ -10,7 +10,7 @@ import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
 import { readFileSync } from "node:fs";
-import { roadPlace, roadworksLine } from "../src/tools/handlers.js";
+import { berlinDayStart, overlapsWindow, roadPlace, roadworksLine } from "../src/tools/handlers.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
@@ -59,6 +59,18 @@ describe("a site's line: where and when", () => {
 });
 
 describe("the answer: the window's count, the listed, nearest first for a place", () => {
+  it("only sites overlapping the window are listed and counted (#290 AC 4, 5)", async () => {
+    // Window 30.11.–06.12.2026 (Berlin): it starts 2026-11-29T23:00Z and ends 2026-12-06T23:00Z.
+    world([
+      site({ id: "in", subtitle: "drin" }),
+      site({ id: "after", subtitle: "danach", validity: { from: "2026-12-07T05:00:00Z", until: null } }),
+      site({ id: "endsAtStart", subtitle: "vorher", validity: { from: null, until: "2026-11-29T23:00:00Z" } }),
+      site({ id: "startsAtEnd", subtitle: "am Ende", validity: { from: "2026-12-06T23:00:00Z", until: null } }),
+    ], { total: 4 });
+    const t = body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n");
+    expect(t[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 eine Baustelle:");
+    expect(t.slice(2).map((l) => l.split(" · ")[1])).toEqual(["drin"]);
+  });
   it("the head says how many the window holds and how many are listed (page total)", async () => {
     world([site(), site({ id: "w2" })], { total: 20, hasMore: true });
     const t = body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", limit: 2, language: "de" })).split("\n");
@@ -111,5 +123,22 @@ describe("roadworks rows as the API sends them", () => {
     expect(roadPlace({ ...row, position: { fromKm: 346.2, toKm: null, junctionFrom: "AS Seesen", junctionTo: null } }, "de")).toBe("km 346,2");
     expect(roadPlace({ ...row, position: null }, "en")).toBe("at 50.334, 9.775");
     expect(roadPlace({ ...row, position: null, location: null }, "de")).toBeNull();
+  });
+});
+
+describe("the window's bounds (#290 AC 5)", () => {
+  it("a Berlin day starts at its midnight, in winter and in summer time", () => {
+    expect(new Date(berlinDayStart("2026-11-30")).toISOString()).toBe("2026-11-29T23:00:00.000Z");
+    expect(new Date(berlinDayStart("2026-07-01")).toISOString()).toBe("2026-06-30T22:00:00.000Z");
+  });
+  it("an entry ending exactly at the start or starting exactly at the end is outside; one a millisecond inside is in; open ends overlap", () => {
+    const w = { from: "2026-11-30", to: "2026-12-06" };
+    const v = (from: string | null, until: string | null) => ({ validity: { from, until } });
+    expect(overlapsWindow(v(null, "2026-11-29T23:00:00Z"), w)).toBe(false);
+    expect(overlapsWindow(v(null, "2026-11-29T23:00:00.001Z"), w)).toBe(true);
+    expect(overlapsWindow(v("2026-12-06T23:00:00Z", null), w)).toBe(false);
+    expect(overlapsWindow(v("2026-12-06T22:59:59.999Z", null), w)).toBe(true);
+    expect(overlapsWindow(v(null, null), w)).toBe(true);
+    expect(overlapsWindow(v("2026-10-01T00:00:00Z", "2029-07-26T22:00:00Z"), w)).toBe(true);
   });
 });

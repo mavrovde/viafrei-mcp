@@ -314,14 +314,25 @@ export function nearestMotorways(road: string, registered: readonly string[], n 
 /** How many situations a motorway's answer reads, so the cut comes after the dedupe and the closures-first sort. */
 export const ROAD_READ = 100;
 
-function roadStatusBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false): string {
+/**
+ * What a place's answer says about jams on its streets (#290 D7, round Q9 "Stau in Köln"): which sources report
+ * jams at all, so "no jam reported" is not read as "no jam in town".
+ */
+export function cityJamCover(language: Language): string {
+  return L(language,
+    "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.",
+    "None of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.");
+}
+
+function roadStatusBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false, place = false): string {
   const all = detail ? roadEvents(d.situations) : d.situations;
   const rows = all.slice(0, limit ?? 20);
+  const cover = place ? [cityJamCover(language)] : [];
   if (rows.length === 0) {
-    return L(language, `${what}: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.`, `${what}: there is no report — which explicitly does not mean the road is clear.`);
+    return [L(language, `${what}: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.`, `${what}: there is no report — which explicitly does not mean the road is clear.`), ...cover].join("\n");
   }
   // A place or Land asked: whether a jam is reported leads, so a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
-  if (!detail) return [jamHeadline(d, all, language), ...rows.map((s) => situationLine(s, language))].join("\n");
+  if (!detail) return [jamHeadline(d, all, language), ...cover, ...rows.map((s) => situationLine(s, language))].join("\n");
   // A motorway asked by its number: today's counts head, one entry per event with its provider text, and the rest counted.
   // The road's own reports by reason; a source's limited sight and the DWD's warnings are no road event.
   const counts = (d.lampReasons ?? []).filter((r) => r.count > 0 && r.reason !== "limited_sight" && !WEATHER_REASONS.has(r.reason));
@@ -442,16 +453,34 @@ export function roadworksWindow(from: string | undefined, to: string | undefined
   return { from: start, to: to ?? new Date(Date.parse(`${start}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) };
 }
 
+/** The UTC instant of a Berlin day's midnight (YYYY-MM-DD): midnight UTC less Berlin's offset then. */
+export function berlinDayStart(day: string): number {
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }).format(new Date(utc)));
+  return utc - hour * 3_600_000;
+}
+
+/** A site whose validity overlaps the window's days: it ends after the first day's start and starts before the midnight after the last. */
+export function overlapsWindow(s: Pick<T.RoadSituation, "validity">, window: { from: string; to: string }): boolean {
+  const start = berlinDayStart(window.from);
+  const end = berlinDayStart(new Date(Date.parse(`${window.to}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
+  return (s.validity.until === null || Date.parse(s.validity.until) > start) && (s.validity.from === null || Date.parse(s.validity.from) < end);
+}
+
 /**
  * find_roadworks_ahead's answer: the lamp, then how many sites the window holds and how many are listed, then one
  * line per site with where and when (roadworksLine). The total is the API's page total where it sends one, else
  * "at least" the listed where more exist.
  */
 function situationsBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }): string {
-  const rows = d.situations.slice(0, limit ?? 20);
+  // Only sites overlapping the window are said (#290 AC 4, 5): one that ends at its start, or starts at its end
+  // (the Berlin midnight after its last day), is outside. The API filters the same; a row it let through is not
+  // listed and not counted.
+  const kept = d.situations.filter((s) => overlapsWindow(s, window));
+  const rows = kept.slice(0, limit ?? 20);
   const head = lampLine(d, language, new Date());
   const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
-  const total = page?.total ?? (page?.hasMore === true ? null : rows.length);
+  const total = page?.total === undefined ? (page?.hasMore === true ? null : rows.length) : Math.max(rows.length, page.total - (d.situations.length - kept.length));
   const count = rows.length === 0
     ? L(language, `Im Zeitraum ${span} ist keine Baustelle gemeldet.`, `No roadworks are reported for ${span}.`)
     : total === null
@@ -756,7 +785,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const r = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at, horizon_days: horizon, limit });
     metas.push(r.meta);
     const rows = asked === undefined ? r.data.situations : r.data.situations.filter((s) => (s.road ?? "").replace(/\s/g, "").toUpperCase() === asked);
-    body = roadStatusBody(onRoad(r.data, rows, asked), language, limit, asked === undefined ? aroundText(pos.label, pos.at) : L(language, `${asked} bei ${aroundText(pos.label, pos.at)}`, `${asked} near ${aroundText(pos.label, pos.at)}`));
+    body = roadStatusBody(onRoad(r.data, rows, asked), language, limit, asked === undefined ? aroundText(pos.label, pos.at) : L(language, `${asked} bei ${aroundText(pos.label, pos.at)}`, `${asked} near ${aroundText(pos.label, pos.at)}`), false, false, asked === undefined);
   }
   if (vehicle === "lorry" || vehicle === "long_lorry") {
     const rules = await ctx.api.get<T.LorryRule[]>("listLorryRules", { vehicle, road, at });
