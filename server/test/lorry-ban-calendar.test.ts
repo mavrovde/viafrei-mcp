@@ -155,33 +155,40 @@ describe("the words of the computed line", () => {
 
   it("the next day, today, a Land, a Land-only day before, the summer Saturday, the basis and the disclaimer", () => {
     expect(banDayLine(lorryBanOutlook(at("2026-11-28T11:00:00Z")), "en"))
-      .toBe("• Next lorry ban day: Sunday, 29 November 2026, 00:00–22:00. (§ 30 Abs. 3 and 4 StVO; computed from the calendar, informational, not legal advice)");
+      .toBe("• Next lorry ban day: Sunday, 29 November 2026, 00:00–22:00. (§ 30 Abs. 3 and 4 StVO, https://www.gesetze-im-internet.de/stvo_2013/__30.html; computed from the calendar, informational, not legal advice)");
     expect(banDayLine(lorryBanOutlook(at("2026-11-28T11:00:00Z")), "de"))
-      .toBe("• Nächster Lkw-Fahrverbotstag: Sonntag, 29. November 2026, 00:00–22:00 Uhr. (§ 30 Abs. 3 und 4 StVO; aus dem Kalender berechnet, informativ, keine Rechtsberatung)");
+      .toBe("• Nächster Lkw-Fahrverbotstag: Sonntag, 29. November 2026, 00:00–22:00 Uhr. (§ 30 Abs. 3 und 4 StVO, https://www.gesetze-im-internet.de/stvo_2013/__30.html; aus dem Kalender berechnet, informativ, keine Rechtsberatung)");
     expect(banDayLine(lorryBanOutlook(at("2026-11-29T09:00:00Z")), "en")).toMatch(/^• Lorry ban today: Sunday, 29 November 2026, until 22:00\. \(/u);
     expect(banDayLine(lorryBanOutlook(at("2026-11-29T09:00:00Z")), "de")).toMatch(/^• Lkw-Fahrverbot heute: Sonntag, 29\. November 2026, bis 22:00 Uhr\. \(/u);
     expect(banDayLine(lorryBanOutlook(at("2027-05-26T10:00:00Z"), "09"), "en")).toMatch(/^• Next lorry ban day in Bavaria: Thursday, 27 May 2027 \(Corpus Christi \(Fronleichnam\)\), 00:00–22:00\. \(/u);
     expect(banDayLine(lorryBanOutlook(at("2027-05-26T10:00:00Z"), "09"), "de")).toMatch(/^• Nächster Lkw-Fahrverbotstag in Bayern: Donnerstag, 27\. Mai 2027 \(Fronleichnam\), 00:00–22:00 Uhr\. \(/u);
     expect(banDayLine(lorryBanOutlook(at("2025-10-30T10:00:00Z")), "en")).toBe("• Next lorry ban day: Sunday, 2 November 2025, 00:00–22:00."
-      + " Before that, only in Schleswig-Holstein, Hamburg, Lower Saxony, Bremen, Brandenburg, Mecklenburg-Western Pomerania, Saxony, Saxony-Anhalt and Thuringia: Friday, 31 October 2025 (Reformation Day (Reformationstag)), 00:00–22:00."
-      + " Before that, only in North Rhine-Westphalia, Rhineland-Palatinate, Baden-Württemberg, Bavaria and Saarland: Saturday, 1 November 2025 (All Saints' Day (Allerheiligen)), 00:00–22:00."
-      + " (§ 30 Abs. 3 and 4 StVO; computed from the calendar, informational, not legal advice)");
+      + " Before that, only in Schleswig-Holstein, Hamburg, Lower Saxony, Bremen, Brandenburg, Mecklenburg-Western Pomerania, Saxony, Saxony-Anhalt and Thuringia: Friday, 31 October 2025 (Reformation Day (Reformationstag)), 00:00–22:00"
+      + "; and only in North Rhine-Westphalia, Rhineland-Palatinate, Baden-Württemberg, Bavaria and Saarland: Saturday, 1 November 2025 (All Saints' Day (Allerheiligen)), 00:00–22:00."
+      + " (§ 30 Abs. 3 and 4 StVO, https://www.gesetze-im-internet.de/stvo_2013/__30.html; computed from the calendar, informational, not legal advice)");
     expect(banDayLine(lorryBanOutlook(at("2025-10-31T09:00:00Z")), "de")).toContain(" Heute schon, bis 22:00 Uhr, nur in Schleswig-Holstein, Hamburg, Niedersachsen, Bremen, Brandenburg, Mecklenburg-Vorpommern, Sachsen, Sachsen-Anhalt und Thüringen: Freitag, 31. Oktober ");
     expect(banDayLine(lorryBanOutlook(at("2025-10-31T09:00:00Z")), "de")).toContain(" (Reformationstag). Davor nur in Nordrhein-Westfalen,");
     expect(banDayLine(lorryBanOutlook(at("2025-10-31T09:00:00Z")), "en")).toContain(" Already today, until 22:00, only in Schleswig-Holstein,");
-    expect(banDayLine(lorryBanOutlook(at("2025-10-30T10:00:00Z")), "de")).toContain(" Davor nur in Nordrhein-Westfalen, Rheinland-Pfalz, Baden-Württemberg, Bayern und Saarland: Samstag, 1. November 2025 (Allerheiligen), 00:00–22:00 Uhr.");
+    expect(banDayLine(lorryBanOutlook(at("2025-10-30T10:00:00Z")), "de")).toContain(" Davor nur in Schleswig-Holstein, Hamburg, Niedersachsen, Bremen, Brandenburg, Mecklenburg-Vorpommern, Sachsen, Sachsen-Anhalt und Thüringen: Freitag, 31. Oktober ");
+    expect(banDayLine(lorryBanOutlook(at("2025-10-30T10:00:00Z")), "de")).toContain(" (Reformationstag), 00:00–22:00 Uhr; und nur in Nordrhein-Westfalen, Rheinland-Pfalz, Baden-Württemberg, Bayern und Saarland: Samstag, 1. November 2025 (Allerheiligen), 00:00–22:00 Uhr. (§ 30");
+    expect(banDayLine(lorryBanOutlook(at("2025-10-30T10:00:00Z")), "en").match(/Before that/gu)).toHaveLength(1);
     expect(banDayLine(lorryBanOutlook(at("2026-07-03T08:00:00Z")), "en")).toBe("• Next lorry ban day: Sunday, 5 July 2026, 00:00–22:00."
-      + " Also Saturday, 4 July 2026, 07:00–20:00: the summer Saturday ban (Ferienreiseverordnung) on the motorway and federal-road sections it lists."
-      + " (§ 30 Abs. 3 and 4 StVO; computed from the calendar, informational, not legal advice)");
-    expect(banDayLine(lorryBanOutlook(at("2026-07-04T08:00:00Z")), "de")).toContain(" Heute Samstag, 4. Juli 2026, 07:00–20:00 Uhr: Samstagsfahrverbot der Ferienreiseverordnung auf den dort aufgeführten Autobahn- und Bundesstraßenabschnitten.");
-    expect(banDayLine(lorryBanOutlook(at("2026-07-04T08:00:00Z")), "en")).toContain(" Today Saturday, 4 July 2026, 07:00–20:00:");
+      + " Also Saturday, 4 July 2026, 07:00–20:00: the summer Saturday ban (Ferienreiseverordnung) on the motorway and federal-road sections it lists (https://www.gesetze-im-internet.de/ferreisev_1985/)."
+      + " (§ 30 Abs. 3 and 4 StVO, https://www.gesetze-im-internet.de/stvo_2013/__30.html; computed from the calendar, informational, not legal advice)");
+    expect(banDayLine(lorryBanOutlook(at("2026-07-04T08:00:00Z")), "de")).toContain(" Heute, Samstag, 4. Juli 2026, 07:00–20:00 Uhr: Samstagsfahrverbot der Ferienreiseverordnung auf den dort aufgeführten Autobahn- und Bundesstraßenabschnitten (https://www.gesetze-im-internet.de/ferreisev_1985/).");
+    expect(banDayLine(lorryBanOutlook(at("2026-07-04T08:00:00Z")), "en")).toContain(" Today, Saturday, 4 July 2026, 07:00–20:00:");
   });
 
-  it("the structured ban days: slugs for Länder, the legal basis named", () => {
+  it("the structured ban days: slugs for Länder, the legal basis and the law's page, the summer Saturday's scope", () => {
     expect(banDayJsonOf(lorryBanOutlook(at("2025-10-30T10:00:00Z"), "14"), "en")).toEqual({
       land: "sachsen",
       next: { date: "2025-10-31", from: "2025-10-31T00:00:00+01:00", until: "2025-10-31T22:00:00+01:00", today: false, sunday: false, holidays: [{ key: "reformationstag", name: "Reformation Day (Reformationstag)" }] },
-      landOnlyBefore: [], summerSaturday: null, computed: true, legalBasis: "§ 30 Abs. 3 und 4 StVO",
+      landOnlyBefore: [], summerSaturday: null, computed: true, legalBasis: "§ 30 Abs. 3 und 4 StVO", source: "https://www.gesetze-im-internet.de/stvo_2013/__30.html",
+      summerSaturdayScope: "Searched only up to the next ban day: null means no Ferienreiseverordnung Saturday (1 July–31 August) falls before it — not that none applies later.",
+    });
+    expect(banDayJsonOf(lorryBanOutlook(at("2026-07-03T08:00:00Z")), "de")).toMatchObject({
+      summerSaturday: { date: "2026-07-04", from: "2026-07-04T07:00:00+02:00", until: "2026-07-04T20:00:00+02:00", today: false, legalBasis: "§ 1 FerReiseV", source: "https://www.gesetze-im-internet.de/ferreisev_1985/" },
+      summerSaturdayScope: "Nur bis zum nächsten Fahrverbotstag gesucht: null heißt, davor liegt kein Samstag der Ferienreiseverordnung (1. Juli–31. August) — nicht, dass später keiner gilt.",
     });
     expect(banDayJsonOf(lorryBanOutlook(at("2025-10-30T10:00:00Z")), "de")).toMatchObject({
       land: null,
@@ -210,7 +217,7 @@ describe("get_driving_rules answers the next ban day", () => {
     const { lines, sc, seen } = await run({ topic: "truck_ban" }, "en", "2026-11-28T11:00:00Z");
     expect(seen).toEqual([["getDrivingRules", { topic: "truck_ban", city: undefined, at: undefined }]]);
     expect(lines[0]).toBe("Driving in Germany — Lkw-Fahrverbot:");
-    expect(lines[1]).toBe("• Next lorry ban day: Sunday, 29 November 2026, 00:00–22:00. (§ 30 Abs. 3 and 4 StVO; computed from the calendar, informational, not legal advice)");
+    expect(lines[1]).toBe("• Next lorry ban day: Sunday, 29 November 2026, 00:00–22:00. (§ 30 Abs. 3 and 4 StVO, https://www.gesetze-im-internet.de/stvo_2013/__30.html; computed from the calendar, informational, not legal advice)");
     expect(lines[2]).toBe("• Text 1. (§ 30 StVO)");
     expect(lines[12]).toBe("… and 1 more rule on this topic — ask again with city=\"…\" for the rest.");
     expect(sc["banDays"]).toMatchObject({ land: null, next: { date: "2026-11-29", today: false, sunday: true }, computed: true });

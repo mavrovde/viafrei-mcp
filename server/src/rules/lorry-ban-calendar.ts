@@ -165,7 +165,8 @@ export type BanOutlook = {
   next: BanDay;
   /** No Land asked: the Land-only holidays before `next`, each with its Länder. Empty with a Land. */
   landOnlyBefore: readonly BanDay[];
-  /** A Ferienreiseverordnung Saturday before `next` (or today before 20:00); null outside 1 July–31 August. No
+  /** A Ferienreiseverordnung Saturday before `next` (or today before 20:00). Searched only up to `next`: null means
+   * none falls before it, not that no Saturday ban applies later (outside 1 July–31 August there is none). No
    * § 30 Abs. 4 holiday falls in July or August, so such a Saturday is always the eve of `next`. */
   summerSaturday: SummerSaturday | null;
 };
