@@ -1200,7 +1200,7 @@ describe("find_nearby and find_sharing", () => {
   it("find_nearby lists nearest first and says what each everyday place is (#294, round Q68, Q81)", async () => {
     const p = (name: string, kind: string, distanceM: number) => ({ name, kind, street: null, houseNo: null, location: at, distanceM, sourceFamily: "osm" });
     serve("listNearby", { needs: [
-      { need: "health", radiusM: 2000, widened: false, places: [p("Dom-Apotheke", "amenity=pharmacy", 1000), p("Dr. Weber", "amenity=doctors", 1100), p("Hbf", "amenity=pharmacy", 100), p("Zwei", "amenity=pharmacy", 1000)] },
+      { need: "health", radiusM: 2000, widened: false, places: [p("Dom-Apotheke", "amenity=pharmacy", 1e3), p("Dr. Weber", "amenity=doctors", 1.1e3), p("Hbf", "amenity=pharmacy", 100), p("Zwei", "amenity=pharmacy", 1e3)] },
       { need: "money", radiusM: 2000, widened: false, places: [p("Sparkasse", "amenity=bank", 300), p("Sparkasse", "amenity=atm", 200)] },
     ] });
     const de = body(await call("find_nearby", { place: "Kassel", categories: ["health", "money"], language: "de" })).split("\n");
