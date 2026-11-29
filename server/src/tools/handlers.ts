@@ -9,7 +9,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiError, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, eur, km, standTime, toolError, toolResult, type Language } from "../presentation.js";
-import { SID_CONDITION_NOTE } from "../sid-consent.js";
+import { SID_CONDITION_NOTE, type ConsentOutcome } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { findNearby, kmText } from "./nearby.js";
@@ -779,12 +779,26 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
   return toolResult(situationsBody({ ...r.data, situations: near }, language, limit, r.meta.page, window), [r.meta], language);
 };
 
-async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>): Promise<{ r: Envelope<T.ParkingSite[]>; conditionNote?: string }> {
+/**
+ * Why the lorry parks' occupancy is not given (#295, round Q40): the terms were not accepted, or the client cannot
+ * show the question. Said with the sites, which are listed without it.
+ */
+export function sidWithheld(language: Language, outcome: ConsentOutcome | "no_question"): string {
+  const unasked = outcome === "unsupported" || outcome === "no_question";
+  return unasked
+    ? L(language, "Die Belegung der Lkw-Parkplätze (Toll Collect SID) nenne ich nur nach Zustimmung zu den Nutzungsbedingungen, Abschnitt 2; dieser Client kann die Frage nicht anzeigen, daher stehen die Lkw-Parkplätze hier ohne Belegung.",
+      "I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; this client cannot show that question, so the lorry parks are listed without occupancy.")
+    : L(language, "Die Belegung der Lkw-Parkplätze (Toll Collect SID) nenne ich nur nach Zustimmung zu den Nutzungsbedingungen, Abschnitt 2; sie wurde nicht erteilt, daher stehen die Lkw-Parkplätze hier ohne Belegung.",
+      "I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; they were not, so the lorry parks are listed without occupancy.");
+}
+
+async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>): Promise<{ r: Envelope<T.ParkingSite[]>; conditionNote?: string; withheld?: string }> {
   const first = await ctx.api.get<T.ParkingSite[]>(op, params as never);
   const terms = first.meta.terms ?? [];
-  if (terms.length === 0 || ctx.askSidConsent === undefined) return { r: first };
+  if (terms.length === 0) return { r: first };
+  if (ctx.askSidConsent === undefined) return { r: first, withheld: sidWithheld(ctx.language, "no_question") };
   const outcome = await ctx.askSidConsent(ctx.language);
-  if (outcome !== "accepted") return { r: first };
+  if (outcome !== "accepted") return { r: first, withheld: sidWithheld(ctx.language, outcome) };
   const accepted = await ctx.api.get<T.ParkingSite[]>(op, { ...params, accept_terms: terms.map((t) => t.accept).join(",") } as never);
   return { r: accepted, conditionNote: SID_CONDITION_NOTE[ctx.language] };
 }
@@ -821,7 +835,12 @@ export function parkingEmpty(language: Language, where: ParkingWhere, kind: stri
     ? `Ich kenne ${whereText} ${kind === null ? "keine Parkmöglichkeiten" : (KEIN_DE[kind] ?? "keinen Parkplatz")}. Die Abdeckung ist bundesweit, aber nicht lückenlos${wider}.`
     : `I know of no ${kind === null ? "parking" : (KIND_EN[kind] ?? "parking area (Parkplatz)")} ${whereText}. Coverage is nationwide but not complete${wider}.`;
   const unfiltered = kind === null && !freeOnly;
-  return (meta) => toolResult(text, [], language, {
+  // A lorry park asked where none is held says which sources were searched (#295, round Q40 Kassel).
+  const searched = (meta: DataMeta): string => {
+    const named = [...new Set((meta.attribution ?? []).map((a) => a.text.trim().replace(/\.$/u, "")))];
+    return kind !== "truck" || named.length === 0 ? "" : L(language, ` Durchsucht: ${named.join("; ")}.`, ` Searched: ${named.join("; ")}.`);
+  };
+  return (meta) => toolResult(`${text}${searched(meta)}`, [], language, {
     asOf: meta.generatedAt,
     structured: {
       place: "place" in where ? where.place : null, road: "road" in where ? where.road : null, kind: kind ?? "any", radiusKm: "place" in where ? where.radiusKm : null,
@@ -857,7 +876,11 @@ const findParking: Handler = async (args, ctx) => {
     scope = { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000) };
     where = { place: pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`, radiusKm };
   }
-  const read = await parkingRead(ctx, op, { ...scope, ...common });
+  const asked = await parkingRead(ctx, op, { ...scope, ...common });
+  // Free lorry spaces asked while their occupancy is withheld: no site can pass the filter, so the sites are read
+  // without it and listed without occupancy, with why (#295 A3).
+  const read = asked.withheld !== undefined && asked.r.data.length === 0 && common.free_min !== undefined
+    ? { ...asked, r: await ctx.api.get<T.ParkingSite[]>(op, { ...scope, ...common, free_min: undefined } as never) } : asked;
   const { r } = read;
   // OpenStreetMap's car parks the API lists beside the publishers' sites (listParkingOptions meta.around, null where not
   // read; listMotorwayParking carries none).
@@ -888,7 +911,8 @@ const findParking: Handler = async (args, ctx) => {
     return none(language, [r.meta], L(language, "Parkplätze", "car parks"));
   }
   const now = new Date();
-  const lines = [parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...(osm.length === 0 ? [] : ["", osmText(true)])];
+  const withheld = read.withheld !== undefined && r.data.some((p) => p.termsRequired || p.kind === "truck") ? [read.withheld] : [];
+  const lines = [parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)])];
   return toolResult(lines.join("\n"), [r.meta], language, { note: NOT_FULL_NOTE[language], ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }), ...(osm.length === 0 ? {} : { structured: osmStructured }) });
 };
 
