@@ -2436,13 +2436,13 @@ describe("watch_situation on a charger named by a place: the nearest listed site
     serve("listChargingOptions", [site("a", null, 500), site("b", 0, 2985)]);
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "b", condition: {}, note: null });
     const r = await call("watch_situation", { kind: "charger", key: "Leipzig", language: "de" });
-    expect(query("listChargingOptions")).toEqual([{ at: expect.any(String) as string, radius_m: "10000", limit: "5", lang: "de" }]);
+    expect(query("listChargingOptions")).toEqual([{ at: expect.any(String) as string, radius_m: "10000", limit: "5", group: "place", lang: "de" }]);
     expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "b" });
     expect(textOf(r).split("\n")[0]).toContain('Aus "Leipzig" aufgelöst: nächster Ladestandort mit Live-Belegung, Site b (3,0 km entfernt), Standort-ID b. ');
   });
   for (const [sites, reason, words] of [
     [[], "no_site_near", "Im Umkreis von 10 km um "],
-    [[site("a", null)], "no_live_site", "meldet kein Ladestandort eine Live-Belegung"],
+    [[site("a", null)], "no_live_site", "einen Ladestandort, er meldet keine Live-Belegung"],
   ] as const) {
     it(`opens nothing when ${reason}`, async () => {
       serve("listChargingOptions", [...sites]);
@@ -2460,6 +2460,29 @@ describe("watch_situation on a charger named by a place: the nearest listed site
       const r = await call("watch_situation", { kind: "charger", key: "Leipzig", language: "en" });
       expect(textOf(r).split("\n")[0]).toContain(`the nearest charging site with live occupancy, ${said} (0.5 km away), site id bnetza_lsr:52.52,13.40:1a6a`);
     }
+  });
+  // #292 (round Q39 Würzburg): the finder's place grouping; a place is live by its status, its watch id is its siteId.
+  const place = (siteId: string, status: unknown, distanceM: number, sourceEnded = false) => ({ ...site(`rec-${siteId}`, null, distanceM), name: `Platz ${siteId}`,
+    place: { ...(ex<{ place?: Record<string, unknown> }[]>("listChargingOptions")[0]!.place ?? {}), siteId, siteIds: [siteId], status, sourceEnded } });
+  const live = { free: 3, occupied: 2, outOfOrder: 0, total: 5, stale: false, observedAt: "2026-11-27T11:00:00Z" };
+  it("a place the finder shows live is watched by its siteId, though no record summary is live", async () => {
+    serve("listChargingOptions", [place("p1", null, 300), place("p2", live, 900, true), place("p3", live, 1500)]);
+    serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "p3", condition: {}, note: null });
+    const r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
+    expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "p3" });
+    expect(textOf(r).split("\n")[0]).toContain("Platz p3 (1.5 km away), site id p3");
+  });
+  it("sites but none live: the refusal counts them (one, several, the API's count in radius)", async () => {
+    serve("listChargingOptions", [place("p1", null, 300)]);
+    let r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "de" });
+    expect(textOf(r)).toContain("kenne ich einen Ladestandort, er meldet keine Live-Belegung");
+    expect(r.structuredContent).toMatchObject({ watchOpened: false, reason: "no_live_site", sites: 1 });
+    serve("listChargingOptions", [place("p1", null, 300), place("p2", null, 400)], { inRadius: 7 });
+    r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "de" });
+    expect(textOf(r)).toContain("kenne ich 7 Ladestandorte, keiner meldet eine Live-Belegung");
+    r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
+    expect(textOf(r)).toContain("I know 7 charging sites within 10 km of");
+    expect(textOf(r)).toContain("and none reports live occupancy");
   });
   it("a site id is the key as given, with no search", async () => {
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "afir_alpha:cs-01-0001", condition: {}, note: null });
