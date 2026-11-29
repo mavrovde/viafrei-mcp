@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /**
  * Mutation testing's wiring (owner 2026-11-18): the full StrykerJS run of the
- * server once per release, cut into 20 shards of pieces (every job ends within 15
+ * server once per release, cut into 26 shards of pieces (every job ends within 15
  * minutes, owner 2026-11-22, except the shards at 20: owner 2026-11-23, a viafrei-mcp
  * pipeline ends within 30) and gathered into one 70 % gate,
  * called by the npm workflow on the commit about to be published, and never on
  * a pull request or a push. Read off the workflow files and run:
  *
  *   - mutation.yml: triggers (the release call with a ref, a dispatch, nothing
- *     else), the plan, the 20-shard matrix (fail-fast off, 20 min each, each
+ *     else), the plan, the 26-shard matrix (fail-fast off, 20 min each, each
  *     uploading its report), the gate job "Mutation testing" (needs the shards,
  *     runs unless cancelled, its shard-result guard RUN under bash, the gather,
  *     the job summary, the report artefact);
  *   - publish.yml: the mutation job calls mutation.yml on the tagged commit, and
  *     publish needs it next to Snyk;
- *   - the 20 shards of the real scope are disjoint, together every piece of every
+ *   - the 26 shards of the real scope are disjoint, together every piece of every
  *     in-scope file, none empty, and leave out the generated operation table
  *     (that no MUTANT is lost or counted twice is server/scripts/mutation-pieces.test.mjs,
  *     which needs Stryker's instrumenter);
@@ -322,6 +322,11 @@ console.log('each planted fault in the workflows is reported');
     // inside the shards' 20-minute limit; 2.7.2's proof had shard 8 at 19.4 when its timed-out static table
     // (src/tools/facilities.ts:61-71, 63 timeouts) was weighed as 46 s.
     check('no shard is dealt more than 10 minutes', slowest <= 600, `${slowest} s`);
+    // 26 shards since the 2.8.0 run (46300913376): on its re-measured weights 20 deal ~13 minutes a shard, and a
+    // shard misjudged by the half its shard 16 was ran past the 20-minute limit. The matrix is the fewest shards
+    // that keep every shard under 10 minutes, not more: past 20 each extra shard waits for a runner.
+    const fewer = Math.max(...planOf(inScope(), SHARDS - 1).map((x) => x.seconds));
+    check('SHARDS is the fewest shards that deal every shard within 10 minutes', slowest <= 600 && fewer > 600, `${SHARDS}: ${slowest} s; ${SHARDS - 1}: ${fewer} s`);
     const mean = plan.reduce((sum, x) => sum + x.seconds, 0) / plan.length;
     const crowded = plan.filter((x) => x.ids.length > 1 && x.ids.some((id) => (WEIGHTS[id] ?? 0) > mean));
     check('a piece heavier than the mean shard has a shard of its own', crowded.length === 0, crowded.map((x) => x.ids.join(' ')).join(' | '));
