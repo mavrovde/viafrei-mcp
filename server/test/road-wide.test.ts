@@ -69,7 +69,7 @@ describe("check_autobahn_traffic's head and last line", () => {
   };
   it("the road-wide line under the lamp, the next page said last", async () => {
     const lines = await run({ roadWide: wide() }, "5");
-    expect(lines[0]).toBe("A9 — No jam among the listed reports.");
+    expect(lines[0]).toBe("A9 — A jam is reported, but it is not among the listed entries.");
     expect(lines[1]).toBe("traffic light yellow: jam.");
     expect(lines[2]).toMatch(/^A9, road-wide: 0 jams/u);
     expect(lines[3]).toBe("… more entries on the next page.");

@@ -3,6 +3,7 @@
  * prompts as the moved prompt module registers them. State lives in memory: the session's watches and
  * its truck-parking consent. Nothing here reads a database.
  */
+import type { RefreshBudget } from "./refresh-budget.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   CallToolRequestSchema,
@@ -36,7 +37,7 @@ import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
  * reaches the client, so nothing is sent and the question counts as unsupported at once, never a wait.
  */
 export type AskPath = "request" | "standalone" | "none";
-export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly askPath?: () => AskPath };
+export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly askPath?: () => AskPath; readonly fuelAsks?: RefreshBudget };
 
 const RULES_TOPICS: Readonly<Record<string, readonly string[]>> = {
   "viafrei://rules/driving-in-germany": ["speed", "alcohol", "winter", "equipment", "toll", "truck_ban"],
@@ -110,6 +111,8 @@ export function createServer(deps: ServerDeps): McpServer {
       refreshWait: deps.refreshWait ?? REFRESH_WAIT,
       language,
       watches,
+      // The process's one budget (depsFromEnv); deps without one never ask for a fuel refresh.
+      ...(deps.fuelAsks === undefined ? {} : { fuelAsks: deps.fuelAsks }),
       askSidConsent: (lang) => {
         const path = deps.askPath?.() ?? "request";
         // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer), so

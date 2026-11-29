@@ -1,4 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { RefreshBudget } from "../src/refresh-budget.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ElicitRequestSchema, type CallToolResult, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiClient } from "../src/api/client.js";
@@ -10,10 +11,11 @@ import { API_BASE } from "./api-mock.js";
 export const TEST_KEY = "test-key-not-a-secret";
 
 /** A connected client/server pair over memory. `elicit` set: the client declares elicitation and answers with it. */
-export async function connect(o: { elicit?: () => ElicitResult; refreshWait?: RefreshWait } = {}): Promise<{ client: Client; close: () => Promise<void> }> {
+export async function connect(o: { elicit?: () => ElicitResult; refreshWait?: RefreshWait; fuelAsks?: RefreshBudget } = {}): Promise<{ client: Client; close: () => Promise<void> }> {
   const server = createServer({
     api: new ApiClient({ baseUrl: API_BASE, key: TEST_KEY }),
     ...(o.refreshWait === undefined ? {} : { refreshWait: o.refreshWait }),
+    ...(o.fuelAsks === undefined ? {} : { fuelAsks: o.fuelAsks }),
     catalogue: loadCatalogue(),
   });
   const client = new Client({ name: "test", version: "0" }, { capabilities: o.elicit === undefined ? {} : { elicitation: {} } });
