@@ -2,22 +2,30 @@
  * The provider budget of the fuel refresh (stale fuel prices): at most one ask per place per window, over
  * the whole process (one budget in the deps, shared by every session). A place is its position rounded to
  * 0.01° (about 1 km), so two asks a street apart are one place. The map is bounded: entries past the window
- * are dropped once it holds more than PRUNE_AT, and it never holds more than CAP. Over all places, at most
+ * are dropped once it holds FUEL_REFRESH_PRUNE_AT or more, and it never holds more than FUEL_REFRESH_CAP (both a
+ * constructor bound, so a test proves the rule on a small map instead of 1e4 asks). Over all places, at most
  * PER_MINUTE asks leave the process in any minute; the provider's own etiquette rests on the API refresher's
  * guards (it coalesces asks by Gemeinde and spaces them), this ceiling only keeps one server from flooding it.
  */
 export const FUEL_REFRESH_WINDOW_MS = 30 * 60 * 1000;
 /** The process-wide ceiling: asks per rolling minute, whatever the place. */
 export const FUEL_REFRESH_PER_MINUTE = 20;
-const PRUNE_AT = 1e3;
-const CAP = 1e4;
+/** The size at which entries past the window are dropped. */
+export const FUEL_REFRESH_PRUNE_AT = 1e3;
+/** The most places the map ever holds; past it the oldest asks go first. */
+export const FUEL_REFRESH_CAP = 1e4;
 
 export class RefreshBudget {
   private readonly asked = new Map<string, number>();
   /** The times of the asks of the last minute, oldest first. */
   private recent: number[] = [];
 
-  constructor(private readonly windowMs: number = FUEL_REFRESH_WINDOW_MS, private readonly perMinute: number = FUEL_REFRESH_PER_MINUTE) {}
+  constructor(
+    private readonly windowMs: number = FUEL_REFRESH_WINDOW_MS,
+    private readonly perMinute: number = FUEL_REFRESH_PER_MINUTE,
+    private readonly pruneAt: number = FUEL_REFRESH_PRUNE_AT,
+    private readonly cap: number = FUEL_REFRESH_CAP,
+  ) {}
 
   /** The place's key: its position rounded to 0.01°. */
   static placeKey(at: { readonly lat: number; readonly lon: number }): string {
@@ -31,10 +39,10 @@ export class RefreshBudget {
     this.recent = this.recent.filter((t) => now - t < 60_000);
     if (this.recent.length >= this.perMinute) return false;
     this.recent.push(now);
-    if (this.asked.size >= PRUNE_AT) {
+    if (this.asked.size >= this.pruneAt) {
       for (const [k, t] of this.asked) if (now - t >= this.windowMs) this.asked.delete(k);
       // Still full: the oldest asks go first (a Map iterates in insertion order).
-      for (const k of this.asked.keys()) { if (this.asked.size < CAP) break; this.asked.delete(k); }
+      for (const k of this.asked.keys()) { if (this.asked.size < this.cap) break; this.asked.delete(k); }
     }
     this.asked.delete(key);
     this.asked.set(key, now);
