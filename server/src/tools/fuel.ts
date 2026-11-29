@@ -17,6 +17,7 @@ import type * as T from "../api/types.js";
 import { standTime, toolResult, type Language } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, type Args, type Handler, type ToolContext } from "./context.js";
 import { kmText } from "./nearby.js";
+import { FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../refresh-budget.js";
 
 /** The provider's radius ceiling (MAX_RADIUS_KM) and the default radius of a fuel question. */
 export const FUEL_MAX_RADIUS_KM = 25;
@@ -188,6 +189,33 @@ async function discover(ctx: ToolContext, at: LatLon): Promise<DiscoveryOutcome>
   return "settled";
 }
 
+/**
+ * The held prices refreshed where they are old (stale fuel prices: price rows come only from asks, and the
+ * tools asked only where no station was held, so held prices aged for days). Main's refreshPricesNow rule: a
+ * listed price older than 30 min (or none) asks the live refresher about the place, at most once per place per
+ * 30 min (the process's budget). The answer is the held prices; true when the ask was taken, so it says so.
+ */
+async function refreshOld(ctx: ToolContext, at: LatLon, rows: readonly T.FuelStation[], fuel: string | undefined): Promise<boolean> {
+  const times = rows.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => Date.parse(p.reportedAt)));
+  const now = Date.now();
+  if (times.length > 0 && Math.min(...times) >= now - FUEL_REFRESH_WINDOW_MS) return false;
+  if (ctx.fuelAsks === undefined || !ctx.fuelAsks.take(RefreshBudget.placeKey(at), now)) return false;
+  try {
+    const r = await ctx.api.post<T.RefreshData>("createRefresh", { source: FUEL_SOURCE, subject: { at: `pt:${at.lat},${at.lon}` } });
+    return r.data.state !== "refused";
+  } catch (err) {
+    if (err instanceof ApiError) return false;
+    throw err;
+  }
+}
+
+/** The sentence beside held prices whose refresh was asked. */
+function refreshingText(language: Language): string {
+  return language === "de"
+    ? "Ich habe frische Preise für diese Gegend angefragt; eine neue Frage in ein, zwei Minuten zeigt sie."
+    : "I have asked for fresh prices for this area; asking again in a minute or two shows them.";
+}
+
 /** emptyAnswerText: what an empty cheapest-fuel answer may say, from the two numbers and the area state. */
 function emptyAnswerText(language: Language, around: string, grade: string, radiusKm: number, c: Coverage, area: FuelAreaWording | undefined): string {
   const de = language === "de";
@@ -290,7 +318,8 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
   const observed = rows.flatMap((s) => s.prices.filter((p) => p.fuel === fuel).map((p) => p.reportedAt)).sort();
   // Today's stamp: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
   const stamp = observed.length === 0 ? {} : { asOf: observed[0]! };
-  return toolResult(`${head}\n${lines.join("\n")}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}`, [r.meta], language, stamp);
+  const refreshing = await refreshOld(ctx, pos.at, rows, fuel) ? `\n${refreshingText(language)}` : "";
+  return toolResult(`${head}\n${lines.join("\n")}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, stamp);
 };
 
 /** The rows cheapest first by `fuel`: current prices before older ones, unpriced last, equal prices in the API's order (the sort is stable). */
@@ -395,5 +424,6 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   const osm = osmFuelLines(language, (q as { osmUnpriced?: readonly T.OsmFuelStation[] }).osmUnpriced ?? []);
   // Today's stamp: the newest price observation among the stations shown, not the feed's last write.
   const newest = r.data.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => p.reportedAt)).sort().at(-1);
-  return toolResult([head, ...lines, ...notes, ...osm].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
+  const refreshing = await refreshOld(ctx, pos.at, r.data, fuel) ? [refreshingText(language)] : [];
+  return toolResult([head, ...lines, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
 };

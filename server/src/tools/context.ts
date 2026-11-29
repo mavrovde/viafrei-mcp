@@ -1,4 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { RefreshBudget } from "../refresh-budget.js";
 import type { ApiClient, Attribution, LatLon } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
 import type { PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
@@ -47,6 +48,8 @@ export type ToolContext = {
   readonly refreshWait: RefreshWait;
   readonly language: Language;
   readonly watches: SessionWatches;
+  /** At most one fuel refresh ask per place per 30 min (stale fuel prices); none = never ask. */
+  readonly fuelAsks?: RefreshBudget;
   /** Asks the person to accept the truck-parking terms (MCP elicitation); undefined when the client cannot be asked. */
   readonly askSidConsent?: (language: Language) => Promise<ConsentOutcome>;
 };
