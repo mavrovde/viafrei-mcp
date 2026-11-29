@@ -137,3 +137,34 @@ describe("find_place: a place held twice said once, nearest first with near", ()
     expect(textOf(r).split("\n").slice(1, 6).map((l) => /(\d+) km/u.exec(l)?.[1] + /Neustadt (\d)/u.exec(l)![1]!)).toEqual(["10", "492", "494", "963", "2341"]);
   });
 });
+
+describe("a shared name asked with its Land or Kreis (mcp #291 A3)", () => {
+  const SH = place({ name: "Neustadt", lat: 54.1, lon: 10.8, districtCode: "01055033", kreis: "Kreis Ostholstein" });
+  const BY = [place({ name: "Neustadt", lat: 49.73, lon: 12.17, districtCode: "09374140", kreis: "Kreis Neustadt a.d.Waldnaab" }), place({ name: "Neustadt", lat: 50.3, lon: 11.1, districtCode: "09473150", kreis: "Kreis Coburg" })];
+  it("the one namesake in the asked Land is answered at once, the base name searched", async () => {
+    world([...NEUSTADT, SH]);
+    mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
+    const r = await call("find_speed_cameras", { place: "Neustadt, Thüringen", language: "en" });
+    expect(r.isError).toBeFalsy();
+    expect(ops()).toEqual(["resolvePlace", "listPlaces", "listSpeedCameras"]);
+    expect(calls[1]!.url.searchParams.get("q")).toBe("Neustadt");
+    expect(calls[2]!.url.searchParams.get("at")).toBe("51.46725,10.46726");
+  });
+  it("the Kreis named, in English or German Land words", async () => {
+    world([...NEUSTADT, SH]);
+    mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
+    await call("find_speed_cameras", { place: "Neustadt, Kreis Ostholstein", language: "de" });
+    expect(calls.at(-1)!.url.searchParams.get("at")).toBe("54.1,10.8");
+  });
+  it("two namesakes in the asked Land are asked between, only those two", async () => {
+    world([...NEUSTADT, SH, ...BY]);
+    const r = await call("find_parking", { place: "Neustadt, Bavaria", language: "en" });
+    expect(textOf(r).startsWith('2 places are called "Neustadt, Bavaria"')).toBe(true);
+    expect((r.structuredContent as { candidates: unknown[] }).candidates).toHaveLength(2);
+  });
+  it("an address keeps its comma: no Land and no Kreis after it, no base search", async () => {
+    world([]);
+    await call("find_parking", { place: "Herborner Str. 52, Niederweimar", language: "en" });
+    expect(calls.filter((c) => c.operationId === "listPlaces").map((c) => c.url.searchParams.get("q"))).not.toContain("Herborner Str. 52");
+  });
+});
