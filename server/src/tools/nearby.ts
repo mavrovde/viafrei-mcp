@@ -98,9 +98,10 @@ export function nearestFirst<X extends { distanceM?: number | null }>(rows: read
 /**
  * An everyday place with what it is, where its group holds several kinds (#294, round Q81: "health" holds pharmacies
  * beside doctors, "money" cash machines beside banks): "Rathaus-Apotheke (0,2 km)", "Dr. Mustermann (Arztpraxis, 0,4 km)".
- * Its kind is left out where its name already says it.
+ * Its kind is left out where its name already says it, and in a group of one kind only (`mixed` false).
  */
-export function needPlaceText(p: T.NeedPlace, language: Language): string {
+export function needPlaceText(p: T.NeedPlace, language: Language, mixed = true): string {
+  if (!mixed) return `${p.name} (${kmText(p.distanceM, language)})`;
   const [category = "", value = ""] = p.kind.split("=");
   const word = value === "" ? null : poiCategoryWord(category, value, language);
   const said = word === null || p.name.toLocaleLowerCase("de").includes(word.toLocaleLowerCase("de").split(" (")[0]!);
@@ -170,7 +171,8 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       const n = needs.get(cat);
       if (n === undefined) continue;
       if (n.places.length === 0) { lines.push(`- ${label}: ${c.needNone(kmText(n.radiusM, language))}`); continue; }
-      lines.push(`- ${label} (${c.needRadius(kmText(n.radiusM, language), n.widened)}): ${list(n.places, (p) => needPlaceText(p, language))}`);
+      const mixed = new Set(n.places.map((p) => p.kind)).size > 1;
+      lines.push(`- ${label} (${c.needRadius(kmText(n.radiusM, language), n.widened)}): ${list(n.places, (p) => needPlaceText(p, language, mixed))}`);
     }
   }
   // A category that did not answer is said, never dropped (meta.parts).

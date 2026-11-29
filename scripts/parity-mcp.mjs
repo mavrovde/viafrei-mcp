@@ -111,6 +111,17 @@ export function clockish(d) {
   return TIMEISH.test(s(d.old)) && TIMEISH.test(s(d.new));
 }
 
+const TIME_TOKENS = new RegExp(TIMEISH.source, "giu");
+const TIME_KEY = /(?:At|age|Age|Min|_min|minutes|Minutes|since|Since|time|Time|delay|Delay)$/u;
+/** The view with every time token blanked, in its text and every value, and every time-named field's value. */
+export function unclocked(v, key = "") {
+  if (TIME_KEY.test(key) && v !== null && typeof v !== "object") return "⏱";
+  if (typeof v === "string") return v.replace(TIME_TOKENS, "⏱");
+  if (Array.isArray(v)) return v.map((x) => unclocked(x));
+  if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unclocked(x, k)]));
+  return v;
+}
+
 /** identical | order only | numeric only | differing, and the first diff. */
 export function classify(oldView, newView) {
   if (oldView === null || newView === null) return { verdict: "differing", diff: { path: "(call)", old: oldView === null ? "(missing)" : "(answered)", new: newView === null ? "(missing)" : "(answered)" } };
@@ -149,7 +160,8 @@ export function classOf(oldView, newView, verdict, diff, judged, tool, equivalen
   if (oldView.isError !== newView.isError) return { class: "A", reason: "isError differs" };
   if (!oldView.isError && (judged.empty || judged.stale)) return { class: "D", reason: judged.stale ? "old answer stale" : "old answer empty" };
   if (verdict === "order only") return { class: "B", reason: "order only" };
-  if (clockish(diff)) return { class: "B", reason: "a clock between the two calls" };
+  // A clock between the two calls explains a pair only where nothing but its time tokens differs, in the whole view.
+  if (canon(unclocked(oldView)) === canon(unclocked(newView))) return { class: "B", reason: "a clock between the two calls" };
   const sameRest = canon(oldView.meta) === canon(newView.meta) && canon(oldView.structuredContent) === canon(newView.structuredContent);
   const eq = equivalences.find((e) => (e.tool === undefined || e.tool === tool) && sameRest && strip(oldView.text, "old", [e]) === strip(newView.text, "new", [e]));
   if (eq !== undefined) return { class: "B", reason: eq.reason };

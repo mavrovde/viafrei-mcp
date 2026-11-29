@@ -9,7 +9,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { NAMESAKES_SHOWN, namesakes, onePerPlace, SAME_PLACE_M } from "../src/tools/find-place.js";
+import { inQualifier, NAMESAKES_SHOWN, namesakes, onePerPlace, qualifiedName, SAME_PLACE_M } from "../src/tools/find-place.js";
 import { SPEED_NOTICE_DE, speedNotice } from "../src/tools/speed-cameras.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -161,6 +161,22 @@ describe("a shared name asked with its Land or Kreis (mcp #291 A3)", () => {
     const r = await call("find_parking", { place: "Neustadt, Bavaria", language: "en" });
     expect(textOf(r).startsWith('2 places are called "Neustadt, Bavaria"')).toBe(true);
     expect((r.structuredContent as { candidates: unknown[] }).candidates).toHaveLength(2);
+  });
+  it("the base name is read at the API's largest page (10): the one Land match tenth in it is found", async () => {
+    const others = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => place({ name: "Neustadt", lat: 48 + i / 10, lon: 8, districtCode: "08111000", kreis: `Kreis K${i}` }));
+    world([...others, SH]);
+    mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
+    await call("find_speed_cameras", { place: "Neustadt, Schleswig-Holstein", language: "en" });
+    expect(calls[1]!.url.searchParams.get("limit")).toBe("10");
+    expect(calls.at(-1)!.url.searchParams.get("at")).toBe("54.1,10.8");
+  });
+  it("the Kreis prefixes (Kreis, Landkreis, kreisfreie Stadt) are matched without them; a bare \"Kreis\" qualifies nothing", async () => {
+    const town = place({ name: "Neustadt", lat: 49.35, lon: 8.14, districtCode: "07316000", kreis: "kreisfreie Stadt Neustadt an der Weinstraße" });
+    expect(inQualifier([town, SH], qualifiedName("Neustadt, kreisfreie Stadt Neustadt an der Weinstraße")!.qualifier)).toEqual([town]);
+    expect(inQualifier([town, SH], "landkreis ostholstein")).toEqual([SH]);
+    expect(inQualifier([town, SH], "kreis")).toEqual([]);
+    expect(qualifiedName("Neustadt, Kreis")).toBeNull();
+    expect(qualifiedName("Neustadt, Landkreis Ostholstein")?.base).toBe("Neustadt");
   });
   it("an address keeps its comma: no Land and no Kreis after it, no base search", async () => {
     world([]);

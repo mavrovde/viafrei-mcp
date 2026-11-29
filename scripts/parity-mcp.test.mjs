@@ -142,6 +142,13 @@ const J = { empty: false, stale: false };
 check("classOf: identical has no class", classOf(v("x"), v("x"), "identical", null, J, "t") === null);
 check("classOf: order only is B", classOf(v("a\nb"), v("b\na"), "order only", { path: "text line 1" }, J, "t")?.class === "B");
 check("classOf: a clock between the calls is B", classOf(v("10:05"), v("10:06"), "numeric only", { path: "text line 1", old: "- 10:05 RE", new: "- 10:06 RE" }, J, "t")?.class === "B");
+{
+  // The review of #262: the first difference a clock, a real one behind it — the pair is A, never B.
+  const d = { path: "text line 1", old: "- 10:05 RE 1", new: "- 10:06 RE 1" };
+  check("classOf: a clock first, then another train → A", classOf(v("- 10:05 RE 1\n- 10:20 RE 2"), v("- 10:06 RE 1\n- 10:20 RE 7"), "differing", d, J, "t")?.class === "A");
+  check("classOf: a clock first, then another price → A", classOf(v("Stand 10:05", {}, { price: 1.789 }), v("Stand 10:06", {}, { price: 1.689 }), "differing", d, J, "t")?.class === "A");
+  check("classOf: a clock in the text and in a time field only → B", classOf(v("Stand 10:05", {}, { asOfAt: "x1" }), v("Stand 10:06", {}, { asOfAt: "x2" }), "differing", d, J, "t")?.class === "B");
+}
 check("classOf: a declared equivalence is B, with its reason", classOf(v("Kein Stau."), v("Kein Stau gemeldet."), "differing", { path: "text line 1" }, J, "t", [{ old: /^Kein Stau\.$/u, new: /^Kein Stau gemeldet\.$/u, reason: "same fact" }])?.reason === "same fact");
 check("classOf: a declared equivalence of another tool does not apply", classOf(v("Kein Stau."), v("Kein Stau gemeldet."), "differing", { path: "text line 1" }, J, "t", [{ tool: "u", old: /^Kein Stau\.$/u, new: /^Kein Stau gemeldet\.$/u, reason: "r" }])?.class === "A");
 check("classOf: an empty old answer is D", classOf(v("x"), v("y"), "differing", { path: "text line 1" }, { empty: true, stale: false }, "t")?.class === "D");
