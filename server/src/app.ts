@@ -27,7 +27,7 @@ import type { ReadyState } from "./readiness.js";
 
 /** A connection pool's counts. */
 export type PoolCounts = { readonly total: number; readonly idle: number; readonly waiting: number };
-import { createServer, type ServerDeps } from "./server.js";
+import { type AskPath, createServer, type ServerDeps } from "./server.js";
 import { isServerCardPath, SECURITY_TXT_URL, SERVER_CARD_MEDIA_TYPE, SERVER_CARD_PATHS, serverCard } from "./server-card.js";
 import type { UsageEvent } from "./usage.js";
 import { MCP_USAGE_CLIENT_STATELESS, normaliseClientName, toolErrorCodeOf, toolErrorReasonOf, type ToolErrorCode, type ToolErrorReason } from "./usage-names.js";
@@ -833,7 +833,8 @@ export function createMcpApp(o: McpAppOptions): McpApp {
         allowedHosts: [...allowedHosts],
         allowedOrigins: [...allowedOrigins],
       });
-      const server = createServer(deps);
+      // No session, no stream: a question a tool would ask cannot reach the client.
+      const server = createServer({ ...deps, askPath: () => "none" });
       // A close that rejects after the answer has left has nobody to tell; it
       // must never surface as an unhandled rejection.
       res.on("close", () => { transport.close().catch(() => undefined); server.close().catch(() => undefined); });
@@ -885,6 +886,9 @@ export function createMcpApp(o: McpAppOptions): McpApp {
       const answers = new Map<string | number, AnswerOutcome>();
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
+        // Every POST answered as ONE JSON document, never a held SSE stream (the empty-stream report: about 2 % of the held
+        // 200 streams were aborted empty at the edge). The spec lets the server choose; the GET stream stays.
+        enableJsonResponse: true,
         // Passed so the two doors cannot drift apart: this transport arms its
         // own keep-alive on the standalone GET stream and would otherwise run
         // at the SDK's default while the legacy door ran at ours.
@@ -897,7 +901,9 @@ export function createMcpApp(o: McpAppOptions): McpApp {
       });
       watchAnswers(transport, answers);
       register(answers);
-      const server = createServer(deps);
+      // A question a tool asks (the SID consent) can only reach the client on the session's open GET stream.
+      const askPath = (): AskPath => ((transport.sessionId === undefined ? 0 : (sessions.get(transport.sessionId)?.streams ?? 0)) > 0 ? "standalone" : "none");
+      const server = createServer({ ...deps, askPath });
       opening += 1;
       try {
         await server.connect(transport as unknown as Parameters<typeof server.connect>[0]);
