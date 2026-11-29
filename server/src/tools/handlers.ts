@@ -12,6 +12,7 @@ import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, date
 import { SID_CONDITION_NOTE, type ConsentOutcome } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
+import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
@@ -730,7 +731,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
   }
   const land = str(args["land"]);
   if (land !== undefined) {
-    const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: LAND_CODES[land] ?? land, kinds, limit, road_class: ["motorway"] });
+    const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: landBySlug(land)?.code ?? land, kinds, limit, road_class: ["motorway"] });
     return toolResult(autobahnBody(r.data, language, limit), roadWeatherCredits([r.meta], r.data), language);
   }
   const pos = await position(args, ctx);
@@ -804,13 +805,6 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     if (lines.length > 0) body += `\n\n${L(language, "Lkw-Regeln:", "Lorry rules:")}\n${lines.slice(0, 10).join("\n")}`;
   }
   return toolResult(body, roadWeatherCredits(metas, null), language);
-};
-
-/** The catalogue names a Land as today's server does (its slug); the API's path is the Land's two-digit AGS code. */
-const LAND_CODES: Readonly<Record<string, string>> = {
-  "schleswig-holstein": "01", hamburg: "02", niedersachsen: "03", bremen: "04", "nordrhein-westfalen": "05", hessen: "06",
-  "rheinland-pfalz": "07", "baden-wuerttemberg": "08", bayern: "09", saarland: "10", berlin: "11", brandenburg: "12",
-  "mecklenburg-vorpommern": "13", sachsen: "14", "sachsen-anhalt": "15", thueringen: "16",
 };
 
 const findRoadworksAhead: Handler = async (args, ctx) => {

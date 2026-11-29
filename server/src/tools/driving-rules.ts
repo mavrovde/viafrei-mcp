@@ -118,6 +118,10 @@ export const lezNoBoundaryCaveat = (where: string, language: Language): string =
   `Achtung: Für ${where} liegt uns keine Umweltzonen-Grenze vor. Daraus folgt NICHT, dass Sie dort ohne Plakette fahren dürfen — es kann dort eine Umweltzone geben; maßgeblich ist die Beschilderung (Zeichen 270.1), die vollständige Liste der Zonen führt das Umweltbundesamt.`,
   `Caution: we hold no low-emission-zone boundary for ${where}. That does NOT mean you may drive there without a plaque — there may be a zone; the signs (sign 270.1) decide, and the Umweltbundesamt keeps the complete list of zones.`);
 
+/** The law the computed ban days rest on, linked as a curated rule links its sourceUrl. */
+export const STVO_30_URL = "https://www.gesetze-im-internet.de/stvo_2013/__30.html";
+export const FERREISEV_URL = "https://www.gesetze-im-internet.de/ferreisev_1985/";
+
 /** "Sonntag, 29. November 2026" / "Sunday, 29 November 2026". */
 export function banDate(iso: string, language: Language): string {
   const at = new Date(`${iso}T12:00:00Z`);
@@ -147,19 +151,21 @@ export function banDayLine(o: BanOutlook, language: Language): string {
   const next = o.next.today
     ? L(language, `Lkw-Fahrverbot heute${where}: ${dayWords(o.next, language)}, bis 22:00 Uhr.`, `Lorry ban today${where}: ${dayWords(o.next, language)}, until 22:00.`)
     : L(language, `Nächster Lkw-Fahrverbotstag${where}: ${dayWords(o.next, language)}, 00:00–22:00 Uhr.`, `Next lorry ban day${where}: ${dayWords(o.next, language)}, 00:00–22:00.`);
-  const before = o.landOnlyBefore.map((d) => {
-    const only = landNames(d.lands ?? [], language);
-    return d.today
-      ? L(language, `Heute schon, bis 22:00 Uhr, nur in ${only}: ${dayWords(d, language)}.`, `Already today, until 22:00, only in ${only}: ${dayWords(d, language)}.`)
-      : L(language, `Davor nur in ${only}: ${dayWords(d, language)}, 00:00–22:00 Uhr.`, `Before that, only in ${only}: ${dayWords(d, language)}, 00:00–22:00.`);
-  });
+  // A Land-only day today is its own sentence; the later ones share one "before that", each with its Länder.
+  const todays = o.landOnlyBefore.filter((d) => d.today).map((d) => L(language,
+    `Heute schon, bis 22:00 Uhr, nur in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}.`,
+    `Already today, until 22:00, only in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}.`));
+  const later = o.landOnlyBefore.filter((d) => !d.today).map((d) => L(language,
+    `nur in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}, 00:00–22:00 Uhr`,
+    `only in ${landNames(d.lands ?? [], language)}: ${dayWords(d, language)}, 00:00–22:00`));
+  const before = [...todays, ...(later.length === 0 ? [] : [L(language, `Davor ${later.join("; und ")}.`, `Before that, ${later.join("; and ")}.`)])];
   const s = o.summerSaturday;
   const summer = s === null ? [] : [L(language,
-    `${s.today ? "Heute" : "Außerdem"} ${banDate(s.date, language)}, 07:00–20:00 Uhr: Samstagsfahrverbot der Ferienreiseverordnung auf den dort aufgeführten Autobahn- und Bundesstraßenabschnitten.`,
-    `${s.today ? "Today" : "Also"} ${banDate(s.date, language)}, 07:00–20:00: the summer Saturday ban (Ferienreiseverordnung) on the motorway and federal-road sections it lists.`)];
+    `${s.today ? "Heute," : "Außerdem"} ${banDate(s.date, language)}, 07:00–20:00 Uhr: Samstagsfahrverbot der Ferienreiseverordnung auf den dort aufgeführten Autobahn- und Bundesstraßenabschnitten (${FERREISEV_URL}).`,
+    `${s.today ? "Today," : "Also"} ${banDate(s.date, language)}, 07:00–20:00: the summer Saturday ban (Ferienreiseverordnung) on the motorway and federal-road sections it lists (${FERREISEV_URL}).`)];
   const basis = L(language,
-    "(§ 30 Abs. 3 und 4 StVO; aus dem Kalender berechnet, informativ, keine Rechtsberatung)",
-    "(§ 30 Abs. 3 and 4 StVO; computed from the calendar, informational, not legal advice)");
+    `(§ 30 Abs. 3 und 4 StVO, ${STVO_30_URL}; aus dem Kalender berechnet, informativ, keine Rechtsberatung)`,
+    `(§ 30 Abs. 3 and 4 StVO, ${STVO_30_URL}; computed from the calendar, informational, not legal advice)`);
   return bullet([next, ...before, ...summer, basis].join(" "));
 }
 
@@ -175,9 +181,14 @@ export function banDayJsonOf(o: BanOutlook, language: Language): Record<string, 
     land: o.land === null ? null : (landByCode(o.land)?.slug ?? o.land),
     next: banDayJson(o.next, language),
     landOnlyBefore: o.landOnlyBefore.map((d) => banDayJson(d, language)),
-    summerSaturday: o.summerSaturday,
+    summerSaturday: o.summerSaturday === null ? null : { ...o.summerSaturday, legalBasis: "§ 1 FerReiseV", source: FERREISEV_URL },
+    // Searched only up to `next`: null is no summer Saturday before the next ban day, never "no Saturday ban".
+    summerSaturdayScope: L(language,
+      "Nur bis zum nächsten Fahrverbotstag gesucht: null heißt, davor liegt kein Samstag der Ferienreiseverordnung (1. Juli–31. August) — nicht, dass später keiner gilt.",
+      "Searched only up to the next ban day: null means no Ferienreiseverordnung Saturday (1 July–31 August) falls before it — not that none applies later."),
     computed: true,
     legalBasis: "§ 30 Abs. 3 und 4 StVO",
+    source: STVO_30_URL,
   };
 }
 
