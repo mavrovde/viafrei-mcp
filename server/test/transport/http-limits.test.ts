@@ -13,6 +13,7 @@ import { createMcpApp, RATE_LIMITED_CODE, type McpApp, type McpAppOptions, type 
 import { parseTrustedProxies } from "../../src/client-ip.js";
 import { createReadiness } from "../../src/readiness.js";
 import { SECURITY_TXT_URL } from "../../src/server-card.js";
+import { ROBOTS_TXT } from "../../src/robots.js";
 
 type Booted = { mcp: McpApp; http: HttpServer; origin: string; asked: string[]; lines: RequestLogLine[]; warned: string[] };
 const running: Booted[] = [];
@@ -353,6 +354,16 @@ describe("a refused body and an unknown path answer in JSON-RPC, never an HTML p
     expect(r.status).toBe(301);
     expect(r.headers.get("location")).toBe("https://viafrei.de/.well-known/security.txt");
     expect(SECURITY_TXT_URL).toBe("https://viafrei.de/.well-known/security.txt");
+  });
+
+  it("robots.txt: plain text, the page and /.well-known/ crawlable, the MCP doors and probes not", async () => {
+    const b = await boot();
+    const r = await fetch(`${b.origin}/robots.txt`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type") ?? "").toContain("text/plain");
+    const body = await r.text();
+    expect(body).toBe(ROBOTS_TXT);
+    expect(body.split("\n")).toEqual(["User-agent: *", "Allow: /$", "Allow: /.well-known/", "Disallow: /mcp", "Disallow: /sse", "Disallow: /messages", "Disallow: /healthz", "Disallow: /readyz", ""]);
   });
 
   const raw = (b: Booted, path: string, body: string): Promise<Response> =>
