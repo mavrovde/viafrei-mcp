@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as T from "../src/api/types.js";
-import { alertLines, noAlertBlock, perLineNote, regionAnswer, skippedNote } from "../src/tools/transit-words.js";
+import { alertLines, noAlertBlock, perLineNote, regionAnswer, skippedNote, trendOf } from "../src/tools/transit-words.js";
+import { LANGUAGES, type Language } from "../src/presentation.js";
 
-// A Berlin window as API 2.0.4 gives it (DisruptionPunctuality), read at 04:20 Berlin.
+// A Berlin window as API 2.1 gives it (DisruptionPunctuality), read at 04:20 Berlin: the window before at 23 % too.
 const p = (o: Partial<T.DisruptionPunctuality> = {}): T.DisruptionPunctuality => ({
-  code: "11", name: "Berlin", level: "state", windowMin: 60, observed: 4_437, late: 1_007, stopsReporting: 672, untimed: 0, tripsSkippingStops: 512,
-  medianWorstDelaySeconds: 150, observedAt: "2026-11-27T03:20:00Z", sourceFamily: "delfi_rt_tu", ...o,
+  code: "11", name: "Berlin", level: "state", windowMin: 60, observed: 4_437, late: 1_007, lateOverMin: 5, stopsReporting: 672, untimed: 0, tripsSkippingStops: 512,
+  medianWorstDelaySeconds: 150, observedAt: "2026-11-27T03:20:00Z", sourceFamily: "delfi_rt_tu", previous: { observed: 4_400, late: 1_012 }, ...o,
 });
 const lands = (...seen: (string | null)[]) => seen.map((s, i) => ({ land: String(i + 1).padStart(2, "0"), alertsSeen: s === null ? 0 : 1, newestAlertSeenAt: s }));
 const data = (o: Partial<T.DisruptionData> = {}): T.DisruptionData => ({
@@ -16,27 +17,30 @@ const alert = (o: Partial<T.DisruptionAlert> = {}): T.DisruptionAlert => ({ head
 beforeEach(() => { vi.useFakeTimers({ now: new Date("2026-11-27T03:21:00Z"), toFake: ["Date"] }); });
 afterEach(() => { vi.useRealTimers(); });
 
-describe("regionAnswer (check_transit_disruption) on API 2.0.4's figures", () => {
-  it("the share of late trips with its counts, the source's window, the stops, the skipping trips, then the facts and notes (en)", () => {
+describe("regionAnswer (check_transit_disruption) on API 2.1's figures", () => {
+  it("the share of late trips with its counts, the source's window, the stops, the skipping trips, then the facts, notes and trend (en)", () => {
     const lines = regionAnswer("en", "Berlin", "Berlin", data({ windowMin: 30 })).split("\n");
-    expect(lines[0]).toBe("Berlin: 23% of observed trips late at least once (1,007 of 4,437 trips in the last 60 minutes, reports from 672 stops); in addition, 512 trips skip at least one stop (a detour, a closed stop or a trip ending early).");
+    expect(lines[0]).toBe("Berlin: 23% of observed trips more than 5 minutes late (1,007 of 4,437 trips in the last 60 minutes, reports from 672 stops); in addition, 512 trips skip at least one stop (a detour, a closed stop or a trip ending early).");
     expect(lines[1]).toBe("Median of each trip's worst delay: 3 min; newest report counted 04:20.");
-    expect(lines[2]).toBe("Trips are counted, not reports: a trip counts as late if it was reported late at least once during the window, even if it caught up afterwards.");
-    expect(lines[3]).toContain("The source reports changes only");
-    expect(lines[4]).toContain("its licence permits region-wide totals only");
-    expect(lines[5]).toBe("");
-    expect(lines[6]).toBe("Published service alerts for Berlin (diversions, closed stops): none in force now.");
-    expect(lines).toHaveLength(7);
+    expect(lines[2]).toBe("Trips are counted, not reports: a trip counts as late if it was reported more than 5 minutes late at least once during the window, even if it caught up afterwards.");
+    expect(lines[3]).toBe("Trend: about the same as the 60 minutes before (23%).");
+    expect(lines[4]).toContain("The source reports changes only");
+    expect(lines[5]).toContain("its licence permits region-wide totals only");
+    expect(lines[6]).toBe("");
+    expect(lines[7]).toBe("Published service alerts for Berlin (diversions, closed stops): none in force now.");
+    expect(lines).toHaveLength(8);
   });
   it("in German, with its own number and percent forms", () => {
     const lines = regionAnswer("de", "Berlin", "Berlin", data()).split("\n");
-    expect(lines[0]).toBe("Berlin: 23 % der beobachteten Fahrten mindestens einmal verspätet (1.007 von 4.437 Fahrten in den letzten 60 Minuten, Meldungen von 672 Haltestellen); außerdem 512 Fahrten lassen mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende).");
+    expect(lines[0]).toBe("Berlin: 23 % der beobachteten Fahrten mehr als 5 Minuten zu spät (1.007 von 4.437 Fahrten in den letzten 60 Minuten, Meldungen von 672 Haltestellen); außerdem 512 Fahrten lassen mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende).");
     expect(lines[1]).toBe("Median der größten Verspätung je Fahrt: 3 min; neueste gezählte Meldung 04:20.");
-    expect(lines[6]).toBe("Veröffentlichte Störungsmeldungen für Berlin (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft.");
+    expect(lines[2]).toBe("Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal mehr als 5 Minuten zu spät gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.");
+    expect(lines[3]).toBe("Trend: etwa wie in den 60 Minuten davor (23 %).");
+    expect(lines[7]).toBe("Veröffentlichte Störungsmeldungen für Berlin (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft.");
   });
   it("one of each, no skip, no stop count, a sub-minute median, untimed trips, no time", () => {
     const lines = regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 1, late: 1, stopsReporting: 0, tripsSkippingStops: 0, medianWorstDelaySeconds: 40, untimed: 1, observedAt: null }) })).split("\n");
-    expect(lines[0]).toBe("B: 100% of observed trips late at least once (1 of 1 trips in the last 60 minutes).");
+    expect(lines[0]).toBe("B: 100% of observed trips more than 5 minutes late (1 of 1 trips in the last 60 minutes).");
     expect(lines[1]).toBe("Median of each trip's worst delay: less than a minute; 1 further trip reported without a delay to count.");
     expect(skippedNote("en", 1)).toBe("; in addition, 1 trip skips at least one stop (a detour, a closed stop or a trip ending early)");
     expect(skippedNote("de", 1)).toContain("1 Fahrt lässt");
@@ -87,4 +91,69 @@ describe("the alerts", () => {
     expect(noAlertBlock("en", "B", data({ alertsCoverage: null }))).toBe("Published service alerts for B (diversions, closed stops): none in force now.");
     expect(noAlertBlock("en", "B", data({ alerts: [alert()] }))).toBeUndefined();
   });
+});
+
+describe("the late threshold and the trend (#270, API 2.1's lateOverMin and previous)", () => {
+  const head = (o: Partial<T.DisruptionPunctuality>, language: Language = "en"): string[] => regionAnswer(language, "B", "B", data({ punctuality: p(o) })).split("\n");
+  const trendLine = (o: Partial<T.DisruptionPunctuality>, language: Language = "en"): string | undefined => head(o, language).find((l) => /^(Trend|Тенденц|Tendin|Eğilim)/u.test(l));
+
+  it("P5: the minutes are the API's lateOverMin, in the head and the counting note (a trip 5 minutes late is not late, 6 is: \"more than 5\")", () => {
+    expect(head({})[0]).toMatch(/^B: 23% of observed trips more than 5 minutes late \(/u);
+    expect(head({})[2]).toContain("reported more than 5 minutes late at least once");
+    const seven = head({ lateOverMin: 7 });
+    expect(seven[0]).toMatch(/more than 7 minutes late/u);
+    expect(seven[2]).toContain("more than 7 minutes late at least once");
+    expect(head({ lateOverMin: 7 }, "de")[0]).toMatch(/mehr als 7 Minuten zu spät/u);
+  });
+
+  it("P3: better, worse, about the same by the old 3-point band, the window before's share said", () => {
+    // 23 % now: 30 % before is better, 15 % worse, 22 % about the same.
+    expect(trendLine({ previous: { observed: 1_000, late: 300 } })).toBe("Trend: better than the 60 minutes before (30%).");
+    expect(trendLine({ previous: { observed: 1_000, late: 150 } })).toBe("Trend: worse than the 60 minutes before (15%).");
+    expect(trendLine({ previous: { observed: 1_000, late: 220 } })).toBe("Trend: about the same as the 60 minutes before (22%).");
+    expect(trendLine({ previous: { observed: 1_000, late: 220 }, windowMin: 30 })).toBe("Trend: about the same as the 30 minutes before (22%).");
+    // Exactly 3 points either way is still about the same; past it is not.
+    expect(trendOf(p({ observed: 200, late: 40, previous: { observed: 200, late: 34 } }))?.trend).toBe("unchanged");
+    expect(trendOf(p({ observed: 200, late: 34, previous: { observed: 200, late: 40 } }))?.trend).toBe("unchanged");
+    expect(trendOf(p({ observed: 200, late: 41, previous: { observed: 200, late: 34 } }))?.trend).toBe("worse");
+    expect(trendOf(p({ observed: 200, late: 33, previous: { observed: 200, late: 40 } }))?.trend).toBe("better");
+  });
+
+  it("P3: no sentence when the window before has no data, or this window too few trips for a share; 'not comparable' when the one before has too few", () => {
+    expect(trendLine({ previous: null })).toBeUndefined();
+    // No trend: the head, the facts, the counting note, the two notes, the blank line and the alerts, nothing more.
+    expect(head({ previous: null })).toHaveLength(7);
+    expect(trendOf(p({ previous: null }))).toBeNull();
+    expect(trendLine({ previous: { observed: 0, late: 0 } })).toBeUndefined();
+    expect(trendOf(p({ observed: 29, late: 5, previous: { observed: 1_000, late: 300 } }))).toBeNull();
+    expect(trendOf(p({ observed: 30, late: 5, previous: { observed: 1_000, late: 300 } }))?.trend).toBe("better");
+    expect(trendOf(null)).toBeNull();
+    expect(trendLine({ previous: { observed: 29, late: 3 } })).toBe("Trend: not comparable — too few trips for the 60 minutes before.");
+    expect(trendOf(p({ previous: { observed: 30, late: 3 } }))?.trend).toBe("worse");
+    // No counted trip now: the no-reports head, no trend at all.
+    expect(regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 0, late: 0, previous: { observed: 1_000, late: 300 } }) }))).not.toContain("Trend");
+  });
+
+  // P8: every new sentence in all seven languages; de and en as the old platform said them.
+  const WORDS = (): Record<Language, { head: string; counted: string; better: string; worse: string; same: string; unknown: string }> => ({
+    de: { head: "B: 23 % der beobachteten Fahrten mehr als 5 Minuten zu spät (1.007 von 4.437 Fahrten in den letzten 60 Minuten, Meldungen von 672 Haltestellen); außerdem 512 Fahrten lassen mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende).", counted: "Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal mehr als 5 Minuten zu spät gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.", better: "Trend: besser als in den 60 Minuten davor (30 %).", worse: "Trend: schlechter als in den 60 Minuten davor (15 %).", same: "Trend: etwa wie in den 60 Minuten davor (22 %).", unknown: "Trend: nicht vergleichbar — für die 60 Minuten davor liegen zu wenige Fahrten vor." },
+    en: { head: "B: 23% of observed trips more than 5 minutes late (1,007 of 4,437 trips in the last 60 minutes, reports from 672 stops); in addition, 512 trips skip at least one stop (a detour, a closed stop or a trip ending early).", counted: "Trips are counted, not reports: a trip counts as late if it was reported more than 5 minutes late at least once during the window, even if it caught up afterwards.", better: "Trend: better than the 60 minutes before (30%).", worse: "Trend: worse than the 60 minutes before (15%).", same: "Trend: about the same as the 60 minutes before (22%).", unknown: "Trend: not comparable — too few trips for the 60 minutes before." },
+    ru: { head: "B: 23 % наблюдаемых поездок опаздывали более чем на 5 мин (1\u00a0007 из 4\u00a0437 поездок за последние 60 мин, сообщения от остановок: 672); кроме того, поездок, пропускающих хотя бы одну остановку (объезд, закрытая остановка или досрочное окончание): 512.", counted: "Считаются поездки, а не сообщения: поездка считается опоздавшей, если в течение интервала о ней хотя бы раз сообщили об опоздании более чем на 5 мин — даже если потом она нагнала.", better: "Тенденция: лучше, чем за предыдущие 60 мин (30 %).", worse: "Тенденция: хуже, чем за предыдущие 60 мин (15 %).", same: "Тенденция: примерно как за предыдущие 60 мин (22 %).", unknown: "Тенденция: сравнить нельзя — за предыдущие 60 мин слишком мало поездок." },
+    bg: { head: "B: 23 % от наблюдаваните пътувания са закъснели с повече от 5 минути (1\u00a0007 от 4\u00a0437 пътувания през последните 60 минути, съобщения от 672 спирки); освен това 512 пътувания пропускат поне една спирка (обход, затворена спирка или по-ранен край).", counted: "Броят се пътувания, не съобщения: пътуване се счита за закъсняло, ако поне веднъж в интервала е съобщено закъснение с повече от 5 минути — дори да е наваксало след това.", better: "Тенденция: по-добре от предходните 60 минути (30 %).", worse: "Тенденция: по-зле от предходните 60 минути (15 %).", same: "Тенденция: приблизително като предходните 60 минути (22 %).", unknown: "Тенденция: не може да се сравни — за предходните 60 минути има твърде малко пътувания." },
+    uk: { head: "B: 23 % спостережених поїздок запізнювалися більш ніж на 5 хв (1\u00a0007 з 4\u00a0437 поїздок за останні 60 хв, повідомлення від зупинок: 672); крім того, поїздок, що пропускають хоча б одну зупинку (об'їзд, закрита зупинка або дострокове завершення): 512.", counted: "Рахуються поїздки, а не повідомлення: поїздка вважається такою, що запізнилася, якщо протягом інтервалу про неї хоча б раз повідомили про запізнення більш ніж на 5 хв — навіть якщо потім вона надолужила.", better: "Тенденція: краще, ніж за попередні 60 хв (30 %).", worse: "Тенденція: гірше, ніж за попередні 60 хв (15 %).", same: "Тенденція: приблизно як за попередні 60 хв (22 %).", unknown: "Тенденція: порівняти не можна — за попередні 60 хв замало поїздок." },
+    ro: { head: "B: 23 % din cursele observate au întârziat mai mult de 5 minute (1.007 din 4.437 curse în ultimele 60 minute, raportări de la 672 stații); în plus, 512 curse sar peste cel puțin o stație (ocolire, stație închisă sau cursă încheiată mai devreme).", counted: "Se numără cursele, nu raportările: o cursă contează ca întârziată dacă a fost raportată cu o întârziere de peste 5 minute cel puțin o dată în interval, chiar dacă a recuperat apoi.", better: "Tendință: mai bine decât în cele 60 minute dinainte (30 %).", worse: "Tendință: mai rău decât în cele 60 minute dinainte (15 %).", same: "Tendință: cam la fel ca în cele 60 minute dinainte (22 %).", unknown: "Tendință: nu se poate compara — prea puține curse în cele 60 minute dinainte." },
+    tr: { head: "B: gözlenen seferlerin 23% kadarı 5 dakikadan fazla gecikti (son 60 dakikada 4.437 seferden 1.007 tanesi, 672 duraktan bildirim); ayrıca 512 sefer en az bir durağı atlıyor (güzergâh değişikliği, kapalı durak veya erken biten sefer).", counted: "Bildirimler değil seferler sayılır: bir sefer, aralık içinde en az bir kez 5 dakikadan fazla gecikmeli bildirildiyse, sonradan telafi etse bile gecikmiş sayılır.", better: "Eğilim: önceki 60 dakikadan daha iyi (30%).", worse: "Eğilim: önceki 60 dakikadan daha kötü (15%).", same: "Eğilim: önceki 60 dakikayla aşağı yukarı aynı (22%).", unknown: "Eğilim: karşılaştırılamaz — önceki 60 dakika için çok az sefer var." },
+  });
+  for (const language of LANGUAGES) {
+    it(`P8: the head, the counting note and the four trend sentences in ${language}`, () => {
+      const w = WORDS()[language];
+      const lines = head({ previous: { observed: 1_000, late: 300 } }, language);
+      expect(lines[0]).toBe(w.head);
+      expect(lines[2]).toBe(w.counted);
+      expect(lines[3]).toBe(w.better);
+      expect(trendLine({ previous: { observed: 1_000, late: 150 } }, language)).toBe(w.worse);
+      expect(trendLine({ previous: { observed: 1_000, late: 220 } }, language)).toBe(w.same);
+      expect(trendLine({ previous: { observed: 29, late: 3 } }, language)).toBe(w.unknown);
+    });
+  }
 });

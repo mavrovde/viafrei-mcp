@@ -2,9 +2,10 @@
  * A region's realtime window and its service alerts, said from what API 2.0.4 carries (DisruptionData): the
  * share of observed trips late at least once with its counts and the source's own window, the trips skipping a
  * stop, the median worst delay, the untimed trips, the newest report, the counting and change-only notes, then
- * the alerts in force or why none can be said. Not said, because the contract does not carry it: a trend
- * against the window before, the delay reports behind the counts, the trips cancelled here, and the minutes a
- * trip must be late to count (the API counts "late" by its own rule).
+ * the alerts in force or why none can be said. Since API 2.1 also the minutes a trip must be late to count
+ * (lateOverMin, the old platform's "more than 5 minutes") and the trend against the window before (previous),
+ * as the old platform said them (#270). Not said, because the contract does not carry it: the delay reports
+ * behind the counts and the trips cancelled here.
  */
 import type * as T from "../api/types.js";
 import { localDay, standTime, type Language, pick } from "../presentation.js";
@@ -32,6 +33,50 @@ function delayText(language: Language, s: number): string {
   return `${Math.round(s / 60)} min`;
 }
 
+/** The window's head: the share late by more than the API's lateOverMin, its counts, the window, the stops, the skipping trips (#270). */
+function headline(language: Language, label: string, p: T.DisruptionPunctuality, window: string, stops: string): string {
+  const late = count(language, p.late), observed = count(language, p.observed), pct = percent(language, p.late / p.observed), m = p.lateOverMin, skipped = skippedNote(language, p.tripsSkippingStops);
+  return pick(language, { de: `${label}: ${pct} der beobachteten Fahrten mehr als ${m} Minuten zu spät (${late} von ${observed} Fahrten ${window}${stops})${skipped}.`, en: `${label}: ${pct} of observed trips more than ${m} minutes late (${late} of ${observed} trips ${window}${stops})${skipped}.`, ru: `${label}: ${pct} наблюдаемых поездок опаздывали более чем на ${m} мин (${late} из ${observed} поездок ${window}${stops})${skipped}.`, bg: `${label}: ${pct} от наблюдаваните пътувания са закъснели с повече от ${m} минути (${late} от ${observed} пътувания ${window}${stops})${skipped}.`, uk: `${label}: ${pct} спостережених поїздок запізнювалися більш ніж на ${m} хв (${late} з ${observed} поїздок ${window}${stops})${skipped}.`, ro: `${label}: ${pct} din cursele observate au întârziat mai mult de ${m} minute (${late} din ${observed} curse ${window}${stops})${skipped}.`, tr: `${label}: gözlenen seferlerin ${pct} kadarı ${m} dakikadan fazla gecikti (${window} ${observed} seferden ${late} tanesi${stops})${skipped}.` });
+}
+
+/** Trips, not reports: what "late" means, with the API's lateOverMin (the old platform's countedNote). */
+function countedNote(language: Language, m: number): string {
+  return pick(language, { de: `Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal mehr als ${m} Minuten zu spät gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.`, en: `Trips are counted, not reports: a trip counts as late if it was reported more than ${m} minutes late at least once during the window, even if it caught up afterwards.`, ru: `Считаются поездки, а не сообщения: поездка считается опоздавшей, если в течение интервала о ней хотя бы раз сообщили об опоздании более чем на ${m} мин — даже если потом она нагнала.`, bg: `Броят се пътувания, не съобщения: пътуване се счита за закъсняло, ако поне веднъж в интервала е съобщено закъснение с повече от ${m} минути — дори да е наваксало след това.`, uk: `Рахуються поїздки, а не повідомлення: поїздка вважається такою, що запізнилася, якщо протягом інтервалу про неї хоча б раз повідомили про запізнення більш ніж на ${m} хв — навіть якщо потім вона надолужила.`, ro: `Se numără cursele, nu raportările: o cursă contează ca întârziată dacă a fost raportată cu o întârziere de peste ${m} minute cel puțin o dată în interval, chiar dacă a recuperat apoi.`, tr: `Bildirimler değil seferler sayılır: bir sefer, aralık içinde en az bir kez ${m} dakikadan fazla gecikmeli bildirildiyse, sonradan telafi etse bile gecikmiş sayılır.` });
+}
+
+/** The old platform's trend rule: a window of fewer trips gives no share to compare (its PUNCTUALITY_MIN_TRIPS). */
+export const TREND_MIN_TRIPS = 30;
+/** Two shares this many percentage points apart or less are "about the same" (the old platform's TREND_BAND_PP). */
+export const TREND_BAND_PP = 3;
+export type Trend = "better" | "unchanged" | "worse" | "unknown";
+
+/**
+ * The trend against the window before, as the old platform judged it: none when the window before holds no counted
+ * trip (the API's previous null or empty) or this window too few for a share; `unknown` when the window before
+ * holds too few; else better, worse or unchanged by the band. With it the window before's late share, as the sentence says it.
+ */
+export function trendOf(p: T.DisruptionPunctuality | null): { trend: Trend; before: number } | null {
+  if (p === null || p.previous === null || p.previous.observed === 0 || p.observed < TREND_MIN_TRIPS) return null;
+  const before = p.previous.late / p.previous.observed;
+  if (p.previous.observed < TREND_MIN_TRIPS) return { trend: "unknown", before };
+  const deltaPp = (p.late / p.observed - before) * 100;
+  if (deltaPp > TREND_BAND_PP) return { trend: "worse", before };
+  return { trend: deltaPp < -TREND_BAND_PP ? "better" : "unchanged", before };
+}
+
+/** The trend sentence, one per trend (the old platform's trendSentence); none without a trend. */
+function trendLines(language: Language, p: T.DisruptionPunctuality): string[] {
+  const t = trendOf(p);
+  if (t === null) return [];
+  const { trend } = t;
+  const w = p.windowMin;
+  const before = percent(language, t.before);
+  if (trend === "unknown") return [pick(language, { de: `Trend: nicht vergleichbar — für die ${w} Minuten davor liegen zu wenige Fahrten vor.`, en: `Trend: not comparable — too few trips for the ${w} minutes before.`, ru: `Тенденция: сравнить нельзя — за предыдущие ${w} мин слишком мало поездок.`, bg: `Тенденция: не може да се сравни — за предходните ${w} минути има твърде малко пътувания.`, uk: `Тенденція: порівняти не можна — за попередні ${w} хв замало поїздок.`, ro: `Tendință: nu se poate compara — prea puține curse în cele ${w} minute dinainte.`, tr: `Eğilim: karşılaştırılamaz — önceki ${w} dakika için çok az sefer var.` })];
+  if (trend === "better") return [pick(language, { de: `Trend: besser als in den ${w} Minuten davor (${before}).`, en: `Trend: better than the ${w} minutes before (${before}).`, ru: `Тенденция: лучше, чем за предыдущие ${w} мин (${before}).`, bg: `Тенденция: по-добре от предходните ${w} минути (${before}).`, uk: `Тенденція: краще, ніж за попередні ${w} хв (${before}).`, ro: `Tendință: mai bine decât în cele ${w} minute dinainte (${before}).`, tr: `Eğilim: önceki ${w} dakikadan daha iyi (${before}).` })];
+  if (trend === "worse") return [pick(language, { de: `Trend: schlechter als in den ${w} Minuten davor (${before}).`, en: `Trend: worse than the ${w} minutes before (${before}).`, ru: `Тенденция: хуже, чем за предыдущие ${w} мин (${before}).`, bg: `Тенденция: по-зле от предходните ${w} минути (${before}).`, uk: `Тенденція: гірше, ніж за попередні ${w} хв (${before}).`, ro: `Tendință: mai rău decât în cele ${w} minute dinainte (${before}).`, tr: `Eğilim: önceki ${w} dakikadan daha kötü (${before}).` })];
+  return [pick(language, { de: `Trend: etwa wie in den ${w} Minuten davor (${before}).`, en: `Trend: about the same as the ${w} minutes before (${before}).`, ru: `Тенденция: примерно как за предыдущие ${w} мин (${before}).`, bg: `Тенденция: приблизително като предходните ${w} минути (${before}).`, uk: `Тенденція: приблизно як за попередні ${w} хв (${before}).`, ro: `Tendință: cam la fel ca în cele ${w} minute dinainte (${before}).`, tr: `Eğilim: önceki ${w} dakikayla aşağı yukarı aynı (${before}).` })];
+}
+
 /** The window's figures: the share with its counts, or that the window holds no counted trip. */
 function windowLines(language: Language, label: string, data: T.DisruptionData): string[] {
   const p = data.punctuality;
@@ -48,15 +93,14 @@ function windowLines(language: Language, label: string, data: T.DisruptionData):
     return [head, TRANSIT_WORDS.changeOnly[language], TRANSIT_WORDS.perLine[language]];
   }
   const window = TRANSIT_WORDS.window(language, p.windowMin);
-  const late = count(language, p.late), observed = count(language, p.observed), pct = percent(language, p.late / p.observed);
   const stops = p.stopsReporting > 0 ? pick(language, { de: `, Meldungen von ${counted(language, p.stopsReporting, "Haltestelle", "Haltestellen")}`, en: `, reports from ${counted(language, p.stopsReporting, "stop", "stops")}`, ru: `, сообщения от остановок: ${count(language, p.stopsReporting)}`, bg: `, съобщения от ${counted(language, p.stopsReporting, "спирка", "спирки")}`, uk: `, повідомлення від зупинок: ${count(language, p.stopsReporting)}`, ro: `, raportări de la ${counted(language, p.stopsReporting, "stație", "stații")}`, tr: `, ${count(language, p.stopsReporting)} duraktan bildirim` }) : "";
-  const out = [pick(language, { de: `${label}: ${pct} der beobachteten Fahrten mindestens einmal verspätet (${late} von ${observed} Fahrten ${window}${stops})${skippedNote(language, p.tripsSkippingStops)}.`, en: `${label}: ${pct} of observed trips late at least once (${late} of ${observed} trips ${window}${stops})${skippedNote(language, p.tripsSkippingStops)}.`, ru: `${label}: ${pct} наблюдаемых поездок хотя бы раз опаздывали (${late} из ${observed} поездок ${window}${stops})${skippedNote(language, p.tripsSkippingStops)}.`, bg: `${label}: ${pct} от наблюдаваните пътувания са закъснели поне веднъж (${late} от ${observed} пътувания ${window}${stops})${skippedNote(language, p.tripsSkippingStops)}.`, uk: `${label}: ${pct} спостережених поїздок хоча б раз запізнювалися (${late} з ${observed} поїздок ${window}${stops})${skippedNote(language, p.tripsSkippingStops)}.`, ro: `${label}: ${pct} din cursele observate au întârziat cel puțin o dată (${late} din ${observed} curse ${window}${stops})${skippedNote(language, p.tripsSkippingStops)}.`, tr: `${label}: gözlenen seferlerin ${pct} kadarı en az bir kez gecikti (${window} ${observed} seferden ${late} tanesi${stops})${skippedNote(language, p.tripsSkippingStops)}.` })];
+  const out = [headline(language, label, p, window, stops)];
   const facts: string[] = [];
   if (p.medianWorstDelaySeconds !== null) facts.push(pick(language, { de: `Median der größten Verspätung je Fahrt: ${delayText(language, p.medianWorstDelaySeconds)}`, en: `Median of each trip's worst delay: ${delayText(language, p.medianWorstDelaySeconds)}`, ru: `Медиана наибольшей задержки на поездку: ${delayText(language, p.medianWorstDelaySeconds)}`, bg: `Медиана на най-голямото закъснение на пътуване: ${delayText(language, p.medianWorstDelaySeconds)}`, uk: `Медіана найбільшої затримки на поїздку: ${delayText(language, p.medianWorstDelaySeconds)}`, ro: `Mediana celei mai mari întârzieri pe cursă: ${delayText(language, p.medianWorstDelaySeconds)}`, tr: `Sefer başına en büyük gecikmenin medyanı: ${delayText(language, p.medianWorstDelaySeconds)}` }));
   if (p.untimed > 0) facts.push(pick(language, { de: `${counted(language, p.untimed, "weitere Fahrt", "weitere Fahrten")} ohne zählbare Verspätung gemeldet`, en: `${counted(language, p.untimed, "further trip", "further trips")} reported without a delay to count`, ru: `ещё поездок без учитываемой задержки: ${count(language, p.untimed)}`, bg: `още ${counted(language, p.untimed, "пътуване", "пътувания")} без закъснение за броене`, uk: `ще поїздок без врахованої затримки: ${count(language, p.untimed)}`, ro: `încă ${counted(language, p.untimed, "cursă raportată", "curse raportate")} fără o întârziere de numărat`, tr: `sayılacak gecikme olmadan bildirilen ${count(language, p.untimed)} sefer daha` }));
   if (p.observedAt !== null) facts.push(pick(language, { de: `neueste gezählte Meldung ${standTime(p.observedAt, language)}`, en: `newest report counted ${standTime(p.observedAt, language)}`, ru: `новейшее учтённое сообщение ${standTime(p.observedAt, language)}`, bg: `най-новото преброено съобщение ${standTime(p.observedAt, language)}`, uk: `найновіше враховане повідомлення ${standTime(p.observedAt, language)}`, ro: `cea mai nouă raportare numărată ${standTime(p.observedAt, language)}`, tr: `sayılan en yeni bildirim ${standTime(p.observedAt, language)}` }));
   if (facts.length > 0) out.push(`${facts.join("; ").replace(/^./u, (c) => c.toUpperCase())}.`);
-  out.push(pick(language, { de: "Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal verspätet gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.", en: "Trips are counted, not reports: a trip counts as late if it was reported late at least once during the window, even if it caught up afterwards.", ru: `Считаются поездки, а не сообщения: поездка считается опоздавшей, если в течение интервала о ней хотя бы раз сообщили как об опаздывающей — даже если потом она нагнала.`, bg: `Броят се пътувания, не съобщения: пътуване се счита за закъсняло, ако поне веднъж в интервала е съобщено като закъсняло — дори да е наваксало след това.`, uk: `Рахуються поїздки, а не повідомлення: поїздка вважається такою, що запізнилася, якщо протягом інтервалу про неї хоча б раз повідомили як про таку, що запізнюється — навіть якщо потім вона надолужила.`, ro: `Se numără cursele, nu raportările: o cursă contează ca întârziată dacă a fost raportată întârziată cel puțin o dată în interval, chiar dacă a recuperat apoi.`, tr: `Bildirimler değil seferler sayılır: bir sefer, aralık içinde en az bir kez gecikmeli bildirildiyse, sonradan telafi etse bile gecikmiş sayılır.` }));
+  out.push(countedNote(language, p.lateOverMin), ...trendLines(language, p));
   out.push(TRANSIT_WORDS.changeOnly[language], perLineNote(language, p.sourceFamily));
   return out;
 }

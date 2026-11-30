@@ -236,10 +236,14 @@ export type RulesZone = { key: string; name: string; city: string; inside: boole
 export type DrivingRulesData = { topic: string; title: string; rules: DrivingRule[]; reviewedOn: string; disclaimer: string; zoneCity?: ZoneCity; zoneVerdict?: ZoneVerdict; zones?: RulesZone[] };
 /** DisruptionData */
 export type DisruptionAlert = { header: string | null; lines: string[]; inForceFrom: string | null; inForceUntil: string | null };
-/** DisruptionPunctuality (API 2.0.4): the trips with a delay report in the source's own window, those late at least once. */
+/**
+ * DisruptionPunctuality (API 2.1): the trips with a delay report in the source's own window, those late at least once by
+ * more than lateOverMin minutes, and the same count over the window before (null when the source counted no trip in it).
+ */
 export type DisruptionPunctuality = {
-  code?: string; name: string | null; level: string; windowMin: number; observed: number; late: number; tripsSkippingStops: number; untimed: number;
+  code?: string; name: string | null; level: string; windowMin: number; observed: number; late: number; lateOverMin: number; tripsSkippingStops: number; untimed: number;
   medianWorstDelaySeconds: number | null; stopsReporting: number; observedAt: string | null; sourceFamily: string;
+  previous: { observed: number; late: number } | null;
 };
 export type DisruptionData = {
   alerts: DisruptionAlert[]; alertsTotal: number; alertsChecked?: boolean; windowMin: number;

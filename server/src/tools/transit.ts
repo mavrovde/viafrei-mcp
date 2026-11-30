@@ -1,6 +1,6 @@
 /**
- * check_transit_disruption: a region's realtime window and its service alerts (transit-words.ts), from what
- * API 2.0.4 carries; a line asked alone, its alerts anywhere. Never a bare "no disruptions" where trips are late
+ * check_transit_disruption: a region's realtime window, its trend and its service alerts (transit-words.ts), from what
+ * API 2.1 carries; a line asked alone, its alerts anywhere. Never a bare "no disruptions" where trips are late
  * or where the alert feeds could not be asked.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -9,7 +9,7 @@ import { toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, placeMissing, str, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
 import { regionOf, type Region } from "./region.js";
-import { alertLines, regionAnswer } from "./transit-words.js";
+import { alertLines, regionAnswer, trendOf } from "./transit-words.js";
 
 
 /** Verbatim from today's server (changeOnlyNote, perLineNote for DELFI, windowPhrase, townNote, alertBlock). */
@@ -52,14 +52,18 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
 
 /**
  * The region's window as the text says it: the late share only where trips were observed (`thin` where none
- * was, the text's "no trip with a delay to count"), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it).
+ * was, the text's "no trip with a delay to count"), the minutes past which a trip counts late, the window before and
+ * the trend the text says (null where it says none), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it).
  */
 function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData): Record<string, unknown> {
   const p = d.punctuality;
   const observed = p?.observed ?? 0;
+  const before = p?.previous ?? null;
   return {
-    region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? d.windowMin,
+    region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? d.windowMin, lateThresholdMinutes: p?.lateOverMin ?? null,
     tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || observed === 0 ? null : p.late / observed, thin: observed === 0,
+    previous: before === null ? null : { tripsObserved: before.observed, tripsLate: before.late, lateShare: before.observed === 0 ? null : before.late / before.observed },
+    trend: trendOf(p)?.trend ?? null,
     tripsSkippingStops: p?.tripsSkippingStops ?? 0, untimed: p?.untimed ?? 0, stopsReporting: p?.stopsReporting ?? 0,
     medianWorstDelaySeconds: p?.medianWorstDelaySeconds ?? null, observedAt: p?.observedAt ?? null,
     alertsChecked: d.alertsChecked === true, alertsListed: d.alerts.length, alertsTotal: Math.max(d.alertsTotal, d.alerts.length),

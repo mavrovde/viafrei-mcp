@@ -1581,7 +1581,40 @@ describe("check_transit_disruption", () => {
     { header: "Bauarbeiten", lines: ["RE 1", "RB 2"], inForceFrom: null, inForceUntil: null },
     { header: null, lines: [], inForceFrom: null, inForceUntil: null },
   ];
-  const punct = { code: "11", name: "Berlin", level: "state", windowMin: 60, observed: 4_437, late: 1_007, stopsReporting: 672, untimed: 0, tripsSkippingStops: 512, medianWorstDelaySeconds: 150, observedAt: null, sourceFamily: "delfi_rt_tu" };
+  const punct = { code: "11", name: "Berlin", level: "state", windowMin: 60, observed: 4_437, late: 1_007, lateOverMin: 5, stopsReporting: 672, untimed: 0, tripsSkippingStops: 512, medianWorstDelaySeconds: 150, observedAt: null, sourceFamily: "delfi_rt_tu", previous: { observed: 4_400, late: 1_012 } };
+  for (const language of LANGS) {
+    it(`P1/P2/P3/P4: Berlin as region (${language}): the share with its counts and window, the skips, the notes, the trend, the alerts sentence`, async () => {
+      serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, punctuality: punct, alertsCoverage: { covered: false, lookbackDays: 14, lands: [{ land: "11", alertsSeen: 0, newestAlertSeenAt: null }] } });
+      const r = await call("check_transit_disruption", { region: "Berlin", language });
+      expect(query("listTransitDisruptions")).toEqual([{ area: "11", lang: language }]);
+      const lines = body(r).split("\n");
+      expect(lines[0]).toBe(language === "de"
+        ? "Berlin: 23 % der beobachteten Fahrten mehr als 5 Minuten zu spät (1.007 von 4.437 Fahrten in den letzten 60 Minuten, Meldungen von 672 Haltestellen); außerdem 512 Fahrten lassen mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende)."
+        : "Berlin: 23% of observed trips more than 5 minutes late (1,007 of 4,437 trips in the last 60 minutes, reports from 672 stops); in addition, 512 trips skip at least one stop (a detour, a closed stop or a trip ending early).");
+      expect(lines).toContain(language === "de" ? "Trend: etwa wie in den 60 Minuten davor (23 %)." : "Trend: about the same as the 60 minutes before (23%).");
+      expect(lines.some((l) => l.startsWith(language === "de" ? "Gezählt werden Fahrten, nicht Meldungen" : "Trips are counted, not reports"))).toBe(true);
+      expect(lines.some((l) => l.startsWith(language === "de" ? "Die Quelle meldet nur Änderungen" : "The source reports changes only"))).toBe(true);
+      expect(lines.find((l) => /^(Störungsmeldungen|Service alerts) für|for Berlin/u.test(l))).toContain(language === "de" ? "in den letzten 14 Tagen" : "in the last 14 days");
+      expect(body(r)).not.toMatch(/No disruptions found|Keine Störungen gefunden/u);
+      expect(r.structuredContent).toMatchObject({ lateThresholdMinutes: 5, tripsObserved: 4_437, tripsLate: 1_007, previous: { tripsObserved: 4_400, tripsLate: 1_012, lateShare: 1_012 / 4_400 }, trend: "unchanged" });
+    });
+  }
+  it("P6: a Land code, a Kreis code, a name and a position reach the same figures", async () => {
+    serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, alertsCoverage: null, punctuality: punct });
+    serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Berlin", code: "11000", location: { lat: 52.52, lon: 13.405 } } });
+    const figures = (t: string): string => t.split("\n")[0]!.replace(/^[^:]*: /u, "");
+    const answers: string[] = [];
+    for (const args of [{ region: "11" }, { region: "11000" }, { region: "Berlin" }, at]) answers.push(figures(body(await call("check_transit_disruption", { ...args, language: "en" }))));
+    expect(query("listTransitDisruptions").map((q) => q["area"])).toEqual(["11", "11000", "11", "11000"]);
+    expect(new Set(answers)).toEqual(new Set(["23% of observed trips more than 5 minutes late (1,007 of 4,437 trips in the last 60 minutes, reports from 672 stops); in addition, 512 trips skip at least one stop (a detour, a closed stop or a trip ending early)."]));
+  });
+  it("P7: the disruption read failing is said, never a silent empty", async () => {
+    mockServer.use(handlerFor("listTransitDisruptions", () => problem(503, "unavailable")));
+    const r = await call("check_transit_disruption", { region: "11", language: "en" });
+    expect(r.isError).toBe(true);
+    expect(body(r)).not.toBe("");
+    expect(body(r)).not.toMatch(/none in force|No disruptions/u);
+  });
   for (const language of LANGS) {
     it(`an official region code (${language}): asked as is; the window's share, then the alerts, then the line's timetable word`, async () => {
       serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts, alertsTotal: 2, alertsChecked: true, punctuality: punct, line: { key: "RE1", checked: true, inTimetable: false } });
@@ -1612,7 +1645,7 @@ describe("check_transit_disruption", () => {
   }
   it("a region asked by its code is said by the API's name for it; a nameless one keeps the code", async () => {
     serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsChecked: true, alertsCoverage: null, punctuality: punct });
-    expect(body(await call("check_transit_disruption", { region: "11", language: "en" })).split("\n")[0]).toMatch(/^Berlin: 23% of observed trips late at least once \(1,007 of 4,437 trips in the last 60 minutes/u);
+    expect(body(await call("check_transit_disruption", { region: "11", language: "en" })).split("\n")[0]).toMatch(/^Berlin: 23% of observed trips more than 5 minutes late \(1,007 of 4,437 trips in the last 60 minutes/u);
     serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsChecked: true, alertsCoverage: null, punctuality: { ...punct, name: null } });
     expect(body(await call("check_transit_disruption", { region: "11", language: "en" })).split("\n")[0]).toMatch(/^11: 23% of observed/u);
   });
