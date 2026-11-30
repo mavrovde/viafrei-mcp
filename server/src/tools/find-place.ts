@@ -203,7 +203,7 @@ export function namesakeAnswer(q: string, towns: readonly T.PlaceItem[], meta: D
   const more = towns.length > shown.length ? [pick(language, { de: `… und ${towns.length - shown.length} weitere (find_place listet sie).`, en: `… and ${towns.length - shown.length} more (find_place lists them).`, ru: `… и ещё ${towns.length - shown.length} (их перечисляет find_place).`, bg: `… и още ${towns.length - shown.length} (find_place ги изброява).`, uk: `… і ще ${towns.length - shown.length} (їх перелічує find_place).`, ro: `… și încă ${towns.length - shown.length} (find_place le enumeră).`, tr: `… ve ${towns.length - shown.length} yer daha (find_place hepsini listeler).` })] : [];
   return toolResult([head, ...shown.map((p, i) => `${i + 1}. ${line(p, language, false)}`), ...more].join("\n"), [meta], language, {
     asOf: null,
-    structured: { ambiguous: true, query: q, candidates: shown.map((p) => ({ name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, lat: p.location.lat, lon: p.location.lon })) },
+    structured: { ambiguous: true, query: q, candidates: shown.map((p) => ({ name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, land: landOf(p, language), lat: p.location.lat, lon: p.location.lon })) },
   });
 }
 

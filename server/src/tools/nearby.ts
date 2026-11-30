@@ -122,6 +122,20 @@ export function needHead(n: { radiusM: number; widened: boolean; places: readonl
   return pick(language, { de: `${radius}, die nächsten ${n.places.length} von ${n.total}`, en: `${radius}, the nearest ${n.places.length} of ${n.total}`, ru: `${radius}, ближайшие ${n.places.length} из ${n.total}`, bg: `${radius}, най-близките ${n.places.length} от ${n.total}`, uk: `${radius}, найближчі ${n.places.length} з ${n.total}`, ro: `${radius}, cele mai apropiate ${n.places.length} din ${n.total}`, tr: `${radius}, ${n.total} yerin en yakın ${n.places.length} tanesi` });
 }
 
+/**
+ * The everyday needs as structuredContent: per need its radius, whether it was widened, the API's total and the places
+ * nearest first, as the old platform's needsStructured gave them; nothing when no need answered.
+ */
+export function needsStructured(answered: readonly T.NearbyNeed[], km1: (m: number) => number): { needs?: Record<string, unknown> } {
+  if (answered.length === 0) return {};
+  return {
+    needs: Object.fromEntries(answered.map((n) => [n.need, {
+      radiusKm: n.radiusM / 1000, widened: n.widened, total: n.total ?? n.places.length, license: "ODbL 1.0",
+      places: nearestFirst(n.places).map((p) => ({ name: p.name, kind: p.kind, distanceKm: km1(p.distanceM), street: p.street, houseNumber: p.houseNo })),
+    }])),
+  };
+}
+
 export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
   const c = COPY[language];
@@ -212,6 +226,9 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM) })),
       station: (d.stations ?? []).map((s) => ({ name: s.name, lat: s.location.lat, lon: s.location.lon })),
       junction: (d.junctions ?? []).map((j) => ({ name: j.name, road: j.road, onMotorway: onMotorway(j), lat: j.location.lat, lon: j.location.lon })),
+      // The everyday places the text lists, nearest first, under their own licence (#294 AC3, round Q81: the text named
+      // the pharmacies and cash machines, structuredContent held only the empty vehicle arrays); absent when none was asked.
+      ...needsStructured(order.flatMap((cat) => { const n = needs.get(cat); return n === undefined ? [] : [n]; }), km1),
     },
   });
 };
