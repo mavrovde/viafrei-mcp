@@ -208,6 +208,12 @@ describe("the truck-parking consent", () => {
       expect(SID_CONDITION_NOTE[language].endsWith(SID_TERMS_URL[language])).toBe(true);
       expect(q.requestedSchema).toMatchObject({ type: "object", required: ["accept"], properties: { accept: { type: "boolean" } } });
     }
+    // The five further languages show the German condition note and the German terms, verbatim (legal text).
+    for (const language of ["ru", "bg", "uk", "ro", "tr"] as const) {
+      expect(SID_CONDITION_NOTE[language]).toBe(SID_CONDITION_NOTE.de);
+      expect(SID_TERMS_URL[language]).toBe(SID_TERMS_URL.de);
+      expect(sidElicitation(language).message.startsWith(`${SID_CONDITION_NOTE.de}\n\n`)).toBe(true);
+    }
     expect(sidElicitation("de").message.endsWith("Stimmen Sie zu?")).toBe(true);
     expect(sidElicitation("en").message.endsWith("Do you accept these terms?")).toBe(true);
     expect(sidElicitation("de").requestedSchema.properties["accept"]).toMatchObject({ title: "Ich stimme den Nutzungsbedingungen, Abschnitt 2, zu", description: "Ohne Zustimmung nennt ViaFrei die Lkw-Parkplätze ohne Belegung." });
