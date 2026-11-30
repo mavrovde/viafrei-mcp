@@ -207,12 +207,30 @@ async function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ct
 async function keyed(towns: readonly PlaceItem[], ctx: ToolContext): Promise<PlaceItem[]> {
   return Promise.all(towns.map(async (p, i) => {
     if (i >= NAMESAKES_SHOWN || (p.districtCode ?? null) !== null) return p;
-    const d = (await ctx.api.get<LocationData>("describeLocation", { at: atParam(p.location) })).data;
+    // One lookup that fails leaves its candidate as the search gave it; the others and the question still stand.
+    let d: LocationData;
+    try {
+      d = (await ctx.api.get<LocationData>("describeLocation", { at: atParam(p.location) })).data;
+    } catch (e) {
+      if (e instanceof ApiError) return p;
+      throw e;
+    }
     const district = d.district;
-    if (district === null || (district.code ?? null) === null) return p;
-    const kreis = district.name === d.municipality?.name ? "kreisfreie Stadt" : /kreis|region/iu.test(district.name) ? district.name : `Kreis ${district.name}`;
-    return { ...p, districtCode: district.code ?? null, kreis };
+    const code = district?.code ?? null;
+    if (district === null || code === null) return p;
+    return { ...p, districtCode: code, kreis: kreisNamed(district.name, code, d.municipality?.code ?? null) };
   }));
+}
+
+/**
+ * How a namesake's Kreis is said: a kreisfreie Stadt where the town's official key is its Kreis's key and "000"
+ * (München 09162000 in 09162), by the key, not the name, since a Landkreis seat shares its Kreis's name (Stade,
+ * Fulda, Gießen); a name that says Kreis or Region already (Rhein-Sieg-Kreis, Region Hannover) as named; else
+ * "Kreis" and the name.
+ */
+export function kreisNamed(name: string, districtCode: string, municipalityCode: string | null): string {
+  if (municipalityCode !== null && municipalityCode === `${districtCode}000`) return "kreisfreie Stadt";
+  return /kreis|region/iu.test(name) ? name : `Kreis ${name}`;
 }
 
 /** Verbatim from today's server (place.ts CENTRE_NOTE): what was measured from, and what was not found. */

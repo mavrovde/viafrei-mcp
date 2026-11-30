@@ -1750,6 +1750,16 @@ describe("check_transit_disruption", () => {
     await call("check_transit_disruption", { region: "Irgendwo", line: "S1", language: "en" });
     expect(query("listTransitDisruptions")).toEqual([{ line: "S1", lang: "en" }]);
   });
+  it("a keyless top row's keyed twin is taken only under the same name, never another town's key", async () => {
+    const row = ex<object[]>("listPlaces")[0];
+    serve("listPlaces", [{ ...row, name: "Irgendwo", districtCode: null }, { ...row, name: "Anderswo", districtCode: "05315000" }]);
+    await call("check_transit_disruption", { region: "Irgendwo", line: "S1", language: "en" });
+    expect(query("listTransitDisruptions")).toEqual([{ line: "S1", lang: "en" }]);
+    calls.length = 0;
+    serve("listPlaces", [{ ...row, name: "Irgendwo", districtCode: null }, { ...row, name: "Anderswo", districtCode: "05315000" }, { ...row, name: "Irgendwo", districtCode: "05316000" }]);
+    await call("check_transit_disruption", { region: "Irgendwo", line: "S1", language: "en" });
+    expect(query("listTransitDisruptions")).toEqual([{ area: "05316000", line: "S1", lang: "en" }]);
+  });
   it("a position: the district's code, else the Land's", async () => {
     serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Köln", code: "05315", location: { lat: 50.94, lon: 6.96 } } });
     await call("check_transit_disruption", { ...at, language: "en" });
