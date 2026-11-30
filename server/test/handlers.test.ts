@@ -1662,7 +1662,7 @@ describe("check_transit_disruption", () => {
     it(`no counted trip, no alert, the feeds alive (${language}): says both, never a bare "no disruptions"`, async () => {
       serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, punctuality: null, alertsCoverage: null });
       const lines = body(await call("check_transit_disruption", { region: "11", language })).split("\n");
-      expect(lines[0]).toBe(language === "de" ? "11: in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region." : "11: no public-transport realtime reports from this region in the last 60 minutes.");
+      expect(lines[0]).toBe(language === "de" ? "11: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region." : "11: no public-transport realtime reports from this region.");
       expect(lines.at(-1)).toBe(language === "de" ? "Veröffentlichte Störungsmeldungen für 11 (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft." : "Published service alerts for 11 (diversions, closed stops): none in force now.");
     });
     it(`a line alone (${language}): its alerts anywhere, or that the feeds are not current`, async () => {
@@ -1777,13 +1777,16 @@ describe("check_transit_disruption", () => {
     expect(meta(r)["sources"]).toEqual(["geonames", "osm"]);
   });
   for (const language of LANGS) {
-    it(`a position with nothing in the window: today's words, the region with its centre's distance (${language})`, async () => {
+    it(`a position with no punctuality read: today's words, no window said, the region with its centre's distance (${language})`, async () => {
       serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Hamburg", code: String(2_000).padStart(5, "0"), location: { lat: 53.5511, lon: 9.9937 } } });
-      serve("listTransitDisruptions", { alerts: [], alertsTotal: 0, alertsChecked: false, duplicatesOmitted: 0, punctuality: null, windowMin: 60 });
-      const r = await call("check_transit_disruption", { lat: 53.551, lon: 9.993, language });
+      // The window asked (window_min 120) bounds the alerts only; the source counted none, so no span is said.
+      serve("listTransitDisruptions", { alerts: [], alertsTotal: 0, alertsChecked: false, duplicatesOmitted: 0, punctuality: null, windowMin: 120 });
+      const r = await call("check_transit_disruption", { lat: 53.551, lon: 9.993, window_min: 120, language });
       expect(body(r).split("\n")[0]).toBe(language === "de"
-        ? "Hamburg (nächstgelegene Region zum Punkt, Mittelpunkt 48 m entfernt): in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region."
-        : "Hamburg (nearest region to the point, centre 48 m away): no public-transport realtime reports from this region in the last 60 minutes.");
+        ? "Hamburg (nächstgelegene Region zum Punkt, Mittelpunkt 48 m entfernt): keine Echtzeitmeldungen aus dem Nahverkehr dieser Region."
+        : "Hamburg (nearest region to the point, centre 48 m away): no public-transport realtime reports from this region.");
+      expect(body(r)).not.toMatch(/120|60 Minuten|60 minutes/u);
+      expect(r.structuredContent).toMatchObject({ windowMinutes: null });
       serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Hamburg", code: String(2_000).padStart(5, "0"), location: { lat: 53.6, lon: 9.9937 } } });
       expect(body(await call("check_transit_disruption", { lat: 53.551, lon: 9.993, language }))).toContain(language === "de" ? "Mittelpunkt 5,4 km entfernt" : "centre 5.4 km away");
     });
