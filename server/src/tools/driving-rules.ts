@@ -35,26 +35,26 @@ const bullet = (s: string): string => `• ${s}`;
 
 type Line = { key: string; text: string };
 
-const OVERVIEW_HEAD: Record<Language, string> = {
+export const overviewHead = (language: Language): string => pick(language, {
   de: "Autofahren in Deutschland — das Wichtigste in neun Themen (topic=… für Details):",
   en: "Driving in Germany — the essentials in nine topics (topic=… for detail):", ru: `Вождение в Германии — главное в девяти темах (topic=… для подробностей):`, bg: `Шофиране в Германия — най-важното в девет теми (topic=… за подробности):`, uk: `Водіння в Німеччині — головне в дев'яти темах (topic=… для подробиць):`, ro: `Condusul în Germania — esențialul în nouă teme (topic=… pentru detalii):`, tr: `Almanya'da araç kullanma — dokuz başlıkta en önemlileri (ayrıntı için topic=…):`,
-};
+});
 
 /** A doubt is named, never dropped: which detail, and where to read it. */
-export const UNVERIFIED_NOTE: Record<Language, (doubt: string) => string> = {
+export const unverifiedNote = (doubt: string, language: Language): string => pick<(doubt: string) => string>(language, {
   de: (doubt) => `nicht bestätigt: ${doubt} — bitte an der Quelle nachlesen`,
   en: (doubt) => `not confirmed: ${doubt} — check the source`, ru: (doubt) => `не подтверждено: ${doubt} — проверьте в источнике`, bg: (doubt) => `непотвърдено: ${doubt} — проверете в източника`, uk: (doubt) => `не підтверджено: ${doubt} — перевірте в джерелі`, ro: (doubt) => `neconfirmat: ${doubt} — verificați la sursă`, tr: (doubt) => `doğrulanmadı: ${doubt} — kaynaktan kontrol edin`,
-};
+})(doubt);
 
-export const LEZ_GREEN_PLAQUE: Record<Language, string> = {
+export const lezGreenPlaque = (language: Language): string => pick(language, {
   de: "Erforderlich: die grüne Plakette (Schadstoffgruppe 4). Sie gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.",
   en: "Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).", ru: `Требуется зелёная экологическая наклейка (Plakette, группа выбросов 4). Её можно получить в органах регистрации транспорта, в TÜV/DEKRA/GTÜ/KÜS и в признанных мастерских при предъявлении свидетельства о регистрации (часть I).`, bg: `Изисква се зеленият екологичен стикер (Plakette, група емисии 4). Получава се в службите за регистрация, в TÜV/DEKRA/GTÜ/KÜS и в признати сервизи срещу представяне на свидетелството за регистрация (част I).`, uk: `Потрібна зелена екологічна наліпка (Plakette, група викидів 4). Її можна отримати в органах реєстрації транспорту, у TÜV/DEKRA/GTÜ/KÜS і в визнаних майстернях за пред'явлення свідоцтва про реєстрацію (частина I).`, ro: `Obligatoriu: vigneta verde (Plakette, grupa de emisii 4). Se obține de la birourile de înmatriculare, TÜV/DEKRA/GTÜ/KÜS și atelierele autorizate, pe baza certificatului de înmatriculare (partea I).`, tr: `Gerekli: yeşil emisyon etiketi (Plakette, emisyon grubu 4). Ruhsat belgesinin (I. kısım) ibrazıyla tescil dairelerinden, TÜV/DEKRA/GTÜ/KÜS'ten ve yetkili servislerden alınır.`,
-};
+});
 
-export const LEZ_LIST_CAVEAT: Record<Language, string> = {
+export const lezListCaveat = (language: Language): string => pick(language, {
   de: "Diese Liste ist unsere Abschrift der Liste des Umweltbundesamts, nicht das amtliche Verzeichnis: Fehlt eine Stadt hier, heißt das nicht, dass sie keine Umweltzone hat. Die maßgebliche Liste führt das Umweltbundesamt.",
   en: "This list is our copy of the Umweltbundesamt's list, not the official register: a city missing here is not a city without a zone. The authoritative list is kept by the Umweltbundesamt.", ru: `Этот список — наша копия списка Umweltbundesamt (Федерального ведомства по охране окружающей среды), а не официальный реестр: если города здесь нет, это не значит, что в нём нет экологической зоны. Обязательный список ведёт Umweltbundesamt.`, bg: `Този списък е нашето копие на списъка на Umweltbundesamt (Федералната агенция по околна среда), не официалният регистър: ако град липсва тук, това не означава, че няма екологична зона. Меродавният списък се води от Umweltbundesamt.`, uk: `Цей список — наша копія списку Umweltbundesamt (Федерального відомства з охорони довкілля), а не офіційний реєстр: якщо міста тут немає, це не означає, що в ньому немає екологічної зони. Обов'язковий список веде Umweltbundesamt.`, ro: `Această listă este copia noastră a listei Umweltbundesamt (Agenția Federală de Mediu), nu registrul oficial: un oraș care lipsește aici nu este un oraș fără zonă. Lista de referință o ține Umweltbundesamt.`, tr: `Bu liste, Umweltbundesamt (Federal Çevre Ajansı) listesinin bizdeki kopyasıdır, resmî sicil değildir: burada bulunmayan bir şehrin düşük emisyon bölgesi olmadığı anlamına gelmez. Geçerli listeyi Umweltbundesamt tutar.`,
-};
+});
 
 /** An entry whose zone data is under a closed licence: there is a zone, and we may not say where. */
 const closedLicence = (name: string, language: Language): string => pick(language, { de: `Die Zonendaten für ${name} stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt: ohne grüne Plakette besser nicht hineinfahren und die Angaben der Stadt ${name} sowie die Liste des Umweltbundesamts prüfen.`, en: `The zone data for ${name} is under a closed licence that forbids us to pass it on. This expressly does not mean there is no zone: without a green plaque do not drive in, and check the City of ${name}'s own information and the Umweltbundesamt list.`, ru: `Данные о зоне для ${name} распространяются по закрытой лицензии, которая запрещает нам их передавать. Это определённо не значит, что зоны нет: без зелёной наклейки лучше не въезжать и проверить сведения города ${name} и список Umweltbundesamt.`, bg: `Данните за зоната за ${name} са под затворен лиценз, който ни забранява да ги предаваме. Това изрично не означава, че няма зона: без зелен стикер по-добре не влизайте и проверете информацията на град ${name} и списъка на Umweltbundesamt.`, uk: `Дані про зону для ${name} поширюються за закритою ліцензією, яка забороняє нам їх передавати. Це однозначно не означає, що зони немає: без зеленої наліпки краще не в'їжджати й перевірити відомості міста ${name} та список Umweltbundesamt.`, ro: `Datele zonei pentru ${name} sunt sub o licență închisă, care ne interzice să le transmitem. Asta nu înseamnă în niciun caz că nu există o zonă: fără vigneta verde, mai bine nu intrați și verificați informațiile orașului ${name} și lista Umweltbundesamt.`, tr: `${name} bölge verileri, bunları aktarmamızı yasaklayan kapalı bir lisans altındadır. Bu kesinlikle bölge olmadığı anlamına gelmez: yeşil etiket olmadan girmeyin ve ${name} şehrinin kendi bilgilerini ve Umweltbundesamt listesini kontrol edin.` });
@@ -72,7 +72,7 @@ export function moreLine(omitted: number, language: Language, topic: string | un
 }
 
 const citation = (r: T.DrivingRule, language: Language): string | null => {
-  const parts = [r.legalBasis, r.unconfirmed === null ? null : UNVERIFIED_NOTE[language](r.unconfirmed)].filter((x): x is string => x !== null);
+  const parts = [r.legalBasis, r.unconfirmed === null ? null : unverifiedNote(r.unconfirmed, language)].filter((x): x is string => x !== null);
   return parts.length === 0 ? null : parts.join("; ");
 };
 
@@ -86,7 +86,7 @@ function zoneCityLines(z: T.ZoneCity, language: Language): { head: string; line:
   if (!z.covered && z.zone === null) {
     return {
       head: pick(language, { de: `Umweltzone ${z.name}: kein Eintrag bei uns — das heißt nicht, dass es keine Zone gibt.`, en: `Low-emission zone ${z.name}: no entry with us — that does not mean there is no zone.`, ru: `Экологическая зона ${z.name}: у нас нет записи — это не значит, что зоны нет.`, bg: `Екологична зона ${z.name}: нямаме запис — това не означава, че няма зона.`, uk: `Екологічна зона ${z.name}: у нас немає запису — це не означає, що зони немає.`, ro: `Zonă cu emisii reduse ${z.name}: nicio înregistrare la noi — asta nu înseamnă că nu există zonă.`, tr: `Düşük emisyon bölgesi ${z.name}: bizde kayıt yok — bu, bölge olmadığı anlamına gelmez.` }),
-      line: { key: "lez.city.unknown", text: bullet(pick(language, { de: `Zu „${z.name}“ liegt uns kein Zoneneintrag vor — das heißt nicht, dass es dort keine Umweltzone gibt. ${LEZ_LIST_CAVEAT.de}`, en: `We have no zone entry for "${z.name}" — that does not mean the city has no low-emission zone. ${LEZ_LIST_CAVEAT.en}`, ru: `Для «${z.name}» у нас нет записи о зоне — это не значит, что там нет экологической зоны. ${LEZ_LIST_CAVEAT.ru}`, bg: `За „${z.name}“ нямаме запис за зона — това не означава, че там няма екологична зона. ${LEZ_LIST_CAVEAT.bg}`, uk: `Для «${z.name}» у нас немає запису про зону — це не означає, що там немає екологічної зони. ${LEZ_LIST_CAVEAT.uk}`, ro: `Nu avem nicio înregistrare de zonă pentru „${z.name}” — asta nu înseamnă că orașul nu are zonă cu emisii reduse. ${LEZ_LIST_CAVEAT.ro}`, tr: `"${z.name}" için bölge kaydımız yok — bu, şehrin düşük emisyon bölgesi olmadığı anlamına gelmez. ${LEZ_LIST_CAVEAT.tr}` })) },
+      line: { key: "lez.city.unknown", text: bullet(pick(language, { de: `Zu „${z.name}“ liegt uns kein Zoneneintrag vor — das heißt nicht, dass es dort keine Umweltzone gibt. ${lezListCaveat("de")}`, en: `We have no zone entry for "${z.name}" — that does not mean the city has no low-emission zone. ${lezListCaveat("en")}`, ru: `Для «${z.name}» у нас нет записи о зоне — это не значит, что там нет экологической зоны. ${lezListCaveat("ru")}`, bg: `За „${z.name}“ нямаме запис за зона — това не означава, че там няма екологична зона. ${lezListCaveat("bg")}`, uk: `Для «${z.name}» у нас немає запису про зону — це не означає, що там немає екологічної зони. ${lezListCaveat("uk")}`, ro: `Nu avem nicio înregistrare de zonă pentru „${z.name}” — asta nu înseamnă că orașul nu are zonă cu emisii reduse. ${lezListCaveat("ro")}`, tr: `"${z.name}" için bölge kaydımız yok — bu, şehrin düşük emisyon bölgesi olmadığı anlamına gelmez. ${lezListCaveat("tr")}` })) },
     };
   }
   if (!z.covered) {
@@ -98,7 +98,7 @@ function zoneCityLines(z: T.ZoneCity, language: Language): { head: string; line:
   const green = z.plakette === "green";
   return {
     head: green ? pick(language, { de: `Umweltzone ${z.name}: Ja, Sie brauchen die grüne Feinstaubplakette.`, en: `Low-emission zone ${z.name}: yes, you need the green Feinstaubplakette.`, ru: `Экологическая зона ${z.name}: да, вам нужна зелёная наклейка (Feinstaubplakette).`, bg: `Екологична зона ${z.name}: да, нужен ви е зеленият стикер (Feinstaubplakette).`, uk: `Екологічна зона ${z.name}: так, вам потрібна зелена наліпка (Feinstaubplakette).`, ro: `Zonă cu emisii reduse ${z.name}: da, aveți nevoie de vigneta verde (Feinstaubplakette).`, tr: `Düşük emisyon bölgesi ${z.name}: evet, yeşil etikete (Feinstaubplakette) ihtiyacınız var.` }) : `${z.name}: ${z.zone}`,
-    line: { key: "lez.city", text: bullet(`${z.name}: ${[z.zone, green ? LEZ_GREEN_PLAQUE[language] : null].filter((x): x is string => x !== null).join(" ")}`) },
+    line: { key: "lez.city", text: bullet(`${z.name}: ${[z.zone, green ? lezGreenPlaque(language) : null].filter((x): x is string => x !== null).join(" ")}`) },
   };
 }
 
@@ -212,7 +212,7 @@ export const getDrivingRules: Handler = async (args, ctx): Promise<CallToolResul
     }
     zoneCity = reads[0]?.data.zoneCity;
     if (city !== undefined && zoneCity !== undefined) lines.unshift(zoneCityLines(zoneCity, language).line);
-    head = OVERVIEW_HEAD[language];
+    head = overviewHead(language);
   } else {
     const r = await ctx.api.get<T.DrivingRulesData>("getDrivingRules", { topic, city, at });
     metas.push(r.meta);
@@ -224,7 +224,7 @@ export const getDrivingRules: Handler = async (args, ctx): Promise<CallToolResul
     if (z !== null) lines.push(z.line);
     lines.push(...d.rules.map((x) => ruleLine(x, language)));
     used.push(...d.rules.map((rule) => ({ rule, topic: d.topic })));
-    if (topic === "lez") lines.push({ key: "lez.list_caveat", text: bullet(LEZ_LIST_CAVEAT[language]) });
+    if (topic === "lez") lines.push({ key: "lez.list_caveat", text: bullet(lezListCaveat(language)) });
     // First: "when is the next ban day" is the question, and the computed date must survive the bound.
     if (topic === "truck_ban") {
       banDays = lorryBanOutlook(new Date(), land?.code);
