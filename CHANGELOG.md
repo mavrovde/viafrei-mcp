@@ -5,6 +5,38 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.9.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.8.2...v2.9.0) (2026-11-30)
+
+
+### Added
+
+* **server:** the server runs on API 2.1.1; a place asked with its Land is read in that Land ([#291](https://github.com/mavrovde/viafrei-mcp/issues/291)) ([0e3dd31](https://github.com/mavrovde/viafrei-mcp/commit/0e3dd318dda6524e5e65143ed4c174df5fa75384))
+
+
+### Fixed
+
+* **nearby:** an everyday need says the nearest N of M within its radius ([#294](https://github.com/mavrovde/viafrei-mcp/issues/294)) ([0dd0498](https://github.com/mavrovde/viafrei-mcp/commit/0dd04982c061beec0355a788cac6f7249732c7d7))
+* **places:** a bare shared name is asked about, the towns going on from it read too; one far larger is meant ([#291](https://github.com/mavrovde/viafrei-mcp/issues/291)) ([d4d3fac](https://github.com/mavrovde/viafrei-mcp/commit/d4d3fac2f17a92d5f5a45080e10de07d4da3170d))
+* **roads:** a place's road entries say their street, or "place not given" ([#290](https://github.com/mavrovde/viafrei-mcp/issues/290)) ([70fdfa1](https://github.com/mavrovde/viafrei-mcp/commit/70fdfa110365cde2e27b21be26fcdbe4f01b0c29))
+* **roads:** check_autobahn_traffic's structured events come in its text's order ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([2c439fd](https://github.com/mavrovde/viafrei-mcp/commit/2c439fd87839217b952f811bb4e3317ed0386655))
+* **roads:** the red lamp names its closure in force, entries ordered by what holds traffic now, a counted jam's place said, a Land's roads beyond it counted, a road's sites near the asked place first ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([103cef4](https://github.com/mavrovde/viafrei-mcp/commit/103cef4ec9d363c62116fc0ecebc287024d497a0))
+* **server:** answer quality, structured results and register ids ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289), [#290](https://github.com/mavrovde/viafrei-mcp/issues/290), [#291](https://github.com/mavrovde/viafrei-mcp/issues/291), [#294](https://github.com/mavrovde/viafrei-mcp/issues/294)) ([7a69a06](https://github.com/mavrovde/viafrei-mcp/commit/7a69a0662a19f3dbf07ce19974c9fd8ed6eaaed9))
+* **server:** the answers viafrei.de's example cards read carry structuredContent and the register's source ids ([402b705](https://github.com/mavrovde/viafrei-mcp/commit/402b705e8e2b4721660280c657033e943a3c4791))
+* **server:** the review round: the structured figures count the rows the text reads ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289), [#290](https://github.com/mavrovde/viafrei-mcp/issues/290), [#291](https://github.com/mavrovde/viafrei-mcp/issues/291)) ([40f4b58](https://github.com/mavrovde/viafrei-mcp/commit/40f4b5805f6cd4062ea77e213fe59f832a58b21b))
+
+
+### Documentation
+
+* **catalogue:** find_roadworks_ahead's place says the road-and-place read ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289), [#290](https://github.com/mavrovde/viafrei-mcp/issues/290)) ([70a8e77](https://github.com/mavrovde/viafrei-mcp/commit/70a8e773325b2283d56370740d318c84de233a7c))
+* **contributing:** the mutation run's shard count is 27 in the paragraph that names it twice ([f3c6ca7](https://github.com/mavrovde/viafrei-mcp/commit/f3c6ca7896a6d481ab2fff64afac6879892f4d2c))
+* structuredContent carries the figures; _meta.sources holds the API's families, _meta.registerSources the register's ids ([129b012](https://github.com/mavrovde/viafrei-mcp/commit/129b01297d2a1860971794aa001e51ed9a798d6c))
+
+
+### Build and CI
+
+* **mutation:** 27 shards, the fewest that deal every shard within 10 minutes ([cdb18ac](https://github.com/mavrovde/viafrei-mcp/commit/cdb18acff47d9375affebdc1e9240de5cc6ea465))
+* server.json is stamped by every release and gated, one file instead of two ([#243](https://github.com/mavrovde/viafrei-mcp/issues/243)) ([7728833](https://github.com/mavrovde/viafrei-mcp/commit/77288330cc5eab34b3f5e5f0ce17b0def27e7fe8))
+
 ## [2.8.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.8.1...v2.8.2) (2026-11-29)
 
 
