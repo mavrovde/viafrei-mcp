@@ -1,0 +1,10 @@
+52.520, 13.405 için 1 resmî bildirim, en yüksek seviye 2 / 4:
+
+1. Seviye 2 / 4 — Markante Wetterwarnung (DWD'nin Almanca adı) — UV index (UV-INDEX)
+   Bölge: Warngebiet 05002 (uyarı hücresi 805002000)
+   Geçerli: 30/03 13:04 saatine kadar (29/03 11:04 saatinden beri)
+   Yolculuk için: Öğle sıcağında uzun yolculuklardan kaçının, yeterli su alın.
+
+Resmî metin burada aktarılmıyor (saklanan metin artık yayımlanan metinle eşleşmiyor). Değiştirilmiş bir resmî uyarı DWD kaynak notunu taşıyamaz — uyarıların tam metinleri https://www.dwd.de/warnungen adresindedir.
+
+Kaynak: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Veri zamanı 01:57

@@ -15,30 +15,31 @@
  *
  * Every table is built in a function (test/static-tables.test.ts): the Länder by their two-digit code.
  */
+import type { Language, Words } from "../presentation.js";
 
 const BERLIN = "Europe/Berlin";
 
-export type LandRow = { code: string; slug: string; de: string; en: string };
+export type LandRow = { code: string; slug: string } & Words;
 
 /** The sixteen Länder: AGS code, the catalogue's slug (check_autobahn_traffic's `land`), and their names. */
 export function lands(): readonly LandRow[] {
   return [
-    { code: "01", slug: "schleswig-holstein", de: "Schleswig-Holstein", en: "Schleswig-Holstein" },
-    { code: "02", slug: "hamburg", de: "Hamburg", en: "Hamburg" },
-    { code: "03", slug: "niedersachsen", de: "Niedersachsen", en: "Lower Saxony" },
-    { code: "04", slug: "bremen", de: "Bremen", en: "Bremen" },
-    { code: "05", slug: "nordrhein-westfalen", de: "Nordrhein-Westfalen", en: "North Rhine-Westphalia" },
-    { code: "06", slug: "hessen", de: "Hessen", en: "Hesse" },
-    { code: "07", slug: "rheinland-pfalz", de: "Rheinland-Pfalz", en: "Rhineland-Palatinate" },
-    { code: "08", slug: "baden-wuerttemberg", de: "Baden-Württemberg", en: "Baden-Württemberg" },
-    { code: "09", slug: "bayern", de: "Bayern", en: "Bavaria" },
-    { code: "10", slug: "saarland", de: "Saarland", en: "Saarland" },
-    { code: "11", slug: "berlin", de: "Berlin", en: "Berlin" },
-    { code: "12", slug: "brandenburg", de: "Brandenburg", en: "Brandenburg" },
-    { code: "13", slug: "mecklenburg-vorpommern", de: "Mecklenburg-Vorpommern", en: "Mecklenburg-Western Pomerania" },
-    { code: "14", slug: "sachsen", de: "Sachsen", en: "Saxony" },
-    { code: "15", slug: "sachsen-anhalt", de: "Sachsen-Anhalt", en: "Saxony-Anhalt" },
-    { code: "16", slug: "thueringen", de: "Thüringen", en: "Thuringia" },
+    { code: "01", slug: "schleswig-holstein", de: "Schleswig-Holstein", en: "Schleswig-Holstein", ru: `Шлезвиг-Гольштейн`, bg: `Шлезвиг-Холщайн`, uk: `Шлезвіг-Гольштейн`, ro: `Schleswig-Holstein`, tr: `Schleswig-Holstein` },
+    { code: "02", slug: "hamburg", de: "Hamburg", en: "Hamburg", ru: `Гамбург`, bg: `Хамбург`, uk: `Гамбург`, ro: `Hamburg`, tr: `Hamburg` },
+    { code: "03", slug: "niedersachsen", de: "Niedersachsen", en: "Lower Saxony", ru: `Нижняя Саксония`, bg: `Долна Саксония`, uk: `Нижня Саксонія`, ro: `Saxonia Inferioară`, tr: `Aşağı Saksonya` },
+    { code: "04", slug: "bremen", de: "Bremen", en: "Bremen", ru: `Бремен`, bg: `Бремен`, uk: `Бремен`, ro: `Bremen`, tr: `Bremen` },
+    { code: "05", slug: "nordrhein-westfalen", de: "Nordrhein-Westfalen", en: "North Rhine-Westphalia", ru: `Северный Рейн — Вестфалия`, bg: `Северен Рейн-Вестфалия`, uk: `Північний Рейн — Вестфалія`, ro: `Renania de Nord-Westfalia`, tr: `Kuzey Ren-Vestfalya` },
+    { code: "06", slug: "hessen", de: "Hessen", en: "Hesse", ru: `Гессен`, bg: `Хесен`, uk: `Гессен`, ro: `Hessa`, tr: `Hessen` },
+    { code: "07", slug: "rheinland-pfalz", de: "Rheinland-Pfalz", en: "Rhineland-Palatinate", ru: `Рейнланд-Пфальц`, bg: `Рейнланд-Пфалц`, uk: `Рейнланд-Пфальц`, ro: `Renania-Palatinat`, tr: `Rheinland-Pfalz` },
+    { code: "08", slug: "baden-wuerttemberg", de: "Baden-Württemberg", en: "Baden-Württemberg", ru: `Баден-Вюртемберг`, bg: `Баден-Вюртемберг`, uk: `Баден-Вюртемберг`, ro: `Baden-Württemberg`, tr: `Baden-Württemberg` },
+    { code: "09", slug: "bayern", de: "Bayern", en: "Bavaria", ru: `Бавария`, bg: `Бавария`, uk: `Баварія`, ro: `Bavaria`, tr: `Bavyera` },
+    { code: "10", slug: "saarland", de: "Saarland", en: "Saarland", ru: `Саар`, bg: `Саарланд`, uk: `Саар`, ro: `Saarland`, tr: `Saarland` },
+    { code: "11", slug: "berlin", de: "Berlin", en: "Berlin", ru: `Берлин`, bg: `Берлин`, uk: `Берлін`, ro: `Berlin`, tr: `Berlin` },
+    { code: "12", slug: "brandenburg", de: "Brandenburg", en: "Brandenburg", ru: `Бранденбург`, bg: `Бранденбург`, uk: `Бранденбург`, ro: `Brandenburg`, tr: `Brandenburg` },
+    { code: "13", slug: "mecklenburg-vorpommern", de: "Mecklenburg-Vorpommern", en: "Mecklenburg-Western Pomerania", ru: `Мекленбург — Передняя Померания`, bg: `Мекленбург-Предна Померания`, uk: `Мекленбург — Передня Померанія`, ro: `Mecklenburg-Pomerania Inferioară`, tr: `Mecklenburg-Ön Pomeranya` },
+    { code: "14", slug: "sachsen", de: "Sachsen", en: "Saxony", ru: `Саксония`, bg: `Саксония`, uk: `Саксонія`, ro: `Saxonia`, tr: `Saksonya` },
+    { code: "15", slug: "sachsen-anhalt", de: "Sachsen-Anhalt", en: "Saxony-Anhalt", ru: `Саксония-Анхальт`, bg: `Саксония-Анхалт`, uk: `Саксонія-Ангальт`, ro: `Saxonia-Anhalt`, tr: `Saksonya-Anhalt` },
+    { code: "16", slug: "thueringen", de: "Thüringen", en: "Thuringia", ru: `Тюрингия`, bg: `Тюрингия`, uk: `Тюрингія`, ro: `Turingia`, tr: `Thüringen` },
   ];
 }
 
@@ -52,8 +53,8 @@ export type HolidayKey =
 /** One holiday of § 30 Abs. 4 StVO in one year; `lands` null where it holds everywhere, else its Länder codes. */
 export type Holiday = { date: string; key: HolidayKey; lands: readonly string[] | null };
 
-/** A holiday's name: the German term, kept in parentheses beside the English one. */
-export function holidayName(key: HolidayKey, language: "de" | "en"): string {
+/** A holiday's name: the German term alone, else the language's name with the German term kept in parentheses. */
+export function holidayName(key: HolidayKey, language: Language): string {
   const names: Record<HolidayKey, [string, string]> = {
     neujahr: ["Neujahr", "New Year's Day"],
     karfreitag: ["Karfreitag", "Good Friday"],
@@ -69,7 +70,20 @@ export function holidayName(key: HolidayKey, language: "de" | "en"): string {
     weihnachtstag_2: ["2. Weihnachtstag", "Boxing Day"],
   };
   const [de, en] = names[key];
-  return language === "de" ? de : `${en} (${de})`;
+  if (language === "de") return de;
+  return `${language === "en" ? en : holidayNamesIn(language)[key]} (${de})`;
+}
+
+/** The holidays' names in the five languages beside German and English, built per call (never a module-level table). */
+function holidayNamesIn(language: Exclude<Language, "de" | "en">): Record<HolidayKey, string> {
+  const t: Record<Exclude<Language, "de" | "en">, Record<HolidayKey, string>> = {
+    ru: { neujahr: "Новый год", karfreitag: "Страстная пятница", ostermontag: "Пасхальный понедельник", tag_der_arbeit: "День труда", christi_himmelfahrt: "Вознесение", pfingstmontag: "Духов день", fronleichnam: "Праздник Тела и Крови Христовых", tag_der_deutschen_einheit: "День германского единства", reformationstag: "День Реформации", allerheiligen: "День всех святых", weihnachtstag_1: "Рождество", weihnachtstag_2: "Второй день Рождества" },
+    bg: { neujahr: "Нова година", karfreitag: "Разпети петък", ostermontag: "Великденски понеделник", tag_der_arbeit: "Ден на труда", christi_himmelfahrt: "Възнесение Господне", pfingstmontag: "Петдесетница (понеделник)", fronleichnam: "Празник на Тялото и Кръвта Христови", tag_der_deutschen_einheit: "Ден на германското единство", reformationstag: "Ден на Реформацията", allerheiligen: "Ден на всички светии", weihnachtstag_1: "Коледа", weihnachtstag_2: "Втори ден на Коледа" },
+    uk: { neujahr: "Новий рік", karfreitag: "Страсна п'ятниця", ostermontag: "Великодній понеділок", tag_der_arbeit: "День праці", christi_himmelfahrt: "Вознесіння", pfingstmontag: "Духів день", fronleichnam: "Свято Тіла і Крові Христових", tag_der_deutschen_einheit: "День німецької єдності", reformationstag: "День Реформації", allerheiligen: "День усіх святих", weihnachtstag_1: "Різдво", weihnachtstag_2: "Другий день Різдва" },
+    ro: { neujahr: "Anul Nou", karfreitag: "Vinerea Mare", ostermontag: "A doua zi de Paști", tag_der_arbeit: "Ziua Muncii", christi_himmelfahrt: "Înălțarea Domnului", pfingstmontag: "A doua zi de Rusalii", fronleichnam: "Sărbătoarea Trupului și Sângelui Domnului", tag_der_deutschen_einheit: "Ziua Unității Germane", reformationstag: "Ziua Reformei", allerheiligen: "Ziua Tuturor Sfinților", weihnachtstag_1: "Crăciunul", weihnachtstag_2: "A doua zi de Crăciun" },
+    tr: { neujahr: "Yılbaşı", karfreitag: "Kutsal Cuma", ostermontag: "Paskalya Pazartesisi", tag_der_arbeit: "Emek Günü", christi_himmelfahrt: "İsa'nın Göğe Yükselişi", pfingstmontag: "Pentekost Pazartesisi", fronleichnam: "Kutsal Beden Bayramı", tag_der_deutschen_einheit: "Alman Birliği Günü", reformationstag: "Reform Günü", allerheiligen: "Azizler Günü", weihnachtstag_1: "Noel", weihnachtstag_2: "Noel'in ikinci günü" },
+  };
+  return t[language];
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");

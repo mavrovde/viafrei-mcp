@@ -54,7 +54,7 @@ const change = (base: string, variant: string): string[] => {
 
 /** The values a client may pass for each enum argument: the contract, spelled here so a test cannot borrow it from the code. */
 const CHOICES: Record<string, readonly string[]> = {
-  language: ["de", "en"],
+  language: ["de", "en", "ru", "bg", "uk", "ro", "tr"],
   need: ["fuel", "charging", "parking", "everything"],
   vehicle: ["car", "electric", "lorry", "motorhome"],
   topic: ["lez", "speed", "winter", "alcohol", "toll", "truck_ban", "equipment", "emergency", "ev"],

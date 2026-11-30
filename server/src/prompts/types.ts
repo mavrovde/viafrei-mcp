@@ -1,6 +1,6 @@
 // The MCP prompts, moved from the ViaFrei platform; comments removed in the move.
 import { z } from "zod";
-export type PromptLanguage = "de" | "en";
+export type PromptLanguage = "de" | "en" | "ru" | "bg" | "uk" | "ro" | "tr";
 export type PromptDef<S extends z.ZodRawShape = z.ZodRawShape> = {
     name: string;
     title: string;
@@ -20,19 +20,20 @@ export function definePrompt<S extends z.ZodRawShape>(d: PromptDef<S>): PromptDe
 }
 export const languageArg = {
     language: z
-        .enum(["de", "en"])
+        .enum(["de", "en", "ru", "bg", "uk", "ro", "tr"])
         .optional()
-        .describe("Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German."),
+        .describe("Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German."),
 };
 export function languageOf(args: {
     language?: PromptLanguage | undefined;
 }): PromptLanguage {
     return args.language ?? "de";
 }
+const LANGUAGE_NAME: Readonly<Record<Exclude<PromptLanguage, "de">, string>> = { en: "English", ru: "Russian", bg: "Bulgarian", uk: "Ukrainian", ro: "Romanian", tr: "Turkish" };
 export function answerIn(language: PromptLanguage): string {
     return language === "de"
         ? "Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
-        : "Answer the traveller in English, and pass language: \"en\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.";
+        : `Answer the traveller in ${LANGUAGE_NAME[language]}, and pass language: "${language}" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.`;
 }
 export const ATTRIBUTION_RULE = "Show the attribution line of every result you used, verbatim and in full, at the end of your answer. When a result carries a purpose note in its metadata, repeat that sentence verbatim as well. Both are conditions of the licence, not captions you may summarise away.";
 export const TIME_RULE = "All times are Europe/Berlin. Render a departure as 08:05 (+3 min) and keep each result's Stand / As of line, so the traveller knows how old the answer is.";

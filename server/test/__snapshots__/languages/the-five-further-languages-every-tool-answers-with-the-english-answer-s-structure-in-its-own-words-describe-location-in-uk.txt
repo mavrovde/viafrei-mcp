@@ -1,0 +1,6 @@
+Опис точки 52.5200, 13.4050:
+- Ця точка, можливо, розташована за межами Німеччини, біля узбережжя або біля кордону: усі найближчі німецькі адреси лежать з одного боку. Відомості нижче — найближчі точки в Німеччині, і вони можуть не описувати саму точку.
+- Поблизу адреса не відома.
+- Федеральна земля (Land): Шлезвіг-Гольштейн
+
+Джерело: Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · Станом на 02:00

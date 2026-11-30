@@ -1,0 +1,5 @@
+Nu pot spune dacă cele 2 echipamente raportate din Pienköckheim Nord funcționează — asta nu înseamnă că sunt defecte. DB nu raportează nicio stare pentru 2 echipamente. Sunt numărate echipamentele pe care DB le raportează pentru această gară. Lifturile din stațiile operatorului de transport urban (tramvai, metrou ușor, metrou) nu sunt incluse — nu dețin date în timp real despre ele pentru această gară.
+Scară rulantă („zu Gleis 1”, în germană): stare necunoscută
+Scară rulantă („zu Gleis 2”, în germană): stare necunoscută
+
+Sursa: Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/openstation_siri_fm; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Situația la 01:52

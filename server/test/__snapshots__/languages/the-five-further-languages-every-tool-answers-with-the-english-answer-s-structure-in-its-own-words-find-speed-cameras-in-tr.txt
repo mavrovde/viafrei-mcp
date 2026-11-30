@@ -1,0 +1,9 @@
+Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice.
+Hız denetimi — 52.520, 13.405 için yayımlanmış yerler (yarıçap 5 km), türe ve sokağa göre:
+Sabit radarlar (OpenStreetMap):
+- Blitzer Halschüßau — hız · 50 km/h
+- Blitzer Halschüßau — hız · 50 km/h
+Duyurulan mobil denetimler: kaynaklarımızın hiçbiri bu bölge için denetim duyurmuyor. Mobil denetimler yine de her yerde ve her zaman mümkündür.
+Stand Blitzer (OpenStreetMap): okundu 29.03.2026, veri tarihi 28.02.2026
+
+Kaynak: Blitzer (OpenStreetMap): © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · Veri zamanı 29/03 14:00

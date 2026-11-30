@@ -1,0 +1,6 @@
+Описание точки 52.5200, 13.4050:
+- Эта точка, возможно, находится за пределами Германии, у побережья или у границы: все ближайшие немецкие адреса лежат по одну сторону. Сведения ниже — ближайшие точки в Германии, и они могут не описывать саму точку.
+- Поблизости адрес не известен.
+- Федеральная земля (Land): Шлезвиг-Гольштейн
+
+Источник: Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · По состоянию на 02:00

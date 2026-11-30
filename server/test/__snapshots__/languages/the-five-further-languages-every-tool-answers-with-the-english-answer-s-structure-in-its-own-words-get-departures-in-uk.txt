@@ -1,0 +1,4 @@
+З Pienköckheim Nord між 02:00 і 03:00 за розкладом нічого не відправляється.
+
+Джерело: Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert) (https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 11:00
+Лише розклад, без даних реального часу: затримки, скасування та зміни колій тут не враховано. Розклад зараз діє до 30.03.2026 00:00.

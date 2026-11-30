@@ -1,0 +1,4 @@
+Nu este programată nicio plecare din Pienköckheim Nord între 02:00 și 03:00.
+
+Sursa: Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert) (https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Situația la 11:00
+Doar orar, fără timp real: întârzierile, anulările și schimbările de linie nu sunt incluse aici. Orarul ajunge în prezent până la 30.03.2026 00:00.

@@ -1,0 +1,3 @@
+Я наблюдаю: дорога A103 и сообщу здесь. Условие: когда перекрытие или ограничение появляется или снимается. Действует до 05:00. Занято наблюдений этой сессии: 1 из 10. Только в этом чате: я не могу отправить e-mail, сообщение или оповещение вне этого разговора. Когда сессия заканчивается, заканчивается и наблюдение. Чтобы завершить: stop_watch с viafrei://watch/1.
+
+Источник: Beobachtung: ViaFrei, eigener Dienst — jede Meldung nennt die Quelle der Daten, die sie ausgelöst haben / Watch: ViaFrei, our own service — every report names the source of the data behind it (https://viafrei.de) · По состоянию на 11:00

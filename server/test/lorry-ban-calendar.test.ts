@@ -44,7 +44,7 @@ describe("the calendar of § 30 Abs. 4 StVO", () => {
   it("the sixteen Länder by code and slug", () => {
     expect(lands()).toHaveLength(16);
     expect(new Set(lands().map((l) => l.code)).size).toBe(16);
-    expect(landBySlug("bayern")).toEqual({ code: "09", slug: "bayern", de: "Bayern", en: "Bavaria" });
+    expect(landBySlug("bayern")).toEqual({ code: "09", slug: "bayern", de: "Bayern", en: "Bavaria", ru: "Бавария", bg: "Бавария", uk: "Баварія", ro: "Bavaria", tr: "Bavyera" });
     expect(landBySlug("thueringen")?.code).toBe("16");
     expect(landBySlug("atlantis")).toBeUndefined();
     expect(landByCode("02")?.slug).toBe("hamburg");

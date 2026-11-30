@@ -1,0 +1,8 @@
+Matfienland (окръгът, в който се намира Matfienland — данните се водят по окръзи): през последните 60 минути няма съобщения в реално време от обществения транспорт на този регион.
+Източникът съобщава само промени: цифрите се основават на пътуванията, чието закъснение се е променило в интервала, а не на всички пътувания. Затова малко съобщения само по себе си не означава „всичко е навреме“.
+Отделни линии, пътувания или спирки не мога да оценя по тези данни за закъснения — данните в реално време идват без връзка с линия, а лицензът им позволява само суми за региона.
+
+1 съобщение за смущение в сила за Matfienland (окръгът, в който се намира Matfienland — данните се водят по окръзи):
+- RE 1: Bauarbeiten auf der Linie RE 1
+
+Източник: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/delfi_sa_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Към 01:57
