@@ -5,7 +5,7 @@
  * those sections and the MCP only says them; the rules stay in one place, the API's, so the page and the tool agree.
  */
 import type * as T from "../api/types.js";
-import { standTime, type Language } from "../presentation.js";
+import { standTime, type Language, pick } from "../presentation.js";
 import { facilityNameIn } from "./facilities.js";
 
 /** Today's LIST_SHOWN: lines a list shows before it counts the rest. */
@@ -16,7 +16,8 @@ export const LATE_OVER_MIN = 5;
 type Lamp = T.RailLamp;
 
 /** Today's W. */
-const W = {
+function W() {
+  return {
   de: {
     page: "Bahnhofsseite",
     category: (c: number) => `Bahnhofskategorie ${String(c)}`,
@@ -124,41 +125,44 @@ const W = {
     perDb: "per DB",
     nearby: (lat: string, lon: string) => `Car parks and charging points nearby: find_parking or find_charging_station with lat ${lat}, lon ${lon}.`,
     asOf: "As of",
-  },
+  }, ru: { page: "Страница вокзала", category: (c: number) => `категория вокзала ${String(c)} (Bahnhofskategorie)`, stepFree: "Без ступеней сейчас", stepFreeNeutral: "Доступ без ступеней", reachable: "доступно без ступеней", reachableUnknown: "без ступеней по реестру, состояние лифта неизвестно", blocked: "сейчас не без ступеней, лифт не работает", stepless: { yes: "Доступ без ступеней по данным DB: да", partial: "Доступ без ступеней по данным DB: частично", no: "Доступ без ступеней по данным DB: нет" }, lifts: "Лифты и эскалаторы", kind: { elevator: "Лифт", escalator: "Эскалатор", travelator: "Траволатор", other: "Оборудование" }, noLocation: "место не указано", state: { inactive: "не работает", active: "работает", unknown: "состояние неизвестно" }, reason: "причина", back: "ожидается снова", platforms: "Платформы", track: "Путь", facts: { yes: "без ступеней", partial: "частично без ступеней", no: "со ступенями", unknown: "доступ без ступеней неизвестен" }, height: (h: { readonly min: number; readonly max: number }) => `высота платформы ${h.min === h.max ? String(h.min) : `${String(h.min)}–${String(h.max)}`} см`, departures: "Отправления", cancelled: "отменён", onTime: "вовремя", noForecast: "без данных о задержке", plan: "только по расписанию", instead: "вместо", replacement: "замещающий транспорт", alerts: "Сообщения о сбоях", here: "на вокзале", until: "до", linesWord: "линии", more: (n: number) => `… и ещё ${String(n)}`, ampel: "Светофор железной дороги (Bahn-Ampel)", lamp: { red: "Красный", yellow: "Жёлтый", green: "Зелёный", unknown: "Серый" } as Record<Lamp, string>, ampelWhy: { late: (m: number, n: number, of: number) => `Опоздание более ${String(m)} мин: ${String(n)} из ${String(of)}`, cancelled: (n: number, of: number) => `Отменено: ${String(n)} из ${String(of)}`, median: (m: number) => `Медианная задержка: ${String(m)} мин`, platform: (n: number) => `Смена пути: ${String(n)}`, alert: (n: number) => `Сообщения о сбоях: ${String(n)}`, sight: "Обзор ограничен: данные реального времени могут быть устаревшими", line: (l: string, lamp: string) => `Линия ${l}: ${lamp}`, dep: "отправления", arr: "прибытия", green: "Наши источники ничего не сообщают — без гарантии", few: "Слишком мало поездок для вывода", lines: "Светофор по линиям", long: "Дальнее сообщение", }, parking: "Парковка и зарядка", flags: { has_parking: "парковка", has_bicycle_parking: "велопарковка", has_car_rental: "прокат автомобилей", has_taxi_rank: "стоянка такси" } as Record<string, string>, perDb: "по данным DB", nearby: (lat: string, lon: string) => `Паркинги и зарядные станции поблизости: find_parking или find_charging_station с lat ${lat}, lon ${lon}.`, asOf: "По состоянию на", }, bg: { page: "Страница на гарата", category: (c: number) => `категория на гарата ${String(c)} (Bahnhofskategorie)`, stepFree: "Без стъпала сега", stepFreeNeutral: "Достъп без стъпала", reachable: "достъпно без стъпала", reachableUnknown: "без стъпала според регистъра, състоянието на асансьора е неизвестно", blocked: "в момента не е без стъпала, асансьорът не работи", stepless: { yes: "Достъп без стъпала според DB: да", partial: "Достъп без стъпала според DB: частично", no: "Достъп без стъпала според DB: не" }, lifts: "Асансьори и ескалатори", kind: { elevator: "Асансьор", escalator: "Ескалатор", travelator: "Движеща се пътека", other: "Съоръжение" }, noLocation: "не е посочено място", state: { inactive: "не работи", active: "работи", unknown: "състоянието е неизвестно" }, reason: "причина", back: "очаква се отново", platforms: "Перони", track: "Коловоз", facts: { yes: "без стъпала", partial: "частично без стъпала", no: "със стъпала", unknown: "достъпът без стъпала е неизвестен" }, height: (h: { readonly min: number; readonly max: number }) => `височина на перона ${h.min === h.max ? String(h.min) : `${String(h.min)}–${String(h.max)}`} см`, departures: "Заминавания", cancelled: "отменен", onTime: "навреме", noForecast: "без данни за закъснение", plan: "само по разписание", instead: "вместо", replacement: "заместващ транспорт", alerts: "Съобщения за смущения", here: "на гарата", until: "до", linesWord: "линии", more: (n: number) => `… и още ${String(n)}`, ampel: "Светофар на железницата (Bahn-Ampel)", lamp: { red: "Червено", yellow: "Жълто", green: "Зелено", unknown: "Сиво" } as Record<Lamp, string>, ampelWhy: { late: (m: number, n: number, of: number) => `Закъснение над ${String(m)} мин: ${String(n)} от ${String(of)}`, cancelled: (n: number, of: number) => `Отменени: ${String(n)} от ${String(of)}`, median: (m: number) => `Медианно закъснение: ${String(m)} мин`, platform: (n: number) => `Смяна на коловоз: ${String(n)}`, alert: (n: number) => `Съобщения за смущения: ${String(n)}`, sight: "Ограничена видимост: данните в реално време може да са остарели", line: (l: string, lamp: string) => `Линия ${l}: ${lamp}`, dep: "заминавания", arr: "пристигания", green: "Нашите източници не съобщават нищо — без гаранция", few: "Твърде малко пътувания за оценка", lines: "Светофар по линии", long: "Далечни разстояния", }, parking: "Паркиране и зареждане", flags: { has_parking: "паркинг", has_bicycle_parking: "паркинг за велосипеди", has_car_rental: "коли под наем", has_taxi_rank: "стоянка за таксита" } as Record<string, string>, perDb: "според DB", nearby: (lat: string, lon: string) => `Паркинги и зарядни станции наблизо: find_parking или find_charging_station с lat ${lat}, lon ${lon}.`, asOf: "Към", }, uk: { page: "Сторінка вокзалу", category: (c: number) => `категорія вокзалу ${String(c)} (Bahnhofskategorie)`, stepFree: "Без сходинок зараз", stepFreeNeutral: "Доступ без сходинок", reachable: "доступно без сходинок", reachableUnknown: "без сходинок за реєстром, стан ліфта невідомий", blocked: "зараз не без сходинок, ліфт не працює", stepless: { yes: "Доступ без сходинок за даними DB: так", partial: "Доступ без сходинок за даними DB: частково", no: "Доступ без сходинок за даними DB: ні" }, lifts: "Ліфти й ескалатори", kind: { elevator: "Ліфт", escalator: "Ескалатор", travelator: "Траволатор", other: "Обладнання" }, noLocation: "місце не вказано", state: { inactive: "не працює", active: "працює", unknown: "стан невідомий" }, reason: "причина", back: "очікується знову", platforms: "Платформи", track: "Колія", facts: { yes: "без сходинок", partial: "частково без сходинок", no: "зі сходинками", unknown: "доступ без сходинок невідомий" }, height: (h: { readonly min: number; readonly max: number }) => `висота платформи ${h.min === h.max ? String(h.min) : `${String(h.min)}–${String(h.max)}`} см`, departures: "Відправлення", cancelled: "скасовано", onTime: "вчасно", noForecast: "без даних про затримку", plan: "лише за розкладом", instead: "замість", replacement: "замісний транспорт", alerts: "Повідомлення про збої", here: "на вокзалі", until: "до", linesWord: "лінії", more: (n: number) => `… і ще ${String(n)}`, ampel: "Світлофор залізниці (Bahn-Ampel)", lamp: { red: "Червоний", yellow: "Жовтий", green: "Зелений", unknown: "Сірий" } as Record<Lamp, string>, ampelWhy: { late: (m: number, n: number, of: number) => `Запізнення понад ${String(m)} хв: ${String(n)} з ${String(of)}`, cancelled: (n: number, of: number) => `Скасовано: ${String(n)} з ${String(of)}`, median: (m: number) => `Медіанна затримка: ${String(m)} хв`, platform: (n: number) => `Зміна колії: ${String(n)}`, alert: (n: number) => `Повідомлення про збої: ${String(n)}`, sight: "Огляд обмежений: дані реального часу можуть бути застарілими", line: (l: string, lamp: string) => `Лінія ${l}: ${lamp}`, dep: "відправлення", arr: "прибуття", green: "Наші джерела нічого не повідомляють — без гарантії", few: "Замало поїздок для висновку", lines: "Світлофор за лініями", long: "Далеке сполучення", }, parking: "Паркування й зарядка", flags: { has_parking: "парковка", has_bicycle_parking: "велопарковка", has_car_rental: "прокат автомобілів", has_taxi_rank: "стоянка таксі" } as Record<string, string>, perDb: "за даними DB", nearby: (lat: string, lon: string) => `Паркінги й зарядні станції поблизу: find_parking або find_charging_station з lat ${lat}, lon ${lon}.`, asOf: "Станом на", }, ro: { page: "Pagina gării", category: (c: number) => `categoria gării ${String(c)} (Bahnhofskategorie)`, stepFree: "Fără trepte acum", stepFreeNeutral: "Acces fără trepte", reachable: "fără trepte", reachableUnknown: "fără trepte conform inventarului, starea liftului necunoscută", blocked: "momentan nu fără trepte, lift defect", stepless: { yes: "Acces fără trepte conform DB: da", partial: "Acces fără trepte conform DB: parțial", no: "Acces fără trepte conform DB: nu" }, lifts: "Lifturi și scări rulante", kind: { elevator: "Lift", escalator: "Scară rulantă", travelator: "Bandă rulantă", other: "Echipament" }, noLocation: "loc neindicat", state: { inactive: "defect", active: "funcționează", unknown: "stare necunoscută" }, reason: "motiv", back: "revine probabil", platforms: "Peroane", track: "Linia", facts: { yes: "fără trepte", partial: "parțial fără trepte", no: "cu trepte", unknown: "acces fără trepte necunoscut" }, height: (h: { readonly min: number; readonly max: number }) => `înălțimea peronului ${h.min === h.max ? String(h.min) : `${String(h.min)}–${String(h.max)}`} cm`, departures: "Plecări", cancelled: "anulat", onTime: "la timp", noForecast: "fără cifră de întârziere", plan: "doar după orar", instead: "în loc de", replacement: "transport înlocuitor", alerts: "Avertizări de serviciu", here: "în gară", until: "până la", linesWord: "linii", more: (n: number) => `… și încă ${String(n)}`, ampel: "Semaforul feroviar (Bahn-Ampel)", lamp: { red: "Roșu", yellow: "Galben", green: "Verde", unknown: "Gri" } as Record<Lamp, string>, ampelWhy: { late: (m: number, n: number, of: number) => `Peste ${String(m)} min întârziere: ${String(n)} din ${String(of)}`, cancelled: (n: number, of: number) => `Anulate: ${String(n)} din ${String(of)}`, median: (m: number) => `Întârziere mediană: ${String(m)} min`, platform: (n: number) => `Schimbări de linie: ${String(n)}`, alert: (n: number) => `Avertizări de perturbare: ${String(n)}`, sight: "Vizibilitate limitată: datele în timp real pot fi învechite", line: (l: string, lamp: string) => `Linia ${l}: ${lamp}`, dep: "plecări", arr: "sosiri", green: "Nimic raportat de sursele noastre — fără garanție", few: "Prea puține curse pentru o evaluare", lines: "Semafor pe linie", long: "Lung parcurs", }, parking: "Parcare și încărcare", flags: { has_parking: "parcare", has_bicycle_parking: "parcare de biciclete", has_car_rental: "închirieri auto", has_taxi_rank: "stație de taxi" } as Record<string, string>, perDb: "conform DB", nearby: (lat: string, lon: string) => `Parcări și stații de încărcare în apropiere: find_parking sau find_charging_station cu lat ${lat}, lon ${lon}.`, asOf: "Situația la", }, tr: { page: "İstasyon sayfası", category: (c: number) => `istasyon kategorisi ${String(c)} (Bahnhofskategorie)`, stepFree: "Şu anda basamaksız", stepFreeNeutral: "Basamaksız erişim", reachable: "basamaksız", reachableUnknown: "envantere göre basamaksız, asansör durumu bilinmiyor", blocked: "şu anda basamaksız değil, asansör arızalı", stepless: { yes: "DB'ye göre basamaksız erişim: evet", partial: "DB'ye göre basamaksız erişim: kısmen", no: "DB'ye göre basamaksız erişim: hayır" }, lifts: "Asansörler ve yürüyen merdivenler", kind: { elevator: "Asansör", escalator: "Yürüyen merdiven", travelator: "Yürüyen bant", other: "Donanım" }, noLocation: "konum belirtilmemiş", state: { inactive: "arızalı", active: "çalışıyor", unknown: "durum bilinmiyor" }, reason: "neden", back: "beklenen dönüş", platforms: "Peronlar", track: "Peron", facts: { yes: "basamaksız", partial: "kısmen basamaksız", no: "basamaklı", unknown: "basamaksız erişim bilinmiyor" }, height: (h: { readonly min: number; readonly max: number }) => `peron yüksekliği ${h.min === h.max ? String(h.min) : `${String(h.min)}–${String(h.max)}`} cm`, departures: "Kalkışlar", cancelled: "iptal", onTime: "zamanında", noForecast: "gecikme bilgisi yok", plan: "yalnızca tarife", instead: "yerine", replacement: "yerine servis", alerts: "Aksaklık bildirimleri", here: "istasyonda", until: "bitiş:", linesWord: "hatlar", more: (n: number) => `… ve ${String(n)} tane daha`, ampel: "Demiryolu lambası (Bahn-Ampel)", lamp: { red: "Kırmızı", yellow: "Sarı", green: "Yeşil", unknown: "Gri" } as Record<Lamp, string>, ampelWhy: { late: (m: number, n: number, of: number) => `${String(m)} dk'dan fazla gecikmeli: ${String(of)} seferden ${String(n)}`, cancelled: (n: number, of: number) => `İptal: ${String(of)} seferden ${String(n)}`, median: (m: number) => `Medyan gecikme: ${String(m)} dk`, platform: (n: number) => `Peron değişikliği: ${String(n)}`, alert: (n: number) => `Aksaklık bildirimleri: ${String(n)}`, sight: "Sınırlı görüş: anlık veriler güncel olmayabilir", line: (l: string, lamp: string) => `Hat ${l}: ${lamp}`, dep: "kalkışlar", arr: "varışlar", green: "Kaynaklarımız bir şey bildirmiyor — garanti değildir", few: "Değerlendirme için çok az sefer", lines: "Hat başına lamba", long: "Uzun mesafe", }, parking: "Park ve şarj", flags: { has_parking: "otopark", has_bicycle_parking: "bisiklet parkı", has_car_rental: "araç kiralama", has_taxi_rank: "taksi durağı" } as Record<string, string>, perDb: "DB'ye göre", nearby: (lat: string, lon: string) => `Yakındaki otoparklar ve şarj noktaları: lat ${lat}, lon ${lon} ile find_parking veya find_charging_station.`, asOf: "Veri zamanı", },
 } as const;
+}
 
 /** Today's share-alike subjects (get_train_departures'), and the alerts' (describe_station's). */
-const SUBJECT = {
-  siri: { de: "Die Echtzeitangaben aus DELFI SIRI ET", en: "The DELFI SIRI ET realtime entries" },
-  both: { de: "Die Echtzeitangaben aus DELFI SIRI ET und DELFI GTFS-RT", en: "The DELFI SIRI ET and DELFI GTFS-RT realtime entries" },
-  tu: { de: "Die Echtzeitangaben aus DELFI GTFS-RT", en: "The DELFI GTFS-RT realtime entries" },
-  alerts: { de: "die DELFI-Störungsmeldungen", en: "the DELFI service alerts" },
-  alertsAlone: { de: "Die DELFI-Störungsmeldungen", en: "The DELFI service alerts" },
+function SUBJECT() {
+  return {
+  siri: { de: "Die Echtzeitangaben aus DELFI SIRI ET", en: "The DELFI SIRI ET realtime entries", ru: `Данные реального времени из DELFI SIRI ET`, bg: `Данните в реално време от DELFI SIRI ET`, uk: `Дані реального часу з DELFI SIRI ET`, ro: `Datele în timp real din DELFI SIRI ET`, tr: `DELFI SIRI ET anlık verileri` },
+  both: { de: "Die Echtzeitangaben aus DELFI SIRI ET und DELFI GTFS-RT", en: "The DELFI SIRI ET and DELFI GTFS-RT realtime entries", ru: `Данные реального времени из DELFI SIRI ET и DELFI GTFS-RT`, bg: `Данните в реално време от DELFI SIRI ET и DELFI GTFS-RT`, uk: `Дані реального часу з DELFI SIRI ET і DELFI GTFS-RT`, ro: `Datele în timp real din DELFI SIRI ET și DELFI GTFS-RT`, tr: `DELFI SIRI ET ve DELFI GTFS-RT anlık verileri` },
+  tu: { de: "Die Echtzeitangaben aus DELFI GTFS-RT", en: "The DELFI GTFS-RT realtime entries", ru: `Данные реального времени из DELFI GTFS-RT`, bg: `Данните в реално време от DELFI GTFS-RT`, uk: `Дані реального часу з DELFI GTFS-RT`, ro: `Datele în timp real din DELFI GTFS-RT`, tr: `DELFI GTFS-RT anlık verileri` },
+  alerts: { de: "die DELFI-Störungsmeldungen", en: "the DELFI service alerts", ru: `сообщения DELFI о сбоях`, bg: `съобщенията за смущения на DELFI`, uk: `повідомлення DELFI про збої`, ro: `avertizările de serviciu DELFI`, tr: `DELFI aksaklık bildirimleri` },
+  alertsAlone: { de: "Die DELFI-Störungsmeldungen", en: "The DELFI service alerts", ru: `Сообщения DELFI о сбоях`, bg: `Съобщенията за смущения на DELFI`, uk: `Повідомлення DELFI про збої`, ro: `Avertizările de serviciu DELFI`, tr: `DELFI aksaklık bildirimleri` },
 } as const;
+}
 
-const stamp = (iso: string, language: Language, now: Date): string => `${W[language].asOf} ${standTime(iso, language, now)}`;
+const stamp = (iso: string, language: Language, now: Date): string => `${W()[language].asOf} ${standTime(iso, language, now)}`;
 /** A section's " (As of …)": nothing where the API gives the section no time of its own (never another time in its place). */
 const dated = (iso: string | null, language: Language, now: Date): string => (iso === null ? "" : ` (${stamp(iso, language, now)})`);
 
 /** Today's platformLabel: the tracks a platform serves ("Platform 4/5"), else the inventory's name. */
 export function platformLabel(p: { readonly tracks: readonly string[]; readonly name: string | null }, language: Language): string {
-  return p.tracks.length > 0 ? `${W[language].track} ${p.tracks.join("/")}` : (p.name ?? W[language].track);
+  return p.tracks.length > 0 ? `${W()[language].track} ${p.tracks.join("/")}` : (p.name ?? W()[language].track);
 }
 
 /** Today's liftLabel: DB's German words on a German answer, else the kind and tracks, else DB's words (in English where the glossary finishes them, else quoted), "no location given" only where DB gives none. */
 export function liftLabel(u: T.StationPageLift, language: Language): string {
-  const kinds: Readonly<Record<string, string>> = W[language].kind;
-  const kind = kinds[u.kind] ?? W[language].kind.other;
+  const kinds: Readonly<Record<string, string>> = W()[language].kind;
+  const kind = kinds[u.kind] ?? W()[language].kind.other;
   if (language === "de" && u.description !== null && u.description !== "") return `${kind} ${u.description}`;
-  if (u.tracks.length > 0) return `${kind} (${W[language].track} ${u.tracks.join("/")})`;
+  if (u.tracks.length > 0) return `${kind} (${W()[language].track} ${u.tracks.join("/")})`;
   // No tracks, but DB's position words: those, in English where the glossary finishes them, else quoted.
   if (u.description !== null && u.description !== "") return `${kind} ${facilityNameIn(language, u.description)}`;
-  return `${kind} (${W[language].noLocation})`;
+  return `${kind} (${W()[language].noLocation})`;
 }
 
 /** Today's departureLine. */
 export function departureLine(r: T.StationPageDeparture, now: Date, language: Language): string {
-  const w = W[language];
+  const w = W()[language];
   const state = r.cancelled ? w.cancelled : r.delayMin !== null && r.delayMin !== 0 ? `${r.delayMin > 0 ? "+" : ""}${String(r.delayMin)} min` : r.delayMin === 0 ? w.onTime : r.noForecast ? w.noForecast : w.plan;
   const platform = r.platform === null ? "" : `, ${w.track} ${r.platform}${r.plannedPlatform === null ? "" : ` (${w.instead} ${r.plannedPlatform})`}`;
   const line = `${r.replacementBus ? `${w.replacement} ` : ""}${r.line ?? ""}`.trim();
@@ -167,7 +171,7 @@ export function departureLine(r: T.StationPageDeparture, now: Date, language: La
 
 /** Today's railReasonLine. */
 export function railReasonLine(r: T.RailReason, language: Language): string {
-  const w = W[language].ampelWhy;
+  const w = W()[language].ampelWhy;
   const side = (s: "dep" | "arr" | "both" | undefined): string => (s === undefined || s === "both" ? "" : ` (${s === "dep" ? w.dep : w.arr})`);
   switch (r.kind) {
     case "late": return w.late(LATE_OVER_MIN, r.n ?? 0, r.of ?? 0) + side(r.side);
@@ -176,13 +180,13 @@ export function railReasonLine(r: T.RailReason, language: Language): string {
     case "platform": return w.platform(r.n ?? 0);
     case "alert": return w.alert(r.n ?? 0);
     case "sight": return w.sight;
-    case "line": return w.line(r.long === true ? w.long : (r.line ?? ""), W[language].lamp[r.lamp ?? "unknown"]);
+    case "line": return w.line(r.long === true ? w.long : (r.line ?? ""), W()[language].lamp[r.lamp ?? "unknown"]);
   }
 }
 
 function listed<X>(items: readonly X[], line: (x: X) => string, language: Language): string[] {
   const shown = items.slice(0, LIST_SHOWN).map(line);
-  return items.length > LIST_SHOWN ? [...shown, W[language].more(items.length - LIST_SHOWN)] : shown;
+  return items.length > LIST_SHOWN ? [...shown, W()[language].more(items.length - LIST_SHOWN)] : shown;
 }
 
 /** Today's shareAlikeSubjectOf: exactly the share-alike sections shown, the board's live figures, the alerts, or both. */
@@ -191,9 +195,9 @@ export function shareAlikeSubjectOf(page: NonNullable<T.StationPage>, language: 
   const siri = board?.sources.includes("delfi_siri_et") === true;
   const tu = board?.sources.includes("delfi_rt_tu") === true;
   const alerts = page.sections.some((s) => s.id === "service_alerts" && (s.alerts ?? []).length > 0);
-  const b = siri && tu ? SUBJECT.both : siri ? SUBJECT.siri : tu ? SUBJECT.tu : null;
-  if (b === null) return alerts ? SUBJECT.alertsAlone[language] : undefined;
-  return alerts ? `${b[language]} ${language === "de" ? "und" : "and"} ${SUBJECT.alerts[language]}` : b[language];
+  const b = siri && tu ? SUBJECT().both : siri ? SUBJECT().siri : tu ? SUBJECT().tu : null;
+  if (b === null) return alerts ? SUBJECT().alertsAlone[language] : undefined;
+  return alerts ? `${b[language]} ${pick(language, { de: "und", en: "and", ru: `и`, bg: `и`, uk: `і`, ro: `și`, tr: `ve` })} ${SUBJECT().alerts[language]}` : b[language];
 }
 
 /**
@@ -229,7 +233,7 @@ export function pageFromApi(page: NonNullable<T.ApiStationPage>, stationName: st
 
 /** The page's sections in today's words, in the page's order. */
 export function stationPageSectionsText(page: NonNullable<T.StationPage>, language: Language, now: Date): string {
-  const w = W[language];
+  const w = W()[language];
   const out: string[] = [];
   for (const s of page.sections) {
     switch (s.id) {

@@ -67,11 +67,11 @@ export type Position = { at: LatLon; label: string | null };
 
 const NEED_PLACE: Record<Language, string> = {
   de: "Bitte einen Ort (place) oder Koordinaten (lat und lon) angeben.",
-  en: "Please give a place (place) or coordinates (lat and lon).",
+  en: "Please give a place (place) or coordinates (lat and lon).", ru: `Укажите, пожалуйста, место (place) или координаты (lat и lon).`, bg: `Моля, посочете място (place) или координати (lat и lon).`, uk: `Вкажіть, будь ласка, місце (place) або координати (lat і lon).`, ro: `Vă rugăm să indicați un loc (place) sau coordonate (lat și lon).`, tr: `Lütfen bir yer (place) veya koordinat (lat ve lon) belirtin.`,
 };
 const NO_PLACE: Record<Language, (q: string) => string> = {
   de: (q) => `Den Ort „${q}“ kenne ich nicht. Bitte genauer angeben oder Koordinaten nennen.`,
-  en: (q) => `I do not know the place "${q}". Please be more specific or give coordinates.`,
+  en: (q) => `I do not know the place "${q}". Please be more specific or give coordinates.`, ru: (q) => `Место «${q}» мне неизвестно. Уточните, пожалуйста, или укажите координаты.`, bg: (q) => `Не познавам мястото „${q}“. Моля, уточнете или посочете координати.`, uk: (q) => `Місце «${q}» мені невідоме. Уточніть, будь ласка, або вкажіть координати.`, ro: (q) => `Nu cunosc locul „${q}”. Vă rugăm să fiți mai precis sau să indicați coordonate.`, tr: (q) => `"${q}" adlı yeri bilmiyorum. Lütfen daha açık yazın veya koordinat verin.`,
 };
 
 /** A missing place in the tool's own words, coded as today's server codes it. */
@@ -91,7 +91,7 @@ export function placeUnknown(ctx: ToolContext, q: string): CallToolResult {
 /** Verbatim from today's server (geo/place.ts HOUSE_NUMBER_COPY). */
 const HOUSE_NUMBER_COPY = {
   de: "Ich finde Orte, Haltestellen und Autobahnen — keine Hausnummern. Bitte den Ort oder die Haltestelle nennen.",
-  en: "I can find places, stations and motorways, not house numbers. Please name the place or the station.",
+  en: "I can find places, stations and motorways, not house numbers. Please name the place or the station.", ru: `Я нахожу населённые пункты, остановки и автомагистрали, но не номера домов. Назовите, пожалуйста, место или остановку.`, bg: `Намирам населени места, спирки и магистрали, но не номера на сгради. Моля, посочете мястото или спирката.`, uk: `Я знаходжу населені пункти, зупинки й автомагістралі, але не номери будинків. Назвіть, будь ласка, місце або зупинку.`, ro: `Găsesc localități, stații și autostrăzi, nu numere de casă. Vă rugăm să numiți locul sau stația.`, tr: `Yerleri, durakları ve otoyolları bulabilirim, kapı numaralarını değil. Lütfen yeri veya durağı belirtin.`,
 } as const;
 
 /** "Hauptstraße 12, Fulda", "Marienplatz 8": a word, then a number of up to four digits; never a motorway ("A 7"). */
@@ -196,7 +196,7 @@ function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ctx: Too
 /** Verbatim from today's server (place.ts CENTRE_NOTE): what was measured from, and what was not found. */
 export const CENTRE_NOTE: Record<Language, (thing: string) => string> = {
   de: (thing) => ` (gemessen ab der Ortsmitte — „${thing}“ finde ich dort nicht)`,
-  en: (thing) => ` (measured from the town centre — I found no "${thing}" there)`,
+  en: (thing) => ` (measured from the town centre — I found no "${thing}" there)`, ru: (thing) => ` (расстояние от центра населённого пункта — «${thing}» я там не нашёл)`, bg: (thing) => ` (измерено от центъра на населеното място — „${thing}“ не намерих там)`, uk: (thing) => ` (відстань від центру населеного пункту — «${thing}» я там не знайшов)`, ro: (thing) => ` (măsurat din centrul localității — nu am găsit acolo „${thing}”)`, tr: (thing) => ` (yerleşim merkezinden ölçüldü — orada "${thing}" bulamadım)`,
 };
 
 /** Words that name a town's centre itself (today's CENTRE_WORDS): the centre is then the answer, nothing missed. */

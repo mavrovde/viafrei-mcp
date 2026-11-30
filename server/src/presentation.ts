@@ -10,9 +10,43 @@ import type { Attribution, DataMeta } from "./api/client.js";
 import { ApiError, problemCode } from "./api/client.js";
 import type { ToolErrorCode, ToolErrorReason } from "./usage-names.js";
 
-export type Language = "de" | "en";
+/**
+ * The seven languages an answer is given in: German, English, and the five more the site first spoke with them
+ * (Russian, Bulgarian, Ukrainian, Romanian, Turkish). German is the fallback when the language is not given.
+ */
+export const LANGUAGES = ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const;
+export type Language = (typeof LANGUAGES)[number];
 
-export const languageOf = (v: unknown): Language => (v === "en" ? "en" : "de");
+/** One text in every language: a language left out is a compile error. */
+export type Words<T = string> = { readonly [L in Language]: T };
+
+/** The text of `words` in `language`. */
+export const pick = <T>(language: Language, words: Words<T>): T => words[language];
+
+export const languageOf = (v: unknown): Language => ((LANGUAGES as readonly unknown[]).includes(v) ? (v as Language) : "de");
+
+/**
+ * The language the API's own texts are asked in (its `lang`: source notes, rules texts, notices, the legal notes),
+ * which it holds in German and English only. English as asked; every other language reads them in German, the
+ * original they are written and licensed in, and shows them verbatim, never translated by this server.
+ */
+export const apiLanguageOf = (language: Language): "de" | "en" => (language === "en" ? "en" : "de");
+
+/** The Intl locale of a language: its date, time and number format. */
+export const localeOf = (language: Language): string =>
+  pick(language, { de: "de-DE", en: "en-GB", ru: "ru-RU", bg: "bg-BG", uk: "uk-UA", ro: "ro-RO", tr: "tr-TR" });
+
+/** The decimal mark of a language, as Intl writes it: "." in English, "," in the six others. */
+export const decimalMark = (language: Language): string =>
+  new Intl.NumberFormat(localeOf(language)).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+
+/** A whole number with the language's digit grouping (Intl): 12.345, 12,345, 12 345. */
+export const groupedCount = (n: number, language: Language): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 0 }).format(Math.trunc(n));
+
+/** A Berlin calendar day in a language's own numeric form (Intl), with the year or without: "18.09.2026", "18.09", "18/09". */
+export function localDay(iso: string, language: Language, withYear: boolean): string {
+  return new Intl.DateTimeFormat(localeOf(language), { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", ...(withYear ? { year: "numeric" } : {}) }).format(new Date(iso));
+}
 
 const BERLIN = "Europe/Berlin";
 
@@ -29,7 +63,7 @@ export function berlinDateTime(iso: string | null | undefined, language: Languag
   if (iso === null || iso === undefined) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return new Intl.DateTimeFormat(localeOf(language), { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
 
 const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -51,7 +85,8 @@ export function datedTime(iso: string, language: Language): string {
   if (Number.isNaN(d.getTime())) return "–";
   const time = berlinTime(iso);
   const day = berlinDay(d);
-  return language === "de" ? `${day.slice(8, 10)}.${day.slice(5, 7)}. ${time}` : `${day} ${time}`;
+  if (language === "de") return `${day.slice(8, 10)}.${day.slice(5, 7)}. ${time}`;
+  return language === "en" ? `${day} ${time}` : `${localDay(iso, language, false)} ${time}`;
 }
 
 /**
@@ -64,7 +99,7 @@ export function checkedStamp(meta: DataMeta, family: string, changedAt: string |
   if (checked === null || checked === undefined) return undefined;
   const head = `${AS_OF_LABEL[language]} ${standTime(checked, language, now)}`;
   if (changedAt === null || new Date(checked).getTime() - new Date(changedAt).getTime() < 60_000) return { asOf: checked, asOfLabel: head };
-  return { asOf: checked, asOfLabel: `${head}, ${language === "de" ? "unverändert seit" : "unchanged since"} ${standTime(changedAt, language, now)}` };
+  return { asOf: checked, asOfLabel: `${head}, ${pick(language, { de: "unverändert seit", en: "unchanged since", ru: "без изменений с", bg: "без промяна от", uk: "без змін з", ro: "neschimbat din", tr: "son değişiklik" })} ${standTime(changedAt, language, now)}` };
 }
 
 /** Same Berlin calendar day (today's sameBerlinDay). */
@@ -94,13 +129,14 @@ export function creditFooter(language: Language, rows: readonly string[], stand:
 /** "Stand 23.11.2026" / "As of 2026-11-23": the Berlin day of a reference data set's time, never its clock time. */
 export function asOfDayLabel(iso: string, language: Language): string {
   const day = berlinDay(new Date(iso));
-  return language === "de" ? `${AS_OF_LABEL.de} ${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : `${AS_OF_LABEL.en} ${day}`;
+  if (language === "de") return `${AS_OF_LABEL.de} ${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+  return language === "en" ? `${AS_OF_LABEL.en} ${day}` : `${AS_OF_LABEL[language]} ${localDay(iso, language, true)}`;
 }
 
 export const km = (m: number | null | undefined, language: Language): string =>
-  m === null || m === undefined ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", language === "de" ? "," : ".")} km`;
+  m === null || m === undefined ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", decimalMark(language))} km`;
 
-export const eur = (v: number, language: Language): string => `${v.toFixed(3).replace(".", language === "de" ? "," : ".")} €`;
+export const eur = (v: number, language: Language): string => `${v.toFixed(3).replace(".", decimalMark(language))} €`;
 
 /**
  * The credits of the place search a tool call resolved its place through: today's server credits the
@@ -138,8 +174,8 @@ export type ToolMeta = {
 /** The most characters a tool result carries, footer included. */
 export const TOOL_RESULT_CHARS = 8_000;
 
-const SOURCE_LABEL: Record<Language, string> = { de: "Quelle", en: "Source" };
-const AS_OF_LABEL: Record<Language, string> = { de: "Stand", en: "As of" };
+const SOURCE_LABEL: Words = { de: "Quelle", en: "Source", ru: "Источник", bg: "Източник", uk: "Джерело", ro: "Sursa", tr: "Kaynak" };
+const AS_OF_LABEL: Words = { de: "Stand", en: "As of", ru: "По состоянию на", bg: "Към", uk: "Станом на", ro: "Situația la", tr: "Veri zamanı" };
 
 /**
  * One credit row as today's server prints it (creditWithLinks): the line, then "(<terms url>; Lizenz:
@@ -253,13 +289,26 @@ export function shareAlikeNote(attributions: readonly Attribution[], language: L
   const named = licences.join(" / ");
   const ours = `${SHARE_ALIKE_ADAPTER.name} (${SHARE_ALIKE_ADAPTER.url})`;
   const same = licences.length === 1 && licences[0] === SHARE_ALIKE_ADAPTER.name;
-  return language === "de"
-    ? same
-      ? `${subject ?? "Diese Angaben"} stehen unter ${ours} (Share-alike): wer sie weitergibt oder daraus etwas Neues ableitet, muss das Ergebnis unter derselben Lizenz und mit dieser Quellenangabe weitergeben.`
-      : `${subject ?? "Diese Angaben"} stehen unter ${named} (Share-alike), so lizenziert sie die Quelle; unsere Bearbeitung geben wir unter ${ours} weiter: wer sie weitergibt oder daraus etwas Neues ableitet, muss das Ergebnis unter derselben Lizenz und mit dieser Quellenangabe weitergeben.`
-    : same
-      ? `${subject ?? "These figures"} are licensed ${ours} (share-alike): anyone who passes them on, or builds something on them, must release the result under the same licence and with this attribution.`
-      : `${subject ?? "These figures"} are licensed ${named} (share-alike) by their source; we release our adaptation under ${ours}: anyone who passes them on, or builds something on them, must release the result under the same licence and with this attribution.`;
+  const what = subject ?? pick(language, { de: "Diese Angaben", en: "These figures", ru: "Эти данные", bg: "Тези данни", uk: "Ці дані", ro: "Aceste date", tr: "Bu veriler" });
+  return same
+    ? pick(language, {
+      de: `${what} stehen unter ${ours} (Share-alike): wer sie weitergibt oder daraus etwas Neues ableitet, muss das Ergebnis unter derselben Lizenz und mit dieser Quellenangabe weitergeben.`,
+      en: `${what} are licensed ${ours} (share-alike): anyone who passes them on, or builds something on them, must release the result under the same licence and with this attribution.`,
+      ru: `${what} распространяются по лицензии ${ours} (share-alike): кто передаёт их дальше или создаёт на их основе что-то новое, должен распространять результат по той же лицензии и с этим указанием источника.`,
+      bg: `${what} са лицензирани под ${ours} (share-alike): който ги разпространява или създава нещо ново въз основа на тях, трябва да разпространява резултата под същия лиценз и с това посочване на източника.`,
+      uk: `${what} поширюються за ліцензією ${ours} (share-alike): хто передає їх далі або створює на їхній основі щось нове, має поширювати результат за тією самою ліцензією і з цим зазначенням джерела.`,
+      ro: `${what} sunt licențiate ${ours} (share-alike): cine le transmite mai departe sau construiește ceva pe baza lor trebuie să publice rezultatul sub aceeași licență și cu această atribuire.`,
+      tr: `${what} ${ours} lisansı altındadır (share-alike): bunları başkasına aktaran veya bunlara dayanarak yeni bir şey üreten, sonucu aynı lisansla ve bu kaynak belirtimiyle yayımlamak zorundadır.`,
+    })
+    : pick(language, {
+      de: `${what} stehen unter ${named} (Share-alike), so lizenziert sie die Quelle; unsere Bearbeitung geben wir unter ${ours} weiter: wer sie weitergibt oder daraus etwas Neues ableitet, muss das Ergebnis unter derselben Lizenz und mit dieser Quellenangabe weitergeben.`,
+      en: `${what} are licensed ${named} (share-alike) by their source; we release our adaptation under ${ours}: anyone who passes them on, or builds something on them, must release the result under the same licence and with this attribution.`,
+      ru: `${what} распространяются источником по лицензии ${named} (share-alike); нашу обработку мы публикуем по лицензии ${ours}: кто передаёт их дальше или создаёт на их основе что-то новое, должен распространять результат по той же лицензии и с этим указанием источника.`,
+      bg: `${what} са лицензирани от източника си под ${named} (share-alike); нашата обработка публикуваме под ${ours}: който ги разпространява или създава нещо ново въз основа на тях, трябва да разпространява резултата под същия лиценз и с това посочване на източника.`,
+      uk: `${what} поширюються джерелом за ліцензією ${named} (share-alike); нашу обробку ми публікуємо за ліцензією ${ours}: хто передає їх далі або створює на їхній основі щось нове, має поширювати результат за тією самою ліцензією і з цим зазначенням джерела.`,
+      ro: `${what} sunt licențiate de sursa lor ${named} (share-alike); adaptarea noastră o publicăm sub ${ours}: cine le transmite mai departe sau construiește ceva pe baza lor trebuie să publice rezultatul sub aceeași licență și cu această atribuire.`,
+      tr: `${what} kaynağı tarafından ${named} lisansıyla sunulur (share-alike); kendi uyarlamamızı ${ours} lisansıyla yayımlıyoruz: bunları başkasına aktaran veya bunlara dayanarak yeni bir şey üreten, sonucu aynı lisansla ve bu kaynak belirtimiyle yayımlamak zorundadır.`,
+    });
 }
 
 /**
@@ -271,9 +320,14 @@ export function toolError(text: string, code: ToolErrorCode, reason?: ToolErrorR
   return { content: [{ type: "text", text }], isError: true, _meta: { errorCode: code, ...(reason === undefined ? {} : { errorReason: reason }) } };
 }
 
-const NOT_AVAILABLE: Record<Language, string> = {
+const NOT_AVAILABLE: Words = {
   de: "Diese Auskunft ist über die ViaFrei-API derzeit nicht verfügbar.",
   en: "This answer is not available through the ViaFrei API yet.",
+  ru: "Этот ответ пока недоступен через API ViaFrei.",
+  bg: "Този отговор засега не е достъпен чрез API на ViaFrei.",
+  uk: "Ця відповідь поки недоступна через API ViaFrei.",
+  ro: "Acest răspuns nu este încă disponibil prin API-ul ViaFrei.",
+  tr: "Bu yanıt ViaFrei API üzerinden henüz sunulmuyor.",
 };
 
 /** The answer of a handler whose API operation the contract does not have yet. */
@@ -284,33 +338,77 @@ export function notAvailable(language: Language, what?: string): CallToolResult 
 /** An API failure, worded for the person. Never carries a key or a URL. */
 export function apiFailure(err: unknown, language: Language): CallToolResult {
   if (!(err instanceof ApiError)) throw err;
-  const de = language === "de";
+  const l = language;
   switch (err.kind) {
     case "not_found":
-      return toolError(de ? "Dazu hat die ViaFrei-API nichts gefunden." : "The ViaFrei API found nothing for this.", "not_found");
-    case "invalid":
-      return toolError(de ? `Die Anfrage passt nicht: ${err.problem?.detail ?? err.message}` : `The request does not fit: ${err.problem?.detail ?? err.message}`, "invalid_input");
-    case "rate_limited":
+      return toolError(pick(l, { de: "Dazu hat die ViaFrei-API nichts gefunden.", en: "The ViaFrei API found nothing for this.", ru: "API ViaFrei ничего не нашёл по этому запросу.", bg: "API на ViaFrei не намери нищо по това запитване.", uk: "API ViaFrei нічого не знайшов за цим запитом.", ro: "API-ul ViaFrei nu a găsit nimic pentru aceasta.", tr: "ViaFrei API bununla ilgili hiçbir şey bulamadı." }), "not_found");
+    case "invalid": {
+      const detail = err.problem?.detail ?? err.message;
+      return toolError(pick(l, { de: `Die Anfrage passt nicht: ${detail}`, en: `The request does not fit: ${detail}`, ru: `Запрос не подходит: ${detail}`, bg: `Запитването не е подходящо: ${detail}`, uk: `Запит не підходить: ${detail}`, ro: `Cererea nu se potrivește: ${detail}`, tr: `İstek uygun değil: ${detail}` }), "invalid_input");
+    }
+    case "rate_limited": {
+      const when = retryWhen(err, l);
       if (problemCode(err.problem) === "quota-exceeded") {
-        return toolError(de ? `Das Anfragekontingent dieses ViaFrei-Zugangs ist aufgebraucht – bitte ${retryWhen(err, de) ?? "später"} noch einmal fragen.` : `This ViaFrei access has used up its request quota – please ask again ${retryWhen(err, de) ?? "later"}.`, "limit_reached");
+        return toolError(pick(l, {
+          de: `Das Anfragekontingent dieses ViaFrei-Zugangs ist aufgebraucht – bitte ${when ?? "später"} noch einmal fragen.`,
+          en: `This ViaFrei access has used up its request quota – please ask again ${when ?? "later"}.`,
+          ru: `Лимит запросов этого доступа ViaFrei исчерпан – пожалуйста, спросите снова ${when ?? "позже"}.`,
+          bg: `Лимитът на заявки за този достъп до ViaFrei е изчерпан – моля, попитайте отново ${when ?? "по-късно"}.`,
+          uk: `Ліміт запитів цього доступу ViaFrei вичерпано – будь ласка, запитайте знову ${when ?? "пізніше"}.`,
+          ro: `Acest acces ViaFrei și-a epuizat cota de cereri – vă rugăm să întrebați din nou ${when ?? "mai târziu"}.`,
+          tr: `Bu ViaFrei erişiminin istek kotası doldu – lütfen ${when ?? "daha sonra"} yeniden sorun.`,
+        }), "limit_reached");
       }
-      return toolError(de ? `Gerade zu viele Anfragen – bitte ${retryWhen(err, de) ?? "in einer Minute"} noch einmal fragen.` : `Too many requests right now – please ask again ${retryWhen(err, de) ?? "in a minute"}.`, "limit_reached");
+      return toolError(pick(l, {
+        de: `Gerade zu viele Anfragen – bitte ${when ?? "in einer Minute"} noch einmal fragen.`,
+        en: `Too many requests right now – please ask again ${when ?? "in a minute"}.`,
+        ru: `Сейчас слишком много запросов – пожалуйста, спросите снова ${when ?? "через минуту"}.`,
+        bg: `В момента има твърде много заявки – моля, попитайте отново ${when ?? "след минута"}.`,
+        uk: `Зараз забагато запитів – будь ласка, запитайте знову ${when ?? "за хвилину"}.`,
+        ro: `Prea multe cereri în acest moment – vă rugăm să întrebați din nou ${when ?? "peste un minut"}.`,
+        tr: `Şu anda çok fazla istek var – lütfen ${when ?? "bir dakika sonra"} yeniden sorun.`,
+      }), "limit_reached");
+    }
     case "not_configured":
     case "refused":
       return notAvailable(language);
     default:
       if (problemCode(err.problem) === "overloaded") {
-        return toolError(de ? `Die ViaFrei-API ist gerade ausgelastet – bitte ${retryWhen(err, de) ?? "gleich"} noch einmal fragen.` : `The ViaFrei API is busy right now – please ask again ${retryWhen(err, de) ?? "shortly"}.`, "unavailable");
+        const when = retryWhen(err, l);
+        return toolError(pick(l, {
+          de: `Die ViaFrei-API ist gerade ausgelastet – bitte ${when ?? "gleich"} noch einmal fragen.`,
+          en: `The ViaFrei API is busy right now – please ask again ${when ?? "shortly"}.`,
+          ru: `API ViaFrei сейчас перегружен – пожалуйста, спросите снова ${when ?? "чуть позже"}.`,
+          bg: `API на ViaFrei в момента е претоварен – моля, попитайте отново ${when ?? "след малко"}.`,
+          uk: `API ViaFrei зараз перевантажений – будь ласка, запитайте знову ${when ?? "трохи згодом"}.`,
+          ro: `API-ul ViaFrei este ocupat acum – vă rugăm să întrebați din nou ${when ?? "în curând"}.`,
+          tr: `ViaFrei API şu anda yoğun – lütfen ${when ?? "birazdan"} yeniden sorun.`,
+        }), "unavailable");
       }
-      return toolError(de ? "Die ViaFrei-API antwortet gerade nicht – bitte gleich noch einmal fragen." : "The ViaFrei API is not answering right now – please ask again shortly.", "unavailable");
+      return toolError(pick(l, {
+        de: "Die ViaFrei-API antwortet gerade nicht – bitte gleich noch einmal fragen.",
+        en: "The ViaFrei API is not answering right now – please ask again shortly.",
+        ru: "API ViaFrei сейчас не отвечает – пожалуйста, спросите снова чуть позже.",
+        bg: "API на ViaFrei в момента не отговаря – моля, попитайте отново след малко.",
+        uk: "API ViaFrei зараз не відповідає – будь ласка, запитайте знову трохи згодом.",
+        ro: "API-ul ViaFrei nu răspunde acum – vă rugăm să întrebați din nou în curând.",
+        tr: "ViaFrei API şu anda yanıt vermiyor – lütfen birazdan yeniden sorun.",
+      }), "unavailable");
   }
 }
 
 /** "in 30 seconds" / "in 5 minutes" from the problem's retryAfter (equal to Retry-After); undefined without one. */
-function retryWhen(err: ApiError, de: boolean): string | undefined {
+function retryWhen(err: ApiError, language: Language): string | undefined {
   const s = err.problem?.retryAfter;
   if (typeof s !== "number" || !Number.isFinite(s) || s <= 0) return undefined;
-  if (s < 90) return de ? `in ${Math.ceil(s)} Sekunden` : `in ${Math.ceil(s)} seconds`;
-  if (s < 90 * 60) return de ? `in ${Math.round(s / 60)} Minuten` : `in ${Math.round(s / 60)} minutes`;
-  return de ? `in ${Math.round(s / 3600)} Stunden` : `in ${Math.round(s / 3600)} hours`;
+  if (s < 90) {
+    const n = Math.ceil(s);
+    return pick(language, { de: `in ${n} Sekunden`, en: `in ${n} seconds`, ru: `через ${n} сек.`, bg: `след ${n} сек.`, uk: `через ${n} сек.`, ro: `peste ${n} secunde`, tr: `${n} saniye sonra` });
+  }
+  if (s < 90 * 60) {
+    const n = Math.round(s / 60);
+    return pick(language, { de: `in ${n} Minuten`, en: `in ${n} minutes`, ru: `через ${n} мин`, bg: `след ${n} мин`, uk: `через ${n} хв`, ro: `peste ${n} minute`, tr: `${n} dakika sonra` });
+  }
+  const n = Math.round(s / 3600);
+  return pick(language, { de: `in ${n} Stunden`, en: `in ${n} hours`, ru: `через ${n} ч`, bg: `след ${n} ч`, uk: `через ${n} год`, ro: `peste ${n} ore`, tr: `${n} saat sonra` });
 }

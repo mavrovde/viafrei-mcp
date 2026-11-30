@@ -1,0 +1,5 @@
+За Pienköckheim Nord не мога да кажа дали докладваните съоръжения (2) работят — това не означава, че не работят. За 2 съоръжения DB не съобщава статус. Преброени са съоръженията, които DB съобщава за тази гара. Асансьорите на спирките на градските транспортни дружества (трамвай, лекорелсов транспорт, метро) не са включени — нямам данни в реално време за тях за тази гара.
+Ескалатор („zu Gleis 1“, на немски): статус неизвестен
+Ескалатор („zu Gleis 2“, на немски): статус неизвестен
+
+Източник: Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/openstation_siri_fm; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Към 01:52

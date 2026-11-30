@@ -7,7 +7,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { standTime, toolResult, type Language } from "../presentation.js";
+import { decimalMark, localeOf, standTime, toolResult, type Language } from "../presentation.js";
 import { atParam, bool, isResult, num, position, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
 
@@ -15,7 +15,9 @@ import { kmText } from "./nearby.js";
 export const DEFAULT_RADIUS_KM = 1;
 export const MAX_RADIUS_KM = 5;
 
-const kmWord = (km: number, language: Language): string => (language === "de" ? String(km).replace(".", ",") : String(km));
+const kmWord = (km: number, language: Language): string => String(km).replace(".", decimalMark(language));
+/** The count word by the language's plural rule (Intl): one, few, many; other where a form is not given. */
+const pl = (language: Language, n: number, forms: Readonly<Record<string, string>>): string => forms[new Intl.PluralRules(localeOf(language)).select(n)] ?? forms["other"]!;
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 /** Verbatim from today's server (find_sharing.ts COPY). */
@@ -47,6 +49,76 @@ export const SHARING_WORDS = {
     docksVirtual: (n: number, of: number) => `Free docks: ${n === of ? "no count" : `no count for ${n} of ${of} stations`} — ${plural(n, "it is a virtual station", "they are virtual stations")} without docks (a parking zone), so there is no dock count to give.`,
     docksUnpublished: (n: number) => `Free docks: the operator publishes no count for ${n} ${plural(n, "station", "stations")}.`,
     floating: (n: number, more: boolean, nearest: string, e: number) => `Free-floating: ${more ? "at least " : ""}${n} ${plural(n, "bike", "bikes")} parked within the radius, the nearest ${nearest} away${e > 0 ? ` (${e} of them e-bikes)` : ""}.`,
+  },
+  ru: {
+    head: (where: string, km: number) => `Прокатные велосипеды рядом с ${where} (радиус ${kmWord(km, "ru")} км):`,
+    none: (where: string, km: number) => `В радиусе ${kmWord(km, "ru")} км от ${where} прокатных велосипедов не найдено — ни на станции, ни свободно припаркованных. Радиус возможен до ${MAX_RADIUS_KM} км. Охвачены nextbike и Donkey Republic; электросамокаты и операторы без открытой лицензии — нет.`,
+    nearest: (km: string, name: string) => `Ближайшая станция проката велосипедов в наших данных — в ${km}: ${name}.`,
+    noneAvailable: (n: number) => `${n} ${pl("ru", n, { one: "станция", few: "станции", many: "станций", other: "станции" })} в радиусе, но по текущему подсчёту ${n === 1 ? "на ней нет" : "ни на одной нет"} велосипеда для проката; если спросить без ограничения на доступные велосипеды, я ${n === 1 ? "назову её" : "назову их все"}.`,
+    bikes: (n: number, e: number | null) => `свободно ${n} ${pl("ru", n, { one: "велосипед", few: "велосипеда", many: "велосипедов", other: "велосипеда" })}${e !== null && e > 0 ? `, из них электровелосипедов: ${e}` : ""}`,
+    docks: (n: number) => `свободных мест: ${n}`,
+    stale: (n: number, at: string) => `последнее сообщение: ${n} ${pl("ru", n, { one: "велосипед", few: "велосипеда", many: "велосипедов", other: "велосипеда" })} (на ${at})`,
+    noCount: "нет текущего подсчёта",
+    notRenting: "сейчас не выдаёт",
+    docksVirtual: (n: number, of: number) => `Свободные места: ${n === of ? "нет данных" : `нет данных для ${n} из ${of} станций`} — ${n === 1 ? "это виртуальная станция" : "это виртуальные станции"} без доков (зона парковки), подсчёта мест там нет.`,
+    docksUnpublished: (n: number) => `Свободные места: для ${n} ${pl("ru", n, { one: "станции", other: "станций" })} оператор не публикует числа.`,
+    floating: (n: number, more: boolean, nearest: string, e: number) => `Без станции: ${more ? "не менее " : ""}${n} свободно припаркованных ${pl("ru", n, { one: "велосипед", other: "велосипедов" })} в радиусе, ближайший в ${nearest}${e > 0 ? ` (из них электровелосипедов: ${e})` : ""}.`,
+  },
+  bg: {
+    head: (where: string, km: number) => `Велосипеди под наем близо до ${where} (радиус ${kmWord(km, "bg")} км):`,
+    none: (where: string, km: number) => `В радиус от ${kmWord(km, "bg")} км около ${where} не са намерени велосипеди под наем — нито на станция, нито свободно паркирани. Възможен е радиус до ${MAX_RADIUS_KM} км. Обхванати са nextbike и Donkey Republic; електрическите тротинетки и операторите без отворен лиценз — не.`,
+    nearest: (km: string, name: string) => `Най-близката станция за велосипеди под наем в нашите данни е на ${km}: ${name}.`,
+    noneAvailable: (n: number) => `${n} ${n === 1 ? "станция" : "станции"} в радиуса, но ${n === 1 ? "без велосипед" : "нито една с велосипед"} за наемане според текущото преброяване; ако питате без ограничението за свободни велосипеди, ще ${n === 1 ? "я посоча" : "ги посоча всички"}.`,
+    bikes: (n: number, e: number | null) => `${n} ${n === 1 ? "свободен велосипед" : "свободни велосипеда"}${e !== null && e > 0 ? `, от тях ${e} електрически` : ""}`,
+    docks: (n: number) => `${n} свободни места`,
+    stale: (n: number, at: string) => `последно съобщени ${n} ${n === 1 ? "велосипед" : "велосипеда"} (към ${at})`,
+    noCount: "няма текущо преброяване",
+    notRenting: "в момента не отдава",
+    docksVirtual: (n: number, of: number) => `Свободни места: ${n === of ? "няма данни" : `няма данни за ${n} от ${of} станции`} — ${n === 1 ? "това е виртуална станция" : "това са виртуални станции"} без докове (зона за паркиране), там няма преброяване на местата.`,
+    docksUnpublished: (n: number) => `Свободни места: за ${n} ${n === 1 ? "станция" : "станции"} операторът не публикува число.`,
+    floating: (n: number, more: boolean, nearest: string, e: number) => `Без станция: ${more ? "поне " : ""}${n} свободно ${n === 1 ? "паркиран велосипед" : "паркирани велосипеда"} в радиуса, най-близкият на ${nearest}${e > 0 ? ` (от тях ${e} електрически)` : ""}.`,
+  },
+  uk: {
+    head: (where: string, km: number) => `Прокатні велосипеди поблизу ${where} (радіус ${kmWord(km, "uk")} км):`,
+    none: (where: string, km: number) => `У радіусі ${kmWord(km, "uk")} км від ${where} прокатних велосипедів не знайдено — ні на станції, ні вільно припаркованих. Радіус можливий до ${MAX_RADIUS_KM} км. Охоплено nextbike і Donkey Republic; електросамокати й операторів без відкритої ліцензії — ні.`,
+    nearest: (km: string, name: string) => `Найближча станція прокату велосипедів у наших даних — за ${km}: ${name}.`,
+    noneAvailable: (n: number) => `${n} ${pl("uk", n, { one: "станція", few: "станції", many: "станцій", other: "станції" })} в радіусі, але за поточним підрахунком ${n === 1 ? "на ній немає" : "на жодній немає"} велосипеда для прокату; якщо запитати без обмеження на доступні велосипеди, я ${n === 1 ? "назву її" : "назву їх усі"}.`,
+    bikes: (n: number, e: number | null) => `вільно ${n} ${pl("uk", n, { one: "велосипед", few: "велосипеди", many: "велосипедів", other: "велосипеда" })}${e !== null && e > 0 ? `, з них електровелосипедів: ${e}` : ""}`,
+    docks: (n: number) => `вільних місць: ${n}`,
+    stale: (n: number, at: string) => `останнє повідомлення: ${n} ${pl("uk", n, { one: "велосипед", few: "велосипеди", many: "велосипедів", other: "велосипеда" })} (на ${at})`,
+    noCount: "немає поточного підрахунку",
+    notRenting: "зараз не видає",
+    docksVirtual: (n: number, of: number) => `Вільні місця: ${n === of ? "немає даних" : `немає даних для ${n} з ${of} станцій`} — ${n === 1 ? "це віртуальна станція" : "це віртуальні станції"} без доків (зона паркування), підрахунку місць там немає.`,
+    docksUnpublished: (n: number) => `Вільні місця: для ${n} ${pl("uk", n, { one: "станції", other: "станцій" })} оператор не публікує числа.`,
+    floating: (n: number, more: boolean, nearest: string, e: number) => `Без станції: ${more ? "щонайменше " : ""}${n} вільно припаркованих ${pl("uk", n, { one: "велосипед", other: "велосипедів" })} у радіусі, найближчий за ${nearest}${e > 0 ? ` (з них електровелосипедів: ${e})` : ""}.`,
+  },
+  ro: {
+    head: (where: string, km: number) => `Biciclete de închiriat lângă ${where} (pe o rază de ${kmWord(km, "ro")} km):`,
+    none: (where: string, km: number) => `Nu s-au găsit biciclete de închiriat pe o rază de ${kmWord(km, "ro")} km de ${where} — nici la o stație, nici parcate liber. Raza poate fi de până la ${MAX_RADIUS_KM} km. Sunt acoperite nextbike și Donkey Republic; trotinetele electrice și operatorii fără licență deschisă nu.`,
+    nearest: (km: string, name: string) => `Cea mai apropiată stație de biciclete de închiriat din datele noastre este la ${km}: ${name}.`,
+    noneAvailable: (n: number) => `${n} ${n === 1 ? "stație" : "stații"} pe rază, dar ${n === 1 ? "fără nicio" : "niciuna cu vreo"} bicicletă de închiriat după numărarea curentă; întrebat fără filtrul doar-disponibile, ${n === 1 ? "o enumăr" : "le enumăr pe toate"}.`,
+    bikes: (n: number, e: number | null) => `${n} ${n === 1 ? "bicicletă disponibilă" : "biciclete disponibile"}${e !== null && e > 0 ? `, dintre care ${e} electrice` : ""}`,
+    docks: (n: number) => `${n} locuri libere`,
+    stale: (n: number, at: string) => `ultima raportare: ${n} ${n === 1 ? "bicicletă" : "biciclete"} (la ${at})`,
+    noCount: "nicio numărare curentă",
+    notRenting: "nu închiriază acum",
+    docksVirtual: (n: number, of: number) => `Locuri libere: ${n === of ? "fără date" : `fără date pentru ${n} din ${of} stații`} — ${n === 1 ? "este o stație virtuală" : "sunt stații virtuale"} fără docuri (o zonă de parcare), deci nu există o numărare a locurilor.`,
+    docksUnpublished: (n: number) => `Locuri libere: operatorul nu publică un număr pentru ${n} ${n === 1 ? "stație" : "stații"}.`,
+    floating: (n: number, more: boolean, nearest: string, e: number) => `Fără stație: ${more ? "cel puțin " : ""}${n} ${n === 1 ? "bicicletă parcată" : "biciclete parcate"} liber pe rază, cea mai apropiată la ${nearest}${e > 0 ? ` (dintre care ${e} electrice)` : ""}.`,
+  },
+  tr: {
+    head: (where: string, km: number) => `${where} yakınında kiralık bisikletler (${kmWord(km, "tr")} km yarıçap):`,
+    none: (where: string, km: number) => `${where} çevresinde ${kmWord(km, "tr")} km içinde kiralık bisiklet bulunamadı — ne bir istasyonda ne de serbest park edilmiş. Yarıçap en fazla ${MAX_RADIUS_KM} km olabilir. Kapsananlar nextbike ve Donkey Republic; elektrikli scooterlar ve açık lisansı olmayan işletmeciler kapsanmaz.`,
+    nearest: (km: string, name: string) => `Verilerimizdeki en yakın kiralık bisiklet istasyonu ${km} uzaklıkta: ${name}.`,
+    noneAvailable: (n: number) => `Yarıçap içinde ${n} istasyon var, ancak güncel sayıma göre ${n === 1 ? "orada" : "hiçbirinde"} kiralanabilir bisiklet yok; yalnızca-müsait filtresi olmadan sorulursa ${n === 1 ? "onu" : "hepsini"} listelerim.`,
+    bikes: (n: number, e: number | null) => `${n} bisiklet müsait${e !== null && e > 0 ? `, bunların ${e} tanesi elektrikli` : ""}`,
+    docks: (n: number) => `${n} boş yer`,
+    stale: (n: number, at: string) => `en son ${n} bisiklet bildirildi (${at} itibarıyla)`,
+    noCount: "güncel sayım yok",
+    notRenting: "şu anda kiralamıyor",
+    docksVirtual: (n: number, of: number) => `Boş yerler: ${n === of ? "veri yok" : `${of} istasyondan ${n} tanesi için veri yok`} — ${n === 1 ? "bu, sanal bir istasyon" : "bunlar sanal istasyonlar"} (park alanı, yuva yok), bu yüzden yer sayımı yok.`,
+    docksUnpublished: (n: number) => `Boş yerler: işletmeci ${n} istasyon için sayı yayımlamıyor.`,
+    floating: (n: number, more: boolean, nearest: string, e: number) => `İstasyonsuz: yarıçap içinde ${more ? "en az " : ""}${n} serbest park edilmiş bisiklet, en yakını ${nearest} uzaklıkta${e > 0 ? ` (bunların ${e} tanesi elektrikli)` : ""}.`,
   },
 } as const;
 

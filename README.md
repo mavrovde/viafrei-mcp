@@ -332,8 +332,12 @@ one search away from the box in the site's header.
 ## 🧳 What you can ask
 
 You don't need to know any tool names. Ask the way you'd ask a friend who
-happens to have every German traffic feed open. German or English; the answer
-comes back in the language you asked in.
+happens to have every German traffic feed open. German, English, Russian,
+Bulgarian, Ukrainian, Romanian or Turkish (`language`: `de`, `en`, `ru`, `bg`,
+`uk`, `ro`, `tr`); the answer comes back in the language you asked in. Place,
+station and road names stay as they are signed, and the legal texts (the
+attribution line, purpose and condition notes, a provider's own words) stay in
+the provider's German or English.
 
 | when you're… | ask |
 |---|---|

@@ -1,0 +1,5 @@
+Pienköckheim Nord konumunda bildirilen 2 donanımın çalışıp çalışmadığını söyleyemem — bu, çalışmadıkları anlamına gelmez. DB 2 donanım için durum bildirmiyor. DB'nin bu istasyon için bildirdiği donanımlar sayıldı. Şehir ulaşım işletmesinin duraklarındaki (tramvay, hafif raylı, metro) asansörler dahil değildir — bu istasyon için onlara ait anlık veriye sahip değilim.
+Yürüyen merdiven ("zu Gleis 1", Almanca): durum bilinmiyor
+Yürüyen merdiven ("zu Gleis 2", Almanca): durum bilinmiyor
+
+Kaynak: Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/openstation_siri_fm; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:52

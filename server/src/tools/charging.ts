@@ -12,7 +12,7 @@
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { toolResult, type Language } from "../presentation.js";
+import { decimalMark, pick, toolResult, type Language } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, strs, type Args, type Handler } from "./context.js";
 import { clock, kmText, registerCaveat } from "./nearby.js";
 import { aroundText } from "./weather-words.js";
@@ -21,29 +21,33 @@ import { aroundText } from "./weather-words.js";
 const CHARGING_RADIUS_KM = 10;
 const CHARGING_MAX_RADIUS_KM = 25;
 
-const CONNECTOR_WORD: Readonly<Record<string, Readonly<Record<Language, string>>>> = {
-  ccs2: { de: "CCS2", en: "CCS2" }, type2: { de: "Typ 2", en: "Type 2" }, chademo: { de: "CHAdeMO", en: "CHAdeMO" }, mcs: { de: "MCS", en: "MCS" },
+function CONNECTOR_WORD(): Readonly<Record<string, Readonly<Record<Language, string>>>> {
+  return {
+  ccs2: { de: "CCS2", en: "CCS2", ru: "CCS2", bg: "CCS2", uk: "CCS2", ro: "CCS2", tr: "CCS2" }, type2: { de: "Typ 2", en: "Type 2", ru: `Type 2`, bg: `Type 2`, uk: `Type 2`, ro: `Type 2`, tr: `Tip 2` }, chademo: { de: "CHAdeMO", en: "CHAdeMO", ru: "CHAdeMO", bg: "CHAdeMO", uk: "CHAdeMO", ro: "CHAdeMO", tr: "CHAdeMO" }, mcs: { de: "MCS", en: "MCS", ru: "MCS", bg: "MCS", uk: "MCS", ro: "MCS", tr: "MCS" },
 };
-const TERM_WORDS: Readonly<Record<Language, Readonly<Record<string, string>>>> = {
+}
+function TERM_WORDS(): Readonly<Record<Language, Readonly<Record<string, string>>>> {
+  return {
   de: { open247: "rund um die Uhr", card: "Kartenzahlung am Gerät", free: "kostenlos", public: "öffentlich zugänglich" },
-  en: { open247: "open 24/7", card: "card at the charger", free: "free of charge", public: "open to the public" },
+  en: { open247: "open 24/7", card: "card at the charger", free: "free of charge", public: "open to the public" }, ru: { open247: "круглосуточно", card: "оплата картой на станции", free: "бесплатно", public: "общедоступно" }, bg: { open247: "денонощно", card: "плащане с карта на станцията", free: "безплатно", public: "обществено достъпно" }, uk: { open247: "цілодобово", card: "оплата карткою на станції", free: "безкоштовно", public: "загальнодоступно" }, ro: { open247: "non-stop", card: "plată cu cardul la stație", free: "gratuit", public: "accesibil publicului" }, tr: { open247: "7/24 açık", card: "şarj cihazında kartla ödeme", free: "ücretsiz", public: "herkese açık" },
 };
+}
 
 /** "50 kW", "7,4 kW" (main fmtKw). */
-const kw = (n: number, language: Language): string => `${language === "de" ? String(n).replace(".", ",") : String(n)} kW`;
+const kw = (n: number, language: Language): string => `${String(n).replace(".", decimalMark(language))} kW`;
 
 /** The asked filters as today's head and sentences name them (main filterWordsOf). */
 function filterWordsOf(args: Args, language: Language): string[] {
   const words: string[] = [];
   const connector = str(args["connector"]);
-  if (connector !== undefined) words.push(CONNECTOR_WORD[connector]?.[language] ?? connector);
+  if (connector !== undefined) words.push(CONNECTOR_WORD()[connector]?.[language] ?? connector);
   const min = num(args["min_power_kw"]);
   if (min !== undefined) words.push(`≥ ${kw(min, language)}`);
   const max = num(args["max_power_kw"]);
   if (max !== undefined) words.push(`≤ ${kw(max, language)}`);
   const operator = str(args["operator"]);
-  if (operator !== undefined) words.push(language === "de" ? `Betreiber ${operator.trim()}` : `operator ${operator.trim()}`);
-  for (const t of strs(args["conditions"]) ?? []) words.push(TERM_WORDS[language][t] ?? t);
+  if (operator !== undefined) words.push(pick(language, { de: `Betreiber ${operator.trim()}`, en: `operator ${operator.trim()}`, ru: `оператор ${operator.trim()}`, bg: `оператор ${operator.trim()}`, uk: `оператор ${operator.trim()}`, ro: `operator ${operator.trim()}`, tr: `işletmeci ${operator.trim()}` }));
+  for (const t of strs(args["conditions"]) ?? []) words.push(TERM_WORDS()[language][t] ?? t);
   return words;
 }
 
@@ -63,12 +67,11 @@ function tally(s: T.ChargingSite): Tally {
 
 /** A site's status (main availabilityText, its live cases): "1 von 3 frei, 2 ohne Status", "belegt", "keine Statusdaten". */
 function statusText(t: Tally, language: Language): string {
-  const de = language === "de";
-  const unknownTail = t.unknown === 0 ? "" : de ? `, ${t.unknown} ohne Status` : `, ${t.unknown} without status`;
-  if (t.available > 0) return `${de ? `${t.available} von ${t.available + t.occupied + t.outOfOrder} frei` : `${t.available} of ${t.available + t.occupied + t.outOfOrder} free`}${unknownTail}`;
-  if (t.occupied > 0) return `${de ? "belegt" : "occupied"}${unknownTail}`;
-  if (t.outOfOrder > 0) return `${de ? "außer Betrieb" : "out of order"}${unknownTail}`;
-  return de ? "keine Statusdaten" : "no status data";
+  const unknownTail = t.unknown === 0 ? "" : pick(language, { de: `, ${t.unknown} ohne Status`, en: `, ${t.unknown} without status`, ru: `, ${t.unknown} без статуса`, bg: `, ${t.unknown} без статус`, uk: `, ${t.unknown} без статусу`, ro: `, ${t.unknown} fără stare`, tr: `, ${t.unknown} durumu bilinmiyor` });
+  if (t.available > 0) return `${pick(language, { de: `${t.available} von ${t.available + t.occupied + t.outOfOrder} frei`, en: `${t.available} of ${t.available + t.occupied + t.outOfOrder} free`, ru: `свободно ${t.available} из ${t.available + t.occupied + t.outOfOrder}`, bg: `свободни ${t.available} от ${t.available + t.occupied + t.outOfOrder}`, uk: `вільно ${t.available} з ${t.available + t.occupied + t.outOfOrder}`, ro: `${t.available} din ${t.available + t.occupied + t.outOfOrder} libere`, tr: `${t.available + t.occupied + t.outOfOrder} noktadan ${t.available} boş` })}${unknownTail}`;
+  if (t.occupied > 0) return `${pick(language, { de: "belegt", en: "occupied", ru: `занято`, bg: `заето`, uk: `зайнято`, ro: `ocupat`, tr: `dolu` })}${unknownTail}`;
+  if (t.outOfOrder > 0) return `${pick(language, { de: "außer Betrieb", en: "out of order", ru: `не работает`, bg: `не работи`, uk: `не працює`, ro: `defect`, tr: `arızalı` })}${unknownTail}`;
+  return pick(language, { de: "keine Statusdaten", en: "no status data", ru: `нет данных о статусе`, bg: `няма данни за статуса`, uk: `немає даних про статус`, ro: `fără date de stare`, tr: `durum verisi yok` });
 }
 
 const wholeOutOfOrder = (t: Tally): boolean => t.outOfOrder > 0 && t.available + t.occupied + t.unknown + t.stale === 0;
@@ -76,10 +79,10 @@ const wholeOutOfOrder = (t: Tally): boolean => t.outOfOrder > 0 && t.available +
 /** "8 h 17 min ago", "42 min ago", "under 1 min ago": how long ago a status was confirmed. */
 function ageText(ms: number, language: Language): string {
   const min = Math.floor(ms / 60_000);
-  if (min < 1) return language === "de" ? "vor weniger als 1 min" : "under 1 min ago";
+  if (min < 1) return pick(language, { de: "vor weniger als 1 min", en: "under 1 min ago", ru: `менее 1 мин назад`, bg: `преди по-малко от 1 мин`, uk: `менш ніж 1 хв тому`, ro: `acum mai puțin de 1 min`, tr: `1 dakikadan kısa süre önce` });
   const h = Math.floor(min / 60);
   const span = h === 0 ? `${min} min` : `${h} h${min % 60 === 0 ? "" : ` ${min % 60} min`}`;
-  return language === "de" ? `vor ${span}` : `${span} ago`;
+  return pick(language, { de: `vor ${span}`, en: `${span} ago`, ru: `${span} назад`, bg: `преди ${span}`, uk: `${span} тому`, ro: `acum ${span}`, tr: `${span} önce` });
 }
 
 type PlaceStatus = NonNullable<T.ChargingPlace["status"]>;
@@ -89,28 +92,27 @@ type PlaceStatus = NonNullable<T.ChargingPlace["status"]>;
  * (8 h 17 min ago) — possibly out of date". null: no point has a status, "no status data", never 0.
  */
 export function placeStatusText(st: PlaceStatus | null, language: Language, now: Date): string {
-  const de = language === "de";
-  if (st === null) return de ? "keine Statusdaten" : "no status data";
+  if (st === null) return pick(language, { de: "keine Statusdaten", en: "no status data", ru: `нет данных о статусе`, bg: `няма данни за статуса`, uk: `немає даних про статус`, ro: `fără date de stare`, tr: `durum verisi yok` });
   const unknown = Math.max(0, st.total - st.free - st.occupied - st.outOfOrder);
-  const unknownTail = unknown === 0 ? "" : de ? `, ${unknown} ohne Status` : `, ${unknown} without status`;
+  const unknownTail = unknown === 0 ? "" : pick(language, { de: `, ${unknown} ohne Status`, en: `, ${unknown} without status`, ru: `, ${unknown} без статуса`, bg: `, ${unknown} без статус`, uk: `, ${unknown} без статусу`, ro: `, ${unknown} fără stare`, tr: `, ${unknown} durumu bilinmiyor` });
   const at = clock(st.observedAt, language, now);
   if (st.stale) {
     const ms = now.getTime() - new Date(st.observedAt).getTime();
     const when = ms >= 0 && ms < 86_400_000 ? `${at} (${ageText(ms, language)})` : at;
     const counts = [
-      st.free > 0 ? `${st.free} ${de ? "frei" : "free"}` : null,
-      st.occupied > 0 ? `${st.occupied} ${de ? "belegt" : "occupied"}` : null,
-      st.outOfOrder > 0 ? `${st.outOfOrder} ${de ? "außer Betrieb" : "out of order"}` : null,
+      st.free > 0 ? `${st.free} ${pick(language, { de: "frei", en: "free", ru: `свободно`, bg: `свободни`, uk: `вільно`, ro: `libere`, tr: `boş` })}` : null,
+      st.occupied > 0 ? `${st.occupied} ${pick(language, { de: "belegt", en: "occupied", ru: `занято`, bg: `заети`, uk: `зайнято`, ro: `ocupate`, tr: `dolu` })}` : null,
+      st.outOfOrder > 0 ? `${st.outOfOrder} ${pick(language, { de: "außer Betrieb", en: "out of order", ru: `не работает`, bg: `не работят`, uk: `не працює`, ro: `defecte`, tr: `arızalı` })}` : null,
     ].filter((x): x is string => x !== null);
-    return `${counts.length === 0 ? "" : `${counts.join(", ")}, `}${de ? `Status von ${when} — möglicherweise veraltet` : `status from ${when} — possibly out of date`}${unknownTail}`;
+    return `${counts.length === 0 ? "" : `${counts.join(", ")}, `}${pick(language, { de: `Status von ${when} — möglicherweise veraltet`, en: `status from ${when} — possibly out of date`, ru: `статус от ${when} — возможно, устарел`, bg: `статус от ${when} — възможно е да е остарял`, uk: `статус від ${when} — можливо, застарілий`, ro: `stare din ${when} — posibil depășită`, tr: `${when} tarihli durum — güncel olmayabilir` })}${unknownTail}`;
   }
-  const stamp = de ? ` (Stand ${at})` : ` (as of ${at})`;
+  const stamp = pick(language, { de: ` (Stand ${at})`, en: ` (as of ${at})`, ru: ` (по состоянию на ${at})`, bg: ` (към ${at})`, uk: ` (станом на ${at})`, ro: ` (situația la ${at})`, tr: ` (veri zamanı ${at})` });
   const known = st.free + st.occupied + st.outOfOrder;
-  if (st.free > 0) return `${de ? `${st.free} von ${known} frei` : `${st.free} of ${known} free`}${unknownTail}${stamp}`;
-  const broken = st.outOfOrder > 0 ? (de ? `, ${st.outOfOrder} außer Betrieb` : `, ${st.outOfOrder} out of order`) : "";
-  if (st.occupied > 0) return `${de ? "belegt" : "occupied"}${broken}${unknownTail}${stamp}`;
-  if (st.outOfOrder > 0) return `${de ? "außer Betrieb" : "out of order"}${unknownTail}${stamp}`;
-  return de ? "keine Statusdaten" : "no status data";
+  if (st.free > 0) return `${pick(language, { de: `${st.free} von ${known} frei`, en: `${st.free} of ${known} free`, ru: `свободно ${st.free} из ${known}`, bg: `свободни ${st.free} от ${known}`, uk: `вільно ${st.free} з ${known}`, ro: `${st.free} din ${known} libere`, tr: `${known} noktadan ${st.free} boş` })}${unknownTail}${stamp}`;
+  const broken = st.outOfOrder > 0 ? (pick(language, { de: `, ${st.outOfOrder} außer Betrieb`, en: `, ${st.outOfOrder} out of order`, ru: `, ${st.outOfOrder} не работает`, bg: `, ${st.outOfOrder} не работят`, uk: `, ${st.outOfOrder} не працює`, ro: `, ${st.outOfOrder} defecte`, tr: `, ${st.outOfOrder} arızalı` })) : "";
+  if (st.occupied > 0) return `${pick(language, { de: "belegt", en: "occupied", ru: `занято`, bg: `заето`, uk: `зайнято`, ro: `ocupat`, tr: `dolu` })}${broken}${unknownTail}${stamp}`;
+  if (st.outOfOrder > 0) return `${pick(language, { de: "außer Betrieb", en: "out of order", ru: `не работает`, bg: `не работи`, uk: `не працює`, ro: `defect`, tr: `arızalı` })}${unknownTail}${stamp}`;
+  return pick(language, { de: "keine Statusdaten", en: "no status data", ru: `нет данных о статусе`, bg: `няма данни за статуса`, uk: `немає даних про статус`, ro: `fără date de stare`, tr: `durum verisi yok` });
 }
 
 /**
@@ -120,27 +122,26 @@ export function placeStatusText(st: PlaceStatus | null, language: Language, now:
 export function priceText(price: T.ChargingPlace["price"], language: Language): string | null {
   if (price === null) return null;
   const n = price.amount.toFixed(3).replace(/\.?0+$/u, "");
-  const basis = price.basis === "net" ? (language === "de" ? "netto" : "net") : language === "de" ? "brutto" : "gross";
-  return `${language === "de" ? n.replace(".", ",") : n} €/kWh ${basis}`;
+  const basis = price.basis === "net" ? (pick(language, { de: "netto", en: "net", ru: `нетто`, bg: `нето`, uk: `нетто`, ro: `net`, tr: `net` })) : pick(language, { de: "brutto", en: "gross", ru: `брутто`, bg: `бруто`, uk: `брутто`, ro: `brut`, tr: `brüt` });
+  return `${n.replace(".", decimalMark(language))} €/kWh ${basis}`;
 }
 
 /** The place's facts after its distance: plugs, power, price, live status, the register flag, the address-located point. */
 function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, now: Date): string[] {
-  const de = language === "de";
   const plugs = [...new Set(p.connectors.map((c) => c.type.trim()).filter((x) => x !== ""))];
   const price = priceText(p.price, language);
   return [
     ...(plugs.length === 0 ? [] : [plugs.join("/")]),
-    ...(s.summary.maxPowerKw === null ? [] : [`${de ? "bis" : "up to"} ${kw(s.summary.maxPowerKw, language)}`]),
+    ...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]),
     ...(price === null ? [] : [price]),
-    p.sourceEnded ? (de ? "Quelle vom Betreiber eingestellt, ohne Status" : "source ended by its publisher, no status") : placeStatusText(p.status, language, now),
-    ...(p.fromRegister ? [de ? "laut Ladesäulenregister" : "per charging point register"] : []),
-    ...(p.reportedLocation === undefined ? [] : [de ? "Lage nach Anschrift" : "located by its address"]),
+    p.sourceEnded ? (pick(language, { de: "Quelle vom Betreiber eingestellt, ohne Status", en: "source ended by its publisher, no status", ru: `источник прекращён оператором, без статуса`, bg: `източникът е спрян от оператора, без статус`, uk: `джерело припинене оператором, без статусу`, ro: `sursă oprită de operator, fără stare`, tr: `kaynak işletmecisi tarafından sonlandırıldı, durum yok` })) : placeStatusText(p.status, language, now),
+    ...(p.fromRegister ? [pick(language, { de: "laut Ladesäulenregister", en: "per charging point register", ru: `по реестру зарядных станций`, bg: `според регистъра на зарядните станции`, uk: `за реєстром зарядних станцій`, ro: `conform registrului punctelor de încărcare`, tr: `şarj noktası siciline göre` })] : []),
+    ...(p.reportedLocation === undefined ? [] : [pick(language, { de: "Lage nach Anschrift", en: "located by its address", ru: `расположение по адресу`, bg: `местоположение по адрес`, uk: `розташування за адресою`, ro: `amplasare după adresă`, tr: `konum adrese göre` })]),
   ];
 }
 
 /** A record's label: its name, else its operator, else what it is; never its id (a register row's id is its point and a hash). */
-const recordLabel = (s: T.ChargingSite, language: Language): string => s.name?.trim() || s.operator?.trim() || (language === "de" ? "Ladestandort" : "Charging site");
+const recordLabel = (s: T.ChargingSite, language: Language): string => s.name?.trim() || s.operator?.trim() || (pick(language, { de: "Ladestandort", en: "Charging site", ru: `Зарядная станция`, bg: `Зарядна станция`, uk: `Зарядна станція`, ro: `Stație de încărcare`, tr: `Şarj noktası` }));
 
 /** The API's place grouping takes neither an upper power limit, an operator nor the conditions. */
 const placeGrouping = (args: Args): boolean => num(args["max_power_kw"]) === undefined && str(args["operator"]) === undefined && (strs(args["conditions"]) ?? []).length === 0;
@@ -151,11 +152,10 @@ const placeHasUnknown = (p: T.ChargingPlace): boolean => p.status === null || p.
 
 /** The sentences under a list: unknown status, the register's release, the prices published, the hidden sites, the watch ids. */
 function chargingNotes(rows: readonly { s: T.ChargingSite; t: Tally }[], meta: Record<string, unknown>, onlyAvailable: boolean, language: Language): string[] {
-  const de = language === "de";
   const places = rows.map(({ s }) => s.place).filter((p): p is T.ChargingPlace => p !== undefined);
   const notes: string[] = [];
   if (rows.some(({ s, t }) => (s.place === undefined ? t.unknown > 0 : placeHasUnknown(s.place)))) {
-    notes.push(de ? 'Nur wenige Betreiber veröffentlichen Live-Belegung; "keine Statusdaten" heißt unbekannt, nicht frei.' : 'Only a few operators publish live occupancy; "no status data" means unknown, not free.');
+    notes.push(pick(language, { de: 'Nur wenige Betreiber veröffentlichen Live-Belegung; "keine Statusdaten" heißt unbekannt, nicht frei.', en: 'Only a few operators publish live occupancy; "no status data" means unknown, not free.', ru: `Лишь немногие операторы публикуют загруженность в реальном времени; «нет данных о статусе» означает «неизвестно», а не «свободно».`, bg: `Само малко оператори публикуват заетостта в реално време; „няма данни за статуса“ означава неизвестно, не свободно.`, uk: `Лише небагато операторів публікують зайнятість у реальному часі; «немає даних про статус» означає «невідомо», а не «вільно».`, ro: `Doar puțini operatori publică gradul de ocupare în timp real; „fără date de stare” înseamnă necunoscut, nu liber.`, tr: `Yalnızca birkaç işletmeci anlık doluluk yayımlıyor; "durum verisi yok" bilinmiyor demektir, boş değil.` }));
   }
   // The register's release, once, where a register row is among the places shown.
   if (places.some((p) => p.fromRegister)) notes.push(registerCaveat(language, places.find((p) => p.fromRegister && p.registerReleasedOn !== null)?.registerReleasedOn ?? null));
@@ -163,25 +163,22 @@ function chargingNotes(rows: readonly { s: T.ChargingSite; t: Tally }[], meta: R
   const prices = meta["pricesPublished"] as { places: number; priced: number } | undefined;
   if (prices !== undefined && prices.places > 0 && prices.priced < prices.places) {
     notes.push(prices.priced === 0
-      ? de ? "Preis pro kWh: für keinen dieser Standorte veröffentlicht (in den Daten, die wir halten)." : "Price per kWh: not published for any of these sites (in the data we hold)."
-      : de ? `Preis pro kWh: nur für ${prices.priced} von ${prices.places} veröffentlicht; für die übrigen liegt uns kein Preis vor.` : `Price per kWh: published for ${prices.priced} of ${prices.places} only; for the others we hold no price.`);
+      ? pick(language, { de: "Preis pro kWh: für keinen dieser Standorte veröffentlicht (in den Daten, die wir halten).", en: "Price per kWh: not published for any of these sites (in the data we hold).", ru: `Цена за кВт·ч: не опубликована ни для одной из этих станций (в имеющихся у нас данных).`, bg: `Цена за кВт·ч: не е публикувана за нито една от тези станции (в данните, с които разполагаме).`, uk: `Ціна за кВт·год: не опублікована для жодної з цих станцій (у даних, які ми маємо).`, ro: `Preț pe kWh: nepublicat pentru niciuna dintre aceste stații (în datele pe care le deținem).`, tr: `kWh fiyatı: bu noktaların hiçbiri için yayımlanmamış (elimizdeki verilerde).` })
+      : pick(language, { de: `Preis pro kWh: nur für ${prices.priced} von ${prices.places} veröffentlicht; für die übrigen liegt uns kein Preis vor.`, en: `Price per kWh: published for ${prices.priced} of ${prices.places} only; for the others we hold no price.`, ru: `Цена за кВт·ч: опубликована только для ${prices.priced} из ${prices.places}; для остальных цены у нас нет.`, bg: `Цена за кВт·ч: публикувана само за ${prices.priced} от ${prices.places}; за останалите нямаме цена.`, uk: `Ціна за кВт·год: опублікована лише для ${prices.priced} з ${prices.places}; для решти ціни в нас немає.`, ro: `Preț pe kWh: publicat doar pentru ${prices.priced} din ${prices.places}; pentru celelalte nu deținem niciun preț.`, tr: `kWh fiyatı: yalnızca ${prices.places} noktanın ${prices.priced} tanesi için yayımlanmış; diğerleri için fiyatımız yok.` }));
   }
   // only_available: the examined sites left out, by reason (meta.dropped), so an unknown status is never silently hidden.
   const dropped = meta["dropped"] as { noStatus: number; notFree: number; stale: number } | undefined;
   if (onlyAvailable && dropped !== undefined && dropped.noStatus + dropped.notFree + dropped.stale > 0) {
-    notes.push(de
-      ? `Von den nächstgelegenen Standorten wurden ${dropped.notFree} als belegt oder außer Betrieb, ${dropped.stale} wegen veralteter Statusdaten und ${dropped.noStatus} mangels Statusdaten ausgeblendet — die beiden Letzteren können frei sein.`
-      : `Of the nearest sites, ${dropped.notFree} were hidden as occupied or out of order, ${dropped.stale} for an out-of-date status and ${dropped.noStatus} for having no status data — the last two may well be free.`);
+    notes.push(pick(language, { de: `Von den nächstgelegenen Standorten wurden ${dropped.notFree} als belegt oder außer Betrieb, ${dropped.stale} wegen veralteter Statusdaten und ${dropped.noStatus} mangels Statusdaten ausgeblendet — die beiden Letzteren können frei sein.`, en: `Of the nearest sites, ${dropped.notFree} were hidden as occupied or out of order, ${dropped.stale} for an out-of-date status and ${dropped.noStatus} for having no status data — the last two may well be free.`, ru: `Из ближайших станций скрыты: ${dropped.notFree} как занятые или неработающие, ${dropped.stale} из-за устаревшего статуса и ${dropped.noStatus} из-за отсутствия данных о статусе — последние две группы вполне могут быть свободны.`, bg: `От най-близките станции са скрити: ${dropped.notFree} като заети или неработещи, ${dropped.stale} заради остарял статус и ${dropped.noStatus} поради липса на данни за статуса — последните две групи може и да са свободни.`, uk: `З найближчих станцій приховано: ${dropped.notFree} як зайняті або непрацюючі, ${dropped.stale} через застарілий статус і ${dropped.noStatus} через відсутність даних про статус — останні дві групи цілком можуть бути вільні.`, ro: `Dintre cele mai apropiate stații, ${dropped.notFree} au fost ascunse ca ocupate sau defecte, ${dropped.stale} din cauza unei stări depășite și ${dropped.noStatus} din lipsa datelor de stare — ultimele două pot fi foarte bine libere.`, tr: `En yakın noktalardan ${dropped.notFree} tanesi dolu veya arızalı olduğu için, ${dropped.stale} tanesi güncel olmayan durum nedeniyle ve ${dropped.noStatus} tanesi durum verisi olmadığı için gizlendi — son ikisi pekâlâ boş olabilir.` }));
   }
   // The id a charger watch takes, for the lines whose place reports a live status (a watch on one that never reports never fires).
   const watchable = rows.map(({ s }, i) => ({ n: i + 1, p: s.place })).filter((x): x is { n: number; p: T.ChargingPlace } => x.p !== undefined && x.p.status !== null && !x.p.sourceEnded);
-  if (watchable.length > 0) notes.push(`${de ? 'Standort-ID für watch_situation (kind "charger")' : 'Site id for watch_situation (kind "charger")'}: ${watchable.map((x) => `${x.n} = ${x.p.siteId}`).join("; ")}`);
+  if (watchable.length > 0) notes.push(`${pick(language, { de: 'Standort-ID für watch_situation (kind "charger")', en: 'Site id for watch_situation (kind "charger")', ru: `ID станции для watch_situation (kind "charger")`, bg: `ID на станцията за watch_situation (kind "charger")`, uk: `ID станції для watch_situation (kind "charger")`, ro: `ID-ul stației pentru watch_situation (kind "charger")`, tr: `watch_situation için nokta kimliği (kind "charger")` })}: ${watchable.map((x) => `${x.n} = ${x.p.siteId}`).join("; ")}`);
   return notes;
 }
 
 export const findChargingStation: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
-  const de = language === "de";
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
   // Today's default radius, always sent and said: the API's own default is not the one the answer names.
@@ -203,28 +200,22 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const all = !filtered || counted ? r : await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: radiusKm * 1000, limit: 100 });
     const held = counted ? inRadius : all.data.length;
     if (held === 0 || !filtered) {
-      return toolResult(de
-        ? `Im Umkreis von ${radiusKm} km um ${around} kenne ich keine Ladestandorte. Die Abdeckung ist bundesweit, aber nicht lückenlos — ein größerer Radius (bis ${CHARGING_MAX_RADIUS_KM} km) hilft oft.`
-        : `I hold no charging sites within ${radiusKm} km of ${around}. Coverage is nationwide but not complete — a larger radius (up to ${CHARGING_MAX_RADIUS_KM} km) often helps.`, [r.meta], language);
+      return toolResult(pick(language, { de: `Im Umkreis von ${radiusKm} km um ${around} kenne ich keine Ladestandorte. Die Abdeckung ist bundesweit, aber nicht lückenlos — ein größerer Radius (bis ${CHARGING_MAX_RADIUS_KM} km) hilft oft.`, en: `I hold no charging sites within ${radiusKm} km of ${around}. Coverage is nationwide but not complete — a larger radius (up to ${CHARGING_MAX_RADIUS_KM} km) often helps.`, ru: `В радиусе ${radiusKm} км вокруг ${around} я не знаю зарядных станций. Охват — вся Германия, но не без пробелов — больший радиус (до ${CHARGING_MAX_RADIUS_KM} км) часто помогает.`, bg: `В радиус ${radiusKm} км около ${around} не познавам зарядни станции. Обхватът е за цялата страна, но не е пълен — по-голям радиус (до ${CHARGING_MAX_RADIUS_KM} км) често помага.`, uk: `У радіусі ${radiusKm} км навколо ${around} я не знаю зарядних станцій. Охоплення — уся Німеччина, але не без прогалин — більший радіус (до ${CHARGING_MAX_RADIUS_KM} км) часто допомагає.`, ro: `Nu cunosc nicio stație de încărcare pe o rază de ${radiusKm} km în jurul ${around}. Acoperirea este națională, dar nu completă — o rază mai mare (până la ${CHARGING_MAX_RADIUS_KM} km) ajută adesea.`, tr: `${around} çevresinde ${radiusKm} km içinde bildiğim şarj noktası yok. Kapsama ülke geneli ama eksiksiz değil — daha geniş bir yarıçap (en fazla ${CHARGING_MAX_RADIUS_KM} km) çoğu zaman işe yarar.` }), [r.meta], language);
     }
     // More than a page held: the count is a floor.
-    const n = !counted && all.meta.page?.hasMore === true ? (de ? `mindestens ${held}` : `at least ${held}`) : String(held);
-    return toolResult(de
-      ? `Im Umkreis von ${radiusKm} km um ${around} kenne ich ${n} Ladestandorte, aber keinen${filterText}. Ohne Filter oder mit größerem Radius finden Sie mehr.`
-      : `Within ${radiusKm} km of ${around} I know ${n} charging sites, but none${filterText}. Widen the radius or drop the filter.`, [r.meta], language);
+    const n = !counted && all.meta.page?.hasMore === true ? (pick(language, { de: `mindestens ${held}`, en: `at least ${held}`, ru: `не менее ${held}`, bg: `поне ${held}`, uk: `щонайменше ${held}`, ro: `cel puțin ${held}`, tr: `en az ${held}` })) : String(held);
+    return toolResult(pick(language, { de: `Im Umkreis von ${radiusKm} km um ${around} kenne ich ${n} Ladestandorte, aber keinen${filterText}. Ohne Filter oder mit größerem Radius finden Sie mehr.`, en: `Within ${radiusKm} km of ${around} I know ${n} charging sites, but none${filterText}. Widen the radius or drop the filter.`, ru: `В радиусе ${radiusKm} км вокруг ${around} я знаю ${n} зарядных станций, но ни одной${filterText}. Без фильтра или с большим радиусом вы найдёте больше.`, bg: `В радиус ${radiusKm} км около ${around} познавам ${n} зарядни станции, но нито една${filterText}. Без филтъра или с по-голям радиус ще намерите повече.`, uk: `У радіусі ${radiusKm} км навколо ${around} я знаю ${n} зарядних станцій, але жодної${filterText}. Без фільтра або з більшим радіусом ви знайдете більше.`, ro: `Pe o rază de ${radiusKm} km în jurul ${around} cunosc ${n} stații de încărcare, dar niciuna${filterText}. Fără filtru sau cu o rază mai mare găsiți mai multe.`, tr: `${around} çevresinde ${radiusKm} km içinde ${n} şarj noktası biliyorum, ama hiçbiri${filterText} değil. Filtre olmadan veya daha geniş yarıçapla daha fazlasını bulursunuz.` }), [r.meta], language);
   }
   const now = new Date();
   // A site whose every point is out of order goes last, still listed (a stable sort keeps the nearest first).
   const rows = r.data.map((s) => ({ s, t: tally(s) })).sort((a, b) => lastOne(a.s, a.t) - lastOne(b.s, b.t));
-  const head = de
-    ? `Laden um ${around} (Umkreis ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), nächste zuerst, Standorte ganz außer Betrieb zuletzt:`
-    : `Charging around ${around} (within ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), nearest first, sites wholly out of order last:`;
+  const head = pick(language, { de: `Laden um ${around} (Umkreis ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), nächste zuerst, Standorte ganz außer Betrieb zuletzt:`, en: `Charging around ${around} (within ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), nearest first, sites wholly out of order last:`, ru: `Зарядка вокруг ${around} (радиус ${radiusKm} км${words.length === 0 ? "" : `, ${words.join(", ")}`}), сначала ближайшие, полностью неработающие станции — в конце:`, bg: `Зареждане около ${around} (радиус ${radiusKm} км${words.length === 0 ? "" : `, ${words.join(", ")}`}), първо най-близките, напълно неработещите станции — накрая:`, uk: `Заряджання навколо ${around} (радіус ${radiusKm} км${words.length === 0 ? "" : `, ${words.join(", ")}`}), спершу найближчі, повністю непрацюючі станції — наприкінці:`, ro: `Încărcare în jurul ${around} (rază ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), cele mai apropiate întâi, stațiile complet defecte la final:`, tr: `${around} çevresinde şarj (yarıçap ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), önce en yakınlar, tamamen arızalı noktalar en sonda:` });
   const lines = rows.map(({ s, t }, i) => {
     const label = recordLabel(s, language);
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
     const facts = s.place === undefined
-      ? [...(s.summary.maxPowerKw === null ? [] : [`${de ? "bis" : "up to"} ${kw(s.summary.maxPowerKw, language)}`]), statusText(t, language)]
+      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), statusText(t, language)]
       : placeFacts(s, s.place, language, now);
     return `${i + 1}. ${label}${operator} — ${[kmText(s.distanceM ?? 0, language), ...facts].join(", ")}`;
   });

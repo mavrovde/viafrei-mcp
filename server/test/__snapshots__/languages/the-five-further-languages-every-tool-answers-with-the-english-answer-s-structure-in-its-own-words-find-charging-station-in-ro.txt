@@ -1,0 +1,6 @@
+Încărcare în jurul 52.520, 13.405 (rază 10 km), cele mai apropiate întâi, stațiile complet defecte la final:
+1. Kansilkamp Laden (Löckbrau Strom) — 3,0 km, până la 150 kW, 1 din 2 libere
+2. Kansilkamp Laden (Raungul Strom) — 3,6 km, până la 50 kW, 1 din 1 libere, 1 fără stare
+Doar puțini operatori publică gradul de ocupare în timp real; „fără date de stare” înseamnă necunoscut, nu liber.
+
+Sursa: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/afir_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Situația la 01:55

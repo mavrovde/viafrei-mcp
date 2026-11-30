@@ -1,0 +1,6 @@
+52.520, 13.405 çevresinde şarj (yarıçap 10 km), önce en yakınlar, tamamen arızalı noktalar en sonda:
+1. Kansilkamp Laden (Löckbrau Strom) — 3,0 km, en fazla 150 kW, 2 noktadan 1 boş
+2. Kansilkamp Laden (Raungul Strom) — 3,6 km, en fazla 50 kW, 1 noktadan 1 boş, 1 durumu bilinmiyor
+Yalnızca birkaç işletmeci anlık doluluk yayımlıyor; "durum verisi yok" bilinmiyor demektir, boş değil.
+
+Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/afir_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:55

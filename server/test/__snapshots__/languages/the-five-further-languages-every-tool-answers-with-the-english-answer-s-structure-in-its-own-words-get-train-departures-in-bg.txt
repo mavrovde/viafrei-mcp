@@ -1,0 +1,4 @@
+От Schömpingbach Hbf през следващите 60 минути не заминава влак.
+Попитах за гара Schömpingbach Hbf (номер на гарата 8001001).
+
+Източник: Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert) (https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Към 02:00

@@ -1,0 +1,3 @@
+Я спостерігаю: дорога A103 і повідомлю тут. Умова: коли перекриття або обмеження з'являється чи знімається. Діє до 05:00. Зайнято спостережень цієї сесії: 1 з 10. Лише в цьому чаті: я не можу надіслати e-mail, повідомлення чи сповіщення поза цією розмовою. Коли сесія закінчується, закінчується й спостереження. Щоб завершити: stop_watch з viafrei://watch/1.
+
+Джерело: Beobachtung: ViaFrei, eigener Dienst — jede Meldung nennt die Quelle der Daten, die sie ausgelöst haben / Watch: ViaFrei, our own service — every report names the source of the data behind it (https://viafrei.de) · Станом на 11:00

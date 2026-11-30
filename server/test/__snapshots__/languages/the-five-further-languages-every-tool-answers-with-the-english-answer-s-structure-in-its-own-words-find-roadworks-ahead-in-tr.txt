@@ -1,0 +1,6 @@
+trafik ışığı sarı: DWD uyarısı.
+30.03.2026–06.04.2026 için en az 3 yol çalışması; ilk 2 tanesi:
+- A101: Tehlike (Gefahr) · 52.201, 9.149 konumunda · 28.03.2026 19:09 itibarıyla, bitiş belirtilmemiş
+- A101: Tehlike (Gefahr) · 52.121, 9.334 konumunda · 29.03.2026 16:03 itibarıyla, bitiş belirtilmemiş
+
+Kaynak: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:57

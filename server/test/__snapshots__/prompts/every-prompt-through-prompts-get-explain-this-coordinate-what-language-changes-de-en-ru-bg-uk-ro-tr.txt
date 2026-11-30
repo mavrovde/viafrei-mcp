@@ -1,0 +1,27 @@
+{
+  "de": [],
+  "en": [
+    "+ Answer the traveller in English, and pass language: \"en\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.",
+    "- Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
+  ],
+  "ru": [
+    "+ Answer the traveller in Russian, and pass language: \"ru\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.",
+    "- Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
+  ],
+  "bg": [
+    "+ Answer the traveller in Bulgarian, and pass language: \"bg\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.",
+    "- Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
+  ],
+  "uk": [
+    "+ Answer the traveller in Ukrainian, and pass language: \"uk\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.",
+    "- Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
+  ],
+  "ro": [
+    "+ Answer the traveller in Romanian, and pass language: \"ro\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.",
+    "- Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
+  ],
+  "tr": [
+    "+ Answer the traveller in Turkish, and pass language: \"tr\" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.",
+    "- Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
+  ]
+}

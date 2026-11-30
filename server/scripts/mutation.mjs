@@ -27,7 +27,10 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 27 since the answer-quality round: its new code's
+ * The shards of the release run (mutation.yml's matrix). 36 since the seven answer languages: the five further
+ * languages' word tables carry their files' weights per syntax weight (carried, not measured), the scope ~358
+ * minutes, and 35 shards deal ~614 s at most, 36 ~598 s: a 2 s margin on carried weights, so the 2.10.0 release
+ * run re-measures them, and one runner short of two full waves runs a third, past the 30-minute cap. 27 since the answer-quality round: its new code's
  * carried weights dealt 26 shards ~606 s at most, past the 10 minutes, and 27 deal ~587 s, the heaviest piece
  * alone. 26 since the 2.8.0 run (46300913376): re-measured,
  * the scope is ~255 minutes, and 20 shards planned at ~10 minutes each on stale weights ran up to 16.5 and,
@@ -39,13 +42,13 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 27 shards exceed GitHub's 20 concurrent jobs: at least 7 shards wait for a runner, 9 beside the npm run's
+ * 36 shards exceed GitHub's 20 concurrent jobs: at least 16 shards wait for a runner, 18 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
  * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
  * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
  * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 27;
+export const SHARDS = 36;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its

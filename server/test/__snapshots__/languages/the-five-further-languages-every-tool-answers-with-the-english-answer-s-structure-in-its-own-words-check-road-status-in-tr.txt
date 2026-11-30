@@ -1,0 +1,5 @@
+Trafik sıkışıklığı bildirilmedi.
+Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
+- A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
+
+Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:57

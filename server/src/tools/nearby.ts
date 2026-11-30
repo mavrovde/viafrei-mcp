@@ -5,7 +5,7 @@
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { toolResult, type Language } from "../presentation.js";
+import { decimalMark, localDay, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
 import { fuelAreaText, fuelCoverage, readOnlyAreaWording } from "./fuel.js";
 import { osmFuelInline } from "./fuel-words.js";
@@ -16,21 +16,23 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const VEHICLE_ORDER = ["fuel", "charging", "parking", "station", "junction"] as const;
 
-const LABEL: Record<string, Record<Language, string>> = {
-  fuel: { de: "Tankstellen", en: "fuel stations" },
-  charging: { de: "Ladepunkte", en: "charging" },
-  parking: { de: "Parkplätze", en: "parking" },
-  station: { de: "Bahnhöfe", en: "stations" },
-  junction: { de: "Autobahnanschlüsse", en: "motorway junctions" },
-  groceries: { de: "Lebensmittel", en: "groceries" },
-  health: { de: "Gesundheit", en: "health" },
-  money: { de: "Geld & Post", en: "cash & post" },
-  food: { de: "Essen", en: "food" },
-  lodging: { de: "Unterkunft", en: "lodging" },
-  garage: { de: "Auto-Service", en: "car service" },
-  police: { de: "Polizei", en: "police" },
-  toilets: { de: "Öffentliche Toiletten", en: "public toilets" },
+function LABEL(): Record<string, Record<Language, string>> {
+  return {
+  fuel: { de: "Tankstellen", en: "fuel stations", ru: `АЗС`, bg: `бензиностанции`, uk: `АЗС`, ro: `benzinării`, tr: `akaryakıt istasyonları` },
+  charging: { de: "Ladepunkte", en: "charging", ru: `зарядка`, bg: `зареждане`, uk: `зарядка`, ro: `încărcare`, tr: `şarj` },
+  parking: { de: "Parkplätze", en: "parking", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` },
+  station: { de: "Bahnhöfe", en: "stations", ru: `вокзалы`, bg: `гари`, uk: `вокзали`, ro: `gări`, tr: `istasyonlar` },
+  junction: { de: "Autobahnanschlüsse", en: "motorway junctions", ru: `развязки автомагистралей`, bg: `възли на магистрали`, uk: `розв'язки автомагістралей`, ro: `noduri de autostradă`, tr: `otoyol kavşakları` },
+  groceries: { de: "Lebensmittel", en: "groceries", ru: `продукты`, bg: `хранителни стоки`, uk: `продукти`, ro: `alimente`, tr: `market` },
+  health: { de: "Gesundheit", en: "health", ru: `здоровье`, bg: `здраве`, uk: `здоров'я`, ro: `sănătate`, tr: `sağlık` },
+  money: { de: "Geld & Post", en: "cash & post", ru: `деньги и почта`, bg: `пари и поща`, uk: `гроші й пошта`, ro: `bani și poștă`, tr: `para ve posta` },
+  food: { de: "Essen", en: "food", ru: `еда`, bg: `храна`, uk: `їжа`, ro: `mâncare`, tr: `yemek` },
+  lodging: { de: "Unterkunft", en: "lodging", ru: `жильё`, bg: `настаняване`, uk: `житло`, ro: `cazare`, tr: `konaklama` },
+  garage: { de: "Auto-Service", en: "car service", ru: `автосервис`, bg: `автосервиз`, uk: `автосервіс`, ro: `service auto`, tr: `oto servis` },
+  police: { de: "Polizei", en: "police", ru: `полиция`, bg: `полиция`, uk: `поліція`, ro: `poliție`, tr: `polis` },
+  toilets: { de: "Öffentliche Toiletten", en: "public toilets", ru: `общественные туалеты`, bg: `обществени тоалетни`, uk: `громадські туалети`, ro: `toalete publice`, tr: `umumi tuvaletler` },
 };
+}
 
 const COPY = {
   de: {
@@ -48,17 +50,17 @@ const COPY = {
     needNone: (d: string) => `nothing within ${d} in the OpenStreetMap data`,
     needRadius: (d: string, wide: boolean) => (wide ? `few nearby, within ${d}` : `within ${d}`),
     priceFrom: (t: string, current: boolean) => (current ? `, price from ${t}` : `, not current: price from ${t}`),
-  },
+  }, ru: { head: (around: string, km: number) => `Рядом с ${around} (радиус ${km} км):`, none: "ничего в радиусе", noPrice: "нет цен в радиусе", otherJunctions: "Другие развязки (не на автомагистрали, которую мы можем назвать, напр. федеральные дороги с разделёнными полосами)", needNone: (d: string) => `ничего в радиусе ${d} в данных OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `мало поблизости, радиус ${d}` : `радиус ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, цена от ${t}` : `, не актуально: цена от ${t}`), }, bg: { head: (around: string, km: number) => `Близо до ${around} (радиус ${km} км):`, none: "нищо в радиуса", noPrice: "няма цени в радиуса", otherJunctions: "Други възли (не на магистрала, която можем да назовем, напр. федерални пътища с разделени платна)", needNone: (d: string) => `нищо в радиус от ${d} в данните на OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `малко наблизо, радиус ${d}` : `радиус ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, цена от ${t}` : `, не е актуално: цена от ${t}`), }, uk: { head: (around: string, km: number) => `Поблизу ${around} (радіус ${km} км):`, none: "нічого в радіусі", noPrice: "немає цін у радіусі", otherJunctions: "Інші розв'язки (не на автомагістралі, яку ми можемо назвати, напр. федеральні дороги з розділеними смугами)", needNone: (d: string) => `нічого в радіусі ${d} у даних OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `мало поблизу, радіус ${d}` : `радіус ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, ціна від ${t}` : `, не актуально: ціна від ${t}`), }, ro: { head: (around: string, km: number) => `Lângă ${around} (rază ${km} km):`, none: "nimic în rază", noPrice: "niciun preț în rază", otherJunctions: "Alte noduri (nu pe o autostradă pe care o putem numi, de ex. drumuri federale cu două benzi pe sens)", needNone: (d: string) => `nimic pe o rază de ${d} în datele OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `puține în apropiere, rază ${d}` : `rază ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, preț din ${t}` : `, neactual: preț din ${t}`), }, tr: { head: (around: string, km: number) => `${around} yakını (yarıçap ${km} km):`, none: "yarıçapta hiçbir şey yok", noPrice: "yarıçapta fiyat yok", otherJunctions: "Diğer kavşaklar (adını verebileceğimiz bir otoyolda olmayan, örn. bölünmüş federal yollar)", needNone: (d: string) => `OpenStreetMap verilerinde ${d} içinde hiçbir şey yok`, needRadius: (d: string, wide: boolean) => (wide ? `yakında az, yarıçap ${d}` : `yarıçap ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, fiyat zamanı ${t}` : `, güncel değil: fiyat zamanı ${t}`), },
 } as const;
 
 /** "0,2 km", "35 m" under 50 m: metres are what a driver says that close. */
 export function kmText(m: number, language: Language): string {
   if (m < 50) return `${Math.max(0, Math.round(m))} m`;
   const s = (Math.round(m / 100) / 10).toFixed(1);
-  return `${language === "de" ? s.replace(".", ",") : s} km`;
+  return `${pick(language, { de: s.replace(".", ","), en: s, ru: s.replace(".", decimalMark(language)), bg: s.replace(".", decimalMark(language)), uk: s.replace(".", decimalMark(language)), ro: s.replace(".", decimalMark(language)), tr: s.replace(".", decimalMark(language)) })} km`;
 }
 
-const priceText = (eur: number, language: Language): string => `${language === "de" ? eur.toFixed(3).replace(".", ",") : eur.toFixed(3)} €/l`;
+const priceText = (eur: number, language: Language): string => `${pick(language, { de: eur.toFixed(3).replace(".", ","), en: eur.toFixed(3), ru: eur.toFixed(3).replace(".", decimalMark(language)), bg: eur.toFixed(3).replace(".", decimalMark(language)), uk: eur.toFixed(3).replace(".", decimalMark(language)), ro: eur.toFixed(3).replace(".", decimalMark(language)), tr: eur.toFixed(3).replace(".", decimalMark(language)) })} €/l`;
 
 /** "08:05" today, "18.09. 08:05" (en "2026-09-18 08:05") another day, Berlin time. */
 export function clock(iso: string, language: Language, now: Date): string {
@@ -67,7 +69,7 @@ export function clock(iso: string, language: Language, now: Date): string {
   const time = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
   const dd = day(d);
   if (dd === day(now)) return time;
-  return language === "de" ? `${dd.slice(8, 10)}.${dd.slice(5, 7)}. ${time}` : `${dd} ${time}`;
+  return pick(language, { de: `${dd.slice(8, 10)}.${dd.slice(5, 7)}. ${time}`, en: `${dd} ${time}`, ru: `${localDay(iso, language, false)} ${time}`, bg: `${localDay(iso, language, false)} ${time}`, uk: `${localDay(iso, language, false)} ${time}`, ro: `${localDay(iso, language, false)} ${time}`, tr: `${localDay(iso, language, false)} ${time}` });
 }
 
 /** Today's registerCaveat (presentation/charging.ts): the register's release and what its rows are. */
@@ -83,7 +85,7 @@ export function registerCaveat(language: Language, release: string | null): stri
 /** Today's OSM_PARKING_LABEL and, beside a list of held car parks, OSM_PARKING_ALSO_LABEL. */
 const OSM_PARKING = {
   de: { alone: "Parkplätze laut OpenStreetMap (ODbL, ohne Platzzahl und Belegung; Parkhaus- oder P+R-Daten eines Betreibers oder einer Stadt führen wir hier nicht)", also: "weitere Parkplätze laut OpenStreetMap (ODbL, ohne Platzzahl und Belegung)" },
-  en: { alone: "car parks per OpenStreetMap (ODbL, no capacity or occupancy; we hold no car park or P+R data from an operator or a city here)", also: "more car parks per OpenStreetMap (ODbL, no capacity or occupancy)" },
+  en: { alone: "car parks per OpenStreetMap (ODbL, no capacity or occupancy; we hold no car park or P+R data from an operator or a city here)", also: "more car parks per OpenStreetMap (ODbL, no capacity or occupancy)" }, ru: { alone: "парковки по данным OpenStreetMap (ODbL, без числа мест и занятости; данных о паркингах или P+R от операторов или городов здесь у нас нет)", also: "другие парковки по данным OpenStreetMap (ODbL, без числа мест и занятости)" }, bg: { alone: "паркинги според OpenStreetMap (ODbL, без брой места и заетост; данни за паркинги или P+R от оператор или град тук не водим)", also: "още паркинги според OpenStreetMap (ODbL, без брой места и заетост)" }, uk: { alone: "парковки за даними OpenStreetMap (ODbL, без кількості місць і зайнятості; даних про паркінги чи P+R від операторів або міст тут у нас немає)", also: "інші парковки за даними OpenStreetMap (ODbL, без кількості місць і зайнятості)" }, ro: { alone: "parcări conform OpenStreetMap (ODbL, fără capacitate sau grad de ocupare; nu deținem aici date de parcare sau P+R de la un operator sau un oraș)", also: "alte parcări conform OpenStreetMap (ODbL, fără capacitate sau grad de ocupare)" }, tr: { alone: "OpenStreetMap'e göre otoparklar (ODbL, kapasite veya doluluk yok; burada bir işletmeciden veya şehirden otopark ya da P+R verimiz yok)", also: "OpenStreetMap'e göre diğer otoparklar (ODbL, kapasite veya doluluk yok)" },
 } as const;
 
 /** A junction on a motorway: its road is an "A" number. */
@@ -117,7 +119,7 @@ export function needHead(n: { radiusM: number; widened: boolean; places: readonl
   // Its words built here, not in COPY: a module-level table's mutants are static and each runs the whole suite.
   const radius = COPY[language].needRadius(kmText(n.radiusM, language), n.widened);
   if (n.total === undefined || n.total <= n.places.length) return radius;
-  return language === "de" ? `${radius}, die nächsten ${n.places.length} von ${n.total}` : `${radius}, the nearest ${n.places.length} of ${n.total}`;
+  return pick(language, { de: `${radius}, die nächsten ${n.places.length} von ${n.total}`, en: `${radius}, the nearest ${n.places.length} of ${n.total}`, ru: `${radius}, ближайшие ${n.places.length} из ${n.total}`, bg: `${radius}, най-близките ${n.places.length} от ${n.total}`, uk: `${radius}, найближчі ${n.places.length} з ${n.total}`, ro: `${radius}, cele mai apropiate ${n.places.length} din ${n.total}`, tr: `${radius}, ${n.total} yerin en yakın ${n.places.length} tanesi` });
 }
 
 export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> => {
@@ -142,7 +144,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   for (const cat of order) {
     // A category that did not answer is never "nothing nearby": it is said below, by its status.
     if (failed.has(((VEHICLE_ORDER as readonly string[]).includes(cat) ? cat : "needs") as T.NearbyPart)) continue;
-    const label = LABEL[cat]?.[language] ?? cat;
+    const label = LABEL()[cat]?.[language] ?? cat;
     if (cat === "fuel") {
       const rows = d.fuel ?? [];
       if (rows.length === 0) {
@@ -168,7 +170,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
     } else if (cat === "parking") {
       const rows = d.parking ?? [];
       const osm = d.osmParking ?? [];
-      if (rows.length > 0 || osm.length === 0) lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name?.trim() || (language === "de" ? "Parkplatz" : "parking")} (${kmText(s.distanceM ?? 0, language)})`)}`);
+      if (rows.length > 0 || osm.length === 0) lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` }))} (${kmText(s.distanceM ?? 0, language)})`)}`);
       if (osm.length > 0) lines.push(`- ${OSM_PARKING[language][rows.length > 0 ? "also" : "alone"]}: ${list(osm, (s) => `${s.name.trim()} (${kmText(s.distanceM, language)})`)}`);
     } else if (cat === "station") {
       const rows = d.stations ?? [];
@@ -189,11 +191,11 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   }
   // A category that did not answer is said, never dropped (meta.parts).
   const why: Record<string, Record<Language, string>> = {
-    timeout: { de: "hat nicht rechtzeitig geantwortet – bitte gleich noch einmal fragen.", en: "did not answer in time – please ask again shortly." },
-    unavailable: { de: "gerade nicht verfügbar.", en: "not available right now." },
-    not_permitted: { de: "mit diesem Zugang nicht freigegeben.", en: "not included in this access." },
+    timeout: { de: "hat nicht rechtzeitig geantwortet – bitte gleich noch einmal fragen.", en: "did not answer in time – please ask again shortly.", ru: `не ответил вовремя — пожалуйста, спросите ещё раз чуть позже.`, bg: `не отговори навреме — моля, попитайте отново след малко.`, uk: `не відповів вчасно — будь ласка, запитайте ще раз трохи пізніше.`, ro: `nu a răspuns la timp — vă rugăm să întrebați din nou în curând.`, tr: `zamanında yanıt vermedi — lütfen birazdan yeniden sorun.` },
+    unavailable: { de: "gerade nicht verfügbar.", en: "not available right now.", ru: `сейчас недоступно.`, bg: `в момента не е налично.`, uk: `зараз недоступно.`, ro: `indisponibil momentan.`, tr: `şu anda kullanılamıyor.` },
+    not_permitted: { de: "mit diesem Zugang nicht freigegeben.", en: "not included in this access.", ru: `не входит в этот доступ.`, bg: `не е включено в този достъп.`, uk: `не входить до цього доступу.`, ro: `neinclus în acest acces.`, tr: `bu erişime dahil değil.` },
   };
-  const PART_LABEL: Record<string, Record<Language, string>> = { ...LABEL, needs: { de: "Orte des Alltags", en: "everyday places" } };
+  const PART_LABEL: Record<string, Record<Language, string>> = { ...LABEL(), needs: { de: "Orte des Alltags", en: "everyday places", ru: `повседневные места`, bg: `места от ежедневието`, uk: `повсякденні місця`, ro: `locuri de zi cu zi`, tr: `gündelik yerler` } };
   for (const p of parts) {
     const w = why[p.status];
     if (w !== undefined) lines.push(`- ${PART_LABEL[p.part]?.[language] ?? p.part}: ${w[language]}`);
@@ -207,7 +209,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       categories: wanted,
       fuel: (d.fuel ?? []).map((s) => ({ name: s.brand?.trim() || s.name?.trim() || "Tankstelle", distanceKm: km1(s.distanceM), price: s.prices[0]?.priceEur ?? null, fuel: "e5", observedAt: s.prices[0]?.reportedAt ?? null, priceOlderThan24h: s.prices[0]?.current === false })),
       charging: (d.charging ?? []).map((s) => ({ name: s.name ?? s.operator ?? "Ladestation", distanceKm: km1(s.distanceM) })),
-      parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (language === "de" ? "Parkplatz" : "parking"), kind: s.kind, distanceKm: km1(s.distanceM) })),
+      parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM) })),
       station: (d.stations ?? []).map((s) => ({ name: s.name, lat: s.location.lat, lon: s.location.lon })),
       junction: (d.junctions ?? []).map((j) => ({ name: j.name, road: j.road, onMotorway: onMotorway(j), lat: j.location.lat, lon: j.location.lon })),
     },

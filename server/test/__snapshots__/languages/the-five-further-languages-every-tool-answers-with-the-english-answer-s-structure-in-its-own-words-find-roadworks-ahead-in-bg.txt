@@ -1,0 +1,6 @@
+светофар жълто: предупреждение на DWD.
+За периода 30.03.2026 г.–06.04.2026 г. поне 3 ремонтни участъка; ето първите 2:
+- A101: Опасност (Gefahr) · при 52.201, 9.149 · от 28.03.2026 г., 19:09, краят не е посочен
+- A101: Опасност (Gefahr) · при 52.121, 9.334 · от 29.03.2026 г., 16:03, краят не е посочен
+
+Източник: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Към 01:57

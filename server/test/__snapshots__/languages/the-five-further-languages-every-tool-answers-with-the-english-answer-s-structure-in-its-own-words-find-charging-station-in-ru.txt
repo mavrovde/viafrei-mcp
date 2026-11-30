@@ -1,0 +1,6 @@
+Зарядка вокруг 52.520, 13.405 (радиус 10 км), сначала ближайшие, полностью неработающие станции — в конце:
+1. Kansilkamp Laden (Löckbrau Strom) — 3,0 km, до 150 kW, свободно 1 из 2
+2. Kansilkamp Laden (Raungul Strom) — 3,6 km, до 50 kW, свободно 1 из 1, 1 без статуса
+Лишь немногие операторы публикуют загруженность в реальном времени; «нет данных о статусе» означает «неизвестно», а не «свободно».
+
+Источник: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/afir_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · По состоянию на 01:55

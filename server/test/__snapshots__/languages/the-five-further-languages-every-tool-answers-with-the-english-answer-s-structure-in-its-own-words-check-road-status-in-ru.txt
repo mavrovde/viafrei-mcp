@@ -1,0 +1,5 @@
+Пробок не сообщено.
+Ни один из моих источников не охватывает пробки на городских улицах полностью; о пробках сообщают Autobahn GmbH и, где подключено, дорожные сообщения земли или города.
+- A103: Дорожные работы (Baustelle) · место не указано · 500 m
+
+Источник: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · По состоянию на 01:57
