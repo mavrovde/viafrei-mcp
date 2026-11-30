@@ -189,7 +189,7 @@ describe("check_road_status", () => {
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", horizon_days: "2", lang: "en" }]);
     // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
-    expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle");
+    expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle · place not given");
   });
 
   it("no road at a position keeps every situation", async () => {
@@ -248,7 +248,7 @@ describe("check_road_status", () => {
     const lines = body(await call("check_road_status", { place: "Köln", language: "de" })).split("\n");
     // Whether a jam is reported leads: a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
     // And which sources report jams at all: city streets have none throughout, so "no jam" is not "no jam in town".
-    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · 400 m", "- A46: Baustelle · 1,5 km"]);
+    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · Ort nicht angegeben · 400 m", "- A46: Baustelle · Ort nicht angegeben · 1,5 km"]);
     // A road asked at the place, or a Land, says no city-street note.
     expect(body(await call("check_road_status", { place: "Köln", road: "A46", language: "de" }))).not.toContain("Stadtstraßen");
   });
@@ -264,7 +264,7 @@ describe("check_road_status", () => {
     serve("listLorryRules", []);
     const r = await call("check_road_status", { ...at, vehicle: "long_lorry", language: "en" });
     expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", lang: "en" }]);
-    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · 500 m`);
+    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · place not given · 500 m`);
     expect(meta(r)["sources"]).toEqual(["roads_alpha", "lorry_bast_langlkw"]);
   });
 
@@ -285,7 +285,7 @@ describe("check_road_status", () => {
       const r = await call("check_road_status", { road, horizon_days: 2, language: "de" });
       expect(paths("getMotorwayConditions")).toEqual([`/v1/motorways/${road.replace(" ", "").toUpperCase()}/conditions`]);
       expect(query("getMotorwayConditions")).toEqual([{ horizon_days: "2", lang: "de" }]);
-      expect(body(r)).toBe("Kein Stau gemeldet.\n- B 27: Baustelle");
+      expect(body(r)).toBe("Kein Stau gemeldet.\n- B 27: Baustelle · Ort nicht angegeben");
     });
   }
 
