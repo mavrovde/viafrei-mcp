@@ -10,6 +10,8 @@ export type PlaceItem = { id: string; name: string; kind: string; location: LatL
   kreis?: string;
   /** The place's English name where it differs (Munich for München); absent else. */
   nameEn?: string;
+  /** API 2.1.1: the place's population where the gazetteer holds one; absent else. */
+  population?: number;
   /** The place's own AGS where it has one. */
   ags?: string;
 };
@@ -113,7 +115,8 @@ export type NearbyData = {
   chargingRegister?: { releasedOn: string | null } | null;
   /** Proposed (today's PARKING_OSM_NEAR): car parks OpenStreetMap maps near the point (ODbL, no capacity or occupancy). */
   osmParking?: { id: string; name: string; distanceM: number }[];
-  needs?: { need: string; radiusM: number; widened: boolean; places: NeedPlace[] }[];
+  /** total: API 2.1.1, the need's places within radiusM in all, of which places lists the nearest. */
+  needs?: { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number }[];
 };
 /** SharingData */
 export type SharingStation = {
@@ -143,6 +146,8 @@ export type RoadSituation = {
   /** Chainage along the road (API RoadSituation.position); null when it cannot be placed on its road. */
   position?: { fromKm: number | null; toKm: number | null; junctionFrom: string | null; junctionTo: string | null } | null;
   location?: { lat: number; lon: number } | null;
+  /** API 2.1.1: what a closure closes where its publisher says (a junction's ramp, or the carriageway); null for any other kind and where unsaid. */
+  closureScope?: "ramp" | "carriageway" | null;
 };
 /** Proposed (today's check_road_status by road number): the window's tally, the page's entries, the rest, the sources that answered, the guidance. */
 export type RoadStatus = {
@@ -195,6 +200,8 @@ export type LampReason = { reason: string; lamp: string; count: number };
 export type FamilyCount = { sourceFamily: string; situations: number };
 export type RoadCoverage = { registered: boolean; roadType: string; families: string[] };
 export type RoadConditionsData = {
+  /** The circle read around a point (listRoadConditions); absent for a road or a Land. */
+  area?: { at: LatLon; radiusM: number } | null;
   lamp: string; lampReason: string | null; lampReasons?: LampReason[]; counts?: FamilyCount[]; coverage?: RoadCoverage | null; situations: RoadSituation[];
   /** Proposed (today's ampel reasonsTotal): the lamp's reasons after the fold, the first one said among them. */
   lampReasonsTotal?: number;
@@ -204,6 +211,8 @@ export type RoadConditionsData = {
   plannedNow?: { where: string | null; window: { from: string | null; to: string | null } }[];
   /** API 2.0.4: the road status by road number (MotorwayData.roadStatus); null when the key may read none of its sources. */
   roadStatus?: ApiRoadStatus | null;
+  /** API 2.1.1, a Land's read: per road, the situations the same filters keep on it outside the Land, counted, never listed. */
+  elsewhere?: { road: string; situations: number }[];
 };
 /** Proposed: today's road-wide figures (check_autobahn_traffic's Counts, policeCountsText and the NRW traffic state). */
 export type RoadWide = {
