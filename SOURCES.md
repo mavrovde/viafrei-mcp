@@ -55,8 +55,9 @@ carried no longer answer at all; the grace window that was to run until 17 Novem
 ([the charging section](#charging-data--cc-by-40-cc0-10-and-dl-deby-2-0)).
 The website also uses five sources the server's register does not list, named
 [near the end](#the-websites-own-sources). Whatever the surfaces say, the answer you hold is the thing to read:
-`_meta.sources` and the attribution lines on it are produced from the same result
-you are looking at.
+`_meta.sources` (the API's family ids), `_meta.registerSources` (the same sources by
+this page's register ids) and the attribution lines on it are produced from the same
+result you are looking at.
 
 ---
 
@@ -250,8 +251,8 @@ a block of their own:
 
 The server keeps both apart from everything else rather than mixing them into one
 list: the tool's own description says "ODbL and CC BY-SA sources are separate
-lists (up to three)". Read `_meta.sources` and the attribution line on the answer
-you got — `mobilithek_park_nrw_pr`, `mobilithek_park_trucklounge` and
+lists (up to three)". Read `_meta.registerSources` and the attribution line on the
+answer you got — `mobilithek_park_nrw_pr`, `mobilithek_park_trucklounge` and
 `mobilithek_park_trucklounge_occ` are the ids to look for. If you keep those rows,
 keep them apart too, and carry their licence with them.
 
@@ -390,8 +391,11 @@ Every such answer also carries the § 23 Abs. 1c StVO planning notice
 
 ## The catalogue
 
-One row per id in `viafrei://attribution`, in the order of the groups below. The id
-in the first column is the one that appears in `_meta.sources`; the line in the
+One row per source of the register, in the order of the groups below. The id in the
+first column is the register's, the one that appears in `_meta.registerSources`.
+`_meta.sources` and `viafrei://attribution` name the same sources by the API's family
+ids, which for most sources are the same and for some are the feed's own (the DWD's
+warnings are `dwd_warnings` there and `dwd` here); the line in the
 second is the attribution line the answer carries, without the URI that follows it
 in parentheses (why is explained [below](#the-sources-in-detail)). Each group's
 heading row names what the group feeds: the tools, and the cards on viafrei.de. A
