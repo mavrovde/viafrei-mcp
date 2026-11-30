@@ -1,0 +1,3 @@
+Наблюдавам: път A103 и ще съобщя тук. Условие: когато се появи или бъде отменено затваряне или ограничение. Важи до 05:00. 1 от 10 наблюдения на тази сесия са заети. Само в този чат: не мога да изпратя имейл, съобщение или известие извън този разговор. Когато сесията приключи, приключва и наблюдението. За прекратяване: stop_watch с viafrei://watch/1.
+
+Източник: Beobachtung: ViaFrei, eigener Dienst — jede Meldung nennt die Quelle der Daten, die sie ausgelöst haben / Watch: ViaFrei, our own service — every report names the source of the data behind it (https://viafrei.de) · Към 11:00

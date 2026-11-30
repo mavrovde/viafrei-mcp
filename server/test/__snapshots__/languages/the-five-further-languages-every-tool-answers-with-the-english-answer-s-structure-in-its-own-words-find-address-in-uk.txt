@@ -1,0 +1,7 @@
+"Hauptstraße 1, Köln":
+Marktweg 1, 20000 Kansilkamp
+47.60983, 7.89724
+
+Дані OpenStreetMap станом на 2026-02-26
+
+Джерело: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · Станом на 02:00

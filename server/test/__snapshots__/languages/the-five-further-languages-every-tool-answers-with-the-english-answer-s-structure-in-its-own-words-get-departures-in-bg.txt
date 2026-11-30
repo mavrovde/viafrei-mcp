@@ -1,0 +1,4 @@
+От Pienköckheim Nord между 02:00 и 03:00 по разписание не заминава нищо.
+
+Източник: Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert) (https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Към 11:00
+Само разписание, без данни в реално време: закъснения, отмени и смени на коловоз не са включени тук. Разписанието в момента важи до 30.03.2026 г. 00:00.

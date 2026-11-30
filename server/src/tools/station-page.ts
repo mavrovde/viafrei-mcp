@@ -10,8 +10,10 @@
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { berlinTime, standTime, type Language } from "../presentation.js";
+import { LAENDER as PLACE_LAENDER } from "./find-place.js";
 
-const W = {
+function W() {
+  return {
   de: {
     lifts: "Aufzüge und Fahrtreppen", kind: { elevator: "Aufzug", escalator: "Fahrtreppe", travelator: "Fahrsteig", other: "Anlage" } as Record<string, string>,
     track: "Gleis", noLocation: "keine Ortsangabe", state: { inactive: "außer Betrieb", active: "in Betrieb", unknown: "Zustand unbekannt" } as Record<string, string>,
@@ -28,7 +30,48 @@ const W = {
     nearby: (lat: string, lon: string) => `Car parks and charging points nearby: find_parking or find_charging_station with lat ${lat}, lon ${lon}.`,
     stand: (t: string) => `As of ${t}`, more: (n: number) => `… and ${n} more`,
   },
+  ru: {
+    lifts: "Лифты и эскалаторы", kind: { elevator: "Лифт", escalator: "Эскалатор", travelator: "Траволатор", other: "Установка" } as Record<string, string>,
+    track: "путь", noLocation: "место не указано", state: { inactive: "не работает", active: "работает", unknown: "состояние неизвестно" } as Record<string, string>,
+    departures: "Отправления", cancelled: "отменён", onTime: "вовремя", plan: "только по расписанию", instead: "вместо",
+    parking: "Парковка и зарядка",
+    nearby: (lat: string, lon: string) => `Парковки и зарядные станции поблизости: find_parking или find_charging_station с lat ${lat}, lon ${lon}.`,
+    stand: (t: string) => `По состоянию на ${t}`, more: (n: number) => `… и ещё ${n}`,
+  },
+  bg: {
+    lifts: "Асансьори и ескалатори", kind: { elevator: "Асансьор", escalator: "Ескалатор", travelator: "Подвижна пътека", other: "Съоръжение" } as Record<string, string>,
+    track: "коловоз", noLocation: "без посочено място", state: { inactive: "не работи", active: "работи", unknown: "състояние неизвестно" } as Record<string, string>,
+    departures: "Заминаващи", cancelled: "отменен", onTime: "навреме", plan: "само по разписание", instead: "вместо",
+    parking: "Паркиране и зареждане",
+    nearby: (lat: string, lon: string) => `Паркинги и зарядни станции наблизо: find_parking или find_charging_station с lat ${lat}, lon ${lon}.`,
+    stand: (t: string) => `Към ${t}`, more: (n: number) => `… и още ${n}`,
+  },
+  uk: {
+    lifts: "Ліфти та ескалатори", kind: { elevator: "Ліфт", escalator: "Ескалатор", travelator: "Траволатор", other: "Установка" } as Record<string, string>,
+    track: "колія", noLocation: "місце не вказано", state: { inactive: "не працює", active: "працює", unknown: "стан невідомий" } as Record<string, string>,
+    departures: "Відправлення", cancelled: "скасовано", onTime: "вчасно", plan: "лише за розкладом", instead: "замість",
+    parking: "Паркування та заряджання",
+    nearby: (lat: string, lon: string) => `Паркінги й зарядні станції поблизу: find_parking або find_charging_station з lat ${lat}, lon ${lon}.`,
+    stand: (t: string) => `Станом на ${t}`, more: (n: number) => `… і ще ${n}`,
+  },
+  ro: {
+    lifts: "Lifturi și scări rulante", kind: { elevator: "Lift", escalator: "Scară rulantă", travelator: "Bandă rulantă", other: "Instalație" } as Record<string, string>,
+    track: "linia", noLocation: "fără loc indicat", state: { inactive: "scos din funcțiune", active: "în funcțiune", unknown: "stare necunoscută" } as Record<string, string>,
+    departures: "Plecări", cancelled: "anulat", onTime: "la timp", plan: "doar după orar", instead: "în loc de",
+    parking: "Parcare și încărcare",
+    nearby: (lat: string, lon: string) => `Parcări și puncte de încărcare în apropiere: find_parking sau find_charging_station cu lat ${lat}, lon ${lon}.`,
+    stand: (t: string) => `La ${t}`, more: (n: number) => `… și încă ${n}`,
+  },
+  tr: {
+    lifts: "Asansörler ve yürüyen merdivenler", kind: { elevator: "Asansör", escalator: "Yürüyen merdiven", travelator: "Yürüyen bant", other: "Tesis" } as Record<string, string>,
+    track: "peron", noLocation: "konum belirtilmemiş", state: { inactive: "hizmet dışı", active: "hizmette", unknown: "durum bilinmiyor" } as Record<string, string>,
+    departures: "Kalkışlar", cancelled: "iptal", onTime: "zamanında", plan: "yalnızca tarifeye göre", instead: "yerine",
+    parking: "Park ve şarj",
+    nearby: (lat: string, lon: string) => `Yakındaki otoparklar ve şarj noktaları: lat ${lat}, lon ${lon} ile find_parking veya find_charging_station.`,
+    stand: (t: string) => `${t} itibarıyla`, more: (n: number) => `… ve ${n} tane daha`,
+  },
 } as const;
+}
 
 /** At most this many lifts are listed (today's LIST_SHOWN). */
 const LIST_SHOWN = 20;
@@ -78,7 +121,7 @@ const liftOrder = (a: Unit, b: Unit): number => rank(a) - rank(b) || kindIndex(a
 
 /** A German answer names the unit by DB's words; an English one by its kind and tracks. */
 function liftLabel(u: Unit, language: Language): string {
-  const w = W[language];
+  const w = W()[language];
   const kind = w.kind[u.kind] ?? w.kind["other"]!;
   if (language === "de" && u.position !== null && u.position !== "") return `${kind} ${u.position}`;
   if (u.tracks.length > 0) return `${kind} (${w.track} ${u.tracks.join("/")})`;
@@ -86,7 +129,7 @@ function liftLabel(u: Unit, language: Language): string {
 }
 
 function departureLine(d: T.Departure, language: Language): string {
-  const w = W[language];
+  const w = W()[language];
   const state = d.cancelled ? w.cancelled : d.delayMin !== null && d.delayMin !== 0 ? `${d.delayMin > 0 ? "+" : ""}${d.delayMin} min` : d.delayMin === 0 ? w.onTime : w.plan;
   const moved = d.platformChanged && typeof d.plannedPlatform === "string" && d.plannedPlatform !== d.platform ? ` (${w.instead} ${d.plannedPlatform})` : "";
   const platform = d.platform === null ? "" : `, ${w.track} ${d.platform}${moved}`;
@@ -98,10 +141,12 @@ const standOf = (meta: DataMeta, language: Language, now: Date): string => stand
 
 export function stationPageText(language: Language, station: T.Station & { districtCode?: string | null },
   fac: { data: T.StationFacilitiesData; meta: DataMeta } | null, board: { data: T.Board; meta: DataMeta } | null, now: Date = new Date()): string {
-  const w = W[language];
+  const w = W()[language];
   const text: string[] = [station.name];
   const land = station.districtCode === null || station.districtCode === undefined ? undefined : LAENDER()[station.districtCode.slice(0, 2)];
-  const facts = [land === undefined ? null : land[language === "de" ? 0 : 1], station.eva === null ? null : `EVA ${station.eva}`].filter((x): x is string => x !== null);
+  // German and English by this table; the five further languages say the Land as find_place does.
+  const landName = land === undefined ? null : language === "de" ? land[0] : language === "en" ? land[1] : PLACE_LAENDER()[station.districtCode!.slice(0, 2)]?.[language] ?? land[0];
+  const facts = [landName, station.eva === null ? null : `EVA ${station.eva}`].filter((x): x is string => x !== null);
   if (facts.length > 0) text.push(facts.join(" · "));
   const units = (fac?.data.facilities ?? []).map((f) => ({ ...f, tracks: unitTracksOf(f.position) })).sort(liftOrder);
   if (fac !== null && units.length > 0) {

@@ -1,0 +1,6 @@
+For consumer information only (synthetic).
+Super E10 навколо 52.520, 13.405 (радіус 5 км), спочатку найнижчі ціни:
+1. Belnan — 1,633 €/l, 0,1 km, було відчинено під час останньої перевірки (станом на 02:00)
+Ціни є в мене лише для 1 АЗС у радіусі 5 км (Super E10, запитано: 5) — більший радіус (до 25 км), можливо, знайде більше.
+
+Джерело: Synthetic data from family gamma, licence CC BY 4.0. (https://gamma.example/terms/tankerkoenig_gamma; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 02:00

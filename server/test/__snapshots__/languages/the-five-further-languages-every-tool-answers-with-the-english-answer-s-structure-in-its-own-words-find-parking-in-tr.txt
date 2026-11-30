@@ -1,0 +1,5 @@
+52.520, 13.405 çevresinde park (yarıçap 10 km), en yakını önce:
+1. Möniltal Parken — Dinlenme tesisi (Rastanlage), 39,0 km, 231 yer, son bildirilen 106 boş, doluluk %54, işletmeci durumu: boş yer var (veri zamanı 29/03 21:53, 13 h 7 min önce)
+
+Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/park_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:57
+"Boş" sayısı gösterilmeyen yerlerde işletmeci doluluk yayımlamıyor — bu, otoparkın dolu olduğu anlamına gelmez.

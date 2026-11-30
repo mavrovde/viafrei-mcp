@@ -16,7 +16,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiError, type DataMeta, type Envelope } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { log, redact } from "../log.js";
-import { berlinDateTime, berlinTime, toolError, toolResult, type Language } from "../presentation.js";
+import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
 
 /** The live source of the API's refresher that fetches DB Timetables boards. */
@@ -28,7 +28,6 @@ export const MAX_BOARD_PARTS = 4;
 export type RefreshWait = { readonly totalMs: number; readonly pollMs: number };
 export const REFRESH_WAIT: RefreshWait = { totalMs: 3_000, pollMs: 250 };
 
-const L = (language: Language, de: string, en: string): string => (language === "de" ? de : en);
 
 /** How one refresh ended, as far as this call saw it. */
 type Outcome = "settled" | "failed" | "timed_out" | "not_asked";
@@ -108,14 +107,15 @@ const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZo
 /** Always with the day: "18.09. 08:05" / "2026-09-18 08:05" (main presentation/format.ts berlinDatedTime). */
 function datedClock(iso: string, language: Language): string {
   const dd = berlinDay(new Date(iso));
-  return `${language === "de" ? `${dd.slice(8, 10)}.${dd.slice(5, 7)}.` : dd} ${berlinTime(iso)}`;
+  return `${pick(language, { de: `${dd.slice(8, 10)}.${dd.slice(5, 7)}.`, en: dd, ru: localDay(iso, language, false), bg: localDay(iso, language, false), uk: localDay(iso, language, false), ro: localDay(iso, language, false), tr: localDay(iso, language, false) })} ${berlinTime(iso)}`;
 }
 
 /** "08:05" on the day of `now`, the dated form on another (main berlinTime). */
 const clockAt = (iso: string, now: Date, language: Language): string => (berlinDay(new Date(iso)) === berlinDay(now) ? berlinTime(iso) : datedClock(iso, language));
 
 /** Today's server's words for a DB board (main get_train_departures.ts COPY, get_train_departures.schema.ts). */
-const COPY = {
+function COPY() {
+  return {
   de: {
     needStation: 'Bitte station (Bahnhofsname als Freitext) oder eva_no angeben. Hat die Person keinen Bahnhof genannt, bitte fragen, welchen. Zum Beispiel {"station": "Hannover Hbf"}.',
     head: (station: string, window: string) => `Abfahrten ab ${station} (${window}):`,
@@ -157,21 +157,22 @@ const COPY = {
     onTime: "on time",
     expected: "expected",
     unavailable: "The railway data is not fully reachable right now.",
-  },
+  }, ru: { needStation: 'Укажите station (название вокзала свободным текстом) или eva_no. Если человек не назвал вокзал, спросите, какой. Например {"station": "Hannover Hbf"}.', head: (station: string, window: string) => `Отправления от ${station} (${window}):`, headOfType: (station: string, window: string, types: string) => `Отправления от ${station} (${window}, только ${types}):`, nextMinutes: (n: number) => `ближайшие ${n} мин`, windowFromTo: (from: string, to: string) => `с ${from} до ${to}`, withinNext: (n: number) => `в ближайшие ${n} мин`, withinSpan: (from: string, to: string) => `между ${from} и ${to}`, empty: (station: string, within: string) => `От ${station} ${within} не отправляется ни один поезд.`, emptyOfType: (station: string, within: string, types: string) => `От ${station} ${within} не отправляется ни один поезд типа ${types}.`, capped: (more: number, until: string, limit: number, max: number) => `… и ещё как минимум ${more} до ${until} — табло показывает первые ${limit}${limit < max ? `; с limit до ${max} больше` : ""}, или с when — с более позднего времени.`, stationRead: (station: string, eva: string) => `Запрошен вокзал: ${station} (номер вокзала ${eva}).`, noDestination: "пункт назначения не указан", platform: (p: string) => `путь ${p}`, platformChanged: (now: string, was: string) => `путь ${now} (вместо ${was})`, cancelled: "отменён", onTime: "вовремя", expected: "ожидается", unavailable: "Данные железной дороги сейчас доступны не полностью.", }, bg: { needStation: 'Посочете station (име на гара като свободен текст) или eva_no. Ако човекът не е посочил гара, попитайте коя. Например {"station": "Hannover Hbf"}.', head: (station: string, window: string) => `Заминавания от ${station} (${window}):`, headOfType: (station: string, window: string, types: string) => `Заминавания от ${station} (${window}, само ${types}):`, nextMinutes: (n: number) => `следващите ${n} минути`, windowFromTo: (from: string, to: string) => `от ${from} до ${to}`, withinNext: (n: number) => `през следващите ${n} минути`, withinSpan: (from: string, to: string) => `между ${from} и ${to}`, empty: (station: string, within: string) => `От ${station} ${within} не заминава влак.`, emptyOfType: (station: string, within: string, types: string) => `От ${station} ${within} не заминава влак от вида ${types}.`, capped: (more: number, until: string, limit: number, max: number) => `… и поне още ${more} до ${until} — таблото показва първите ${limit}${limit < max ? `; с limit до ${max} повече` : ""}, или с when от по-късен час.`, stationRead: (station: string, eva: string) => `Попитах за гара ${station} (номер на гарата ${eva}).`, noDestination: "не е посочена крайна гара", platform: (p: string) => `коловоз ${p}`, platformChanged: (now: string, was: string) => `коловоз ${now} (вместо ${was})`, cancelled: "отменен", onTime: "навреме", expected: "очаквано", unavailable: "Данните на железницата в момента не са напълно достъпни.", }, uk: { needStation: 'Вкажіть station (назву вокзалу довільним текстом) або eva_no. Якщо людина не назвала вокзал, запитайте, який. Наприклад {"station": "Hannover Hbf"}.', head: (station: string, window: string) => `Відправлення від ${station} (${window}):`, headOfType: (station: string, window: string, types: string) => `Відправлення від ${station} (${window}, лише ${types}):`, nextMinutes: (n: number) => `найближчі ${n} хв`, windowFromTo: (from: string, to: string) => `з ${from} до ${to}`, withinNext: (n: number) => `у найближчі ${n} хв`, withinSpan: (from: string, to: string) => `між ${from} і ${to}`, empty: (station: string, within: string) => `Від ${station} ${within} не відправляється жоден потяг.`, emptyOfType: (station: string, within: string, types: string) => `Від ${station} ${within} не відправляється жоден потяг типу ${types}.`, capped: (more: number, until: string, limit: number, max: number) => `… і ще щонайменше ${more} до ${until} — табло показує перші ${limit}${limit < max ? `; з limit до ${max} більше` : ""}, або з when — з пізнішого часу.`, stationRead: (station: string, eva: string) => `Запитано вокзал: ${station} (номер вокзалу ${eva}).`, noDestination: "пункт призначення не вказано", platform: (p: string) => `колія ${p}`, platformChanged: (now: string, was: string) => `колія ${now} (замість ${was})`, cancelled: "скасовано", onTime: "вчасно", expected: "очікується", unavailable: "Дані залізниці зараз доступні не повністю.", }, ro: { needStation: 'Indicați numele unei gări (text liber) sau un eva_no. Dacă persoana nu a numit nicio gară, întrebați care. De exemplu {"station": "Hannover Hbf"}.', head: (station: string, window: string) => `Plecări din ${station} (${window}):`, headOfType: (station: string, window: string, types: string) => `Plecări din ${station} (${window}, doar ${types}):`, nextMinutes: (n: number) => `următoarele ${n} minute`, windowFromTo: (from: string, to: string) => `${from} – ${to}`, withinNext: (n: number) => `în următoarele ${n} minute`, withinSpan: (from: string, to: string) => `între ${from} și ${to}`, empty: (station: string, within: string) => `Niciun tren nu pleacă din ${station} ${within}.`, emptyOfType: (station: string, within: string, types: string) => `Niciun tren ${types} nu pleacă din ${station} ${within}.`, capped: (more: number, until: string, limit: number, max: number) => `… și încă cel puțin ${more} până la ${until} — tabela arată primele ${limit}${limit < max ? `; ridicați limit până la ${max} pentru mai multe` : ""}, sau setați when la o oră ulterioară.`, stationRead: (station: string, eva: string) => `Gara interogată: ${station} (numărul gării ${eva}).`, noDestination: "destinație neindicată", platform: (p: string) => `linia ${p}`, platformChanged: (now: string, was: string) => `linia ${now} (în loc de ${was})`, cancelled: "anulat", onTime: "la timp", expected: "estimat", unavailable: "Datele feroviare nu sunt complet accesibile acum.", }, tr: { needStation: 'Bir istasyon adı (serbest metin) veya eva_no verin. Kişi istasyon söylemediyse hangisi olduğunu sorun. Örneğin {"station": "Hannover Hbf"}.', head: (station: string, window: string) => `${station} kalkışları (${window}):`, headOfType: (station: string, window: string, types: string) => `${station} kalkışları (${window}, yalnızca ${types}):`, nextMinutes: (n: number) => `sonraki ${n} dakika`, windowFromTo: (from: string, to: string) => `${from} – ${to}`, withinNext: (n: number) => `sonraki ${n} dakika içinde`, withinSpan: (from: string, to: string) => `${from} ile ${to} arasında`, empty: (station: string, within: string) => `${station} istasyonundan ${within} tren kalkmıyor.`, emptyOfType: (station: string, within: string, types: string) => `${station} istasyonundan ${within} ${types} treni kalkmıyor.`, capped: (more: number, until: string, limit: number, max: number) => `… ve ${until} saatine kadar en az ${more} sefer daha — tablo ilk ${limit} seferi gösteriyor${limit < max ? `; daha fazlası için limit'i ${max} değerine kadar artırın` : ""} ya da when ile daha geç bir saat verin.`, stationRead: (station: string, eva: string) => `Sorgulanan istasyon: ${station} (istasyon numarası ${eva}).`, noDestination: "varış yeri belirtilmemiş", platform: (p: string) => `peron ${p}`, platformChanged: (now: string, was: string) => `peron ${now} (${was} yerine)`, cancelled: "iptal", onTime: "zamanında", expected: "beklenen", unavailable: "Demiryolu verilerine şu anda tam olarak erişilemiyor.", },
 } as const;
+}
 
 /** Today's largest board (MAX_DEPARTURES), named by the capped line's "limit up to". */
 const MAX_DEPARTURES = 15;
 
 /** The asked train types as the answer names them: "ICE, IC" / "ICE/IC" (main typesOf). */
 function typesOf(categories: readonly string[], language: Language): string {
-  const list = categories.join(language === "de" ? ", " : "/");
-  return categories.includes("IC") ? `${list} ${language === "de" ? "(IC mit EC, RJ, NJ, EN, TGV)" : "(IC including EC, RJ, NJ, EN, TGV)"}` : list;
+  const list = categories.join(pick(language, { de: ", ", en: "/", ru: ", ", bg: ", ", uk: ", ", ro: ", ", tr: ", " }));
+  return categories.includes("IC") ? `${list} ${pick(language, { de: "(IC mit EC, RJ, NJ, EN, TGV)", en: "(IC including EC, RJ, NJ, EN, TGV)", ru: `(IC вместе с EC, RJ, NJ, EN, TGV)`, bg: `(IC заедно с EC, RJ, NJ, EN, TGV)`, uk: `(IC разом з EC, RJ, NJ, EN, TGV)`, ro: `(IC inclusiv EC, RJ, NJ, EN, TGV)`, tr: `(EC, RJ, NJ, EN, TGV dahil IC)` })}` : list;
 }
 
 /** "18:42 ICE 594 → Berlin Hbf, Gleis 7, +12 min (ca. 18:54)": planned time first, then the track, then the state. */
 function departureLine(d: T.TrainBoardDeparture, language: Language, now: Date): string {
-  const c = COPY[language];
+  const c = COPY()[language];
   const parts: string[] = [];
   if (d.platform !== null) parts.push(d.platformChanged && d.plannedPlatform !== null ? c.platformChanged(d.platform, d.plannedPlatform) : c.platform(d.platform));
   if (d.cancelled) parts.push(c.cancelled);
@@ -182,18 +183,18 @@ function departureLine(d: T.TrainBoardDeparture, language: Language, now: Date):
 
 /** The sentence a board that is not fresh gets: when the newest board held was fetched, or that none is. */
 function staleLine(station: string, b: T.TrainBoardData, outcome: Outcome, language: Language): string {
-  const age = b.ageSeconds === null ? "" : L(language, ` (vor ${Math.round(b.ageSeconds / 60)} min)`, ` (${Math.round(b.ageSeconds / 60)} min ago)`);
+  const age = b.ageSeconds === null ? "" : pick(language, { de: ` (vor ${Math.round(b.ageSeconds / 60)} min)`, en: ` (${Math.round(b.ageSeconds / 60)} min ago)`, ru: ` (${Math.round(b.ageSeconds / 60)} мин назад)`, bg: ` (преди ${Math.round(b.ageSeconds / 60)} мин)`, uk: ` (${Math.round(b.ageSeconds / 60)} хв тому)`, ro: ` (acum ${Math.round(b.ageSeconds / 60)} min)`, tr: ` (${Math.round(b.ageSeconds / 60)} dk önce)` });
   const held =
     b.fetchedAt === null
-      ? L(language, "es liegt noch keine vor.", "none is held yet.")
-      : L(language, `die neueste ist vom ${berlinDateTime(b.fetchedAt, language)}${age}.`, `the newest held was fetched at ${berlinDateTime(b.fetchedAt, language)}${age}.`);
+      ? pick(language, { de: "es liegt noch keine vor.", en: "none is held yet.", ru: `её пока нет.`, bg: `все още няма такова.`, uk: `його поки немає.`, ro: `încă nu există niciuna.`, tr: `henüz yok.` })
+      : pick(language, { de: `die neueste ist vom ${berlinDateTime(b.fetchedAt, language)}${age}.`, en: `the newest held was fetched at ${berlinDateTime(b.fetchedAt, language)}${age}.`, ru: `самое новое — от ${berlinDateTime(b.fetchedAt, language)}${age}.`, bg: `най-новото е от ${berlinDateTime(b.fetchedAt, language)}${age}.`, uk: `найновіше — від ${berlinDateTime(b.fetchedAt, language)}${age}.`, ro: `cel mai nou a fost preluat la ${berlinDateTime(b.fetchedAt, language)}${age}.`, tr: `en yenisi ${berlinDateTime(b.fetchedAt, language)}${age} tarihinde alındı.` });
   const why =
     outcome === "failed"
-      ? L(language, " Die Live-Abfahrten der DB sind gerade nicht erreichbar.", " DB's live departures are not reachable right now.")
+      ? pick(language, { de: " Die Live-Abfahrten der DB sind gerade nicht erreichbar.", en: " DB's live departures are not reachable right now.", ru: ` Живые отправления DB сейчас недоступны.`, bg: ` Заминаванията на живо на DB в момента не са достъпни.`, uk: ` Живі відправлення DB зараз недоступні.`, ro: ` Plecările live DB nu sunt accesibile acum.`, tr: ` DB'nin anlık kalkışlarına şu anda ulaşılamıyor.` })
       : outcome === "timed_out"
-        ? L(language, " Die Aktualisierung läuft noch – bitte gleich noch einmal fragen.", " The refresh is still running – please ask again in a moment.")
+        ? pick(language, { de: " Die Aktualisierung läuft noch – bitte gleich noch einmal fragen.", en: " The refresh is still running – please ask again in a moment.", ru: ` Обновление ещё идёт — пожалуйста, спросите ещё раз чуть позже.`, bg: ` Обновяването още тече — моля, попитайте отново след малко.`, uk: ` Оновлення ще триває — будь ласка, запитайте ще раз трохи пізніше.`, ro: ` Reîmprospătarea încă rulează — vă rugăm să întrebați din nou peste puțin timp.`, tr: ` Güncelleme hâlâ sürüyor — lütfen birazdan yeniden sorun.` })
         : "";
-  return `${L(language, `Für ${station} liegt gerade keine aktuelle Abfahrtstafel der DB vor; `, `There is no current DB departure board for ${station} right now; `)}${held}${why}`;
+  return `${pick(language, { de: `Für ${station} liegt gerade keine aktuelle Abfahrtstafel der DB vor; `, en: `There is no current DB departure board for ${station} right now; `, ru: `Для ${station} сейчас нет актуального табло отправлений DB; `, bg: `За ${station} в момента няма актуално табло за заминаващи на DB; `, uk: `Для ${station} зараз немає актуального табло відправлень DB; `, ro: `Nu există acum o tabelă de plecări DB actuală pentru ${station}; `, tr: `${station} için şu anda güncel bir DB kalkış tablosu yok; ` })}${held}${why}`;
 }
 
 async function liveBoard(evas: readonly string[], stationName: string | null, args: Record<string, unknown>, ctx: ToolContext, metas: DataMeta[]): Promise<CallToolResult> {
@@ -202,7 +203,7 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
   const categories = strs(args["categories"]);
   const when = str(args["when"]);
   const from = when === undefined ? new Date() : new Date(when);
-  if (Number.isNaN(from.getTime())) return toolError(L(language, "when ist keine gültige Zeit.", "when is not a valid time."), "invalid_input");
+  if (Number.isNaN(from.getTime())) return toolError(pick(language, { de: "when ist keine gültige Zeit.", en: "when is not a valid time.", ru: `when — недопустимое время.`, bg: `when не е валиден час.`, uk: `when — недопустимий час.`, ro: `when nu este o oră validă.`, tr: `when geçerli bir saat değil.` }), "invalid_input");
   const windowMin = num(args["duration_min"]) ?? 60;
   const until = from.getTime() + windowMin * 60_000;
   const asked = evas.slice(0, MAX_BOARD_PARTS);
@@ -215,7 +216,7 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
     parts = await Promise.all(asked.map((eva) => part(ctx, eva, ask)));
   } catch (err) {
     if (err instanceof ApiError && err.kind === "invalid") {
-      return toolError(L(language, `Die DB-Fahrplanschnittstelle kennt keinen Bahnhof mit der Nummer ${asked.join(", ")}. Bitte den Bahnhofsnamen nennen.`, `The DB timetable interface knows no station with the number ${asked.join(", ")}. Please give the station's name.`), "not_found");
+      return toolError(pick(language, { de: `Die DB-Fahrplanschnittstelle kennt keinen Bahnhof mit der Nummer ${asked.join(", ")}. Bitte den Bahnhofsnamen nennen.`, en: `The DB timetable interface knows no station with the number ${asked.join(", ")}. Please give the station's name.`, ru: `Интерфейс расписания DB не знает вокзала с номером ${asked.join(", ")}. Пожалуйста, назовите вокзал по имени.`, bg: `Интерфейсът за разписания на DB не познава гара с номер ${asked.join(", ")}. Моля, посочете името на гарата.`, uk: `Інтерфейс розкладу DB не знає вокзалу з номером ${asked.join(", ")}. Будь ласка, назвіть вокзал на ім'я.`, ro: `Interfața de orare DB nu cunoaște nicio gară cu numărul ${asked.join(", ")}. Vă rugăm să dați numele gării.`, tr: `DB tarife arayüzü ${asked.join(", ")} numaralı bir istasyon bilmiyor. Lütfen istasyonun adını verin.` }), "not_found");
     }
     throw err;
   }
@@ -248,7 +249,7 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
     })
     .sort((a, b) => a.plannedAt.localeCompare(b.plannedAt) || a.expectedAt.localeCompare(b.expectedAt));
   const rows = inWindow.slice(0, limit);
-  const c = COPY[language];
+  const c = COPY()[language];
   const now = new Date();
   const end = new Date(until).toISOString();
   const windowText = when === undefined ? c.nextMinutes(windowMin) : c.windowFromTo(datedClock(from.toISOString(), language), clockAt(end, from, language));
@@ -288,11 +289,9 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   const { language } = ctx;
   const eva = str(args["eva_no"]);
   const name = str(args["station"]);
-  if (eva === undefined && name === undefined) return toolError(COPY[language].needStation, "invalid_input");
+  if (eva === undefined && name === undefined) return toolError(COPY()[language].needStation, "invalid_input");
   if (eva === undefined && name !== undefined && onlyStationWords(name)) {
-    return toolError(L(language,
-      `„${name}“ nennt keine Stadt, und fast jede Stadt hat einen. Welcher Bahnhof ist gemeint? Bitte die Person fragen und mit der Stadt erneut aufrufen, zum Beispiel {"station": "Köln Hbf"}.`,
-      `"${name}" names no town, and almost every town has one. Which station is meant? Please ask the person and call again with the town, for example {"station": "Köln Hbf"}.`), "invalid_input");
+    return toolError(pick(language, { de: `„${name}“ nennt keine Stadt, und fast jede Stadt hat einen. Welcher Bahnhof ist gemeint? Bitte die Person fragen und mit der Stadt erneut aufrufen, zum Beispiel {"station": "Köln Hbf"}.`, en: `"${name}" names no town, and almost every town has one. Which station is meant? Please ask the person and call again with the town, for example {"station": "Köln Hbf"}.`, ru: `«${name}» не называет города, а такой есть почти в каждом. Какой вокзал имеется в виду? Спросите человека и вызовите снова с городом, например {"station": "Köln Hbf"}.`, bg: `„${name}“ не посочва град, а почти всеки град има такава. Коя гара се има предвид? Попитайте човека и извикайте отново с града, например {"station": "Köln Hbf"}.`, uk: `«${name}» не називає міста, а такий є майже в кожному. Який вокзал мається на увазі? Запитайте людину й викличте знову з містом, наприклад {"station": "Köln Hbf"}.`, ro: `„${name}” nu numește un oraș, și aproape fiecare oraș are una. Care gară este? Întrebați persoana și apelați din nou cu orașul, de exemplu {"station": "Köln Hbf"}.`, tr: `"${name}" bir şehir adı içermiyor ve neredeyse her şehirde bir tane var. Hangi istasyon kastediliyor? Kişiye sorun ve şehirle yeniden çağırın, örneğin {"station": "Köln Hbf"}.` }), "invalid_input");
   }
   // Only the DB stations of a name, as today's server resolves a train station (the API's railway).
   const stations = await ctx.api.get<T.Station[]>("listStations", { code: eva, q: eva === undefined ? name : undefined, limit: 1, railway: "true" });
@@ -300,15 +299,15 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   if (eva !== undefined) return liveBoard([eva], station?.name ?? null, args, ctx, [stations.meta]);
   if (station === undefined) {
     const q = name ?? "";
-    return toolError(L(language, `Den Bahnhof "${q}" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Hamburg Hbf", "Köln Hbf").`, `I do not know a station called "${q}". Please give the name as it appears at the station (e.g. "Hamburg Hbf", "Köln Hbf").`), "not_found");
+    return toolError(pick(language, { de: `Den Bahnhof "${q}" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Hamburg Hbf", "Köln Hbf").`, en: `I do not know a station called "${q}". Please give the name as it appears at the station (e.g. "Hamburg Hbf", "Köln Hbf").`, ru: `Вокзал «${q}» мне не известен. Назовите его так, как написано на вокзале (напр. "Hamburg Hbf", "Köln Hbf").`, bg: `Не познавам гара „${q}“. Посочете името така, както е изписано на гарата (напр. "Hamburg Hbf", "Köln Hbf").`, uk: `Вокзал «${q}» мені не відомий. Назвіть його так, як написано на вокзалі (напр. "Hamburg Hbf", "Köln Hbf").`, ro: `Nu cunosc nicio gară numită „${q}”. Vă rugăm să dați numele așa cum apare la gară (de ex. "Hamburg Hbf", "Köln Hbf").`, tr: `"${q}" adlı bir istasyon bilmiyorum. Lütfen adı istasyonda yazdığı gibi verin (örn. "Hamburg Hbf", "Köln Hbf").` }), "not_found");
   }
   const evas = station.evaNumbers.length > 0 ? station.evaNumbers : station.eva === null ? [] : [station.eva];
   if (evas.length > 0) return liveBoard(evas, station.name, args, ctx, [stations.meta]);
   const r = await ctx.api.get<T.Board>("listStationDepartures", {
     stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]),
   });
-  const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""} → ${d.destination ?? "?"}${d.cancelled ? L(language, " · fällt aus", " · cancelled") : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${L(language, " · Gl. ", " · pl. ")}${d.platform}`}`);
-  const body = rows.length === 0 ? `${r.data.station.name}: ${L(language, "keine Abfahrten im Zeitfenster.", "no departures in the window.")}` : [`${r.data.station.name}:`, ...rows].join("\n");
+  const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
+  const body = rows.length === 0 ? `${r.data.station.name}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
   const categories = strs(args["categories"]);
   return toolResult(body, [stations.meta, r.meta], language, {
     structured: {

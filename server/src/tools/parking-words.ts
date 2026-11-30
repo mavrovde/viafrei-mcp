@@ -9,28 +9,30 @@
  * percentage, the stated facilities, the OpenStreetMap neighbours) is left out, never invented.
  */
 import type * as T from "../api/types.js";
-import { standTime, type Language } from "../presentation.js";
+import { standTime, type Language, type Words, pick } from "../presentation.js";
 import { kmText } from "./nearby.js";
 
 /** The API's kinds as today's terms (presentation/language.ts TERMS): the English term carries the German sign word. */
-const KIND_TERM: Record<string, { de: string; en: string }> = {
-  garage: { de: "Parkhaus", en: "Car park" },
-  park_and_ride: { de: "P+R", en: "Park and ride" },
-  rest_area: { de: "Rastanlage", en: "Rest area" },
-  truck_parking: { de: "Lkw-Parkplatz", en: "Lorry parking" },
-  other: { de: "Parkplatz", en: "Parking area" },
+function KIND_TERM(): Record<string, Words> {
+  return {
+  garage: { de: "Parkhaus", en: "Car park", ru: `Паркинг`, bg: `Многоетажен паркинг`, uk: `Паркінг`, ro: `Parcare etajată`, tr: `Katlı otopark` },
+  park_and_ride: { de: "P+R", en: "Park and ride", ru: `Перехватывающая парковка (P+R)`, bg: `Паркирай и пътувай (P+R)`, uk: `Перехоплювальна парковка (P+R)`, ro: `Park and ride (P+R)`, tr: `Park et-devam et (P+R)` },
+  rest_area: { de: "Rastanlage", en: "Rest area", ru: `Зона отдыха на автомагистрали`, bg: `Място за почивка`, uk: `Зона відпочинку на автомагістралі`, ro: `Zonă de odihnă`, tr: `Dinlenme tesisi` },
+  truck_parking: { de: "Lkw-Parkplatz", en: "Lorry parking", ru: `Стоянка для грузовиков`, bg: `Паркинг за камиони`, uk: `Стоянка для вантажівок`, ro: `Parcare pentru camioane`, tr: `Kamyon otoparkı` },
+  other: { de: "Parkplatz", en: "Parking area", ru: `Парковка`, bg: `Паркинг`, uk: `Парковка`, ro: `Parcare`, tr: `Otopark` },
 };
+}
 
 export function parkingKindText(kind: string, language: Language): string {
-  const t = KIND_TERM[kind] ?? KIND_TERM["other"]!;
-  return language === "de" ? t.de : `${t.en} (${t.de})`;
+  const t = KIND_TERM()[kind] ?? KIND_TERM()["other"]!;
+  return pick(language, { de: t.de, en: `${t.en} (${t.de})`, ru: `${t[language]} (${t.de})`, bg: `${t[language]} (${t.de})`, uk: `${t[language]} (${t.de})`, ro: `${t[language]} (${t.de})`, tr: `${t[language]} (${t.de})` });
 }
 
 /** The API's occupancy states as today's operator's status words (PARKING_STATUS_TEXT); unknown and other say nothing. */
-const STATE_TEXT: Record<string, { de: string; en: string }> = {
-  free: { de: "Plätze frei", en: "spaces available" },
-  filling: { de: "fast voll", en: "almost full" },
-  full: { de: "voll", en: "full" },
+const STATE_TEXT: Record<string, Words> = {
+  free: { de: "Plätze frei", en: "spaces available", ru: `есть свободные места`, bg: `има свободни места`, uk: `є вільні місця`, ro: `locuri disponibile`, tr: `boş yer var` },
+  filling: { de: "fast voll", en: "almost full", ru: `почти заполнено`, bg: `почти пълно`, uk: `майже заповнено`, ro: `aproape plin`, tr: `neredeyse dolu` },
+  full: { de: "voll", en: "full", ru: `заполнено`, bg: `пълно`, uk: `заповнено`, ro: `plin`, tr: `dolu` },
 };
 
 /** The occupied share from the reported counts, whole percent; null without both counts. */
@@ -49,41 +51,40 @@ export function isStale(observedAt: string, now: Date): boolean {
 /** Today's fmtAgeIn: "gerade eben"/"just now", "vor 42 min"/"42 min ago", "1 h 5 min ago". */
 export function ageText(language: Language, ms: number): string {
   const minutes = Math.max(0, Math.round(ms / 60_000));
-  if (minutes < 1) return language === "de" ? "gerade eben" : "just now";
+  if (minutes < 1) return pick(language, { de: "gerade eben", en: "just now", ru: `только что`, bg: `току-що`, uk: `щойно`, ro: `chiar acum`, tr: `az önce` });
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   const span = hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-  return language === "de" ? `vor ${span}` : `${span} ago`;
+  return pick(language, { de: `vor ${span}`, en: `${span} ago`, ru: `${span} назад`, bg: `преди ${span}`, uk: `${span} тому`, ro: `acum ${span}`, tr: `${span} önce` });
 }
 
 /** The occupancy half of a line: what the report says, then its time; "no occupancy published" when it says nothing. */
 export function parkingOccupancyText(o: T.ParkingSite["occupancy"], language: Language, now: Date = new Date()): string {
-  const de = language === "de";
-  const nothing = de ? "keine Belegungsdaten veröffentlicht" : "no occupancy published";
+  const nothing = pick(language, { de: "keine Belegungsdaten veröffentlicht", en: "no occupancy published", ru: `данные о занятости не публикуются`, bg: `не се публикуват данни за заетост`, uk: `дані про зайнятість не публікуються`, ro: `gradul de ocupare nu este publicat`, tr: `doluluk yayımlanmıyor` });
   if (o === null) return nothing;
   const at = o.observedAt === null || o.observedAt === undefined ? null : o.observedAt;
   const stale = at !== null && isStale(at, now);
-  const stamp = at === null ? "" : `${de ? "Stand" : "as of"} ${standTime(at, language, now)}${stale ? `, ${ageText(language, now.getTime() - new Date(at).getTime())}` : ""}`;
+  const stamp = at === null ? "" : `${pick(language, { de: "Stand", en: "as of", ru: `по состоянию на`, bg: `към`, uk: `станом на`, ro: `situația la`, tr: `veri zamanı` })} ${standTime(at, language, now)}${stale ? `, ${ageText(language, now.getTime() - new Date(at).getTime())}` : ""}`;
   const when = stamp === "" ? "" : ` (${stamp})`;
-  if (o.state === "closed") return `${de ? "als geschlossen gemeldet" : "reported closed"}${when}`;
+  if (o.state === "closed") return `${pick(language, { de: "als geschlossen gemeldet", en: "reported closed", ru: `заявлено как закрытое`, bg: `съобщено като затворено`, uk: `заявлено як зачинене`, ro: `raportat închis`, tr: `kapalı bildirildi` })}${when}`;
   // A stale reading is a past statement: its first figure is said as one, as today's.
   const parts: string[] = [];
   let figureSaid = false;
   if (o.free !== null && o.free !== undefined) {
     figureSaid = true;
-    parts.push(stale ? (de ? `zuletzt ${o.free} frei gemeldet` : `last reported ${o.free} free`) : de ? `${o.free} frei` : `${o.free} free`);
+    parts.push(stale ? (pick(language, { de: `zuletzt ${o.free} frei gemeldet`, en: `last reported ${o.free} free`, ru: `последний раз заявлено свободных: ${o.free}`, bg: `последно съобщени ${o.free} свободни`, uk: `востаннє заявлено вільних: ${o.free}`, ro: `ultima dată raportate ${o.free} libere`, tr: `son bildirilen ${o.free} boş` })) : pick(language, { de: `${o.free} frei`, en: `${o.free} free`, ru: `свободно: ${o.free}`, bg: `${o.free} свободни`, uk: `вільно: ${o.free}`, ro: `${o.free} libere`, tr: `${o.free} boş` }));
   }
   const pct = occupiedPct(o.free ?? null, o.total ?? null);
   if (pct !== null) {
     const first = stale && !figureSaid;
     figureSaid = true;
-    parts.push(de ? (first ? `zuletzt zu ${pct} % belegt gemeldet` : `zu ${pct} % belegt`) : first ? `last reported ${pct} % occupied` : `${pct} % occupied`);
+    parts.push(pick(language, { de: (first ? `zuletzt zu ${pct} % belegt gemeldet` : `zu ${pct} % belegt`), en: first ? `last reported ${pct} % occupied` : `${pct} % occupied`, ru: (first ? `последний раз заявлено занятым на ${pct} %` : `занято на ${pct} %`), bg: (first ? `последно съобщено ${pct} % заето` : `${pct} % заето`), uk: (first ? `востаннє заявлено зайнятим на ${pct} %` : `зайнято на ${pct} %`), ro: (first ? `ultima dată raportat ocupat ${pct} %` : `ocupat ${pct} %`), tr: (first ? `son bildirilen doluluk %${pct}` : `doluluk %${pct}`) }));
   }
   const word = STATE_TEXT[o.state];
   if (word !== undefined) {
     const past = stale && !figureSaid;
-    if (parts.length === 0 && o.state === "full") parts.push(de ? "als voll gemeldet" : "reported full");
-    else parts.push(de ? `${past ? "zuletzt gemeldeter " : ""}Status laut Betreiber: ${word.de}` : `${past ? "last reported " : ""}operator's status: ${word.en}`);
+    if (parts.length === 0 && o.state === "full") parts.push(pick(language, { de: "als voll gemeldet", en: "reported full", ru: `заявлено как заполненное`, bg: `съобщено като пълно`, uk: `заявлено як заповнене`, ro: `raportat plin`, tr: `dolu bildirildi` }));
+    else parts.push(pick(language, { de: `${past ? "zuletzt gemeldeter " : ""}Status laut Betreiber: ${word.de}`, en: `${past ? "last reported " : ""}operator's status: ${word.en}`, ru: `${past ? "последний заявленный " : ""}статус по данным оператора: ${word[language]}`, bg: `${past ? "последно съобщен " : ""}статус според оператора: ${word[language]}`, uk: `${past ? "останній заявлений " : ""}статус за даними оператора: ${word[language]}`, ro: `${past ? "ultima " : ""}stare raportată de operator: ${word[language]}`, tr: `${past ? "son bildirilen " : ""}işletmeci durumu: ${word[language]}` }));
   }
   return parts.length === 0 ? nothing : `${parts.join(", ")}${when}`;
 }
@@ -98,7 +99,7 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
   const total = p.occupancy?.total ?? null;
   const free = p.occupancy?.free ?? null;
   // A total smaller than the free count beside it is never printed: a line may not contradict itself.
-  const spaces = total === null || (free !== null && total < free) ? null : de ? `${total} Plätze` : `${total} spaces`;
+  const spaces = total === null || (free !== null && total < free) ? null : pick(language, { de: `${total} Plätze`, en: `${total} spaces`, ru: `мест: ${total}`, bg: `${total} места`, uk: `місць: ${total}`, ro: `${total} locuri`, tr: `${total} yer` });
   const parts = [
     name === null ? null : kindShown,
     p.distanceM === null || p.distanceM === undefined ? null : kmText(p.distanceM, language),
@@ -110,21 +111,21 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
 
 /** The list's head line, as today's: a place is nearest first, a road list is in its own order. */
 export function parkingHead(where: { road: string } | { place: string; radiusKm: number }, language: Language): string {
-  const de = language === "de";
-  if ("road" in where) return de ? `Parken an der ${where.road}:` : `Parking along the ${where.road}:`;
-  return de ? `Parken um ${where.place} (Umkreis ${where.radiusKm} km), nächste zuerst:` : `Parking around ${where.place} (within ${where.radiusKm} km), nearest first:`;
+  if ("road" in where) return pick(language, { de: `Parken an der ${where.road}:`, en: `Parking along the ${where.road}:`, ru: `Парковка вдоль ${where.road}:`, bg: `Паркиране по ${where.road}:`, uk: `Паркування вздовж ${where.road}:`, ro: `Parcare de-a lungul ${where.road}:`, tr: `${where.road} boyunca park:` });
+  return pick(language, { de: `Parken um ${where.place} (Umkreis ${where.radiusKm} km), nächste zuerst:`, en: `Parking around ${where.place} (within ${where.radiusKm} km), nearest first:`, ru: `Парковка вокруг ${where.place} (радиус ${where.radiusKm} км), сначала ближайшие:`, bg: `Паркиране около ${where.place} (радиус ${where.radiusKm} км), най-близките първо:`, uk: `Паркування навколо ${where.place} (радіус ${where.radiusKm} км), спочатку найближчі:`, ro: `Parcare în jurul ${where.place} (rază ${where.radiusKm} km), cele mai apropiate primele:`, tr: `${where.place} çevresinde park (yarıçap ${where.radiusKm} km), en yakını önce:` });
 }
 
 /** Today's closing sentence under a list (find_parking.ts NOT_FULL_NOTE, verbatim). */
 export const NOT_FULL_NOTE: Record<Language, string> = {
   de: "Fehlt eine Angabe „frei“, veröffentlicht der Betreiber keine Belegung — das heißt nicht, dass die Anlage voll ist.",
-  en: "Where no \"free\" count is shown the operator publishes no occupancy — it does not mean the site is full.",
+  en: "Where no \"free\" count is shown the operator publishes no occupancy — it does not mean the site is full.", ru: `Где не указано число свободных мест, оператор не публикует занятость — это не значит, что парковка заполнена.`, bg: `Където липсва брой „свободни“, операторът не публикува заетост — това не означава, че паркингът е пълен.`, uk: `Де не вказано кількість вільних місць, оператор не публікує зайнятість — це не означає, що парковка заповнена.`, ro: `Unde nu este afișat numărul de locuri „libere”, operatorul nu publică gradul de ocupare — asta nu înseamnă că parcarea este plină.`, tr: `"Boş" sayısı gösterilmeyen yerlerde işletmeci doluluk yayımlamıyor — bu, otoparkın dolu olduğu anlamına gelmez.`,
 };
 
 /** What the question asked that no OpenStreetMap car park can be judged by: said before the list, never read as "none". */
 export type OsmNotJudged = "free" | "amenities" | null;
 
-const OSM_PARK = {
+function OSM_PARK() {
+  return {
   de: {
     notHeld: (where: string) => `${where} führen wir keine Parkhaus- oder P+R-Daten eines Betreibers oder einer Stadt.`,
     alone: "Laut OpenStreetMap (ODbL, separat geführt) gibt es dort diese Parkplätze und Parkhäuser — ohne Platzzahl und ohne Belegung:",
@@ -140,8 +141,9 @@ const OSM_PARK = {
     free: "Whether spaces are free I cannot check for the car parks below — OpenStreetMap holds no occupancy; they are listed without that filter, not as \"no free spaces\".",
     amenities: "The facilities asked for I cannot check for the car parks below — OpenStreetMap holds no such data; they are listed without that filter.",
     unnamed: "Car park", stand: (d: string) => `OpenStreetMap data as of ${d}`,
-  },
+  }, ru: { notHeld: (where: string) => `${where}: данных о паркингах или P+R от операторов или города у нас нет.`, alone: "По данным OpenStreetMap (ODbL, хранятся отдельно) там есть эти парковки и паркинги — без числа мест и без занятости:", also: "Кроме того, по данным OpenStreetMap (ODbL, хранятся отдельно; уже перечисленное выше пропущено) — парковки и паркинги, без числа мест и без занятости:", free: "Есть ли свободные места, я для парковок ниже проверить не могу — OpenStreetMap не ведёт занятость; поэтому они перечислены без этого условия, а не как «нет свободных мест».", amenities: "Запрошенное оснащение я для парковок ниже проверить не могу — OpenStreetMap таких данных не ведёт; поэтому они перечислены без этого условия.", unnamed: "Парковка", stand: (d: string) => `Данные OpenStreetMap по состоянию на ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, bg: { notHeld: (where: string) => `${where}: нямаме данни за паркинги или P+R от оператор или град.`, alone: "Според OpenStreetMap (ODbL, води се отделно) там има тези паркинги — без брой места и без заетост:", also: "Освен това според OpenStreetMap (ODbL, води се отделно; изброеното по-горе е пропуснато) — паркинги, без брой места и без заетост:", free: "Дали има свободни места, не мога да проверя за паркингите по-долу — OpenStreetMap не води заетост; затова са изброени без това условие, а не като „няма свободни места“.", amenities: "Търсеното оборудване не мога да проверя за паркингите по-долу — OpenStreetMap не води такива данни; затова са изброени без това условие.", unnamed: "Паркинг", stand: (d: string) => `Данни от OpenStreetMap към ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, uk: { notHeld: (where: string) => `${where}: даних про паркінги чи P+R від операторів або міста в нас немає.`, alone: "За даними OpenStreetMap (ODbL, зберігаються окремо) там є ці парковки й паркінги — без кількості місць і без зайнятості:", also: "Крім того, за даними OpenStreetMap (ODbL, зберігаються окремо; уже перелічене вище пропущено) — парковки й паркінги, без кількості місць і без зайнятості:", free: "Чи є вільні місця, я для парковок нижче перевірити не можу — OpenStreetMap не веде зайнятість; тому вони перелічені без цієї умови, а не як «немає вільних місць».", amenities: "Запитане оснащення я для парковок нижче перевірити не можу — OpenStreetMap таких даних не веде; тому вони перелічені без цієї умови.", unnamed: "Парковка", stand: (d: string) => `Дані OpenStreetMap станом на ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, ro: { notHeld: (where: string) => `${where}: nu deținem date de parcare sau P+R de la un operator sau un oraș.`, alone: "Conform OpenStreetMap (ODbL, ținut separat) acolo există aceste parcări — fără capacitate și fără grad de ocupare:", also: "De asemenea, conform OpenStreetMap (ODbL, ținut separat; ce apare mai sus este omis) — parcări, fără capacitate și fără grad de ocupare:", free: "Dacă sunt locuri libere nu pot verifica pentru parcările de mai jos — OpenStreetMap nu ține gradul de ocupare; de aceea sunt listate fără acest filtru, nu ca „fără locuri libere”.", amenities: "Dotările cerute nu le pot verifica pentru parcările de mai jos — OpenStreetMap nu ține astfel de date; de aceea sunt listate fără acest filtru.", unnamed: "Parcare", stand: (d: string) => `Date OpenStreetMap la ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, tr: { notHeld: (where: string) => `${where}: bir işletmeciden veya şehirden otopark ya da P+R verimiz yok.`, alone: "OpenStreetMap'e göre (ODbL, ayrı tutulur) orada şu otoparklar var — kapasite ve doluluk olmadan:", also: "Ayrıca OpenStreetMap'e göre (ODbL, ayrı tutulur; yukarıda olanlar çıkarıldı) — otoparklar, kapasite ve doluluk olmadan:", free: "Aşağıdaki otoparklarda boş yer olup olmadığını kontrol edemiyorum — OpenStreetMap doluluk tutmuyor; bu yüzden \"boş yer yok\" olarak değil, bu filtre olmadan listelendiler.", amenities: "İstenen donanımı aşağıdaki otoparklar için kontrol edemiyorum — OpenStreetMap bu tür veri tutmuyor; bu yüzden bu filtre olmadan listelendiler.", unnamed: "Otopark", stand: (d: string) => `OpenStreetMap veri tarihi: ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, },
 } as const;
+}
 
 /** "Bahnhofstraße 5, 10117 Berlin": as much of the address as OpenStreetMap maps; a house number "0" is its placeholder, never said. */
 export function osmCarParkAddress(c: T.OsmCarPark): string | null {
@@ -160,7 +162,7 @@ export function osmCarParkAddress(c: T.OsmCarPark): string | null {
  */
 export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged): string {
   if (parks.length === 0) return "";
-  const w = OSM_PARK[language];
+  const w = OSM_PARK()[language];
   const lead = notJudged !== null ? `${w[notJudged]} ${held ? w.also : w.alone}` : held ? w.also : `${w.notHeld(`${where.charAt(0).toUpperCase()}${where.slice(1)}`)} ${w.alone}`;
   const lines = parks.map((c, i) => {
     const name = c.name?.trim() || w.unnamed;

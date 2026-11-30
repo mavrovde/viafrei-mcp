@@ -7,7 +7,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { toolResult, type Language } from "../presentation.js";
+import { decimalMark, localDay, pick, toolResult, type Language } from "../presentation.js";
 import { atParam, isResult, num, position, type Handler } from "./context.js";
 
 export const DEFAULT_RADIUS_KM = 5;
@@ -15,16 +15,18 @@ export const DEFAULT_RADIUS_KM = 5;
 /** The notice in German, which an English answer also shows in its original wording. */
 export const SPEED_NOTICE_DE = "Hinweis zur Nutzung (§ 23 Abs. 1c StVO): Wer ein Fahrzeug führt, darf während der Fahrt kein technisches Gerät und keine App-Funktion betreiben oder nutzen, die Verkehrsüberwachungsmaßnahmen anzeigt oder stört. Das gilt auch für das Smartphone eines Beifahrers, wenn der Fahrer davon profitiert (OLG Karlsruhe). Verstöße kosten 75 € und einen Punkt in Flensburg. Diese Angaben sind nur zur Planung vor Fahrtantritt oder während eines Halts bestimmt. Die Standorte stammen aus amtlichen und offenen Quellen und können unvollständig oder veraltet sein; mobile Kontrollen sind jederzeit und überall möglich. Halten Sie sich immer an die geltende Höchstgeschwindigkeit. Keine Rechtsberatung.";
 
-const KIND_WORDS: Record<Language, Record<string, string>> = {
+function KIND_WORDS(): Record<Language, Record<string, string>> {
+  return {
   de: { fixed: "Feste Anlagen", section_control: "Abschnittskontrollen", mobile_announced: "Angekündigte mobile Kontrollen", measuring_site: "Messstellen aus der Standorttabelle der Stadt" },
-  en: { fixed: "Fixed cameras", section_control: "Section control", mobile_announced: "Announced mobile checks", measuring_site: "Measuring sites from the city's site table" },
+  en: { fixed: "Fixed cameras", section_control: "Section control", mobile_announced: "Announced mobile checks", measuring_site: "Measuring sites from the city's site table" }, ru: { fixed: "Стационарные камеры", section_control: "Контроль средней скорости на участке", mobile_announced: "Объявленные мобильные проверки", measuring_site: "Пункты измерения из перечня мест города" }, bg: { fixed: "Стационарни камери", section_control: "Контрол на средната скорост в участък", mobile_announced: "Обявени мобилни проверки", measuring_site: "Пунктове за измерване от списъка на места на града" }, uk: { fixed: "Стаціонарні камери", section_control: "Контроль середньої швидкості на ділянці", mobile_announced: "Оголошені мобільні перевірки", measuring_site: "Пункти вимірювання з переліку місць міста" }, ro: { fixed: "Radare fixe", section_control: "Control al vitezei medii pe tronson", mobile_announced: "Controale mobile anunțate", measuring_site: "Puncte de măsurare din lista de amplasamente a orașului" }, tr: { fixed: "Sabit radarlar", section_control: "Ortalama hız koridoru", mobile_announced: "Duyurulan mobil denetimler", measuring_site: "Şehrin yer listesindeki ölçüm noktaları" },
 };
+}
 const ENFORCES_WORDS: Record<Language, Record<string, string>> = {
   de: { speed: "Geschwindigkeit", red_light: "Rotlicht", speed_red_light: "Geschwindigkeit und Rotlicht" },
-  en: { speed: "speed", red_light: "red light", speed_red_light: "speed and red light" },
+  en: { speed: "speed", red_light: "red light", speed_red_light: "speed and red light" }, ru: { speed: "скорость", red_light: "красный свет", speed_red_light: "скорость и красный свет" }, bg: { speed: "скорост", red_light: "червен сигнал", speed_red_light: "скорост и червен сигнал" }, uk: { speed: "швидкість", red_light: "червоне світло", speed_red_light: "швидкість і червоне світло" }, ro: { speed: "viteză", red_light: "culoarea roșie a semaforului", speed_red_light: "viteză și culoarea roșie a semaforului" }, tr: { speed: "hız", red_light: "kırmızı ışık", speed_red_light: "hız ve kırmızı ışık" },
 };
 
-const radiusText = (km: number, language: Language): string => (language === "de" ? String(km).replace(".", ",") : String(km));
+const radiusText = (km: number, language: Language): string => String(km).replace(".", decimalMark(language));
 
 const COPY = {
   de: {
@@ -53,12 +55,79 @@ const COPY = {
     unnamed: "place without a street",
     original: ["The notice in its original wording (German):", SPEED_NOTICE_DE, ""],
   },
+  // The five other languages read the API's condition note in German, the notice's original: no second copy.
+  ru: {
+    head: (where: string, km: string) => `Контроль скорости — опубликованные места для ${where} (радиус ${km} км), по виду и улице:`,
+    none: (where: string, km: string) => `Для ${where} (радиус ${km} км) в наших источниках не опубликовано ни одного места. Это не значит, что там не проверяют.`,
+    more: (n: number) => `… и ещё ${n} мест в этом районе.`,
+    moreOsm: (n: number) => `… и ещё ${n} камер, внесённых в OpenStreetMap, в этом районе.`,
+    hgv: (kmh: number) => `грузовики ${kmh} км/ч`,
+    direction: "направление",
+    dates: (from: string | null, to: string | null) => (from !== null && to !== null && from !== to ? `с ${from} по ${to}` : `${from ?? to ?? ""}`),
+    stand: (src: string, read: string, published: string | null) => `Stand ${src}: прочитано ${read}${published === null ? "" : `, данные по состоянию на ${published}`}`,
+    stale: (year: number) => `данные ${year} года, старше одного года`,
+    unnamed: "место без указания улицы",
+    original: [] as string[],
+  },
+  bg: {
+    head: (where: string, km: string) => `Контрол на скоростта — публикувани места за ${where} (радиус ${km} км), по вид и улица:`,
+    none: (where: string, km: string) => `За ${where} (радиус ${km} км) в нашите източници не е публикувано нито едно място. Това не означава, че там не се контролира.`,
+    more: (n: number) => `… и още ${n} места в този район.`,
+    moreOsm: (n: number) => `… и още ${n} камери, вписани в OpenStreetMap, в този район.`,
+    hgv: (kmh: number) => `камиони ${kmh} км/ч`,
+    direction: "посока",
+    dates: (from: string | null, to: string | null) => (from !== null && to !== null && from !== to ? `от ${from} до ${to}` : `на ${from ?? to ?? ""}`),
+    stand: (src: string, read: string, published: string | null) => `Stand ${src}: прочетено ${read}${published === null ? "" : `, данни към ${published}`}`,
+    stale: (year: number) => `данни от ${year} г., по-стари от една година`,
+    unnamed: "място без посочена улица",
+    original: [] as string[],
+  },
+  uk: {
+    head: (where: string, km: string) => `Контроль швидкості — опубліковані місця для ${where} (радіус ${km} км), за видом і вулицею:`,
+    none: (where: string, km: string) => `Для ${where} (радіус ${km} км) у наших джерелах не опубліковано жодного місця. Це не означає, що там не перевіряють.`,
+    more: (n: number) => `… і ще ${n} місць у цьому районі.`,
+    moreOsm: (n: number) => `… і ще ${n} камер, внесених до OpenStreetMap, у цьому районі.`,
+    hgv: (kmh: number) => `вантажівки ${kmh} км/год`,
+    direction: "напрямок",
+    dates: (from: string | null, to: string | null) => (from !== null && to !== null && from !== to ? `з ${from} по ${to}` : `${from ?? to ?? ""}`),
+    stand: (src: string, read: string, published: string | null) => `Stand ${src}: прочитано ${read}${published === null ? "" : `, дані станом на ${published}`}`,
+    stale: (year: number) => `дані ${year} року, старші за один рік`,
+    unnamed: "місце без зазначення вулиці",
+    original: [] as string[],
+  },
+  ro: {
+    head: (where: string, km: string) => `Controlul vitezei — amplasamente publicate pentru ${where} (rază ${km} km), după tip și stradă:`,
+    none: (where: string, km: string) => `Pentru ${where} (rază ${km} km) sursele noastre nu publică niciun amplasament. Asta nu înseamnă că acolo nu se fac controale.`,
+    more: (n: number) => `… și încă ${n} amplasamente în această zonă.`,
+    moreOsm: (n: number) => `… și încă ${n} radare înregistrate în OpenStreetMap în această zonă.`,
+    hgv: (kmh: number) => `camioane ${kmh} km/h`,
+    direction: "direcția",
+    dates: (from: string | null, to: string | null) => (from !== null && to !== null && from !== to ? `${from} – ${to}` : `pe ${from ?? to ?? ""}`),
+    stand: (src: string, read: string, published: string | null) => `Stand ${src}: citit ${read}${published === null ? "" : `, date din ${published}`}`,
+    stale: (year: number) => `date din ${year}, mai vechi de un an`,
+    unnamed: "loc fără stradă indicată",
+    original: [] as string[],
+  },
+  tr: {
+    head: (where: string, km: string) => `Hız denetimi — ${where} için yayımlanmış yerler (yarıçap ${km} km), türe ve sokağa göre:`,
+    none: (where: string, km: string) => `Kaynaklarımızda ${where} (yarıçap ${km} km) için yayımlanmış bir yer yok. Bu, orada denetim yapılmadığı anlamına gelmez.`,
+    more: (n: number) => `… ve bu bölgede ${n} yer daha.`,
+    moreOsm: (n: number) => `… ve bu bölgede OpenStreetMap'e girilmiş ${n} radar daha.`,
+    hgv: (kmh: number) => `kamyon ${kmh} km/sa`,
+    direction: "yön",
+    dates: (from: string | null, to: string | null) => (from !== null && to !== null && from !== to ? `${from} – ${to}` : `${from ?? to ?? ""}`),
+    stand: (src: string, read: string, published: string | null) => `Stand ${src}: okundu ${read}${published === null ? "" : `, veri tarihi ${published}`}`,
+    stale: (year: number) => `${year} verisi, bir yıldan eski`,
+    unnamed: "sokak bilgisi olmayan yer",
+    original: [] as string[],
+  },
 } as const;
 
 /** A calendar day in the answer's language: "22.11.2026", "2026-11-22". */
 export function calendarDay(day: string, language: Language): string {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return day;
-  return language === "de" ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : day;
+  if (language === "de") return `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+  return language === "en" ? day : localDay(`${day}T12:00:00Z`, language, true);
 }
 
 /** The Berlin calendar day of an instant, as `calendarDay` says it. */
@@ -79,9 +148,7 @@ const coordText = (c: T.SpeedCamera): string | null => (c.location === null ? nu
  * no module-level table.
  */
 export function noMobileLine(language: Language): string {
-  return language === "de"
-    ? "Angekündigte mobile Kontrollen: Für dieses Gebiet kündigt keine unserer Quellen eine an. Mobile Kontrollen sind trotzdem jederzeit und überall möglich."
-    : "Announced mobile checks: none of our sources announces one for this area. Mobile checks are still possible anywhere at any time.";
+  return pick(language, { de: "Angekündigte mobile Kontrollen: Für dieses Gebiet kündigt keine unserer Quellen eine an. Mobile Kontrollen sind trotzdem jederzeit und überall möglich.", en: "Announced mobile checks: none of our sources announces one for this area. Mobile checks are still possible anywhere at any time.", ru: `Объявленные мобильные проверки: ни один из наших источников не объявляет их для этого района. Мобильные проверки тем не менее возможны везде и в любое время.`, bg: `Обявени мобилни проверки: никой от нашите източници не обявява такава за този район. Мобилни проверки въпреки това са възможни навсякъде и по всяко време.`, uk: `Оголошені мобільні перевірки: жодне з наших джерел не оголошує їх для цього району. Мобільні перевірки однаково можливі будь-де й будь-коли.`, ro: `Controale mobile anunțate: niciuna dintre sursele noastre nu anunță vreunul pentru această zonă. Controalele mobile sunt totuși posibile oriunde și oricând.`, tr: `Duyurulan mobil denetimler: kaynaklarımızın hiçbiri bu bölge için denetim duyurmuyor. Mobil denetimler yine de her yerde ve her zaman mümkündür.` });
 }
 
 /** The notice in English, as the API's English condition note and place-words' unknown-place sentence say it. */
@@ -91,7 +158,7 @@ export function speedNoticeEn(): string {
 
 /** The planning notice an answer opens with: German, or English followed by its German original. */
 export function speedNotice(language: Language): string {
-  return language === "de" ? SPEED_NOTICE_DE : `${speedNoticeEn()}\nThe notice in its original wording (German):\n${SPEED_NOTICE_DE}`;
+  return pick(language, { de: SPEED_NOTICE_DE, en: `${speedNoticeEn()}\nThe notice in its original wording (German):\n${SPEED_NOTICE_DE}`, ru: `Примечание в оригинальной редакции (на немецком языке):\n${SPEED_NOTICE_DE}`, bg: `Бележката в оригиналната ѝ редакция (на немски език):\n${SPEED_NOTICE_DE}`, uk: `Примітка в оригінальній редакції (німецькою мовою):\n${SPEED_NOTICE_DE}`, ro: `Nota în formularea originală (în limba germană):\n${SPEED_NOTICE_DE}`, tr: `Notun özgün metni (Almanca):\n${SPEED_NOTICE_DE}` });
 }
 
 /**
@@ -139,12 +206,12 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
     text.push(c.head(where, km));
     let group: string | null = null;
     for (const x of official) {
-      if (x.kind !== group) { group = x.kind; text.push(`${KIND_WORDS[language][x.kind] ?? x.kind}:`); }
+      if (x.kind !== group) { group = x.kind; text.push(`${KIND_WORDS()[language][x.kind] ?? x.kind}:`); }
       text.push(line(x));
     }
     if (r.data.officialTotal > official.length) text.push(c.more(r.data.officialTotal - official.length));
     if (osm.length > 0) {
-      text.push(`${KIND_WORDS[language]["fixed"]} (OpenStreetMap):`);
+      text.push(`${KIND_WORDS()[language]["fixed"]} (OpenStreetMap):`);
       for (const x of osm) text.push(line(x));
       if (r.data.osmTotal > osm.length) text.push(c.moreOsm(r.data.osmTotal - osm.length));
     }
@@ -161,7 +228,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   for (const s of stands) text.push(c.stand(s.name, berlinDay(s.readAt, language), s.dataAsOf === null ? null : calendarDay(s.dataAsOf, language)));
   const locations = rows.map((x) => ({
     kind: x.kind,
-    kindLabel: KIND_WORDS[language][x.kind] ?? x.kind,
+    kindLabel: KIND_WORDS()[language][x.kind] ?? x.kind,
     enforces: x.enforces,
     enforcesLabel: x.enforces === null ? null : (ENFORCES_WORDS[language][x.enforces] ?? x.enforces),
     street: x.street,

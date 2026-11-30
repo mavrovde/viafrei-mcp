@@ -1,0 +1,8 @@
+Matfienland (район, у якому розташоване Matfienland — дані збираються за районами): за останні 60 хв немає повідомлень реального часу від громадського транспорту цього регіону.
+Джерело повідомляє лише про зміни: цифри ґрунтуються на поїздках, затримка яких змінювалася в інтервалі, а не на всіх поїздках. Тому мало повідомлень саме по собі не означає «усе вчасно».
+Окремі лінії, поїздки чи зупинки я за цими даними про затримки оцінити не можу — дані реального часу надходять без прив'язки до ліній, а їхня ліцензія дозволяє лише суми по регіону.
+
+Чинні повідомлення про збої для Matfienland (район, у якому розташоване Matfienland — дані збираються за районами): 1:
+- RE 1: Bauarbeiten auf der Linie RE 1
+
+Джерело: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/delfi_sa_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 01:57

@@ -1,0 +1,7 @@
+A1 — Trafik sıkışıklığı bildirilmedi.
+trafik ışığı sarı: DWD uyarısı.
+• Tehlike (Gefahr): A101, 28/03 19:09 saatinden beri
+• Tehlike (Gefahr): A101, 29/03 16:03 saatinden beri
+… sonraki sayfada daha fazla kayıt.
+
+Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Datenbasis: Deutscher Wetterdienst, zusammengefasst (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Veri zamanı 01:57

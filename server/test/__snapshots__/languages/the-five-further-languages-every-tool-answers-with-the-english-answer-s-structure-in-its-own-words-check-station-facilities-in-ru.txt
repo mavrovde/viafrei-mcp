@@ -1,0 +1,5 @@
+Для Pienköckheim Nord я не могу сказать, работает ли заявленное оборудование (2) — это не значит, что оно не работает. Для 2 ед. оборудования DB не сообщает статус. Учтено оборудование, о котором DB сообщает для этого вокзала. Лифты на остановках городских транспортных предприятий (трамвай, скоростной трамвай, метро) сюда не входят — живых данных о них для этого вокзала у меня нет.
+Эскалатор («zu Gleis 1», по-немецки): статус неизвестен
+Эскалатор («zu Gleis 2», по-немецки): статус неизвестен
+
+Источник: Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/openstation_siri_fm; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · По состоянию на 01:52

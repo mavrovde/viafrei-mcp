@@ -20,14 +20,9 @@ import { describe, expect, it } from "vitest";
  */
 const TABLE_MAX = 24;
 const ALLOWED: Readonly<Record<string, number>> = {
-  "src/tools/station-sections.ts:W": 112,
   "src/usage-names.ts:MCP_USAGE_CLIENTS": 59,
-  "src/tools/facilities.ts:PLATFORM_COPY": 36,
   "src/env.ts:mcpEnvSchema": 34,
-  "src/tools/station-page.ts:W": 32,
   "src/prompts/types.ts:PRICE_AGGREGATE": 30,
-  "src/tools/location.ts:LOCATION_WORDS": 28,
-  "src/tools/nearby.ts:LABEL": 26,
 };
 
 const ROOT = join(import.meta.dirname, "..");

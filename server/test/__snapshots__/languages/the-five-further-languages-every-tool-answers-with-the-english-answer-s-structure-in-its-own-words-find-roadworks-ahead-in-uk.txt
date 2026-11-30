@@ -1,0 +1,6 @@
+світлофор жовтий: попередження DWD.
+За період 30.03.2026–06.04.2026 ділянок дорожніх робіт: щонайменше 3; ось перші 2:
+- A101: Небезпека (Gefahr) · біля 52.201, 9.149 · з 28.03.2026, 19:09, закінчення не вказано
+- A101: Небезпека (Gefahr) · біля 52.121, 9.334 · з 29.03.2026, 16:03, закінчення не вказано
+
+Джерело: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 01:57

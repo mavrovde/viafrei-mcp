@@ -1,0 +1,3 @@
+yol A103 izleniyor; burada bildireceğim. Koşul: bir kapanma veya kısıtlama ortaya çıktığında ya da kaldırıldığında. 05:00 tarihine kadar sürer. Bu oturumda 10 izlemeden 1 tanesi kullanımda. Yalnızca bu sohbette: bu konuşmanın dışına e-posta, mesaj veya uyarı gönderemem. Oturum bittiğinde izleme de biter. Sonlandırmak için: viafrei://watch/1 ile stop_watch.
+
+Kaynak: Beobachtung: ViaFrei, eigener Dienst — jede Meldung nennt die Quelle der Daten, die sie ausgelöst haben / Watch: ViaFrei, our own service — every report names the source of the data behind it (https://viafrei.de) · Veri zamanı 11:00

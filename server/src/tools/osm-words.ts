@@ -4,30 +4,30 @@
  * shows an OSM token: a value outside the catalogue is its family word; English shows the catalogue's word, else the
  * readable value, else the family word.
  */
-import type { Language } from "../presentation.js";
+import { pick, type Language, type Words } from "../presentation.js";
 
 
 /**
- * The twelve OSM families, in the two languages a person reads. Both tables are built on each call, never held
+ * The twelve OSM families, in every answer language. Both tables are built on each call, never held
  * at module level: a table in a function is mutated per test (only the tests that read it run against its
  * mutants), where a module-level table is static to Stryker and each of its ~1,000 mutants ran the whole suite,
  * which held the release run's mutation shard past its 20-minute limit.
  */
-export function familyWords(): Readonly<Record<string, { readonly de: string; readonly en: string }>> {
+export function familyWords(): Readonly<Record<string, Words>> {
   return {
-    office: { de: "Büro", en: "office" },
-    amenity: { de: "Einrichtung", en: "amenity" },
-    shop: { de: "Geschäft", en: "shop" },
-    tourism: { de: "Tourismus", en: "tourism" },
-    healthcare: { de: "Gesundheit", en: "healthcare" },
-    leisure: { de: "Freizeit", en: "leisure" },
-    industrial: { de: "Gewerbe", en: "industrial" },
-    historic: { de: "Historisch", en: "historic site" },
-    natural: { de: "Natur", en: "natural feature" },
-    highway: { de: "Autobahn", en: "motorway" },
-    building: { de: "Gebäude", en: "building" },
+    office: { de: "Büro", en: "office", ru: "офис", bg: "офис", uk: "офіс", ro: "birou", tr: "ofis" },
+    amenity: { de: "Einrichtung", en: "amenity", ru: "учреждение", bg: "обект", uk: "заклад", ro: "facilitate", tr: "tesis" },
+    shop: { de: "Geschäft", en: "shop", ru: "магазин", bg: "магазин", uk: "магазин", ro: "magazin", tr: "dükkân" },
+    tourism: { de: "Tourismus", en: "tourism", ru: "туризм", bg: "туризъм", uk: "туризм", ro: "turism", tr: "turizm" },
+    healthcare: { de: "Gesundheit", en: "healthcare", ru: "здравоохранение", bg: "здравеопазване", uk: "охорона здоров'я", ro: "sănătate", tr: "sağlık" },
+    leisure: { de: "Freizeit", en: "leisure", ru: "досуг", bg: "свободно време", uk: "дозвілля", ro: "agrement", tr: "eğlence" },
+    industrial: { de: "Gewerbe", en: "industrial", ru: "промышленность", bg: "промишленост", uk: "промисловість", ro: "industrie", tr: "sanayi" },
+    historic: { de: "Historisch", en: "historic site", ru: "историческое место", bg: "историческо място", uk: "історичне місце", ro: "loc istoric", tr: "tarihî yer" },
+    natural: { de: "Natur", en: "natural feature", ru: "природный объект", bg: "природен обект", uk: "природний об'єкт", ro: "element natural", tr: "doğal alan" },
+    highway: { de: "Autobahn", en: "motorway", ru: "автомагистраль", bg: "магистрала", uk: "автомагістраль", ro: "autostradă", tr: "otoyol" },
+    building: { de: "Gebäude", en: "building", ru: "здание", bg: "сграда", uk: "будівля", ro: "clădire", tr: "bina" },
     // Underground station nodes only, the value their kind.
-    railway: { de: "Bahnhof", en: "station" },
+    railway: { de: "Bahnhof", en: "station", ru: "станция", bg: "гара", uk: "станція", ro: "gară", tr: "istasyon" },
   };
 }
 
@@ -405,14 +405,17 @@ function readable(value: string): string {
  * German never shows an OSM token: a value outside the catalogue is its family
  * word. English shows the catalogue's word, else the readable value (it is
  * English), else the family word. An unknown family is said as nothing more
- * specific than "Ort" / "place" — the database constrains the family, so that
+ * specific than "Ort" / "place". The five other languages say the family word and the catalogue's German word
+ * in parentheses ("магазин (Bäckerei)"), the way English keeps a German term beside its own. The database constrains the family, so that
  * branch is a future migration's, not today's data.
  */
 export function poiCategoryWord(category: string, value: string, language: Language): string {
-  const family = familyWords()[category]?.[language] ?? (language === "de" ? "Ort" : "place");
+  const family = familyWords()[category]?.[language] ?? pick(language, { de: "Ort", en: "place", ru: "место", bg: "място", uk: "місце", ro: "loc", tr: "yer" });
   const v = value.trim();
   if (v === "" || v === "yes") return family;
   const entry = valueWords()[category]?.[v];
-  if (entry !== undefined) return language === "de" ? entry[0] : (entry[1] ?? readable(v));
-  return language === "de" ? family : readable(v);
+  if (language === "de") return entry === undefined ? family : entry[0];
+  if (language === "en") return entry === undefined ? readable(v) : (entry[1] ?? readable(v));
+  // The five other languages: the family word, with the catalogue's German word beside it (never an OSM token).
+  return entry === undefined ? family : `${family} (${entry[0]})`;
 }

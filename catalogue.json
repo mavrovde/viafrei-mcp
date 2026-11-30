@@ -23,7 +23,7 @@
     },
     "logging": {}
   },
-  "instructions": "ViaFrei gives AI assistants real-time awareness of Germany: live motorway traffic, closures and roadworks (plus Land and city traffic messages where a feed carries them), fuel prices, EV charging, parking, train and public-transport departures, regional public-transport punctuality and service alerts, station lifts and escalators and DWD weather warnings; and, as reference data, places and addresses and the curated German driving rules. Every tool takes a `language` argument that defaults to German (\"de\"): set it on every call to the language the user writes in — \"en\" for English — or an English question is answered in German. Always show the attribution line of a result to the user, and when a result carries `_meta.purposeNote` or `_meta.conditionNote`, show that sentence verbatim as well — it is a legal condition of the data, not a caption. Truck-parking occupancy from the Toll Collect SID is given only after the user accepts ViaFrei's terms of use, section 2, in the question the client shows (MCP elicitation); never accept on the user's behalf. Times are Europe/Berlin; the rules answers carry a review date and are informational, not legal advice. ViaFrei is in beta: sources are still being added and answers and coverage can change, so when a decision depends on a closure, a departure or a price, tell the user to confirm it with the source the attribution line names.",
+  "instructions": "ViaFrei gives AI assistants real-time awareness of Germany: live motorway traffic, closures and roadworks (plus Land and city traffic messages where a feed carries them), fuel prices, EV charging, parking, train and public-transport departures, regional public-transport punctuality and service alerts, station lifts and escalators and DWD weather warnings; and, as reference data, places and addresses and the curated German driving rules. Every tool takes a `language` argument that defaults to German (\"de\"): set it on every call to the language the user writes in — \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish — or the question is answered in German. Always show the attribution line of a result to the user, and when a result carries `_meta.purposeNote` or `_meta.conditionNote`, show that sentence verbatim as well — it is a legal condition of the data, not a caption. Truck-parking occupancy from the Toll Collect SID is given only after the user accepts ViaFrei's terms of use, section 2, in the question the client shows (MCP elicitation); never accept on the user's behalf. Times are Europe/Berlin; the rules answers carry a review date and are informational, not legal advice. ViaFrei is in beta: sources are still being added and answers and coverage can change, so when a decision depends on a closure, a departure or a price, tell the user to confirm it with the source the attribution line names.",
   "tools": [
     {
       "name": "check_autobahn_traffic",
@@ -90,11 +90,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "kinds": {
@@ -166,11 +171,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "fuel": {
@@ -236,11 +246,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "fuel": {
@@ -342,11 +357,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "road": {
@@ -477,11 +497,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           }
         }
@@ -526,11 +551,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "limit": {
@@ -579,11 +609,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "radius_km": {
@@ -687,11 +722,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "radius_km": {
@@ -755,11 +795,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "radius_km": {
@@ -797,11 +842,16 @@
         "properties": {
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "query": {
@@ -877,11 +927,16 @@
         "properties": {
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "name": {
@@ -971,11 +1026,16 @@
         "properties": {
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "query": {
@@ -1015,11 +1075,16 @@
         "properties": {
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "lat": {
@@ -1077,11 +1142,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "radius_km": {
@@ -1154,11 +1224,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "radius_km": {
@@ -1240,11 +1315,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "land": {
@@ -1314,11 +1394,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "window_min": {
@@ -1367,11 +1452,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "min_level": {
@@ -1449,11 +1539,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           }
         }
@@ -1542,11 +1637,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           }
         }
@@ -1598,11 +1698,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           }
         }
@@ -1644,11 +1749,16 @@
           },
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           }
         }
@@ -1672,11 +1782,16 @@
         "properties": {
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "kind": {
@@ -1803,11 +1918,16 @@
         "properties": {
           "language": {
             "default": "de",
-            "description": "Set this on every call to the language the person is writing in: \"en\" if they wrote English, \"de\" if they wrote German. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so an English question sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in either language; in English the German term is kept in parentheses so the person recognises it on signs and in local apps.",
+            "description": "Set this on every call to the language the person is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. Do not leave it out: it defaults to German (\"de\"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.",
             "type": "string",
             "enum": [
               "de",
-              "en"
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr"
             ]
           },
           "watch_id": {
@@ -1969,7 +2089,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2001,7 +2121,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2028,7 +2148,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2060,7 +2180,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2087,7 +2207,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2114,7 +2234,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2136,7 +2256,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2158,7 +2278,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]
@@ -2180,7 +2300,7 @@
         },
         {
           "name": "language",
-          "description": "Set this to the language the traveller is writing in: \"en\" for English, \"de\" for German. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
+          "description": "Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German.",
           "required": false
         }
       ]

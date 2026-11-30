@@ -1,0 +1,7 @@
+A1 — Не е съобщено задръстване.
+светофар жълто: предупреждение на DWD.
+• Опасност (Gefahr): A101, от 28.03 19:09
+• Опасност (Gefahr): A101, от 29.03 16:03
+… още записи на следващата страница.
+
+Източник: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Datenbasis: Deutscher Wetterdienst, zusammengefasst (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Към 01:57

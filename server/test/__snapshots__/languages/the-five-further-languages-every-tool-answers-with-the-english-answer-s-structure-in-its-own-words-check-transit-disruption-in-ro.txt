@@ -1,0 +1,8 @@
+Matfienland (districtul în care se află Matfienland — datele sunt înregistrate pe district): niciun raport în timp real al transportului public din această regiune în ultimele 60 minute.
+Sursa raportează doar schimbările: cifrele acoperă cursele a căror întârziere s-a schimbat în interval, nu toate cursele. Puține raportări nu înseamnă deci de la sine „totul la timp”.
+Liniile, cursele sau stațiile individuale nu pot fi evaluate din aceste cifre de întârziere — datele în timp real sosesc fără referință la linie, iar licența lor permite doar totaluri pe regiune.
+
+1 avertizare de serviciu în vigoare pentru Matfienland (districtul în care se află Matfienland — datele sunt înregistrate pe district):
+- RE 1: Bauarbeiten auf der Linie RE 1
+
+Sursa: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/delfi_sa_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Situația la 01:57
