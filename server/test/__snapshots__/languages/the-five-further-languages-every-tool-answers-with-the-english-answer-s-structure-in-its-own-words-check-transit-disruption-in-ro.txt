@@ -1,4 +1,4 @@
-Matfienland (districtul în care se află Matfienland — datele sunt înregistrate pe district): niciun raport în timp real al transportului public din această regiune în ultimele 60 minute.
+Matfienland (districtul în care se află Matfienland — datele sunt înregistrate pe district): niciun raport în timp real al transportului public din această regiune.
 Sursa raportează doar schimbările: cifrele acoperă cursele a căror întârziere s-a schimbat în interval, nu toate cursele. Puține raportări nu înseamnă deci de la sine „totul la timp”.
 Liniile, cursele sau stațiile individuale nu pot fi evaluate din aceste cifre de întârziere — datele în timp real sosesc fără referință la linie, iar licența lor permite doar totaluri pe regiune.
 

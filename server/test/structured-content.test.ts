@@ -67,9 +67,9 @@ describe("check_weather_warnings", () => {
 });
 
 describe("check_transit_disruption", () => {
-  it("no trip observed: thin, no share, the window and the region by its name", async () => {
+  it("no trip observed: thin, no share, no window counted (null, never the asked one), the region by its name", async () => {
     expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({
-      region: { code: "05", name: "Nordrhein-Westfalen" }, windowMinutes: 60, tripsObserved: 0, tripsLate: 0, lateShare: null, thin: true, coverage: null, alertsChecked: true, alertsListed: 1,
+      region: { code: "05", name: "Nordrhein-Westfalen" }, windowMinutes: null, tripsObserved: 0, tripsLate: 0, lateShare: null, thin: true, coverage: null, alertsChecked: true, alertsListed: 1,
     });
   });
 

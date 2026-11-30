@@ -62,7 +62,7 @@ function transitStructured(code: string, name: string, line: string | undefined,
   const before = p?.previous ?? null;
   const thinReason = p === null ? null : thinOf(p);
   return {
-    region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? d.windowMin, lateThresholdMinutes: p?.lateOverMin ?? null,
+    region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? null, lateThresholdMinutes: p?.lateOverMin ?? null,
     tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || thinReason !== null ? null : p.late / observed, thin: p === null || thinReason !== null, thinReason, coverage: p === null ? null : coverageOf(p),
     previous: before === null ? null : { tripsObserved: before.observed, tripsLate: before.late, lateShare: before.observed === 0 ? null : before.late / before.observed },
     trend: trendOf(p)?.trend ?? null,

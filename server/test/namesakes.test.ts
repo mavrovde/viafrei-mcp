@@ -11,6 +11,7 @@ import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
 import { inQualifier, NAMESAKES_SHOWN, namesakes, onePerPlace, qualifiedName, SAME_PLACE_M } from "../src/tools/find-place.js";
 import { SPEED_NOTICE_DE, speedNotice } from "../src/tools/speed-cameras.js";
+import { kreisNamed } from "../src/tools/context.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -29,7 +30,7 @@ async function call(tool: string, args: Record<string, unknown>): Promise<CallTo
 }
 const ops = (): string[] => calls.map((c) => c.operationId);
 /** A speed-camera answer's lines after the planning notice it opens with. */
-function afterNotice(r: CallToolResult, language: "de" | "en"): string[] {
+function afterNotice(r: CallToolResult, language: Parameters<typeof speedNotice>[0]): string[] {
   const t = textOf(r);
   expect(t.startsWith(`${speedNotice(language)}\n\n`)).toBe(true);
   return t.slice(speedNotice(language).length + 2).split("\n");
@@ -39,11 +40,15 @@ const place = (o: Partial<T.PlaceItem> & { name: string; lat: number; lon: numbe
   const { lat, lon, ...rest } = o;
   return { id: `p-${o.name}-${lat}`, kind: "municipality", districtCode: null, sourceFamily: "geonames", location: { lat, lon }, ...rest } as T.PlaceItem;
 };
-/** The resolver names no one place (several alike), the place search answers `rows`. */
-function world(rows: T.PlaceItem[]) {
+/** The district the location read places a keyless row's point in (53.71979, 9.30941: Drochtersen, Kreis Stade). */
+const STADE = { municipality: { id: "m", name: "Drochtersen", code: "03359010", location: { lat: 53.7, lon: 9.4 }, distanceM: 0, sourceFamily: "bkg_gvisys" }, district: { id: "d", name: "Stade", code: "03359", location: { lat: 53.6, lon: 9.5 }, distanceM: 0, sourceFamily: "bkg_gvisys" } };
+/** The resolver names no one place (several alike), the place search answers `rows`, the location read `located`. */
+function world(rows: T.PlaceItem[], located: Record<string, unknown> = STADE) {
+  const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("describeLocation");
   mockServer.use(
     handlerFor("resolvePlace", () => HttpResponse.json({ data: null, meta: meta() })),
     handlerFor("listPlaces", () => HttpResponse.json({ data: rows, meta: meta() })),
+    handlerFor("describeLocation", () => HttpResponse.json({ ...ex, data: { ...ex.data, ...located } })),
   );
 }
 
@@ -55,24 +60,71 @@ const NEUSTADT = [
 ];
 
 describe("an ambiguous town name is asked (mcp #291 A1)", () => {
-  for (const language of ["de", "en"] as const) {
+  const LAND_NI: Record<string, string> = { de: "Niedersachsen", en: "Lower Saxony" };
+  for (const language of ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const) {
     it(`find_speed_cameras "Neustadt": the candidates with Land and Kreis, no guess, no camera read (${language})`, async () => {
       world(NEUSTADT);
       const r = await call("find_speed_cameras", { place: "Neustadt", language });
       expect(r.isError).toBeFalsy();
-      expect(ops()).toEqual(["resolvePlace", "listPlaces"]);
+      // The keyless GeoNames row's Kreis and Land are read at its point (round 2.10.4 "Neustadt": kreis null, no Land; #291 AC 1).
+      expect(ops()).toEqual(["resolvePlace", "listPlaces", "describeLocation"]);
       const lines = afterNotice(r, language);
-      expect(lines[0]).toBe(language === "de"
-        ? "„Neustadt“ heißen 3 Orte, ich rate nicht. Welcher ist gemeint? Bitte erneut fragen, mit dem Ort und seinem Kreis oder Land (z. B. „Neustadt, Hamburg“) oder mit lat und lon des gemeinten Orts:"
-        : '3 places are called "Neustadt", so I do not guess. Which one is meant? Please ask again with the place and its Kreis or Land (for example "Neustadt, Hamburg") or with the lat and lon of the one meant:');
-      expect(lines[2]).toBe(language === "de"
-        ? "2. Neustadt — Stadt/Gemeinde, Thüringen, Kreis Eichsfeld, 51.46725, 10.46726"
-        : "2. Neustadt — town, Thuringia, district Eichsfeld, 51.46725, 10.46726");
-      expect(lines[3]).toMatch(/^3\. Neustadt — (Stadt\/Gemeinde|town), 53\.71979, 9\.30941$/u);
+      if (language === "de" || language === "en") {
+        expect(lines[0]).toBe(language === "de"
+          ? "„Neustadt“ heißen 3 Orte, ich rate nicht. Welcher ist gemeint? Bitte erneut fragen, mit dem Ort und seinem Kreis oder Land (z. B. „Neustadt, Hamburg“) oder mit lat und lon des gemeinten Orts:"
+          : '3 places are called "Neustadt", so I do not guess. Which one is meant? Please ask again with the place and its Kreis or Land (for example "Neustadt, Hamburg") or with the lat and lon of the one meant:');
+        expect(lines[2]).toBe(language === "de"
+          ? "2. Neustadt — Stadt/Gemeinde, Thüringen, Kreis Eichsfeld, 51.46725, 10.46726"
+          : "2. Neustadt — town, Thuringia, district Eichsfeld, 51.46725, 10.46726");
+        expect(lines[3]).toBe(language === "de"
+          ? "3. Neustadt — Stadt/Gemeinde, Niedersachsen, Kreis Stade, 53.71979, 9.30941"
+          : "3. Neustadt — town, Lower Saxony, district Stade, 53.71979, 9.30941");
+      }
+      // Every language lists the keyless row with its Kreis and its Land, as the structured candidate carries them.
+      const s = r.structuredContent as { candidates: { land: string | null }[] };
+      const land = s.candidates[2]!.land;
+      expect(land, language).toEqual(expect.any(String));
+      if (LAND_NI[language] !== undefined) expect(land).toBe(LAND_NI[language]);
+      expect(lines[3]!.startsWith("3. Neustadt — "), lines[3]).toBe(true);
+      expect(lines[3]).toContain(`${land}, `);
+      expect(lines[3]).toContain("Stade");
+      expect(lines[3]!.endsWith(", 53.71979, 9.30941"), lines[3]).toBe(true);
+      expect(lines[2]).toContain("Eichsfeld");
+      expect(lines[2]!.endsWith(", 51.46725, 10.46726"), lines[2]).toBe(true);
       expect(r._meta?.["attribution"]).not.toBe("");
-      expect(r.structuredContent).toMatchObject({ ambiguous: true, query: "Neustadt", candidates: [{ districtCode: "02000000" }, { kreis: "Kreis Eichsfeld" }, { lat: 53.71979 }], planningOnly: true, noticeDe: SPEED_NOTICE_DE });
+      expect(r.structuredContent).toMatchObject({ ambiguous: true, query: "Neustadt", candidates: [
+        { districtCode: "02000000", land: expect.any(String) },
+        { kreis: "Kreis Eichsfeld", land: expect.any(String) },
+        { lat: 53.71979, districtCode: "03359", kreis: "Kreis Stade", land: expect.any(String) },
+      ], planningOnly: true, noticeDe: SPEED_NOTICE_DE });
+      expect(new Set(s.candidates.map((c) => c.land)).size, language).toBe(3);
     });
   }
+
+  it("a location read that fails leaves its candidate as found; the list still stands", async () => {
+    world(NEUSTADT);
+    mockServer.use(handlerFor("describeLocation", () => HttpResponse.json({ error: { code: "internal", message: "boom" } }, { status: 500 })));
+    const r = await call("find_speed_cameras", { place: "Neustadt", language: "en" });
+    expect(r.isError).toBeFalsy();
+    const lines = afterNotice(r, "en");
+    expect(lines[0]!.startsWith('3 places are called "Neustadt"')).toBe(true);
+    expect(lines[3]).toBe("3. Neustadt — town, 53.71979, 9.30941");
+    expect(r.structuredContent).toMatchObject({ candidates: [{}, {}, { lat: 53.71979, districtCode: null }] });
+  });
+
+  it("a Landkreis seat is in its Kreis, a kreisfreie Stadt is told by its key, not its name", async () => {
+    const seat = { municipality: { ...STADE.municipality, name: "Stade", code: "03359028" }, district: STADE.district };
+    world(NEUSTADT, seat);
+    expect(afterNotice(await call("find_speed_cameras", { place: "Neustadt", language: "de" }), "de")[3]).toContain("Kreis Stade, 53.71979");
+    expect(kreisNamed("Stade", "03359", "03359028")).toBe("Kreis Stade");
+    expect(kreisNamed("Fulda", "06631", "06631009")).toBe("Kreis Fulda");
+    expect(kreisNamed("Gießen", "06531", "06531005")).toBe("Kreis Gießen");
+    expect(kreisNamed("Hamburg", "02000", "02000000")).toBe("kreisfreie Stadt");
+    expect(kreisNamed("München", "09162", "09162000")).toBe("kreisfreie Stadt");
+    expect(kreisNamed("Region Hannover", "03241", "03241001")).toBe("Region Hannover");
+    expect(kreisNamed("Rhein-Sieg-Kreis", "05382", "05382056")).toBe("Rhein-Sieg-Kreis");
+    expect(kreisNamed("Stade", "03359", null)).toBe("Kreis Stade");
+  });
 
   it("get_driving_rules and every place tool go through the same ask (watch, parking: one resolver)", async () => {
     world(NEUSTADT);
@@ -100,7 +152,7 @@ describe("an ambiguous town name is asked (mcp #291 A1)", () => {
   });
 
   it("at most five are listed, the rest counted", async () => {
-    world(Array.from({ length: 7 }, (_, i) => place({ name: "Neustadt", lat: 48 + i, lon: 9 })));
+    world(Array.from({ length: 7 }, (_, i) => place({ name: "Neustadt", lat: 48 + i, lon: 9 })), { district: null });
     const t = afterNotice(await call("find_speed_cameras", { place: "Neustadt", language: "en" }), "en");
     expect(NAMESAKES_SHOWN).toBe(5);
     expect(t[6]).toBe("… and 2 more (find_place lists them).");

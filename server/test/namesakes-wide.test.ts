@@ -95,7 +95,8 @@ describe("find_speed_cameras with a bare shared name (#291 A1-A3)", () => {
   it("a namesake within the first page is asked about without a second read", async () => {
     pages([place({ name: "Neustadt", lat: 47.91217, lon: 8.2143 }), towns[0]!], []);
     const r = await call("find_speed_cameras", { place: "Neustadt", language: "en" });
-    expect(ops()).toEqual(["resolvePlace", "listPlaces"]);
+    // The keyless row's Kreis and Land are read at its point (#291 AC 1), no second place read.
+    expect(ops()).toEqual(["resolvePlace", "listPlaces", "describeLocation"]);
     expect(afterNotice(r, "en")[0]).toMatch(/^2 places are called "Neustadt"/u);
   });
   it("one far larger is answered at once with its name", async () => {
