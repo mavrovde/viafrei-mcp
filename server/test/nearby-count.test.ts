@@ -7,6 +7,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
+import { readFileSync } from "node:fs";
 import { needHead } from "../src/tools/nearby.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
@@ -90,5 +91,17 @@ describe("find_nearby pharmacy and cash_machine at Köln Hbf (#294 B3, round Q81
   it("health and money stay as they are: their kinds said where mixed", async () => {
     needs([{ need: "money", radiusM: 1000, widened: false, total: 2, places: [p("Sparda-Bank", "amenity=bank", 200), p("Geldautomat", "amenity=atm", 100)] }]);
     expect(textOf(await call({ ...at, categories: ["money"], language: "en" })).split("\n")[1]).toMatch(/^- cash & post \(within 1\.0 km\): Geldautomat \(cash machine, 0\.1 km\); Sparda-Bank \(0\.2 km\)$/u);
+  });
+});
+
+describe("find_nearby's categories against the pinned API contract (#294 B3)", () => {
+  it("every category the tool offers is one the API release api.pin names takes, pharmacy and cash_machine among them", () => {
+    const contract = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as { paths: Record<string, Record<string, { operationId?: string; parameters?: { name: string; schema?: { items?: { enum?: string[] } } }[] }>> };
+    const op = Object.values(contract.paths).flatMap((item) => Object.values(item)).find((o) => o.operationId === "listNearby");
+    const taken = op?.parameters?.find((x) => x.name === "categories")?.schema?.items?.enum ?? [];
+    const catalogue = JSON.parse(readFileSync(new URL("../catalogue/catalogue.json", import.meta.url), "utf8")) as { tools: { name: string; inputSchema: { properties: { categories?: { items: { enum: string[] } } } } }[] };
+    const offered = catalogue.tools.find((t) => t.name === "find_nearby")!.inputSchema.properties.categories!.items.enum;
+    expect(offered).toEqual(expect.arrayContaining(["pharmacy", "cash_machine"]));
+    expect(taken).toEqual(expect.arrayContaining(offered));
   });
 });
