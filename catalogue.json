@@ -509,7 +509,7 @@
             "pattern": "^(?:[AaBb] ?\\d{1,3}|[LlSs] ?\\d{1,4})$"
           },
           "place": {
-            "description": "A place — a district, street or address, e.g. \"Hamburg-Altona\", \"Berlin-Mitte\", \"Kiel\" — for the city and Land roadworks held by point within 3 km of it. Where no such source covers the place, the answer says so. Give road OR place.",
+            "description": "A place — a district, street or address, e.g. \"Hamburg-Altona\", \"Berlin-Mitte\", \"Kiel\" — for the city and Land roadworks held by point within 3 km of it. Where no such source covers the place, the answer says so. With road as well, that road's sites within 25 km of the place are listed first, nearest first with their distance, and counted beside the road's total. Give road, place, or both.",
             "type": "string",
             "minLength": 2,
             "maxLength": 120
