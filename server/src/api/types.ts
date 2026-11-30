@@ -195,6 +195,8 @@ export type LampReason = { reason: string; lamp: string; count: number };
 export type FamilyCount = { sourceFamily: string; situations: number };
 export type RoadCoverage = { registered: boolean; roadType: string; families: string[] };
 export type RoadConditionsData = {
+  /** The circle read around a point (listRoadConditions); absent for a road or a Land. */
+  area?: { at: LatLon; radiusM: number } | null;
   lamp: string; lampReason: string | null; lampReasons?: LampReason[]; counts?: FamilyCount[]; coverage?: RoadCoverage | null; situations: RoadSituation[];
   /** Proposed (today's ampel reasonsTotal): the lamp's reasons after the fold, the first one said among them. */
   lampReasonsTotal?: number;
