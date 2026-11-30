@@ -769,13 +769,21 @@ export function localLine(road: string, local: LocalEntries, d: Pick<T.RoadCondi
   return L(language, `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${name}.`, `${n} ${n === 1 ? "report" : "reports"} ${where}, ${total} on the whole ${name}.`);
 }
 
+/**
+ * The entries an Autobahn answer lists, in the order its text and its structured events both give them: by what
+ * holds traffic now (autobahnOrder); with a place asked, the road's entries near it lead, nearest first (#289 AC 7).
+ */
+function autobahnRows(d: T.RoadConditionsData, limit: number | undefined, now: Date, local?: LocalEntries): T.RoadSituation[] {
+  const byKind = autobahnOrder(d.situations.slice(0, limit ?? 20), now);
+  const nearIds = new Set(local?.items.map((s) => s.id) ?? []);
+  return local === undefined ? byKind : [...local.items, ...byKind.filter((s) => !nearIds.has(s.id))].slice(0, limit ?? 20);
+}
+
 /** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry as today's line, the jams leading. */
 function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false, local?: LocalEntries, beyond: string | null = null): string {
   const now = new Date();
   const byKind = autobahnOrder(d.situations.slice(0, limit ?? 20), now);
-  // With a place asked, the road's entries near it lead, nearest first; the rest of the road follows (#289 AC 7).
-  const nearIds = new Set(local?.items.map((s) => s.id) ?? []);
-  const rows = local === undefined ? byKind : [...local.items, ...byKind.filter((s) => !nearIds.has(s.id))].slice(0, limit ?? 20);
+  const rows = autobahnRows(d, limit, now, local);
   const head = [jamHeadline(d, byKind, language), local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now), beyond,
     road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => x !== null).join("\n");
@@ -808,7 +816,8 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     const body = all.map((r, i) => (r === null ? UNKNOWN_ROAD.one(asked[i]!, nearestMotorways(asked[i]!, registered).join(", "), language) : `${asked[i]} — ${autobahnBody(r.data, language, limit, asked[i], all.length === 1 && (r.meta.page?.nextCursor ?? null) !== null, localOf(asked[i]!))}`)).join("\n\n");
     const nearCredits = near === undefined ? [] : roadWeatherCredits([near.meta], near.data);
     const byRoad = asked.map((road, i) => { const r = all[i]; return r === null || r === undefined ? { road, known: false } : { road, known: true, ...autobahnStructured(r.data, r.meta, limit) }; });
-    const events = known.flatMap((r) => trafficEntries(r.data.situations.slice(0, limit ?? 20)));
+    const now = new Date();
+    const events = all.flatMap((r, i) => (r === null ? [] : trafficEntries(autobahnRows(r.data, limit, now, localOf(asked[i]!)))));
     return toolResult(body, [...known.flatMap((r) => roadWeatherCredits([r.meta], r.data)), ...nearCredits], language, {
       nextCursor: all.length === 1 ? (known[0]!.meta.page?.nextCursor ?? null) : null, structured: { roads: asked, byRoad, events },
     });
@@ -818,16 +827,16 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     const row = landBySlug(land) ?? landByCode(land);
     const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: row?.code ?? land, kinds, limit, road_class: ["motorway"] });
     const beyond = elsewhereLine(r.data.elsewhere, row === undefined ? land : row[language], language);
-    return toolResult(autobahnBody(r.data, language, limit, undefined, false, undefined, beyond), roadWeatherCredits([r.meta], r.data), language, { structured: { land, ...autobahnStructured(r.data, r.meta, limit), events: trafficEntries(r.data.situations.slice(0, limit ?? 20)) } });
+    return toolResult(autobahnBody(r.data, language, limit, undefined, false, undefined, beyond), roadWeatherCredits([r.meta], r.data), language, { structured: { land, ...autobahnStructured(r.data, r.meta, limit), events: trafficEntries(autobahnRows(r.data, limit, new Date())) } });
   }
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
   const r = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at: atParam(pos.at), radius_m: radiusM(args["radius_km"]), kinds, limit, road_class: ["motorway"] });
   const place = aroundText(pos.label, pos.at);
-  return toolResult(autobahnBody(r.data, language, limit), roadWeatherCredits([r.meta], r.data), language, { structured: { place, ...autobahnStructured(r.data, r.meta, limit), events: trafficEntries(r.data.situations.slice(0, limit ?? 20)) } });
+  return toolResult(autobahnBody(r.data, language, limit), roadWeatherCredits([r.meta], r.data), language, { structured: { place, ...autobahnStructured(r.data, r.meta, limit), events: trafficEntries(autobahnRows(r.data, limit, new Date())) } });
 };
 
-/** The entries an Autobahn answer lists, as structured rows (the text's lines, in the API's order). */
+/** The entries an Autobahn answer lists, as structured rows (the text's lines, in the text's order). */
 function trafficEntries(rows: readonly T.RoadSituation[]): Record<string, unknown>[] {
   return rows.map((x) => ({
     id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: x.headline,

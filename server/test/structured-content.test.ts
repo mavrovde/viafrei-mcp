@@ -155,6 +155,20 @@ describe("check_autobahn_traffic", () => {
     expect(s["byRoad"]).toEqual([expect.objectContaining({ road: "A8", counts: { jams: 1, closures: 1, roadworks: 1 }, countsFrom: "entries" }), { road: "A999", known: false }]);
   });
 
+  it("the events come in the text's order (what holds traffic now first), not the API's", async () => {
+    const rows = [situation({ id: "w" }), situation({ id: "j", kind: "jam", delayMin: 12 }), situation({ id: "c", kind: "closure", severity: "road_closed", closureScope: "carriageway" })];
+    const read = (d: Body["data"]): Body["data"] => ({ ...d, lampReasons: [], situations: rows });
+    serve("getMotorwayConditions", read);
+    serve("listStateRoadConditions", read);
+    serve("listRoadConditions", read);
+    for (const args of [{ roads: ["A8"] }, { land: "bayern" }, at]) {
+      const r = await call("check_autobahn_traffic", args);
+      expect((sc(r)["events"] as { id: string }[]).map((e) => e.id), JSON.stringify(args)).toEqual(["j", "c", "w"]);
+      const lines = (r.content[0] as { text: string }).text.split("\n").filter((l) => l.startsWith("•"));
+      expect(lines.map((l) => /^• (Stau|Vollsperrung|Sperrung|Baustelle)/u.exec(l)?.[1]), JSON.stringify(args)).toEqual(["Stau", "Sperrung", "Baustelle"]);
+    }
+  });
+
   it("a Land and a point carry their figures too", async () => {
     expect(sc(await call("check_autobahn_traffic", { land: "bayern" }))).toMatchObject({ land: "bayern", lamp: expect.any(String) });
     expect(sc(await call("check_autobahn_traffic", at))).toMatchObject({ place: "52.520, 13.405", events: expect.any(Array) });
