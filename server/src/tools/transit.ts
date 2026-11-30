@@ -41,7 +41,8 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
   const r = await ctx.api.get<T.DisruptionData>("listTransitDisruptions", { area: where.code, line, window_min: num(args["window_min"]) });
   const metas = [r.meta, ...where.metas];
   const lineLabel = line === undefined ? undefined : pick(language, { de: `Linie ${line}`, en: `line ${line}`, ru: `линия ${line}`, bg: `линия ${line}`, uk: `лінія ${line}`, ro: `linia ${line}`, tr: `hat ${line}` });
-  if (where.code === undefined) return toolResult(lineAnswer(language, lineLabel ?? "", r.data).join("\n"), metas, language);
+  // A line alone is read now: its Stand is the read's own time, never a timetable time the API's asOf may carry (#270, round Q98).
+  if (where.code === undefined) return toolResult(lineAnswer(language, lineLabel ?? "", r.data).join("\n"), metas, language, { asOf: r.meta.generatedAt });
   // A region asked by its bare code is said by the name the API gives it; a point's region with its centre's distance.
   const name = where.label === undefined || /^[0-9]+$/u.test(where.label) ? r.data.punctuality?.name ?? where.label ?? where.code : where.label;
   const label = `${name}${where.distanceM === undefined ? "" : TRANSIT_WORDS.placed(language, where.distanceM)}${where.town === undefined ? "" : TRANSIT_WORDS.town(language, where.town)}`;
@@ -72,9 +73,26 @@ function transitStructured(code: string, name: string, line: string | undefined,
   };
 }
 
-/** A line asked with no area: its alerts anywhere, or why none is said, and whether the timetable knows it. */
+/**
+ * A line asked with no area: its alerts anywhere, or why none is said, whether the timetable knows it, and that its
+ * punctuality is not said, with the region's figures offered instead (#270, round Q98: "Ist die RB33 pünktlich?" got
+ * the alerts alone, never that a line's punctuality is not available).
+ */
 function lineAnswer(language: Language, label: string, data: T.DisruptionData): string[] {
-  return [...alertLines(language, label, data), ...timetableNote(language, label, data)];
+  return [...alertLines(language, label, data), ...timetableNote(language, label, data), linePunctualityNote(language, label)];
+}
+
+/** "Pünktlichkeit (Linie RB33): Einzelne Linien … nur als Summe über die Region …", then where the region's figures are. */
+export function linePunctualityNote(language: Language, label: string): string {
+  return pick(language, {
+    de: `Pünktlichkeit (${label}): Einzelne Linien, Fahrten oder Haltestellen kann ich mit den Verspätungszahlen nicht beurteilen — sie werden nur als Summe über die Region ausgewertet. Die Verspätungszahlen der Region, in der die Linie fährt, nenne ich, wenn Sie die Region angeben (Bundesland, Stadt oder Kreis, z. B. "Köln").`,
+    en: `Punctuality (${label}): individual lines, trips or stops cannot be judged from the delay figures — they are evaluated as a region-wide total only. Name the region the line runs in (a Bundesland, city or Kreis, for example "Köln") and I give that region's delay figures.`,
+    ru: `Пунктуальность (${label}): отдельные линии, поездки или остановки я по данным о задержках оценить не могу — они обрабатываются только как сумма по региону. Назовите регион, где ходит линия (федеральную землю, город или район, например "Köln"), и я назову данные о задержках этого региона.`,
+    bg: `Точност (${label}): отделни линии, пътувания или спирки не мога да оценя по данните за закъснения — те се обработват само като сума за региона. Посочете региона, в който се движи линията (федерална провинция, град или окръг, например "Köln"), и ще дам данните за закъснения на този регион.`,
+    uk: `Пунктуальність (${label}): окремі лінії, поїздки чи зупинки я за даними про затримки оцінити не можу — вони обробляються лише як сума по регіону. Назвіть регіон, де курсує лінія (федеральну землю, місто або район, наприклад "Köln"), і я назву дані про затримки цього регіону.`,
+    ro: `Punctualitate (${label}): liniile, cursele sau stațiile individuale nu pot fi evaluate din cifrele de întârziere — sunt evaluate doar ca total pe regiune. Numiți regiunea în care circulă linia (un land, un oraș sau un district, de exemplu "Köln") și vă dau cifrele de întârziere ale acelei regiuni.`,
+    tr: `Dakiklik (${label}): tek tek hatlar, seferler veya duraklar gecikme verilerinden değerlendirilemez — yalnızca bölge geneli toplam olarak değerlendirilir. Hattın geçtiği bölgeyi söyleyin (bir eyalet, şehir veya ilçe, örneğin "Köln"), o bölgenin gecikme verilerini vereyim.`,
+  });
 }
 
 /** The timetable's word on the line asked, only when it was there to ask and knows no such line. */

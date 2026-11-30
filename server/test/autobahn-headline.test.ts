@@ -9,7 +9,7 @@ import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { autobahnLine, autobahnOrder, closureWhere, elsewhereLine, jamHeadline, lampLine, lampNow, redClosure, roadClassOf } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, lampLine, lampNow, redClosure, roadClassOf } from "../src/tools/handlers.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
@@ -167,5 +167,105 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
     world([site("Würzburg")], []);
     await call("find_roadworks_ahead", { road: "A3", language: "de" });
     expect(calls.map((c) => c.operationId)).not.toContain("listRoadConditions");
+  });
+});
+
+/**
+ * Round Q2 "A8, A99" on prod 2026-11-30: the Autobahn GmbH's closed ramp "Auffahrt auf die A8" at a junction
+ * in Saarland came as a road_closed closure the API counted as the road's, and the A8's head said "Ampel Rot: Vollsperrung".
+ */
+const neunkirchen = (scope: "ramp" | "carriageway" | null): T.RoadSituation => sit({
+  id: `nk-${scope ?? "none"}`, road: "A8", closureScope: scope, validity: { from: "2026-06-08T03:00:00Z", until: null },
+  headline: "A8 Brückenarbeiten", subtitle: "AS Beispiel-Nord (aus Richtung Beispiel-West)",
+  description: "Zeitraum dieser Bauphase: Beginn: 01.06.26 um 05:00 Uhr Ende: 01.12.26 um 14:00 Uhr (Ende der Gesamtmaßnahme: 01.01.30) Auffahrt auf die A8: AS Beispiel-Nord gesperrt",
+});
+
+describe("a closed ramp the publisher's text names is no full closure of the road (#289 AC3/AC11, round Q2)", () => {
+  it("the publisher's ramp words make the scope a ramp, whatever the API derived; a section between two points stays the carriageway", () => {
+    for (const scope of [null, "carriageway", "ramp"] as const) expect(closureScopeOf(neunkirchen(scope))).toBe("ramp");
+    // Each ramp word alone, in the description, the headline or the subtitle's junction form.
+    const bare = { subtitle: null, description: null, headline: "A8 Brückenarbeiten" };
+    for (const words of ["Auffahrt auf die A8 gesperrt", "Abfahrt von der A1 zur B51", "Ausfahrt nach Ulm", "Zufahrt zur A8", "Anschlussstelle Nord gesperrt", "Anschlussstelle gesperrt", "entry ramp closed"]) {
+      expect(closureScopeOf(sit({ id: words, ...bare, closureScope: null, description: words }))).toBe("ramp");
+    }
+    expect(closureScopeOf(sit({ id: "s", ...bare, closureScope: null, subtitle: "AS Beispiel-West (aus Richtung Beispiel-Berg)" }))).toBe("ramp");
+    // A junction named as a place, a section between two junctions, a direction's carriageway: not a ramp.
+    expect(closureScopeOf(sit({ id: "p1", ...bare, closureScope: null, subtitle: "AS Beispiel" }))).toBeNull();
+    expect(closureScopeOf(sit({ id: "p2", closureScope: "carriageway", description: "Auffahrt auf die A3 ebenfalls gesperrt" }))).toBe("carriageway");
+    expect(closureScopeOf(sit({ id: "p3", ...bare, closureScope: null, headline: "A8 Richtungsfahrbahn Musterstadt", description: "Auffahrt auf die A8 gesperrt" }))).toBeNull();
+    expect(closureScopeOf(sit({ id: "p4", ...bare, closureScope: "carriageway", subtitle: "Vollsperrung der Fahrbahn", description: "Abfahrt von der A8" }))).toBe("carriageway");
+    expect(closureScopeOf(sit({ id: "p5", ...bare, closureScope: "carriageway", headline: "A8 closed, carriageway and ramp" }))).toBe("carriageway");
+    // Only a closure is scoped: roadworks keep the API's null.
+    expect(closureScopeOf({ ...works, description: "Auffahrt auf die A3 eingeengt" })).toBeNull();
+  });
+  it("the lamp is yellow for the ramp, never red; the closure is no red closure; it is listed as a ramp closure", () => {
+    for (const scope of [null, "carriageway"] as const) {
+      const nk = neunkirchen(scope);
+      const d = { lamp: "red", lampReason: "road_closed", situations: [nk, works], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, { reason: "narrowing", lamp: "green", count: 1 }] };
+      expect(redClosure([nk], NOW)).toBeUndefined();
+      expect(lampNow(d, NOW)).toMatchObject({ lamp: "amber", lampReason: "ramp_closed" });
+      expect(lampLine(d, "de", NOW)).toBe("Ampel Gelb: Anschlussstelle gesperrt.");
+      expect(autobahnLine(nk, "de", NOW)).toMatch(/^• Sperrung der Anschlussstelle: A8 Brückenarbeiten/u);
+      expect(autobahnOrder([nk, carriage], NOW).map((x) => x.id)).toEqual(["c", nk.id]);
+    }
+  });
+  it("a red reason beside the ramp keeps its red; a carriageway closure in force keeps the full closure; a planned ramp is no planned full closure", () => {
+    const nk = neunkirchen(null);
+    expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, { reason: "long_jam", lamp: "red", count: 1 }] }, NOW)).toMatchObject({ lamp: "red", lampReason: "long_jam" });
+    expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, { reason: "jam", lamp: "amber", count: 1 }] }, NOW)).toMatchObject({ lamp: "amber", lampReason: "jam" });
+    expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk, carriage], lampReasons: [{ reason: "road_closed", lamp: "red", count: 2 }] }, NOW)).toMatchObject({ lamp: "red", lampReason: "road_closed" });
+    // Two closures in force counted, one ramp read: the other may close the road.
+    expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk, sit({ id: "u", closureScope: null, severity: "major", headline: "A8 Sperrung", subtitle: null })], lampReasons: [{ reason: "road_closed", lamp: "red", count: 2 }] }, NOW)).toMatchObject({ lamp: "red" });
+    const later = { ...neunkirchen(null), id: "nk-later", validity: { from: "2026-12-01T10:00:00Z", until: null } };
+    const p = lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk, later, planned], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, NOW);
+    expect(p).toMatchObject({ lamp: "amber", lampReason: "ramp_closed", plannedFrom: "2026-12-01T19:00:00Z" });
+    expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk, later], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, NOW)).not.toHaveProperty("plannedFrom");
+  });
+  /**
+   * The Autobahn GmbH's carriageway closure on the A9 at AD Bayreuth/Kulmbach (the platform's fixture A9_closure.json):
+   * its location statement "Von A9: …" names the exit at the section's end ("nach Abfahrt von der A9: …").
+   */
+  const bayreuth = (scope: "carriageway" | null): T.RoadSituation => sit({
+    id: `a9-${scope ?? "none"}`, road: "A9", closureScope: scope, headline: "A9 von Beispiel (AD) Erneuerung des Oberbaus", subtitle: "Beispielstadt -> Musterstadt",
+    description: ["Zeitraum dieser Bauphase:", "Beginn: 13.09.26 um 00:00 Uhr", "Ende: 09.11.26 um 00:00 Uhr", "(Ende der Gesamtmaßnahme: 09.11.26)",
+      "Von A9: Beispielstadt -> Musterstadt, zwischen 3.1 km hinter AS Beispiel-Nord und AD Beispiel nach Abfahrt von der A9: AD Beispiel (aus Richtung Beispiel-Nord)",
+      "Länge: unbekannt", "A9 von Beispiel (AD) Erneuerung des Oberbaus"].join(" "),
+  });
+  const detour = (scope: "carriageway" | null): T.RoadSituation => sit({
+    id: `dt-${scope ?? "none"}`, closureScope: scope, headline: "A3 Fahrbahnerneuerung", subtitle: "Beispielstadt -> Musterstadt",
+    description: "A3: Beispielstadt -> Musterstadt, Vollsperrung. Umleitung über die Ausfahrt auf die B1: AS Beispiel-Ost (aus Richtung Beispiel-West).",
+  });
+  it("the first location statement decides: a carriageway section naming its end's exit, or a detour via an exit, stays the carriageway and red", () => {
+    for (const c of [bayreuth("carriageway"), detour("carriageway")]) {
+      expect(closureScopeOf(c)).toBe("carriageway");
+      expect(redClosure([c], NOW)?.id).toBe(c.id);
+      expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [c], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, NOW)).toMatchObject({ lamp: "red", lampReason: "road_closed" });
+      expect(lampLine({ lamp: "red", lampReason: "road_closed", situations: [c], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, "de", NOW)).toMatch(/^Ampel Rot: Vollsperrung — /u);
+      expect(autobahnLine(c, "de", NOW)).toMatch(/^• Sperrung: /u);
+    }
+    // Unscoped by the API: the carriageway's location statement still keeps it off the ramps; its severity keeps the red.
+    for (const c of [bayreuth(null), detour(null)]) {
+      expect(closureScopeOf(c)).toBeNull();
+      expect(redClosure([c], NOW)?.id).toBe(c.id);
+    }
+    // A detour's sentence with no location statement never makes an unscoped closure a ramp.
+    expect(closureScopeOf(sit({ id: "d0", closureScope: null, headline: "A3 Sperrung", subtitle: null, description: "Vollsperrung. Umleitung über die Ausfahrt nach Beispielstadt." }))).toBeNull();
+    // A ramp's location statement first decides even over the carriageway's that follows, and over "zwischen … und".
+    expect(closureScopeOf(sit({ id: "r1", closureScope: "carriageway", subtitle: null, headline: "A8 Brückenarbeiten", description: "Von Auffahrt auf die A8: AS Beispiel nach A8: Beispielstadt -> Musterstadt, zwischen AS X und AS Y" }))).toBe("ramp");
+    expect(closureScopeOf(sit({ id: "r2", closureScope: "carriageway", subtitle: null, headline: "A8", description: "Abfahrt von der A92: AK Beispiel (aus Richtung Beispiel-Nord)" }))).toBe("ramp");
+    expect(closureScopeOf(sit({ id: "r3", closureScope: "carriageway", subtitle: null, headline: "A8", description: "Anschlussstelle gesperrt: AS Beispiel-West" }))).toBe("ramp");
+    // A road number inside a word or a ramp phrase with no road statement is no location statement.
+    expect(closureScopeOf(sit({ id: "r4", closureScope: "carriageway", subtitle: null, headline: "A8", description: "BA8: Baulos; Auffahrt auf die A8: AS Beispiel" }))).toBe("ramp");
+  });
+  it("check_autobahn_traffic roads A8: the head is no red full closure, the ramp is listed", async () => {
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    mockServer.use(handlerFor("getMotorwayConditions", () => HttpResponse.json({ ...ex, data: {
+      ...ex.data, lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }], lampReasonsTotal: 1,
+      situations: [neunkirchen(null)],
+    } })));
+    const text = body(await call("check_autobahn_traffic", { roads: ["A8"], language: "de" }));
+    expect(text).not.toMatch(/Ampel Rot/u);
+    expect(text).toContain("Ampel Gelb: Anschlussstelle gesperrt.");
+    expect(text).toMatch(/• Sperrung der Anschlussstelle: A8 Brückenarbeiten/u);
   });
 });
