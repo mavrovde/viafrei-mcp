@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as T from "../src/api/types.js";
-import { alertLines, noAlertBlock, perLineNote, regionAnswer, skippedNote, trendOf } from "../src/tools/transit-words.js";
+import { alertLines, coverageOf, noAlertBlock, perLineNote, regionAnswer, skippedNote, thinOf, trendOf } from "../src/tools/transit-words.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 
 // A Berlin window as API 2.1 gives it (DisruptionPunctuality), read at 04:20 Berlin: the window before at 23 % too.
@@ -39,8 +39,8 @@ describe("regionAnswer (check_transit_disruption) on API 2.1's figures", () => {
     expect(lines[7]).toBe("Veröffentlichte Störungsmeldungen für Berlin (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft.");
   });
   it("one of each, no skip, no stop count, a sub-minute median, untimed trips, no time", () => {
-    const lines = regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 1, late: 1, stopsReporting: 0, tripsSkippingStops: 0, medianWorstDelaySeconds: 40, untimed: 1, observedAt: null }) })).split("\n");
-    expect(lines[0]).toBe("B: 100% of observed trips more than 5 minutes late (1 of 1 trips in the last 60 minutes).");
+    const lines = regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 40, late: 40, stopsReporting: 0, tripsSkippingStops: 0, medianWorstDelaySeconds: 40, untimed: 1, observedAt: null }) })).split("\n");
+    expect(lines[0]).toBe("B: 100% of observed trips more than 5 minutes late (40 of 40 trips in the last 60 minutes).");
     expect(lines[1]).toBe("Median of each trip's worst delay: less than a minute; 1 further trip reported without a delay to count.");
     expect(skippedNote("en", 1)).toBe("; in addition, 1 trip skips at least one stop (a detour, a closed stop or a trip ending early)");
     expect(skippedNote("de", 1)).toContain("1 Fahrt lässt");
@@ -119,14 +119,22 @@ describe("the late threshold and the trend (#270, API 2.1's lateOverMin and prev
     expect(trendOf(p({ observed: 200, late: 33, previous: { observed: 200, late: 40 } }))?.trend).toBe("better");
   });
 
-  it("P3: no sentence when the window before has no data, or this window too few trips for a share; 'not comparable' when the one before has too few", () => {
+  it("P3: no sentence when the window before has no data; 'not comparable' when this window has no reliable share or the one before too few trips", () => {
     expect(trendLine({ previous: null })).toBeUndefined();
     // No trend: the head, the facts, the counting note, the two notes, the blank line and the alerts, nothing more.
     expect(head({ previous: null })).toHaveLength(7);
     expect(trendOf(p({ previous: null }))).toBeNull();
     expect(trendLine({ previous: { observed: 0, late: 0 } })).toBeUndefined();
-    expect(trendOf(p({ observed: 29, late: 5, previous: { observed: 1_000, late: 300 } }))).toBeNull();
-    expect(trendOf(p({ observed: 30, late: 5, previous: { observed: 1_000, late: 300 } }))?.trend).toBe("better");
+    // This window under thirty trips, or under half the reported ones counted: no share now, so "unknown" (old trendOf).
+    const thinNow = "Trend: not comparable — there is no reliable share for this window.";
+    expect(trendOf(p({ observed: 29, late: 5, untimed: 0, previous: { observed: 1_000, late: 300 } }))).toEqual({ trend: "unknown", before: null });
+    expect(trendLine({ observed: 29, late: 5, untimed: 0, previous: { observed: 1_000, late: 300 } })).toBe(thinNow);
+    expect(trendOf(p({ observed: 30, late: 5, untimed: 0, previous: { observed: 1_000, late: 300 } }))?.trend).toBe("better");
+    expect(trendLine({ observed: 1_000, late: 230, untimed: 1_001, previous: { observed: 1_000, late: 300 } })).toBe(thinNow);
+    expect(trendOf(p({ observed: 1_000, late: 230, untimed: 1_000, previous: { observed: 1_000, late: 300 } }))?.trend).toBe("better");
+    // The window before empty or absent wins over a thin window now: no sentence.
+    expect(trendOf(p({ observed: 29, late: 5, untimed: 0, previous: { observed: 0, late: 0 } }))).toBeNull();
+    expect(trendOf(p({ observed: 29, late: 5, untimed: 0, previous: null }))).toBeNull();
     expect(trendOf(null)).toBeNull();
     expect(trendLine({ previous: { observed: 29, late: 3 } })).toBe("Trend: not comparable — too few trips for the 60 minutes before.");
     expect(trendOf(p({ previous: { observed: 30, late: 3 } }))?.trend).toBe("worse");
@@ -156,4 +164,41 @@ describe("the late threshold and the trend (#270, API 2.1's lateOverMin and prev
       expect(trendLine({ previous: { observed: 29, late: 3 } }, language)).toBe(w.unknown);
     });
   }
+
+  // The old platform's headlineSentence where the share is not the region's: coverage first, then thirty trips.
+  const FEW = { observed: 20, late: 4, untimed: 0, tripsSkippingStops: 0, previous: { observed: 1_000, late: 300 } };
+  const LOW = { observed: 342, late: 40, untimed: 2_380, tripsSkippingStops: 0, previous: { observed: 1_000, late: 300 } };
+  const THIN = (): Record<Language, { few: string; low: string; thinNow: string }> => ({
+    de: { few: "B: zu wenige Fahrten für eine belastbare Quote — 20 statt mindestens 30 in den letzten 60 Minuten, davon 4 mehr als 5 Minuten zu spät.", low: "B: keine belastbare Quote für die Region — gezählt werden können nur 342 von 2.722 gemeldeten Fahrten in den letzten 60 Minuten (13 %; nötig sind mindestens 50 %), davon 40 mehr als 5 Minuten zu spät.", thinNow: "Trend: nicht vergleichbar — für dieses Zeitfenster gibt es keine belastbare Quote." },
+    en: { few: "B: too few trips for a reliable share — 20 instead of at least 30 in the last 60 minutes, of which 4 were more than 5 minutes late.", low: "B: no reliable share for the region — only 342 of 2,722 reported trips in the last 60 minutes can be counted (13%; at least 50% is needed), of which 40 were more than 5 minutes late.", thinNow: "Trend: not comparable — there is no reliable share for this window." },
+    ru: { few: "B: слишком мало поездок для надёжной доли — 20 вместо минимум 30 за последние 60 мин, из них опаздывали более чем на 5 мин: 4.", low: "B: нет надёжной доли для региона — учесть можно только 342 из 2\u00a0722 поездок, о которых сообщено за последние 60 мин (13 %; нужно не менее 50 %), из них опаздывали более чем на 5 мин: 40.", thinNow: "Тенденция: сравнить нельзя — для этого интервала нет надёжной доли." },
+    bg: { few: "B: твърде малко пътувания за надежден дял — 20 вместо поне 30 през последните 60 минути, от тях 4 са закъснели с повече от 5 минути.", low: "B: няма надежден дял за региона — могат да се преброят само 342 от 2\u00a0722 съобщени пътувания през последните 60 минути (13 %; нужни са поне 50 %), от тях 40 са закъснели с повече от 5 минути.", thinNow: "Тенденция: не може да се сравни — за този интервал няма надежден дял." },
+    uk: { few: "B: замало поїздок для надійної частки — 20 замість щонайменше 30 за останні 60 хв, з них запізнювалися більш ніж на 5 хв: 4.", low: "B: немає надійної частки для регіону — врахувати можна лише 342 з 2\u00a0722 поїздок, про які повідомлено за останні 60 хв (13 %; потрібно щонайменше 50 %), з них запізнювалися більш ніж на 5 хв: 40.", thinNow: "Тенденція: порівняти не можна — для цього інтервалу немає надійної частки." },
+    ro: { few: "B: prea puține curse pentru o pondere fiabilă — 20 în loc de cel puțin 30 în ultimele 60 minute, dintre care 4 au întârziat mai mult de 5 minute.", low: "B: nicio pondere fiabilă pentru regiune — pot fi numărate doar 342 din 2.722 curse raportate în ultimele 60 minute (13 %; este nevoie de cel puțin 50 %), dintre care 40 au întârziat mai mult de 5 minute.", thinNow: "Tendință: nu se poate compara — pentru acest interval nu există o pondere fiabilă." },
+    tr: { few: "B: güvenilir bir oran için çok az sefer — son 60 dakikada en az 30 yerine 20, bunların 4 tanesi 5 dakikadan fazla gecikti.", low: "B: bölge için güvenilir bir oran yok — son 60 dakikada bildirilen 2.722 seferden yalnızca 342 tanesi sayılabiliyor (13%; en az 50% gerekli), bunların 40 tanesi 5 dakikadan fazla gecikti.", thinNow: "Eğilim: karşılaştırılamaz — bu aralık için güvenilir bir oran yok." },
+  });
+  for (const language of LANGUAGES) {
+    it(`thin share: too few trips, too little coverage, and the trend that cannot compare, in ${language}`, () => {
+      const w = THIN()[language];
+      expect(head(FEW, language)[0]).toBe(w.few);
+      expect(head(LOW, language)[0]).toBe(w.low);
+      expect(trendLine(FEW, language)).toBe(w.thinNow);
+      expect(trendLine(LOW, language)).toBe(w.thinNow);
+    });
+  }
+
+  it("thin share: the old thresholds and order, coverage before the trip count, the skipping trips kept", () => {
+    expect(thinOf(p({ observed: 29, untimed: 0 }))).toBe("few_trips");
+    expect(thinOf(p({ observed: 30, untimed: 0 }))).toBeNull();
+    expect(thinOf(p({ observed: 30, untimed: 30 }))).toBeNull(); // exactly half counted is enough
+    expect(thinOf(p({ observed: 30, untimed: 31 }))).toBe("low_coverage");
+    expect(thinOf(p({ observed: 10, untimed: 11 }))).toBe("low_coverage"); // coverage first, though also under thirty
+    expect(thinOf(p({ observed: 0, untimed: 0 }))).toBe("few_trips");
+    expect(coverageOf(p({ observed: 342, untimed: 2_380 }))).toBe(342 / 2_722);
+    expect(coverageOf(p({ observed: 0, untimed: 0 }))).toBeNull();
+    expect(head({ ...FEW, tripsSkippingStops: 2 })[0]).toBe(`B: too few trips for a reliable share — 20 instead of at least 30 in the last 60 minutes, of which 4 were more than 5 minutes late${skippedNote("en", 2)}.`);
+    expect(head({ ...LOW, tripsSkippingStops: 2 })[0]).toMatch(new RegExp(`of which 40 were more than 5 minutes late${skippedNote("en", 2).replace(/[()]/gu, "\\$&")}\\.$`, "u"));
+    // A thin window still says its counting note, and its late minutes are the API's.
+    expect(head({ ...FEW, lateOverMin: 7 })[0]).toContain("more than 7 minutes late");
+  });
 });
