@@ -422,24 +422,32 @@ const isClosure = (s: T.RoadSituation): boolean => s.kind === "closure" || s.sev
 
 /**
  * What a closure closes (#289, round Q2: "Ampel Rot: Vollsperrung – A8 Brückenneubau · AS Neunkirchen-Oberstadt" over
- * the Autobahn GmbH's closed "Auffahrt auf die A8" in Saarland): a ramp where the publisher's own text names a
- * junction's entry or exit as closed and no carriageway section, whatever scope the API derived; else the API's scope.
- * A ramp closure is a restriction at a junction, listed, never the road's full closure.
+ * the Autobahn GmbH's closed "Auffahrt auf die A8" in Saarland). A ramp closure is a restriction at a junction, listed,
+ * never the road's full closure. The ingest's rule (closureScopeOf in the platform's motorway lamp): the publisher's
+ * FIRST location statement decides, whatever scope the API derived: "Auffahrt auf die A8: …", "Von Auffahrt …",
+ * "Abfahrt von der A92: …", "Anschlussstelle gesperrt" is a ramp; "A9: …", "Von A9: …" the carriageway, and a ramp
+ * phrase after it ("… nach Abfahrt von der A9: …", a detour "über die Ausfahrt …") never overrides it. With no
+ * location statement, a closure the API left unscoped is a ramp where its words close a junction's entry or exit
+ * (the subtitle "AS X (aus Richtung Y)", "Auffahrt auf …") and name no carriageway section; else the API's scope.
  */
 export function closureScopeOf(s: T.RoadSituation): "ramp" | "carriageway" | null {
   const scope = s.closureScope ?? null;
   if (scope === "ramp" || !isClosure(s)) return scope;
   // The patterns built per call: a module-level pattern's mutants are static, each a whole-suite run (STATIC_MAX).
+  // A location statement: a ramp's ("Von Auffahrt auf die A8:", "Anschlussstelle gesperrt") or the carriageway's ("Von A9:").
+  const location = /(?<![\p{L}\p{N}])(?:von\s+)?(?:(?<ramp>(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|in|zur|zum|nach)\s+(?:die\s+|der\s+|den\s+)?[AB]\s?\d{1,3}[a-z]?:|Anschlussstelle\s+gesperrt\b)|(?<road>A\s?\d{1,3}[a-z]?:\s))/iu;
+  const description = s.description ?? "";
+  const first = location.exec(description);
+  if (first !== null) return first.groups?.["ramp"] !== undefined ? "ramp" : scope;
   // The carriageway itself named: a section between two points, a direction's carriageway.
   const carriagewayWords = /\bzwischen\b[^·]*\bund\b|Richtungsfahrbahn|Vollsperrung\s+der\s+(?:Richtungs)?fahrbahn|\bcarriageway\b/iu;
-  // A junction's entry or exit named as what is closed: "Auffahrt auf die A8", "Abfahrt von", "Anschlussstelle gesperrt", "ramp".
-  const rampWords = /\b(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|zur|zum|in|nach|aus)\b|\bAnschlussstelle\s+(?:\S+\s+)?gesperrt|\bramps?\b/iu;
-  // The Autobahn GmbH's subtitle of a junction approached from a road: "AS Neunkirchen-Oberstadt (aus Richtung Neunkirchen/Spiesen)".
-  const rampSubtitle = /^AS\s[^·]*\(aus Richtung [^)]+\)/u;
   const head = [s.headline, s.subtitle ?? ""].join(" · ");
-  if (carriagewayWords.test(head)) return scope;
-  const rampSaid = rampSubtitle.test((s.subtitle ?? "").trim()) || rampWords.test(`${head} · ${s.description ?? ""}`);
-  return rampSaid ? "ramp" : scope;
+  if (scope !== null || carriagewayWords.test(`${head} · ${description}`)) return scope;
+  // A junction's entry or exit named as what is closed, a detour's sentence left out ("Umleitung über die Ausfahrt …").
+  const rampWords = /\b(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|zur|zum|in|nach|aus)\b|\bAnschlussstelle\s+(?:\S+\s+)?gesperrt|\bramps?\b/iu;
+  const rampSubtitle = /^AS\s[^·]*\(aus Richtung [^)]+\)/u;
+  const said = `${head} · ${description}`.split(/(?<=[.;])\s+/u).filter((x) => !/Umleitung|detour/iu.test(x)).join(" ");
+  return rampSubtitle.test((s.subtitle ?? "").trim()) || rampWords.test(said) ? "ramp" : scope;
 }
 
 /** A closure in force that closes the carriageway: by its scope, else by its severity where no scope is known. */

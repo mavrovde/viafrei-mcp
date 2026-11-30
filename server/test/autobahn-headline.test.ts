@@ -221,6 +221,42 @@ describe("a closed ramp the publisher's text names is no full closure of the roa
     expect(p).toMatchObject({ lamp: "amber", lampReason: "ramp_closed", plannedFrom: "2026-12-01T19:00:00Z" });
     expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [nk, later], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, NOW)).not.toHaveProperty("plannedFrom");
   });
+  /**
+   * The Autobahn GmbH's carriageway closure on the A9 at AD Bayreuth/Kulmbach (the platform's fixture A9_closure.json):
+   * its location statement "Von A9: …" names the exit at the section's end ("nach Abfahrt von der A9: …").
+   */
+  const bayreuth = (scope: "carriageway" | null): T.RoadSituation => sit({
+    id: `a9-${scope ?? "none"}`, road: "A9", closureScope: scope, headline: "A9 von BayreuthKulmbach (AD) Erneuerung des Oberbaus", subtitle: "Halle/Leipzig -> Nürnberg",
+    description: ["Zeitraum dieser Bauphase:", "Beginn: 13.09.26 um 00:00 Uhr", "Ende: 09.11.26 um 00:00 Uhr", "(Ende der Gesamtmaßnahme: 09.11.26)",
+      "Von A9: Halle/Leipzig -> Nürnberg, zwischen 3.1 km hinter AS Bad Berneck/Himmelkron und AD Bayreuth/Kulmbach nach Abfahrt von der A9: AD Bayreuth/Kulmbach (aus Richtung Bad Berneck/Himmelkron)",
+      "Länge: konnte nicht ermittelt werden", "A9 von BayreuthKulmbach (AD) Erneuerung des Oberbaus"].join(" "),
+  });
+  const detour = (scope: "carriageway" | null): T.RoadSituation => sit({
+    id: `dt-${scope ?? "none"}`, closureScope: scope, headline: "A3 Fahrbahnerneuerung", subtitle: "Frankfurt -> Würzburg",
+    description: "A3: Frankfurt -> Würzburg, Vollsperrung. Umleitung über die Ausfahrt auf die B26: AS Hösbach (aus Richtung Aschaffenburg).",
+  });
+  it("the first location statement decides: a carriageway section naming its end's exit, or a detour via an exit, stays the carriageway and red", () => {
+    for (const c of [bayreuth("carriageway"), detour("carriageway")]) {
+      expect(closureScopeOf(c)).toBe("carriageway");
+      expect(redClosure([c], NOW)?.id).toBe(c.id);
+      expect(lampNow({ lamp: "red", lampReason: "road_closed", situations: [c], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, NOW)).toMatchObject({ lamp: "red", lampReason: "road_closed" });
+      expect(lampLine({ lamp: "red", lampReason: "road_closed", situations: [c], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }] }, "de", NOW)).toMatch(/^Ampel Rot: Vollsperrung — /u);
+      expect(autobahnLine(c, "de", NOW)).toMatch(/^• Sperrung: /u);
+    }
+    // Unscoped by the API: the carriageway's location statement still keeps it off the ramps; its severity keeps the red.
+    for (const c of [bayreuth(null), detour(null)]) {
+      expect(closureScopeOf(c)).toBeNull();
+      expect(redClosure([c], NOW)?.id).toBe(c.id);
+    }
+    // A detour's sentence with no location statement never makes an unscoped closure a ramp.
+    expect(closureScopeOf(sit({ id: "d0", closureScope: null, headline: "A3 Sperrung", subtitle: null, description: "Vollsperrung. Umleitung über die Ausfahrt nach Hösbach." }))).toBeNull();
+    // A ramp's location statement first decides even over the carriageway's that follows, and over "zwischen … und".
+    expect(closureScopeOf(sit({ id: "r1", closureScope: "carriageway", subtitle: null, headline: "A8 Brückenneubau", description: "Von Auffahrt auf die A8: AS Traunstein nach A8: Salzburg -> München, zwischen AS X und AS Y" }))).toBe("ramp");
+    expect(closureScopeOf(sit({ id: "r2", closureScope: "carriageway", subtitle: null, headline: "A8", description: "Abfahrt von der A92: AK Neufahrn (aus Richtung Unterschleißheim)" }))).toBe("ramp");
+    expect(closureScopeOf(sit({ id: "r3", closureScope: "carriageway", subtitle: null, headline: "A8", description: "Anschlussstelle gesperrt: AS Ulm-West" }))).toBe("ramp");
+    // A road number inside a word or a ramp phrase with no road statement is no location statement.
+    expect(closureScopeOf(sit({ id: "r4", closureScope: "carriageway", subtitle: null, headline: "A8", description: "BA8: Baulos; Auffahrt auf die A8: AS Merzig" }))).toBe("ramp");
+  });
   it("check_autobahn_traffic roads A8: the head is no red full closure, the ramp is listed", async () => {
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
     mockServer.use(handlerFor("getMotorwayConditions", () => HttpResponse.json({ ...ex, data: {
