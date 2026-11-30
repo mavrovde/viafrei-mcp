@@ -5,6 +5,14 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.10.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.9.0...v2.10.0) (2026-11-30)
+
+
+### Added
+
+* **server:** answers in seven languages: de, en, ru, bg, uk, ro, tr ([ae39a51](https://github.com/mavrovde/viafrei-mcp/commit/ae39a51fe9e09091daedeb075bf84dbd9dcf3e0b))
+* **server:** answers in seven languages: de, en, ru, bg, uk, ro, tr ([c59e2a8](https://github.com/mavrovde/viafrei-mcp/commit/c59e2a8f4a84ebb8b199247425e477c0cd7b8ca6))
+
 ## [2.9.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.8.2...v2.9.0) (2026-11-30)
 
 
