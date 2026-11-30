@@ -1,4 +1,4 @@
-Matfienland (Matfienland şehrinin bulunduğu ilçe — veriler ilçe bazında tutulur): son 60 dakikada bu bölgenin toplu taşımasından anlık bildirim yok.
+Matfienland (Matfienland şehrinin bulunduğu ilçe — veriler ilçe bazında tutulur): bu bölgenin toplu taşımasından anlık bildirim yok.
 Kaynak yalnızca değişiklikleri bildiriyor: rakamlar tüm seferleri değil, gecikmesi aralık içinde değişen seferleri kapsar. Bu yüzden az bildirim tek başına "her şey zamanında" anlamına gelmez.
 Tek tek hatlar, seferler veya duraklar bu gecikme verilerinden değerlendirilemez — anlık veriler hat bilgisi olmadan gelir ve lisansları yalnızca bölge geneli toplamlara izin verir.
 

@@ -114,7 +114,9 @@ function trendLines(language: Language, p: T.DisruptionPunctuality): string[] {
 function windowLines(language: Language, label: string, data: T.DisruptionData): string[] {
   const p = data.punctuality;
   if (p === null || p.observed === 0) {
-    const window = TRANSIT_WORDS.window(language, p?.windowMin ?? data.windowMin);
+    // No punctuality read: no window was counted, so none is said. data.windowMin is only the window asked, echoed;
+    // the source counts its own last 30 minutes (p.windowMin), never the asked one.
+    const window = p === null ? "" : TRANSIT_WORDS.window(language, p.windowMin);
     // Nothing at all arrived: no realtime reports. Reports arrived (untimed trips, stops reporting) but none with a
     // delay to count: said so, never "no reports", which the next sentence would contradict.
     const arrived = p !== null && (p.untimed > 0 || p.stopsReporting > 0);
@@ -123,7 +125,7 @@ function windowLines(language: Language, label: string, data: T.DisruptionData):
     const head = arrived
       ? pick(language, { de: `${label}: ${window} keine Fahrt mit einer Verspätungsmeldung, die sich zählen ließe${stops}.${untimed}`, en: `${label}: no trip with a delay report to count from this region ${window}${stops}.${untimed}`, ru: `${label}: ${window} нет ни одной поездки с сообщением о задержке, которую можно было бы учесть${stops}.${untimed}`, bg: `${label}: ${window} няма пътуване със съобщение за закъснение, което да може да се преброи${stops}.${untimed}`, uk: `${label}: ${window} немає жодної поїздки з повідомленням про затримку, яку можна було б урахувати${stops}.${untimed}`, ro: `${label}: nicio cursă cu o raportare de întârziere de numărat din această regiune ${window}${stops}.${untimed}`, tr: `${label}: ${window} bu bölgeden sayılacak gecikme bildirimi olan sefer yok${stops}.${untimed}` })
       : pick(language, { de: `${label}: ${window} keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.`, en: `${label}: no public-transport realtime reports from this region ${window}.`, ru: `${label}: ${window} нет сообщений реального времени от общественного транспорта этого региона.`, bg: `${label}: ${window} няма съобщения в реално време от обществения транспорт на този регион.`, uk: `${label}: ${window} немає повідомлень реального часу від громадського транспорту цього регіону.`, ro: `${label}: niciun raport în timp real al transportului public din această regiune ${window}.`, tr: `${label}: ${window} bu bölgenin toplu taşımasından anlık bildirim yok.` });
-    return [head, TRANSIT_WORDS.changeOnly[language], TRANSIT_WORDS.perLine[language]];
+    return [p === null ? head.replace(/: {2}/u, ": ").replace(/ \.$/u, ".") : head, TRANSIT_WORDS.changeOnly[language], TRANSIT_WORDS.perLine[language]];
   }
   const window = TRANSIT_WORDS.window(language, p.windowMin);
   const stops = p.stopsReporting > 0 ? pick(language, { de: `, Meldungen von ${counted(language, p.stopsReporting, "Haltestelle", "Haltestellen")}`, en: `, reports from ${counted(language, p.stopsReporting, "stop", "stops")}`, ru: `, сообщения от остановок: ${count(language, p.stopsReporting)}`, bg: `, съобщения от ${counted(language, p.stopsReporting, "спирка", "спирки")}`, uk: `, повідомлення від зупинок: ${count(language, p.stopsReporting)}`, ro: `, raportări de la ${counted(language, p.stopsReporting, "stație", "stații")}`, tr: `, ${count(language, p.stopsReporting)} duraktan bildirim` }) : "";
