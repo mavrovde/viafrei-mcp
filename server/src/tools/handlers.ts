@@ -244,26 +244,31 @@ export function elsewhereLine(rows: readonly { road: string; situations: number 
   return pick(language, { de: `Außerhalb von ${land} auf denselben Straßen, gezählt, nicht gelistet: ${list}.`, en: `Outside ${land} on the same roads, counted, not listed: ${list}.`, ru: `За пределами ${land} на тех же дорогах, посчитано, не перечислено: ${list}.`, bg: `Извън ${land} по същите пътища, преброени, не изброени: ${list}.`, uk: `За межами ${land} на тих самих дорогах, пораховано, не перелічено: ${list}.`, ro: `În afara ${land} pe aceleași drumuri, numărate, nelistate: ${list}.`, tr: `${land} dışında aynı yollarda, sayıldı, listelenmedi: ${list}.` });
 }
 
-/** Today's count words (check_autobahn_traffic's COPY). */
-const N_WORDS: Record<Language, Record<"jams" | "warnings" | "closures" | "roadworks" | "reports" | "restrictions", (n: number) => string>> = {
-  de: {
-    jams: (n) => `${n} ${n === 1 ? "Stau" : "Staus"}`, warnings: (n) => `${n} ${n === 1 ? "Warnmeldung" : "Warnmeldungen"} (Unfall, Gefahr u. a.)`,
-    closures: (n) => `${n} ${n === 1 ? "Sperrung" : "Sperrungen"}`, roadworks: (n) => `${n} ${n === 1 ? "Baustelle" : "Baustellen"}`,
-    reports: (n) => `${n} ${n === 1 ? "Meldung" : "Meldungen"}`, restrictions: (n) => `${n} ${n === 1 ? "Einschränkung" : "Einschränkungen"}`,
-  },
-  en: {
-    jams: (n) => `${n} ${n === 1 ? "jam" : "jams"}`, warnings: (n) => `${n} ${n === 1 ? "warning" : "warnings"} (accident, hazard etc.)`,
-    closures: (n) => `${n} ${n === 1 ? "closure" : "closures"}`, roadworks: (n) => `${n} ${n === 1 ? "roadworks site" : "roadworks sites"}`,
-    reports: (n) => `${n} ${n === 1 ? "report" : "reports"}`, restrictions: (n) => `${n} ${n === 1 ? "restriction" : "restrictions"}`,
-  }, ru: { jams: (n) => `пробок: ${n}`, warnings: (n) => `предупреждений (авария, опасность и др.): ${n}`, closures: (n) => `перекрытий: ${n}`, roadworks: (n) => `участков дорожных работ: ${n}`, reports: (n) => `сообщений: ${n}`, restrictions: (n) => `ограничений: ${n}`, }, bg: { jams: (n) => `${n} ${n === 1 ? "задръстване" : "задръствания"}`, warnings: (n) => `${n} ${n === 1 ? "предупреждение" : "предупреждения"} (катастрофа, опасност и др.)`, closures: (n) => `${n} ${n === 1 ? "затваряне" : "затваряния"}`, roadworks: (n) => `${n} ${n === 1 ? "ремонтен участък" : "ремонтни участъка"}`, reports: (n) => `${n} ${n === 1 ? "съобщение" : "съобщения"}`, restrictions: (n) => `${n} ${n === 1 ? "ограничение" : "ограничения"}`, }, uk: { jams: (n) => `заторів: ${n}`, warnings: (n) => `попереджень (аварія, небезпека тощо): ${n}`, closures: (n) => `перекриттів: ${n}`, roadworks: (n) => `ділянок дорожніх робіт: ${n}`, reports: (n) => `повідомлень: ${n}`, restrictions: (n) => `обмежень: ${n}`, }, ro: { jams: (n) => `${n} ${n === 1 ? "ambuteiaj" : "ambuteiaje"}`, warnings: (n) => `${n} ${n === 1 ? "avertizare" : "avertizări"} (accident, pericol etc.)`, closures: (n) => `${n} ${n === 1 ? "închidere" : "închideri"}`, roadworks: (n) => `${n} ${n === 1 ? "șantier" : "șantiere"}`, reports: (n) => `${n} ${n === 1 ? "raportare" : "raportări"}`, restrictions: (n) => `${n} ${n === 1 ? "restricție" : "restricții"}`, }, tr: { jams: (n) => `${n} trafik sıkışıklığı`, warnings: (n) => `${n} uyarı (kaza, tehlike vb.)`, closures: (n) => `${n} kapanma`, roadworks: (n) => `${n} yol çalışması`, reports: (n) => `${n} bildirim`, restrictions: (n) => `${n} kısıtlama`, },
-};
+/**
+ * Today's count words (check_autobahn_traffic's COPY), built per call: a module-level table of arrow functions made
+ * fifty static mutants, each a whole-suite run in the mutation shard that dealt them (STATIC_MAX, scripts/mutation.mjs).
+ */
+function nWords(): Record<Language, Record<"jams" | "warnings" | "closures" | "roadworks" | "reports" | "restrictions", (n: number) => string>> {
+  return {
+    de: {
+      jams: (n) => `${n} ${n === 1 ? "Stau" : "Staus"}`, warnings: (n) => `${n} ${n === 1 ? "Warnmeldung" : "Warnmeldungen"} (Unfall, Gefahr u. a.)`,
+      closures: (n) => `${n} ${n === 1 ? "Sperrung" : "Sperrungen"}`, roadworks: (n) => `${n} ${n === 1 ? "Baustelle" : "Baustellen"}`,
+      reports: (n) => `${n} ${n === 1 ? "Meldung" : "Meldungen"}`, restrictions: (n) => `${n} ${n === 1 ? "Einschränkung" : "Einschränkungen"}`,
+    },
+    en: {
+      jams: (n) => `${n} ${n === 1 ? "jam" : "jams"}`, warnings: (n) => `${n} ${n === 1 ? "warning" : "warnings"} (accident, hazard etc.)`,
+      closures: (n) => `${n} ${n === 1 ? "closure" : "closures"}`, roadworks: (n) => `${n} ${n === 1 ? "roadworks site" : "roadworks sites"}`,
+      reports: (n) => `${n} ${n === 1 ? "report" : "reports"}`, restrictions: (n) => `${n} ${n === 1 ? "restriction" : "restrictions"}`,
+    }, ru: { jams: (n) => `пробок: ${n}`, warnings: (n) => `предупреждений (авария, опасность и др.): ${n}`, closures: (n) => `перекрытий: ${n}`, roadworks: (n) => `участков дорожных работ: ${n}`, reports: (n) => `сообщений: ${n}`, restrictions: (n) => `ограничений: ${n}`, }, bg: { jams: (n) => `${n} ${n === 1 ? "задръстване" : "задръствания"}`, warnings: (n) => `${n} ${n === 1 ? "предупреждение" : "предупреждения"} (катастрофа, опасност и др.)`, closures: (n) => `${n} ${n === 1 ? "затваряне" : "затваряния"}`, roadworks: (n) => `${n} ${n === 1 ? "ремонтен участък" : "ремонтни участъка"}`, reports: (n) => `${n} ${n === 1 ? "съобщение" : "съобщения"}`, restrictions: (n) => `${n} ${n === 1 ? "ограничение" : "ограничения"}`, }, uk: { jams: (n) => `заторів: ${n}`, warnings: (n) => `попереджень (аварія, небезпека тощо): ${n}`, closures: (n) => `перекриттів: ${n}`, roadworks: (n) => `ділянок дорожніх робіт: ${n}`, reports: (n) => `повідомлень: ${n}`, restrictions: (n) => `обмежень: ${n}`, }, ro: { jams: (n) => `${n} ${n === 1 ? "ambuteiaj" : "ambuteiaje"}`, warnings: (n) => `${n} ${n === 1 ? "avertizare" : "avertizări"} (accident, pericol etc.)`, closures: (n) => `${n} ${n === 1 ? "închidere" : "închideri"}`, roadworks: (n) => `${n} ${n === 1 ? "șantier" : "șantiere"}`, reports: (n) => `${n} ${n === 1 ? "raportare" : "raportări"}`, restrictions: (n) => `${n} ${n === 1 ? "restricție" : "restricții"}`, }, tr: { jams: (n) => `${n} trafik sıkışıklığı`, warnings: (n) => `${n} uyarı (kaza, tehlike vb.)`, closures: (n) => `${n} kapanma`, roadworks: (n) => `${n} yol çalışması`, reports: (n) => `${n} bildirim`, restrictions: (n) => `${n} kısıtlama`, },
+  };
+}
 
 /**
  * Today's road-wide headline: the road's jams, other warnings, closures and roadworks; the police/Land messages
  * beside them; what is announced and from when; the time; and NRW's measured traffic state where it measures.
  */
 export function roadWideLine(road: string, w: T.RoadWide, language: Language, now: Date = new Date()): string {
-  const n = N_WORDS[language];
+  const n = nWords()[language];
   const extra = w.warnings - w.jams;
   const counts = `${n.jams(w.jams)}${extra > 0 ? `, ${n.warnings(extra)}` : ""}, ${n.closures(w.closures)}, ${n.roadworks(w.roadworks)}`;
   const p = w.police;

@@ -27,7 +27,9 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 36 since the seven answer languages: the five further
+ * The shards of the release run (mutation.yml's matrix). 35 since the 2.10.3 run (46433565693) re-measured the
+ * weights: its shard 26 ran past its 20 minutes twice on 2.7.x weights that no longer held a static mutant's cost,
+ * and on the new measure 35 shards deal ~586 s at most, 34 past 600. 36 since the seven answer languages: the five further
  * languages' word tables carry their files' weights per syntax weight (carried, not measured), the scope ~358
  * minutes, and 35 shards deal ~614 s at most, 36 ~598 s: a 2 s margin on carried weights, so the 2.10.0 release
  * run re-measures them, and one runner short of two full waves runs a third, past the 30-minute cap. 27 since the answer-quality round: its new code's
@@ -42,13 +44,13 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 36 shards exceed GitHub's 20 concurrent jobs: at least 16 shards wait for a runner, 18 beside the npm run's
+ * 35 shards exceed GitHub's 20 concurrent jobs: at least 15 shards wait for a runner, 18 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
  * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
  * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
  * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 36;
+export const SHARDS = 35;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its
@@ -59,12 +61,14 @@ export const SHARDS = 36;
  * for its cancelled shard 6, a local Stryker run of that shard's other pieces. It is a ratchet: lower a ceiling
  * when a file sheds static mutants, never raise one to pass. src/tools/handlers.ts: 211, as the 2.7.8 release run
  * measured it (run 45968962929) and the 2.7.13 run again (run 46083856068), after #286 moved 36 into functions.
+ * 107 since the count words (nWords) are built per call: the 2.10.3 run (46433565693) counted 157, 50 of them that
+ * module-level table, which made shard 26 time out at its 20 minutes twice (35 shards counted, shard 26 by a local run).
  * src/prompts/types.ts: 45 since the seven languages (the 2.10.0 run counted 60 when its enum and language names
  * were module-level tables; the enum now reads LANGUAGES, the names are built in answerIn), by a local Stryker run.
  */
 export const STATIC_MAX = 40;
 export const STATIC_CEILING = Object.freeze({
-  "src/app.ts": 385, "src/tools/handlers.ts": 211, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
+  "src/app.ts": 385, "src/tools/handlers.ts": 107, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
   "src/prompts/types.ts": 45, "src/server-card.ts": 45, "src/tools/nearby.ts": 45, "src/tools/fuel.ts": 41,
 });
 /** A piece holds consecutive top-level statements up to this weight; one heavier statement is a piece alone. */
