@@ -543,9 +543,16 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
   const head = lampLine(d, language, new Date());
   const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
   const dropped = d.situations.length - kept.length;
-  const total = page?.total === undefined ? (page?.hasMore === true ? null : rows.length) : Math.max(rows.length, page.total - dropped);
-  // More beyond this page: its rows outside the window were not checked here, so the total is a ceiling.
-  const atMost = page?.hasMore === true;
+  // The API counts the whole filtered set per family (data.counts, the window and kinds applied as for the list),
+  // past the limit too: their sum is the exact total where no page total comes (round Q13/Q14 "mindestens 20" on
+  // the A7 and the A1, #290 AC 1), as localLine reads the road-wide figure.
+  const counted = d.counts === undefined || d.counts.length === 0 ? undefined : d.counts.reduce((n, c) => n + c.situations, 0);
+  const total = page?.total !== undefined ? Math.max(rows.length, page.total - dropped)
+    : counted !== undefined ? Math.max(rows.length, counted - dropped)
+      : page?.hasMore === true ? null : rows.length;
+  // More beyond this page and the page's total said: its rows outside the window were not checked here, so the total
+  // is a ceiling; the counts are the API's own filtered set, exact.
+  const atMost = page?.hasMore === true && page.total !== undefined;
   const count = rows.length === 0
     ? pick(language, { de: `Im Zeitraum ${span} ist keine Baustelle gemeldet.`, en: `No roadworks are reported for ${span}.`, ru: `За период ${span} дорожных работ не сообщено.`, bg: `За периода ${span} не са съобщени ремонтни работи.`, uk: `За період ${span} дорожніх робіт не повідомлено.`, ro: `Nu sunt raportate lucrări pentru ${span}.`, tr: `${span} için yol çalışması bildirilmedi.` })
     : total === null
@@ -819,7 +826,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     const asked = roads.slice(0, 5);
     // A place beside the roads: each road's entries near it come first, counted beside the road-wide total (#289 AC 7).
     const placed = str(args["place"]) !== undefined || (num(args["lat"]) !== undefined && num(args["lon"]) !== undefined);
-    const pos = placed ? await position(args, ctx) : undefined;
+    const pos = placed ? await position(args, ctx, "place", undefined, true) : undefined;
     if (pos !== undefined && isResult(pos)) return pos;
     const radiusKm = num(args["radius_km"]) ?? 25;
     const near = pos === undefined ? undefined

@@ -18,6 +18,7 @@ import type * as T from "../src/api/types.js";
 import { noMobileLine, SPEED_NOTICE_DE } from "../src/tools/speed-cameras.js";
 import { kmText } from "../src/tools/nearby.js";
 import { conditionSentence } from "../src/tools/watch-words.js";
+import { TRANSIT_WORDS } from "../src/tools/transit.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -411,6 +412,21 @@ describe("check_autobahn_traffic with a place beside the road (#289 AC 7)", () =
     expect(l[1]).toBe("1 report within 25 km, 8 on the whole A3.");
     expect(l.filter((x) => x.startsWith("• "))).toHaveLength(2);
   });
+  it("a place given by its name alone beside the roads is resolved, never refused as no place (prod 2026-11-30, corpus Q3)", async () => {
+    serve("getMotorwayConditions", roads([far]));
+    serve("listRoadConditions", roads([near1]));
+    serve("resolvePlace", { ...ex<object>("resolvePlace"), label: "Frankfurt am Main", location: { lat: 50.11, lon: 8.68 } });
+    const r = await call("check_autobahn_traffic", { roads: ["A3"], place: "Frankfurt am Main", kinds: ["roadworks"], limit: 5, language: "de" });
+    expect(r.isError).toBeFalsy();
+    expect(query("resolvePlace")).toEqual([{ q: "Frankfurt am Main", lang: "de" }]);
+    expect(query("listRoadConditions")).toEqual([{ at: "50.11,8.68", radius_m: "25000", kinds: "roadworks", limit: "100", road_class: "motorway", lang: "de" }]);
+    expect(body(r).split("\n")[1]).toMatch(/im Umkreis von 25 km um Frankfurt am Main/u);
+  });
+  it("a place alone, with no roads and no land, is still no place: the town's traffic is check_road_status's", async () => {
+    const r = await call("check_autobahn_traffic", { place: "Frankfurt am Main", language: "de" });
+    expect(r.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
   it("without a place nothing is read around a position", async () => {
     serve("getMotorwayConditions", roads([far]));
     await call("check_autobahn_traffic", { roads: ["A3"], language: "de" });
@@ -454,7 +470,7 @@ describe("find_roadworks_ahead", () => {
     const r = await call("find_roadworks_ahead", { road: "a 3", limit: 4, language: "en" });
     expect(paths("getMotorwayConditions")).toEqual(["/v1/motorways/A3/conditions"]);
     expect(query("getMotorwayConditions")).toEqual([{ kinds: "roadworks", from: w.from, to: w.to, limit: "4", lang: "en" }]);
-    expect(body(r).split("\n").slice(0, 2)).toEqual(["traffic light yellow: DWD warning.", `At least 3 roadworks sites for ${w.from}–${w.to}; the first 2:`]);
+    expect(body(r).split("\n").slice(0, 2)).toEqual(["traffic light yellow: DWD warning.", `8 roadworks sites for ${w.from}–${w.to}; the first 2:`]);
   });
 
   it("the asked days are the window (round Q13 'next week' read a fixed fortnight)", async () => {
@@ -1283,6 +1299,26 @@ describe("find_nearby and find_sharing", () => {
     expect(body(await call("find_nearby", { place: "Kassel", categories: ["health"], language: "de" })).split("\n")[1]).toMatch(/: Hbf \(0,1 km\); Zwei \(1,0 km\)$/u);
   });
 
+  it("find_nearby's structuredContent carries the everyday places the text lists, nearest first, per need asked (#294 AC3, round Q81)", async () => {
+    const p = (name: string, kind: string, distanceM: number) => ({ name, kind, street: "Marienplatz", houseNo: "1", distanceM });
+    serve("listNearby", { needs: [
+      { need: "health", radiusM: 2000, widened: false, total: 322, places: [p("Zwei", "amenity=pharmacy", 1e3), p("Hbf", "amenity=pharmacy", 100)] },
+      { need: "money", radiusM: 1000, widened: true, places: [p("Sparkasse", "amenity=atm", 200)] },
+    ] });
+    const r = await call("find_nearby", { place: "Kassel", categories: ["health", "money"], language: "en" });
+    const s = r.structuredContent as { needs?: Record<string, { radiusKm: number; widened: boolean; total: number; license: string; places: { name: string; kind: string; distanceKm: number; street: string | null; houseNumber: string | null }[] }> };
+    expect(s.needs).toEqual({
+      health: { radiusKm: 2, widened: false, total: 322, license: "ODbL 1.0", places: [
+        { name: "Hbf", kind: "amenity=pharmacy", distanceKm: 0.1, street: "Marienplatz", houseNumber: "1" },
+        { name: "Zwei", kind: "amenity=pharmacy", distanceKm: 1, street: "Marienplatz", houseNumber: "1" },
+      ] },
+      money: { radiusKm: 1, widened: true, total: 1, license: "ODbL 1.0", places: [{ name: "Sparkasse", kind: "amenity=atm", distanceKm: 0.2, street: "Marienplatz", houseNumber: "1" }] },
+    });
+    // No need asked: no needs key, the vehicle arrays as before.
+    serve("listNearby", { stations: [] });
+    expect((await call("find_nearby", { place: "Kassel", categories: ["station"], language: "en" })).structuredContent).not.toHaveProperty("needs");
+  });
+
   for (const language of LANGS) {
     it(`find_nearby without categories: one line per vehicle category, in the fixed order, places joined, the price's time when over an hour (${language})`, async () => {
       const now = Date.now();
@@ -1651,8 +1687,63 @@ describe("check_transit_disruption", () => {
   });
   it("a region name: its district code through the place search", async () => {
     await call("check_transit_disruption", { region: "VBB", language: "en" });
-    expect(query("listPlaces")).toEqual([{ q: "VBB", kind: "district", limit: "1", lang: "en" }, { q: "VBB", limit: "1", lang: "en" }, { q: ex<{ name: string }[]>("listPlaces")[0]!.name, kind: "district", limit: "5", lang: "en" }]);
+    expect(query("listPlaces")).toEqual([{ q: "VBB", kind: "district", limit: "10", lang: "en" }, { q: "VBB", limit: "10", lang: "en" }, { q: ex<{ name: string }[]>("listPlaces")[0]!.name, kind: "district", limit: "5", lang: "en" }]);
     expect(query("listTransitDisruptions")).toEqual([{ area: "01", lang: "en" }]);
+  });
+  /**
+   * The gazetteer as production holds a Kreis (read 2026-11-30): its BKG row with the key, and a GeoNames copy with
+   * none, which can rank first ("Rhein-Sieg-Kreis") or be the only row of the name with the Kreis word ("Landkreis
+   * Fulda"); a kreisfreie Stadt and the Landkreis of its name are two keyed Kreise of one name (München).
+   */
+  const kreise: [string, string, string | null, string?][] = [
+    ["Landkreis Fulda", "district", null], ["Fulda", "district", "06631"], ["Fulda", "municipality", "06631009", "Kreis Fulda"],
+    ["Rhein-Sieg-Kreis", "district", null], ["Rhein-Sieg-Kreis", "district", "05382"], ["Region Hannover", "district", null], ["Region Hannover", "district", "03241"],
+    ["Städteregion Aachen", "district", null], ["Städteregion Aachen", "district", "05334"], ["Landkreis München", "district", null],
+    ["München", "municipality", "09162000", "kreisfreie Stadt"], ["München", "district", "09162"], ["München", "district", "09184"],
+    ["Köln", "municipality", "05315000", "kreisfreie Stadt"], ["Köln", "district", "05315"],
+  ];
+  const gazetteer = (): void => {
+    const row = ex<Record<string, unknown>[]>("listPlaces")[0]!;
+    mockServer.use(handlerFor("listPlaces", (url) => {
+      const q = url.searchParams.get("q")!.toLocaleLowerCase("de");
+      const kind = url.searchParams.get("kind");
+      const data = kreise.filter(([name, k]) => name.toLocaleLowerCase("de").startsWith(q) && (kind === null || k === kind))
+        .map(([name, k, code, kreis]) => ({ ...row, name, kind: k, districtCode: code, ...(kreis === undefined ? {} : { kreis }) }));
+      return HttpResponse.json({ data, meta: exampleOf<Body>("listPlaces").meta });
+    }));
+  };
+  for (const language of LANGS) {
+    it(`every Kreis wording reaches its Kreis, the keyless copy passed over (${language})`, async () => {
+      gazetteer();
+      serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, alertsCoverage: null, punctuality: { ...punct, name: null } });
+      const landkreis = language === "de" ? "München (Landkreis)" : "München (district)";
+      const city = language === "de" ? "München (kreisfreie Stadt)" : "München (independent city)";
+      for (const [region, area, label] of [
+        ["Landkreis Fulda", "06631", "Fulda"], ["Kreis Fulda", "06631", "Fulda"], ["LK Fulda", "06631", "Fulda"], ["Fulda", "06631", "Fulda"],
+        ["Rhein-Sieg-Kreis", "05382", "Rhein-Sieg-Kreis"], ["Region Hannover", "03241", "Region Hannover"], ["Städteregion Aachen", "05334", "Städteregion Aachen"],
+        ["Landkreis München", "09184", landkreis], ["München, Landkreis", "09184", landkreis], ["München", "09162", city], ["Stadt München", "09162", city],
+      ] as const) {
+        calls.length = 0;
+        const r = await call("check_transit_disruption", { region, language });
+        expect(r.isError, region).toBeFalsy();
+        expect(query("listTransitDisruptions"), region).toEqual([{ area, lang: language }]);
+        expect(body(r).split("\n")[0]!.startsWith(`${label}: `), `${region}: ${body(r).split("\n")[0]}`).toBe(true);
+      }
+    });
+  }
+  it("the refusal names only examples that are answered, in every language", async () => {
+    gazetteer();
+    serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, alertsCoverage: null, punctuality: punct });
+    for (const language of ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const) {
+      const examples = [...TRANSIT_WORDS.unknownRegion(language, "Atlantis").matchAll(/"([^"]+)"/gu)].map((m) => m[1]!).filter((e) => e !== "Atlantis");
+      expect(examples, language).toEqual(["Bayern", "Köln", "Landkreis Fulda"]);
+      for (const region of examples) {
+        calls.length = 0;
+        const r = await call("check_transit_disruption", { region, language });
+        expect(r.isError, `${language}: ${region}`).toBeFalsy();
+        expect(query("listTransitDisruptions")[0]?.["area"], `${language}: ${region}`).toMatch(/^[0-9]{2}([0-9]{3})?$/u);
+      }
+    }
   });
   it("a region name the place search has no code for, with a line: the line alone", async () => {
     serve("listPlaces", [{ ...ex<object[]>("listPlaces")[0], districtCode: null }]);

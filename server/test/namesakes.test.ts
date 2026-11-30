@@ -39,11 +39,15 @@ const place = (o: Partial<T.PlaceItem> & { name: string; lat: number; lon: numbe
   const { lat, lon, ...rest } = o;
   return { id: `p-${o.name}-${lat}`, kind: "municipality", districtCode: null, sourceFamily: "geonames", location: { lat, lon }, ...rest } as T.PlaceItem;
 };
-/** The resolver names no one place (several alike), the place search answers `rows`. */
-function world(rows: T.PlaceItem[]) {
+/** The district the location read places a keyless row's point in (53.71979, 9.30941: Drochtersen, Kreis Stade). */
+const STADE = { municipality: { id: "m", name: "Drochtersen", code: "03359010", location: { lat: 53.7, lon: 9.4 }, distanceM: 0, sourceFamily: "bkg_gvisys" }, district: { id: "d", name: "Stade", code: "03359", location: { lat: 53.6, lon: 9.5 }, distanceM: 0, sourceFamily: "bkg_gvisys" } };
+/** The resolver names no one place (several alike), the place search answers `rows`, the location read `located`. */
+function world(rows: T.PlaceItem[], located: Record<string, unknown> = STADE) {
+  const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("describeLocation");
   mockServer.use(
     handlerFor("resolvePlace", () => HttpResponse.json({ data: null, meta: meta() })),
     handlerFor("listPlaces", () => HttpResponse.json({ data: rows, meta: meta() })),
+    handlerFor("describeLocation", () => HttpResponse.json({ ...ex, data: { ...ex.data, ...located } })),
   );
 }
 
@@ -60,7 +64,8 @@ describe("an ambiguous town name is asked (mcp #291 A1)", () => {
       world(NEUSTADT);
       const r = await call("find_speed_cameras", { place: "Neustadt", language });
       expect(r.isError).toBeFalsy();
-      expect(ops()).toEqual(["resolvePlace", "listPlaces"]);
+      // The keyless GeoNames row's Kreis and Land are read at its point (round 2.10.4 "Neustadt": kreis null, no Land; #291 AC 1).
+      expect(ops()).toEqual(["resolvePlace", "listPlaces", "describeLocation"]);
       const lines = afterNotice(r, language);
       expect(lines[0]).toBe(language === "de"
         ? "„Neustadt“ heißen 3 Orte, ich rate nicht. Welcher ist gemeint? Bitte erneut fragen, mit dem Ort und seinem Kreis oder Land (z. B. „Neustadt, Hamburg“) oder mit lat und lon des gemeinten Orts:"
@@ -68,9 +73,15 @@ describe("an ambiguous town name is asked (mcp #291 A1)", () => {
       expect(lines[2]).toBe(language === "de"
         ? "2. Neustadt — Stadt/Gemeinde, Thüringen, Kreis Eichsfeld, 51.46725, 10.46726"
         : "2. Neustadt — town, Thuringia, district Eichsfeld, 51.46725, 10.46726");
-      expect(lines[3]).toMatch(/^3\. Neustadt — (Stadt\/Gemeinde|town), 53\.71979, 9\.30941$/u);
+      expect(lines[3]).toBe(language === "de"
+        ? "3. Neustadt — Stadt/Gemeinde, Niedersachsen, Kreis Stade, 53.71979, 9.30941"
+        : "3. Neustadt — town, Lower Saxony, district Stade, 53.71979, 9.30941");
       expect(r._meta?.["attribution"]).not.toBe("");
-      expect(r.structuredContent).toMatchObject({ ambiguous: true, query: "Neustadt", candidates: [{ districtCode: "02000000" }, { kreis: "Kreis Eichsfeld" }, { lat: 53.71979 }], planningOnly: true, noticeDe: SPEED_NOTICE_DE });
+      expect(r.structuredContent).toMatchObject({ ambiguous: true, query: "Neustadt", candidates: [
+        { districtCode: "02000000", land: language === "de" ? "Hamburg" : "Hamburg" },
+        { kreis: "Kreis Eichsfeld", land: language === "de" ? "Thüringen" : "Thuringia" },
+        { lat: 53.71979, districtCode: "03359", kreis: "Kreis Stade", land: language === "de" ? "Niedersachsen" : "Lower Saxony" },
+      ], planningOnly: true, noticeDe: SPEED_NOTICE_DE });
     });
   }
 
@@ -100,7 +111,7 @@ describe("an ambiguous town name is asked (mcp #291 A1)", () => {
   });
 
   it("at most five are listed, the rest counted", async () => {
-    world(Array.from({ length: 7 }, (_, i) => place({ name: "Neustadt", lat: 48 + i, lon: 9 })));
+    world(Array.from({ length: 7 }, (_, i) => place({ name: "Neustadt", lat: 48 + i, lon: 9 })), { district: null });
     const t = afterNotice(await call("find_speed_cameras", { place: "Neustadt", language: "en" }), "en");
     expect(NAMESAKES_SHOWN).toBe(5);
     expect(t[6]).toBe("… and 2 more (find_place lists them).");

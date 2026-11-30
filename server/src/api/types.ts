@@ -100,6 +100,7 @@ export type Poi = {
   landCode?: string | null;
 };
 /** NearbyData */
+export type NearbyNeed = { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number };
 export type NeedPlace = { name: string; kind: string; street: string | null; houseNo: string | null; distanceM: number };
 export type NearbyFuelStation = { name: string | null; brand: string | null; distanceM: number; prices: FuelPrice[] };
 export type NearbyJunction = { name: string; road: string | null; number: string | null; distanceM: number; location: LatLon };
@@ -116,7 +117,7 @@ export type NearbyData = {
   /** Proposed (today's PARKING_OSM_NEAR): car parks OpenStreetMap maps near the point (ODbL, no capacity or occupancy). */
   osmParking?: { id: string; name: string; distanceM: number }[];
   /** total: API 2.1.1, the need's places within radiusM in all, of which places lists the nearest. */
-  needs?: { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number }[];
+  needs?: NearbyNeed[];
 };
 /** SharingData */
 export type SharingStation = {
