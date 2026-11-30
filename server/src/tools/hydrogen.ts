@@ -166,5 +166,11 @@ export const findHydrogenStation: Handler = async (args, ctx): Promise<CallToolR
     if (beyond !== null && radiusKm < H2_MAX_RADIUS_KM && beyond.distanceM <= H2_MAX_RADIUS_KM * 1000) text.push(c.widen);
   }
   if (r.data.stations.length > 0 || beyond !== null) text.push(c.noLive);
-  return toolResult(text.join("\n"), [r.meta], language);
+  const station = (s: T.HydrogenStation): Record<string, unknown> => ({
+    name: s.name ?? s.brand ?? c.unnamed, operator: s.operator, addressText: addressText(s.address as Address | null), distanceM: s.distanceM,
+    lat: s.location.lat, lon: s.location.lon, providerUpdatedAt: s.providerUpdatedAt,
+  });
+  return toolResult(text.join("\n"), [r.meta], language, {
+    structured: { place: where, vehicle: vehicle ?? null, radiusKm, stations: r.data.stations.map(station), nearestBeyond: beyond === null ? null : station(beyond) },
+  });
 };
