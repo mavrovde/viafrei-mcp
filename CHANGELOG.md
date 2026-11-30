@@ -5,6 +5,15 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.10.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.1...v2.10.2) (2026-11-30)
+
+
+### Fixed
+
+* **driving-rules:** the four language tables are built in functions, so driving-rules.ts stays within its static bound ([5bb1f23](https://github.com/mavrovde/viafrei-mcp/commit/5bb1f236c4fa967f9bd744a5521d470baa12d7bc))
+* **driving-rules:** the four language tables are built in functions, so driving-rules.ts stays within its static bound ([3438915](https://github.com/mavrovde/viafrei-mcp/commit/34389153250e6ac0bf28a233dbb3ae4e21781361))
+* **mutation:** driving-rules.ts's moved pieces carry their seconds pro-rata by syntax weight ([ed10ca8](https://github.com/mavrovde/viafrei-mcp/commit/ed10ca8e55dece7a83d3f8457bad60ffa5485b1f))
+
 ## [2.10.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.0...v2.10.1) (2026-11-30)
 
 
