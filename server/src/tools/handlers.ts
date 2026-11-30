@@ -68,13 +68,24 @@ function stopUnknown(q: string, language: Language): string {
 /** A session holds at most this many open watches, as today's server does. */
 export { MAX_WATCHES };
 
-function situationLine(s: T.RoadSituation, language: Language): string {
+export function situationLine(s: T.RoadSituation, language: Language): string {
   const until = s.validity.until === null ? "" : L(language, ` bis ${berlinDateTime(s.validity.until, language)}`, ` until ${berlinDateTime(s.validity.until, language)}`);
   const delay = s.delayMin === null ? "" : L(language, ` (+${s.delayMin} min)`, ` (+${s.delayMin} min)`);
   const where = [s.road ?? "", s.directionText ?? ""].filter((x) => x.trim() !== "").join(" ");
   // A provider code ("constructionWorks") is said by its kind; a situation with no road starts with its words.
   const what = isCode(s.headline) ? KIND[language][s.kind] ?? s.kind : s.headline;
-  return `- ${where === "" ? "" : `${where}: `}${what}${delay}${until}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${where === "" ? "" : `${where}: `}${what} · ${streetOf(s, language)}${delay}${until}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+}
+
+/**
+ * Where a place's entry is (#290 A1, round Q9 "Stau in Köln": "Straßensperrung until 23/12/2026 · 400 m" named no
+ * street): the publisher's subtitle, else the first line of its text, else its stretch on the road; "place not
+ * given" where the source has none. A bare point is no street and is not read out.
+ */
+export function streetOf(s: T.RoadSituation, language: Language): string {
+  const text = [s.subtitle ?? "", (s.descriptionShown ?? s.description ?? "").split("\n")[0] ?? ""].map((x) => x.trim()).find((x) => x !== "" && x !== s.headline.trim());
+  if (text !== undefined) return excerpt(text, 100);
+  return (s.position === undefined || s.position === null ? null : roadPlace({ ...s, location: null }, language)) ?? L(language, "Ort nicht angegeben", "place not given");
 }
 
 /**
