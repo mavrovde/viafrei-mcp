@@ -29,7 +29,8 @@ export const FLOOR = 70;
 /**
  * The shards of the release run (mutation.yml's matrix). 36 since the seven answer languages: the five further
  * languages' word tables carry their files' weights per syntax weight (carried, not measured), the scope ~358
- * minutes, and 35 shards deal ~614 s at most, 36 ~598 s. 27 since the answer-quality round: its new code's
+ * minutes, and 35 shards deal ~614 s at most, 36 ~598 s: a 2 s margin on carried weights, so the 2.10.0 release
+ * run re-measures them, and one runner short of two full waves runs a third, past the 30-minute cap. 27 since the answer-quality round: its new code's
  * carried weights dealt 26 shards ~606 s at most, past the 10 minutes, and 27 deal ~587 s, the heaviest piece
  * alone. 26 since the 2.8.0 run (46300913376): re-measured,
  * the scope is ~255 minutes, and 20 shards planned at ~10 minutes each on stale weights ran up to 16.5 and,

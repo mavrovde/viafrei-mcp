@@ -80,6 +80,10 @@ describe("the five further languages: every tool answers with the English answer
         expect(a.langs).toEqual(de.langs);
         // The licence lines are the API's own, verbatim: the same as in the German answer.
         expect((a.meta as { attribution?: string }).attribution).toBe((de.meta as { attribution?: string }).attribution);
+        // The purpose and condition notes are legal text: verbatim, never translated, the German answer's own.
+        type Notes = { purposeNote?: string; conditionNote?: string };
+        expect((a.meta as Notes).purposeNote).toBe((de.meta as Notes).purposeNote);
+        expect((a.meta as Notes).conditionNote).toBe((de.meta as Notes).conditionNote);
       });
     }
   }
