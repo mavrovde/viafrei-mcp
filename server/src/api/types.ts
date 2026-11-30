@@ -115,7 +115,8 @@ export type NearbyData = {
   chargingRegister?: { releasedOn: string | null } | null;
   /** Proposed (today's PARKING_OSM_NEAR): car parks OpenStreetMap maps near the point (ODbL, no capacity or occupancy). */
   osmParking?: { id: string; name: string; distanceM: number }[];
-  needs?: { need: string; radiusM: number; widened: boolean; places: NeedPlace[] }[];
+  /** total: API 2.1.1, the need's places within radiusM in all, of which places lists the nearest. */
+  needs?: { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number }[];
 };
 /** SharingData */
 export type SharingStation = {
