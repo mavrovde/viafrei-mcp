@@ -36,8 +36,24 @@ function issueText(issue: z.core.$ZodIssue): z.core.$ZodIssue {
 
 export type InputCheck = (name: string, args: Record<string, unknown>) => CallToolResult | null;
 
-/** One validator per tool of the catalogue, built once; null means the arguments fit. */
+/**
+ * The checks already built, by the tool list they were built from. Reading the catalogue's schemas
+ * into zod costs about 1.2 MB of heap, and `createServer` runs once per session: built per call, every
+ * open session held its own copy for its whole idle TTL, and a few hundred sessions filled a 256 MiB
+ * container. The catalogue is read once per process, so its one tool list gets one check.
+ */
+const BUILT = new WeakMap<readonly Tool[], InputCheck>();
+
+/** One validator per tool of the catalogue, built once per tool list; null means the arguments fit. */
 export function inputCheck(tools: readonly Tool[]): InputCheck {
+  const built = BUILT.get(tools);
+  if (built !== undefined) return built;
+  const check = buildInputCheck(tools);
+  BUILT.set(tools, check);
+  return check;
+}
+
+function buildInputCheck(tools: readonly Tool[]): InputCheck {
   const schemas = new Map(tools.map((t) => [t.name, z.fromJSONSchema(oneDateTimeCheck(t.inputSchema) as never)]));
   return (name, args) => {
     const parsed = schemas.get(name)?.safeParse(args);
