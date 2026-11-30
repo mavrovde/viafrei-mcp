@@ -44,7 +44,7 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 35 shards exceed GitHub's 20 concurrent jobs: at least 15 shards wait for a runner, 18 beside the npm run's
+ * 35 shards exceed GitHub's 20 concurrent jobs: at least 15 shards wait for a runner, 17 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
  * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
  * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
