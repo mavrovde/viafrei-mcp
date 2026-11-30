@@ -5,6 +5,14 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.10.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.0...v2.10.1) (2026-11-30)
+
+
+### Fixed
+
+* **prompts:** the language enum and names are no module-level tables, so prompts/types.ts stays within its static bound ([5a1e3b6](https://github.com/mavrovde/viafrei-mcp/commit/5a1e3b6322a7dbf82957d97b981fe41c13bc427b))
+* **prompts:** the language enum and names are no module-level tables, so prompts/types.ts stays within its static bound ([0f15371](https://github.com/mavrovde/viafrei-mcp/commit/0f15371043d30ae4923a45a8a6c6fa11c12dd7f7))
+
 ## [2.10.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.9.0...v2.10.0) (2026-11-30)
 
 
