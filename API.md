@@ -409,14 +409,14 @@ The server's own instructions to a connecting client, verbatim:
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |
-| `categories` | array of string | no | — | min 1 item(s); each item: one of `"fuel"`, `"charging"`, `"parking"`, `"station"`, `"junction"`, `"groceries"`, `"health"`, `"money"`, `"food"`, `"lodging"`, `"garage"`, `"police"`, `"toilets"`, `"safety"` |
+| `categories` | array of string | no | — | min 1 item(s); each item: one of `"fuel"`, `"charging"`, `"parking"`, `"station"`, `"junction"`, `"groceries"`, `"health"`, `"money"`, `"food"`, `"lodging"`, `"garage"`, `"police"`, `"toilets"`, `"pharmacy"`, `"cash_machine"`, `"safety"` |
 | `language` | string | no | `"de"` | one of `"de"`, `"en"`, `"ru"`, `"bg"`, `"uk"`, `"ro"`, `"tr"` |
 | `lat` | number | no | — | min -90; max 90 |
 | `lon` | number | no | — | min -180; max 180 |
 | `place` | string | no | — | min length 1; max length 120 |
 | `radius_km` | number | no | `5` | min 1; max 15 |
 
-- **`categories`** — Which categories to include: "fuel", "charging", "parking", "station" (railway station), "junction" (motorway junction) — omit for these five. Everyday places from OpenStreetMap only when named: "groceries", "health" (pharmacy, doctor, hospital), "money" (cash machine, bank, post office), "food", "lodging", "garage" (car repair, tyres, car wash), "police" (police stations), "toilets" (public toilets) ("safety", the former name for both, still answers as both); each uses its own radius (1–2 km, widened up to 5 km where fewer than three are near), not radius_km.
+- **`categories`** — Which categories to include: "fuel", "charging", "parking", "station" (railway station), "junction" (motorway junction) — omit for these five. Everyday places from OpenStreetMap only when named: "groceries", "health" (pharmacy, doctor, hospital), "money" (cash machine, bank, post office), "pharmacy" (pharmacies only, a part of health), "cash_machine" (cash machines only, a part of money), "food", "lodging", "garage" (car repair, tyres, car wash), "police" (police stations), "toilets" (public toilets) ("safety", the former name for both, still answers as both); each uses its own radius (1–2 km, widened up to 5 km where fewer than three are near), not radius_km.
 - **`language`** — Set this on every call to the language the person is writing in: "de" German, "en" English, "ru" Russian, "bg" Bulgarian, "uk" Ukrainian, "ro" Romanian, "tr" Turkish. Do not leave it out: it defaults to German ("de"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.
 - **`lat`** — Latitude in WGS 84, e.g. 48.137. Use with lon when the caller already holds coordinates; otherwise use place.
 - **`lon`** — Longitude in WGS 84, e.g. 11.576. Use with lat; otherwise use place.

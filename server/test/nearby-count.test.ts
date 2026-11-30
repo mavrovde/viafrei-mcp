@@ -58,3 +58,37 @@ describe("find_nearby health at Köln Hbf (round Q68)", () => {
     expect(textOf(await call({ ...at, categories: ["health"], language: "de" })).split("\n")[1]).toBe("- Gesundheit: nichts im Umkreis von 5,0 km in den OpenStreetMap-Daten");
   });
 });
+
+describe("find_nearby pharmacy and cash_machine at Köln Hbf (#294 B3, round Q81 \"Apotheke und Geldautomat am Köln Hbf\")", () => {
+  const blocks = [
+    { need: "pharmacy", radiusM: 1000, widened: false, total: 9, places: [
+      p("Dom Apotheke", "amenity=pharmacy", 200), p("Apotheke im Hauptbahnhof", "healthcare=pharmacy", 100), p("Rathaus-Apotheke", "amenity=pharmacy", 400),
+    ] },
+    { need: "cash_machine", radiusM: 1000, widened: false, total: 3, places: [p("Sparkasse KölnBonn", "amenity=atm", 150), p("Reisebank", "amenity=atm", 90)] },
+  ];
+  it("each its own kind: asked of the API by name, nearest first, how many of how many, no kind word", async () => {
+    needs(blocks);
+    const r = await call({ ...at, categories: ["pharmacy", "cash_machine"], language: "de" });
+    expect(r.isError).toBeFalsy();
+    expect(Object.fromEntries(calls.find((c) => c.operationId === "listNearby")!.url.searchParams).categories).toBe("pharmacy,cash_machine");
+    const lines = textOf(r).split("\n");
+    expect(lines[1]).toBe("- Apotheken (Umkreis 1,0 km, die nächsten 3 von 9): Apotheke im Hauptbahnhof (0,1 km); Dom Apotheke (0,2 km); Rathaus-Apotheke (0,4 km)");
+    expect(lines[2]).toBe("- Geldautomaten (Umkreis 1,0 km, die nächsten 2 von 3): Reisebank (0,1 km); Sparkasse KölnBonn (0,2 km)");
+    expect(r.structuredContent).toMatchObject({ categories: ["pharmacy", "cash_machine"], needs: { pharmacy: { total: 9, places: [{ name: "Apotheke im Hauptbahnhof" }, { name: "Dom Apotheke" }, { name: "Rathaus-Apotheke" }] }, cash_machine: { total: 3 } } });
+  });
+  it("named in every language, never by the API's key", async () => {
+    const words: Record<string, [string, string]> = { de: ["Apotheken", "Geldautomaten"], en: ["pharmacies", "cash machines"], ru: ["аптеки", "банкоматы"], bg: ["аптеки", "банкомати"], uk: ["аптеки", "банкомати"], ro: ["farmacii", "bancomate"], tr: ["eczaneler", "ATM'ler"] };
+    for (const [language, [pharmacy, cash]] of Object.entries(words)) {
+      needs(blocks);
+      const lines = textOf(await call({ ...at, categories: ["pharmacy", "cash_machine"], language })).split("\n");
+      expect(lines[1]!.startsWith(`- ${pharmacy} (`)).toBe(true);
+      expect(lines[2]!.startsWith(`- ${cash} (`)).toBe(true);
+      // Tagged two ways by OpenStreetMap, still one kind: no kind word, in a language whose word the names do not hold.
+      if (language === "en") expect(lines[1]).toBe("- pharmacies (within 1.0 km, the nearest 3 of 9): Apotheke im Hauptbahnhof (0.1 km); Dom Apotheke (0.2 km); Rathaus-Apotheke (0.4 km)");
+    }
+  });
+  it("health and money stay as they are: their kinds said where mixed", async () => {
+    needs([{ need: "money", radiusM: 1000, widened: false, total: 2, places: [p("Sparda-Bank", "amenity=bank", 200), p("Geldautomat", "amenity=atm", 100)] }]);
+    expect(textOf(await call({ ...at, categories: ["money"], language: "en" })).split("\n")[1]).toMatch(/^- cash & post \(within 1\.0 km\): Geldautomat \(cash machine, 0\.1 km\); Sparda-Bank \(0\.2 km\)$/u);
+  });
+});
