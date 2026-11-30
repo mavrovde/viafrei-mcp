@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Every version field of the release must agree: the manifest's, BOTH of the lockfile's,
- * and the five release-please writes beside them.
+ * and the six release-please writes beside them.
  *
  * WHY THIS EXISTS, and it is the one that actually bit. Cutting 1.3.15 left
  * `package.json` saying `1.3.15` while `package-lock.json` still said `1.3.12`, on a
@@ -18,10 +18,11 @@
  *
  *   node scripts/check-versions.mjs
  *
- * release-please writes five more version fields beside the root pair (its extra-files in
+ * release-please writes six more version fields beside the root pair (its extra-files in
  * release-please-config.json): server/package.json, both of server/package-lock.json's,
- * and serverInfo.version in both catalogue.json copies. A jsonpath it does not match is
- * skipped without a word, so all eight are read here and must agree; the docs job on the
+ * serverInfo.version in both catalogue.json copies, and the MCP Registry entry server.json
+ * (it sat at 2.1.17 while the release moved on, #243). A jsonpath it does not match is
+ * skipped without a word, so all nine are read here and must agree; the docs job on the
  * release branch runs this, and a missed field goes red there, before the merge.
  *
  * Exit codes are distinct on purpose: **2** means this check could not run (a file is
@@ -56,14 +57,15 @@ function read(path, label) {
     return undefined;
 }
 
-// [file, label, the field read from it]: the root pair npm writes, then release-please's five.
+// [file, label, the field read from it]: the root pair npm writes, then release-please's six.
 const FILES = [
     ['package.json', [['.version', json => json.version]]],
     ['package-lock.json', [['.version', json => json.version], ['.packages[""].version', json => json.packages?.['']?.version]]],
     ['server/package.json', [['.version', json => json.version]]],
     ['server/package-lock.json', [['.version', json => json.version], ['.packages[""].version', json => json.packages?.['']?.version]]],
     ['catalogue.json', [['.serverInfo.version', json => json.serverInfo?.version]]],
-    ['server/catalogue/catalogue.json', [['.serverInfo.version', json => json.serverInfo?.version]]]
+    ['server/catalogue/catalogue.json', [['.serverInfo.version', json => json.serverInfo?.version]]],
+    ['server.json', [['.version', json => json.version]]]
 ];
 
 const fields = FILES.flatMap(([file, reads]) => {

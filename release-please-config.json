@@ -14,7 +14,8 @@
         { "type": "json", "path": "server/package-lock.json", "jsonpath": "$.version" },
         { "type": "json", "path": "server/package-lock.json", "jsonpath": "$.packages[''].version" },
         { "type": "json", "path": "catalogue.json", "jsonpath": "$.serverInfo.version" },
-        { "type": "json", "path": "server/catalogue/catalogue.json", "jsonpath": "$.serverInfo.version" }
+        { "type": "json", "path": "server/catalogue/catalogue.json", "jsonpath": "$.serverInfo.version" },
+        { "type": "json", "path": "server.json", "jsonpath": "$.version" }
       ],
       "changelog-sections": [
         { "type": "feat", "section": "Added" },

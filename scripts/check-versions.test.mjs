@@ -60,15 +60,15 @@ function run(root) {
 }
 
 const FILES = ['package.json', 'package-lock.json', 'server/package.json', 'server/package-lock.json',
-    'catalogue.json', 'server/catalogue/catalogue.json'];
+    'catalogue.json', 'server/catalogue/catalogue.json', 'server.json'];
 const real = file => JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
 const versionsOf = json => [json['package.json'].version, json['package-lock.json'].version,
     json['package-lock.json'].packages?.['']?.version, json['server/package.json'].version,
     json['server/package-lock.json'].version, json['server/package-lock.json'].packages?.['']?.version,
-    json['catalogue.json'].serverInfo?.version, json['server/catalogue/catalogue.json'].serverInfo?.version];
+    json['catalogue.json'].serverInfo?.version, json['server/catalogue/catalogue.json'].serverInfo?.version, json['server.json'].version];
 
 const roots = [];
-/** A throwaway root with copies of the six files; `mutate` edits `state.json[file]` or drops a file from `state.write`. */
+/** A throwaway root with copies of the nine-field files; `mutate` edits `state.json[file]` or drops a file from `state.write`. */
 function fixture(mutate) {
     const root = mkdtempSync(join(tmpdir(), 'viafrei-versions-'));
     roots.push(root);
@@ -90,19 +90,19 @@ function fixture(mutate) {
 // wrong reason and the green case would be the only real signal. So it is asserted
 // first, and it doubles as the control.
 {
-    const eight = versionsOf(Object.fromEntries(FILES.map(file => [file, real(file)])));
-    if (new Set(eight).size !== 1 || typeof eight[0] !== 'string') {
-        refuse(`this repository's own eight version fields are ${JSON.stringify(eight)} — fix the tree before trusting this suite`);
+    const nine = versionsOf(Object.fromEntries(FILES.map(file => [file, real(file)])));
+    if (new Set(nine).size !== 1 || typeof nine[0] !== 'string') {
+        refuse(`this repository's own nine version fields are ${JSON.stringify(nine)} — fix the tree before trusting this suite`);
     }
 }
 
 // --- The green case, on the real tree -----------------------------------------------
 {
     const result = run(ROOT);
-    check('the real tree passes, and the run prints all eight values it compared',
+    check('the real tree passes, and the run prints all nine values it compared',
         result.status === 0
-        && /PASS - all 8 agree at /u.test(result.out)
-        && (result.out.match(/= \d+\.\d+\.\d+/gu) ?? []).length === 8,
+        && /PASS - all 9 agree at /u.test(result.out)
+        && (result.out.match(/= \d+\.\d+\.\d+/gu) ?? []).length === 9,
         `status ${result.status}, out ${JSON.stringify(result.out.slice(0, 120))}`);
 }
 
@@ -123,13 +123,13 @@ function fixture(mutate) {
         ({ code: status, stdout: out } = exitOrHang(error, 'check-versions self-test'));
     }
     check('with no VF_VERSIONS_ROOT it reads this repository and passes',
-        status === 0 && /PASS - all 8 agree at /u.test(out),
+        status === 0 && /PASS - all 9 agree at /u.test(out),
         `status ${status}, out ${JSON.stringify(out.slice(0, 120))}`);
 }
 
 // --- Red: each field moved on its own ------------------------------------------------
 //
-// The last five are the fields release-please writes through extra-files; a jsonpath that
+// The last six are the fields release-please writes through extra-files; a jsonpath that
 // matches nothing (`$.packages['']` spelled wrong) leaves its field at the old version,
 // which is this case.
 for (const [label, mutate] of [
@@ -140,14 +140,15 @@ for (const [label, mutate] of [
     ['the server lockfile root alone', state => { state.json['server/package-lock.json'].version = '9.9.9'; }],
     ['the server lockfile packages[""] alone', state => { state.json['server/package-lock.json'].packages[''].version = '9.9.9'; }],
     ['catalogue.json alone', state => { state.json['catalogue.json'].serverInfo.version = '9.9.9'; }],
-    ['server/catalogue/catalogue.json alone', state => { state.json['server/catalogue/catalogue.json'].serverInfo.version = '9.9.9'; }]
+    ['server/catalogue/catalogue.json alone', state => { state.json['server/catalogue/catalogue.json'].serverInfo.version = '9.9.9'; }],
+    ['server.json (the MCP Registry entry) alone', state => { state.json['server.json'].version = '9.9.9'; }]
 ]) {
     const result = run(fixture(mutate));
-    check(`${label} moved is refused with exit 1 and all eight printed`,
+    check(`${label} moved is refused with exit 1 and all nine printed`,
         result.status === 1
         && /the version fields disagree/u.test(result.out)
         && /9\.9\.9/u.test(result.out)
-        && (result.out.match(/= \S+/gu) ?? []).length === 8,
+        && (result.out.match(/= \S+/gu) ?? []).length === 9,
         `status ${result.status}, out ${JSON.stringify(result.out.slice(0, 140))}`);
 }
 
@@ -156,6 +157,7 @@ for (const [label, mutate, needle] of [
     ['a missing lockfile', state => { state.write.delete('package-lock.json'); }, 'never a skip'],
     ['a missing manifest', state => { state.write.delete('package.json'); }, 'never a skip'],
     ['a missing server lockfile', state => { state.write.delete('server/package-lock.json'); }, 'never a skip'],
+    ['a missing server.json', state => { state.write.delete('server.json'); }, 'never a skip'],
     ['a missing catalogue copy', state => { state.write.delete('server/catalogue/catalogue.json'); }, 'never a skip'],
     ['a server lockfile with no packages[""]', state => { delete state.json['server/package-lock.json'].packages['']; }, 'not a version string'],
     ['a catalogue with no serverInfo', state => { delete state.json['catalogue.json'].serverInfo; }, 'not a version string'],
@@ -182,7 +184,7 @@ for (const [label, mutate, needle] of [
             if (state.json[file].serverInfo !== undefined) delete state.json[file].serverInfo.version;
         }
     }));
-    check('all eight ABSENT is a refusal, not a report of agreement',
+    check('all nine ABSENT is a refusal, not a report of agreement',
         result.status === 2 && /not a version string/u.test(result.out),
         `status ${result.status}, out ${JSON.stringify(result.out.slice(0, 140))}`);
 }
