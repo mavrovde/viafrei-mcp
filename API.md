@@ -39,7 +39,10 @@ No API key. No account. No sign-up.
 ## How to read a result
 
 Every tool returns MCP content blocks. The text block is written to be read
-aloud to a person; structured detail travels in `_meta`.
+aloud to a person; `structuredContent` carries the figures the text says, and
+`_meta` carries the attribution, the licences, the data time and the sources
+(`_meta.sources` by the API's family ids, `_meta.registerSources` by the
+register ids of [SOURCES.md](SOURCES.md)).
 
 Three things are conditions of use rather than presentation, and they are the
 same for every tool here:

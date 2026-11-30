@@ -74,8 +74,8 @@ describe("check_transit_disruption", () => {
   });
 
   it("trips observed: the late share, as the text's percentage is taken", async () => {
-    serve("listTransitDisruptions", (d) => ({ ...d, punctuality: { ...(d["punctuality"] as object), observed: 479, late: 36, windowMin: 30, stopsReporting: 3211 } }));
-    expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ tripsObserved: 479, tripsLate: 36, lateShare: 36 / 479, thin: false, windowMinutes: 30, stopsReporting: 3211 });
+    serve("listTransitDisruptions", (d) => ({ ...d, punctuality: { ...(d["punctuality"] as object), observed: 479, late: 36, windowMin: 30, stopsReporting: 321 } }));
+    expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ tripsObserved: 479, tripsLate: 36, lateShare: 36 / 479, thin: false, windowMinutes: 30, stopsReporting: 321 });
   });
 });
 
