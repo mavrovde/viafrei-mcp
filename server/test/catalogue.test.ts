@@ -34,3 +34,13 @@ describe("the catalogue is the published one, byte for byte (raw bytes in the e2
     expect(loadCatalogue().tools).toHaveLength(published.tools.length);
   });
 });
+
+describe("find_roadworks_ahead says it takes road and place together (#289, #290)", () => {
+  it("neither its road nor its place description says road OR place; both name the 25 km road-and-place read", () => {
+    const props = (published.tools as { name: string; inputSchema: { properties: Record<string, { description: string }> } }[])
+      .find((t) => t.name === "find_roadworks_ahead")!.inputSchema.properties;
+    for (const key of ["road", "place"]) expect(props[key]!.description, key).not.toMatch(/road OR place/u);
+    expect(props["road"]!.description).toMatch(/Give road, place, or both/u);
+    expect(props["place"]!.description).toMatch(/within 25 km of the place are listed first/u);
+  });
+});

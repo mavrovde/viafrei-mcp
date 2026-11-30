@@ -69,7 +69,7 @@ describe("check_weather_warnings", () => {
 describe("check_transit_disruption", () => {
   it("no trip observed: thin, no share, the window and the region by its name", async () => {
     expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({
-      region: { code: "05", name: "Nordrhein-Westfalen" }, windowMinutes: 60, tripsObserved: 0, tripsLate: 0, lateShare: null, thin: true, alertsChecked: true, alertsInForce: 1,
+      region: { code: "05", name: "Nordrhein-Westfalen" }, windowMinutes: 60, tripsObserved: 0, tripsLate: 0, lateShare: null, thin: true, alertsChecked: true, alertsListed: 1,
     });
   });
 
@@ -152,7 +152,7 @@ describe("check_autobahn_traffic", () => {
       ? HttpResponse.json({ type: "about:blank", status: 404, title: "Not Found", code: "not_found" }, { status: 404, headers: { "content-type": "application/problem+json" } })
       : HttpResponse.json({ data: { ...exampleOf<Body>("getMotorwayConditions").data, lampReasons: [], situations: [situation({ kind: "jam" }), situation({ kind: "closure" }), situation({}), situation({ kind: "hazard" })] }, meta: { ...exampleOf<Body>("getMotorwayConditions").meta, page: { hasMore: false } } }))));
     const s = sc(await call("check_autobahn_traffic", { roads: ["A8", "A999"] }));
-    expect(s["byRoad"]).toEqual([expect.objectContaining({ road: "A8", counts: { jams: 1, closures: 1, roadworks: 1 }, countsFrom: "entries" }), { road: "A999", known: false }]);
+    expect(s["byRoad"]).toEqual([expect.objectContaining({ road: "A8", counts: { jams: 1, closures: 1, closuresPlanned: 0, roadworks: 1 }, countsFrom: "entries" }), { road: "A999", known: false }]);
   });
 
   it("the events come in the text's order (what holds traffic now first), not the API's", async () => {
@@ -197,7 +197,7 @@ describe("find_parking", () => {
     expect(s["facilities"]).toEqual([expect.objectContaining({ distanceM: 39008, distanceKm: 39 })]);
   });
 
-  it("the SID's occupancy given after consent names the register's toll_collect_sid; withheld, it does not", async () => {
+  it("the SID's occupancy given after consent names the register's toll_collect_sid; withheld, a SID site still does, a publisher's alone does not", async () => {
     const terms = [{ parameter: "accept_terms", accept: "sid-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }];
     serve("listMotorwayParking", undefined, { terms });
     const accepted = await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "accept", content: { accept: true } }) });
@@ -206,6 +206,63 @@ describe("find_parking", () => {
     const declined = await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) });
     expect((declined._meta as { registerSources: string[] }).registerSources).not.toContain("toll_collect_sid");
     expect(sc(declined)["occupancyWithheld"]).toBe(true);
+    // A SID site in the read, its occupancy withheld: the site is the SID's all the same.
+    serve("listMotorwayParking", (d) => (d as unknown as Record<string, unknown>[]).map((p) => ({ ...p, termsRequired: true, occupancy: null })), { terms });
+    const sid = await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) });
+    expect((sid._meta as { registerSources: string[] }).registerSources).toContain("toll_collect_sid");
+  });
+
+  it("a SID site whose occupancy was withheld is no site without occupancy; a publisher's site without one is", async () => {
+    const terms = [{ parameter: "accept_terms", accept: "sid-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }];
+    serve("listMotorwayParking", (d) => {
+      const [p] = d as unknown as Record<string, unknown>[];
+      return [{ ...p, id: "sid", termsRequired: true, occupancy: null }, { ...p, id: "pub", termsRequired: false, occupancy: null }];
+    }, { terms, page: { limit: 20, hasMore: false, nextCursor: null } });
+    const s = sc(await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) }));
+    expect(s).toMatchObject({ occupancyWithheld: true, facilitiesInScope: 2, withoutOccupancy: 1 });
+  });
+});
+
+describe("the review round's structured figures", () => {
+  it("check_road_status, a Land and a road: the jams of that road only, never another road's lamp reasons", async () => {
+    serve("listStateRoadConditions", (d) => ({ ...d, lampReasons: [{ reason: "long_jam", lamp: "red", count: 5 }], situations: [situation({ id: "a", road: "A8", kind: "jam" }), situation({ id: "b", road: "A9", kind: "jam" })] }), { page: { limit: 20, hasMore: false, nextCursor: null } });
+    const s = sc(await call("check_road_status", { place: "Bayern", road: "A8" }));
+    expect(s["counts"]).toEqual({ jams: 1, closed: 0, restricted: 0, entries: 1 });
+    expect((s["events"] as { id: string }[]).map((e) => e.id)).toEqual(["a"]);
+  });
+
+  it("check_road_status, a motorway: the events the text lists, one per event, closures first, up to its limit; no count of a partial read", async () => {
+    const twin = situation({ id: "w2", headline: "same" });
+    serve("getMotorwayConditions", (d) => ({ ...d, roadStatus: null, situations: [situation({ id: "w1", headline: "same" }), twin, situation({ id: "c", kind: "closure", severity: "road_closed" }), situation({ id: "x", headline: "other" })] }), { page: { limit: 20, hasMore: false, nextCursor: null } });
+    const s = sc(await call("check_road_status", { road: "A8", limit: 2 }));
+    expect((s["events"] as { id: string }[]).map((e) => e.id)).toEqual(["c", "w1"]);
+    expect(s["counts"]).toEqual({ jams: 0, closed: 1, restricted: 2, entries: 3 });
+    serve("getMotorwayConditions", (d) => ({ ...d, roadStatus: null }), { page: { limit: 20, hasMore: true, nextCursor: "c2" } });
+    expect(sc(await call("check_road_status", { road: "A8" }))).toMatchObject({ counts: null, more: true });
+  });
+
+  it("check_transit_disruption: the alerts listed, and a total never below them, as the text says it", async () => {
+    serve("listTransitDisruptions", (d) => ({ ...d, alertsTotal: 0 }));
+    expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ alertsListed: 1, alertsTotal: 1 });
+  });
+
+  it("check_autobahn_traffic counts only a whole, unfiltered read; a closure not yet begun apart", async () => {
+    const rows = [situation({ id: "c", kind: "closure", severity: "road_closed" }), situation({ id: "p", kind: "closure", severity: "road_closed", validity: { from: "2099-01-01T00:00:00Z", until: null } })];
+    const read = (page: Record<string, unknown>) => serve("getMotorwayConditions", (d) => ({ ...d, roadWide: null, lampReasons: [], situations: rows }), { page });
+    const counts = async (args: Record<string, unknown>) => (sc(await call("check_autobahn_traffic", { roads: ["A8"], ...args }))["byRoad"] as Record<string, unknown>[])[0]!["counts"];
+    read({ limit: 20, hasMore: false, nextCursor: null });
+    expect(await counts({})).toEqual({ jams: 0, closures: 1, closuresPlanned: 1, roadworks: 0 });
+    expect(await counts({ kinds: ["closure"] })).toBeNull();
+    expect(await counts({ cursor: "c1" })).toBeNull();
+    read({ limit: 20 });
+    expect(await counts({})).toBeNull();
+  });
+
+  it("find_poi past the last page: found 0 and no total", async () => {
+    serve("listPois", () => []);
+    const s = sc(await call("find_poi", { name: "Apotheke", in: "Fulda", cursor: "c9" }));
+    expect(s).toMatchObject({ found: 0, results: [] });
+    expect(s).not.toHaveProperty("total");
   });
 });
 

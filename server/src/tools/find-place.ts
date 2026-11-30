@@ -130,11 +130,15 @@ export function namesakes(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[
  * exactly that name beside stations, and that one was taken): those of exactly the name, and those whose name goes
  * on with what tells one of them from another ("Neustadt an der Weinstraße", "Neustadt (Aisch)", "Neustadt/Harz",
  * "Neustadt-Glewe", "Halle (Saale)"). A name that merely begins so ("Neustadtl", "Hallerndorf") is no namesake.
+ * A locality counts only beside such a town, and only with its population: a locality was answered before this
+ * widening (namesakes), and one of no known size would block the far larger town (dominantTown) and ask anew.
  */
 export function townsCalled(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[] {
   const asked = foldName(q);
   const goesOn = (n: string): boolean => n === asked || (n.startsWith(asked) && /^[\s(/,-]/u.test(n.slice(asked.length)));
-  return onePerPlace(rows.filter((p) => (p.kind === "municipality" || p.kind === "locality") && namesOf(p).some(goesOn)));
+  const called = rows.filter((p) => (p.kind === "municipality" || p.kind === "locality") && namesOf(p).some(goesOn));
+  if (!called.some((p) => p.kind === "municipality")) return [];
+  return onePerPlace(called.filter((p) => p.kind === "municipality" || p.population !== undefined));
 }
 
 /** How many times larger the largest namesake must be than the next for the name to mean it (#291 A3: one far larger). */

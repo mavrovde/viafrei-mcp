@@ -68,7 +68,7 @@ const versionsOf = json => [json['package.json'].version, json['package-lock.jso
     json['catalogue.json'].serverInfo?.version, json['server/catalogue/catalogue.json'].serverInfo?.version, json['server.json'].version];
 
 const roots = [];
-/** A throwaway root with copies of the nine-field files; `mutate` edits `state.json[file]` or drops a file from `state.write`. */
+/** A throwaway root with copies of the seven files and their nine version fields; `mutate` edits `state.json[file]` or drops a file from `state.write`. */
 function fixture(mutate) {
     const root = mkdtempSync(join(tmpdir(), 'viafrei-versions-'));
     roots.push(root);
