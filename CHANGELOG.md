@@ -5,6 +5,15 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.10.4](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.3...v2.10.4) (2026-11-30)
+
+
+### Fixed
+
+* **mutation:** shard 26 ends inside its 20 minutes again; the count words build per call, the weights are re-measured ([23265fb](https://github.com/mavrovde/viafrei-mcp/commit/23265fb7cac31cc99f828559299d38a5382da2fd))
+* **mutation:** the count words are built per call, the weights re-measured, 35 shards; a module-level table of functions counts as static ([c50ba9b](https://github.com/mavrovde/viafrei-mcp/commit/c50ba9b7405f2f455f15ecfdab450758fb984833))
+* **mutation:** the weights' _about states the by-hand split, handlers.ts's moved pieces carry their measure, the as-const exemption is pinned (review of 9c5da7f) ([3bb6abb](https://github.com/mavrovde/viafrei-mcp/commit/3bb6abbe4cca900b420f546ac61914ae01828c3e))
+
 ## [2.10.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.2...v2.10.3) (2026-11-30)
 
 
