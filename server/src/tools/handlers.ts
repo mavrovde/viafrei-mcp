@@ -12,7 +12,7 @@ import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, date
 import { SID_CONDITION_NOTE, type ConsentOutcome } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
-import { landBySlug } from "../rules/lorry-ban-calendar.js";
+import { landByCode, landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
@@ -170,7 +170,7 @@ export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp"
   const ramps = counted("ramp_closed");
   if (closures.length === 0 || closures.length < counted("road_closed") + ramps) return d;
   const live = closures.filter((s) => inForce(s, now));
-  if (live.some((s) => s.severity === "road_closed") || live.length > ramps) return d;
+  if (live.some((s) => s.closureScope === "carriageway" || (s.closureScope !== "ramp" && s.severity === "road_closed")) || live.length > ramps) return d;
   const starts = closures.filter((s) => !inForce(s, now)).map((s) => s.validity.from).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
   const rest = reasons.filter((r) => r.reason !== "road_closed");
   const next = rest.find((r) => r.lamp === "red" && r.reason !== "ramp_closed") ?? rest[0];
@@ -183,10 +183,61 @@ export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp"
 export function lampLine(d: LampOf, language: Language, now: Date): string {
   const l = lampNow(d, now);
   const at = l.plannedFrom === undefined ? null : standTime(l.plannedFrom, language, now);
-  if (at === null) return `${lampText(l, language)}.`;
+  if (at === null) return `${lampText(l, language)}${l.lamp === "red" && l.lampReason === "road_closed" ? redClosureWords(d.situations, language, now) : ""}.`;
   const planned = L(language, `Vollsperrung geplant ab ${at}, jetzt nicht in Kraft`, `full closure planned from ${at}, not in force now`);
   if (l.lamp === "green") return L(language, `Ampel Grün: nichts in Kraft gemeldet; ${planned}.`, `traffic light green: nothing in force reported; ${planned}.`);
   return `${lampText(l, language)}; ${planned}.`;
+}
+
+/**
+ * The closure that holds the lamp red (#289 A1, round Q4 "Stau in Bayern": red over a list led by ramp closures and
+ * closures from next week): the first in force that closes the carriageway, by its publisher's scope, else by its
+ * severity where the publisher gives no scope. Undefined when none of the rows read is one.
+ */
+export function redClosure(rows: readonly T.RoadSituation[], now: Date): T.RoadSituation | undefined {
+  return rows.find((s) => isClosure(s) && inForce(s, now) && (s.closureScope === "carriageway" || ((s.closureScope ?? null) === null && s.severity === "road_closed")));
+}
+
+/** Where a closure is, in the publisher's words (headline and subtitle), else on its road (roadPlace); "place not given" where neither says. */
+export function closureWhere(s: T.RoadSituation, language: Language): string {
+  // A bare kind word ("Vollsperrung") names no place.
+  const head = isCode(s.headline) || /^(?:voll)?sperrung$/iu.test(s.headline.trim()) ? "" : s.headline.trim();
+  const words = [head, (s.subtitle ?? "").trim()].filter((x) => x !== "").join(" · ") || roadPlace(s, language);
+  if (words === null) return [s.road, L(language, "Ort nicht angegeben", "place not given")].filter((x) => x !== null).join(", ");
+  return s.road === null || roadKey(words).startsWith(roadKey(s.road)) ? words : `${s.road} ${words}`;
+}
+
+/** The red lamp's closure said beside it: where and since when; that none is listed where the rows read hold none. */
+function redClosureWords(rows: readonly T.RoadSituation[], language: Language, now: Date): string {
+  const s = redClosure(rows, now);
+  if (s === undefined) return L(language, " (die Sperrung steht nicht unter den gelisteten Meldungen)", " (the closure is not among the listed entries)");
+  const since = s.validity.from === null ? "" : L(language, `, seit ${standTime(s.validity.from, language, now)}`, `, since ${standTime(s.validity.from, language, now)}`);
+  return ` — ${closureWhere(s, language)}${since}`;
+}
+
+/**
+ * The order an answer lists a road's entries in (#289 A, B): the jams, then the closures in force that close the
+ * carriageway, then the ramp closures in force, then the rest in force, and what starts later last, as planned.
+ * Entries of one rank keep the API's order.
+ */
+export function autobahnOrder(rows: readonly T.RoadSituation[], now: Date): T.RoadSituation[] {
+  const rank = (s: T.RoadSituation): number => {
+    if (isJam(s)) return 0;
+    if (s.validity.from !== null && Date.parse(s.validity.from) > now.getTime()) return 4;
+    if (!isClosure(s)) return 3;
+    return s.closureScope === "ramp" ? 2 : 1;
+  };
+  return rows.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i).map((x) => x.s);
+}
+
+/**
+ * A Land's roads beyond its border (#289 C8): the API counts, never lists, what the same filters keep on them
+ * outside the Land, so the answer says the count and lists none of it. Null when there is none.
+ */
+export function elsewhereLine(rows: readonly { road: string; situations: number }[] | undefined, land: string, language: Language): string | null {
+  if (rows === undefined || rows.length === 0) return null;
+  const list = rows.map((r) => `${r.road} ${r.situations}`).join(", ");
+  return L(language, `Außerhalb von ${land} auf denselben Straßen, gezählt, nicht gelistet: ${list}.`, `Outside ${land} on the same roads, counted, not listed: ${list}.`);
 }
 
 /** Today's count words (check_autobahn_traffic's COPY). */
@@ -473,12 +524,16 @@ export function overlapsWindow(s: Pick<T.RoadSituation, "validity">, window: { f
  * line per site with where and when (roadworksLine). The total is the API's page total where it sends one, else
  * "at least" the listed where more exist.
  */
-function situationsBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }): string {
+function situationsBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }, local?: LocalEntries): string {
   // Only sites overlapping the window are said (#290 AC 4, 5): one that ends at its start, or starts at its end
   // (the Berlin midnight after its last day), is outside. The API filters the same; a row it let through is not
   // listed and not counted.
   const kept = d.situations.filter((s) => overlapsWindow(s, window));
-  const rows = kept.slice(0, limit ?? 20);
+  // A road and a place asked: the road's sites near the place lead, nearest first with their distance, and the
+  // rest of the road follows (#289 C7, #290 C6; round Q3 "A3 bei Frankfurt", Q14 "A1 bei Hamburg").
+  const near = (local?.items ?? []).filter((s) => overlapsWindow(s, window));
+  const nearIds = new Set(near.map((s) => s.id));
+  const rows = [...near, ...kept.filter((s) => !nearIds.has(s.id))].slice(0, limit ?? 20);
   const head = lampLine(d, language, new Date());
   const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
   const dropped = d.situations.length - kept.length;
@@ -494,8 +549,20 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
         : atMost
           ? L(language, `Im Zeitraum ${span} höchstens ${total} Baustellen; hier die ersten ${rows.length}:`, `At most ${total} roadworks sites for ${span}; the first ${rows.length}:`)
           : L(language, `Im Zeitraum ${span} ${total} Baustellen; hier die ersten ${rows.length}:`, `${total} roadworks sites for ${span}; the first ${rows.length}:`);
-  return [head, count, ...rows.map((s) => roadworksLine(s, language))].join("\n");
+  const localCount = local === undefined ? null : nearbySitesLine(near.length, local, language);
+  return [head, count, localCount, ...rows.map((s) => roadworksLine(s, language))].filter((x): x is string => x !== null).join("\n");
 }
+
+/** How many of a road's sites lie near the asked place, beside the road's count (#289 C7): "3 of them within 25 km of Frankfurt am Main, listed first". */
+export function nearbySitesLine(n: number, local: LocalEntries, language: Language): string {
+  const where = local.label === null ? L(language, `im Umkreis von ${local.radiusKm} km`, `within ${local.radiusKm} km`)
+    : L(language, `im Umkreis von ${local.radiusKm} km um ${local.label}`, `within ${local.radiusKm} km of ${local.label}`);
+  if (n === 0) return L(language, `Davon keine ${where}.`, `None of them ${where}.`);
+  return L(language, `Davon ${n} ${where}, zuerst gelistet, mit Entfernung:`, `${n} of them ${where}, listed first with their distance:`);
+}
+
+/** The radius a road's sites are looked for around an asked place, as check_autobahn_traffic's default. */
+export const ROADWORKS_NEAR_KM = 25;
 
 /** Today's stampText: the Berlin day in full, and its time unless midnight ("2026-12-11 12:00", "11.12.2026"). */
 export function stampText(iso: string, language: Language): string {
@@ -590,7 +657,8 @@ export function factWords(f: T.RoadFacts): string[] {
 export function autobahnLine(s: T.RoadSituation, language: Language, now: Date = new Date()): string {
   const de = language === "de";
   const typed = TRAFFIC_TYPE[s.trafficType ?? ""];
-  const kind = typed === undefined ? (KIND[language][s.kind] ?? s.kind) : de ? typed.de : `${typed.en} (${typed.de})`;
+  const ramp = isClosure(s) && s.closureScope === "ramp" ? L(language, "Sperrung der Anschlussstelle", "Ramp closure (Sperrung der Anschlussstelle)") : null;
+  const kind = typed === undefined ? (ramp ?? KIND[language][s.kind] ?? s.kind) : de ? typed.de : `${typed.en} (${typed.de})`;
   const head = isCode(s.headline) ? "" : s.headline;
   const desc = s.description === null ? "" : head !== "" && s.description.trimEnd().endsWith(head) ? s.description.trimEnd().slice(0, -head.length) : s.description;
   // The signed destination is the provider's words too: it stands with them, quoted in English.
@@ -607,7 +675,7 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
     // A jam is said with where it is; the source giving no place is said, not left out (#289 AC 6).
     isJam(s) && jamPlace(s, language) === null ? L(language, "Ort nicht angegeben", "place not given") : null,
     jam,
-    fromText === null ? null : started ? L(language, `seit ${fromText}`, `since ${fromText}`) : L(language, `ab ${fromText}`, `from ${fromText}`),
+    fromText === null ? null : started ? L(language, `seit ${fromText}`, `since ${fromText}`) : L(language, `geplant ab ${fromText}`, `planned from ${fromText}`),
     s.phase !== undefined && s.phase !== null ? phaseEndWords(s.phase, language).slice(2) : s.validity.until === null ? null : L(language, `bis ${standTime(s.validity.until, language, now)}`, `until ${standTime(s.validity.until, language, now)}`),
     s.delayMin === null || s.delayMin <= 0 ? null : `+${s.delayMin} min`,
     s.lengthM === null || s.lengthM === undefined || s.lengthM <= 0 ? null : L(language, `auf ${kmText(s.lengthM, language)}`, `over ${kmText(s.lengthM, language)}`),
@@ -657,7 +725,9 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampR
   const more = total - said.length;
   const count = language === "de" ? (total === 1 ? "1 Stau" : `${total} Staus`) : total === 1 ? "1 jam" : `${total} jams`;
   const rest = more > 0 && said.length > 0 ? L(language, `; ${more} weitere`, `; ${more} more`) : "";
-  return `${count}${said.length === 0 ? "" : `: ${said.join("; ")}`}${rest}.`;
+  // A jam the API counted but the rows read do not hold: its place is not given here, and that is said (#289 B6, round Q2 "A8 — 1 jam.").
+  const unread = said.length === 0 ? L(language, ": Ort nicht angegeben (nicht unter den gelisteten Meldungen)", ": place not given (not among the listed entries)") : "";
+  return `${count}${said.length === 0 ? unread : `: ${said.join("; ")}`}${rest}.`;
 }
 
 /** The entries of one road near the asked place, nearest first, and where they were looked for. */
@@ -689,14 +759,13 @@ export function localLine(road: string, local: LocalEntries, d: Pick<T.RoadCondi
 }
 
 /** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry as today's line, the jams leading. */
-function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false, local?: LocalEntries): string {
-  const page = d.situations.slice(0, limit ?? 20);
-  const byKind = [...page.filter(isJam), ...page.filter((s) => !isJam(s))];
+function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, road?: string, nextPage = false, local?: LocalEntries, beyond: string | null = null): string {
+  const now = new Date();
+  const byKind = autobahnOrder(d.situations.slice(0, limit ?? 20), now);
   // With a place asked, the road's entries near it lead, nearest first; the rest of the road follows (#289 AC 7).
   const nearIds = new Set(local?.items.map((s) => s.id) ?? []);
   const rows = local === undefined ? byKind : [...local.items, ...byKind.filter((s) => !nearIds.has(s.id))].slice(0, limit ?? 20);
-  const now = new Date();
-  const head = [jamHeadline(d, byKind, language), local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now),
+  const head = [jamHeadline(d, byKind, language), local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now), beyond,
     road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => x !== null).join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
@@ -731,8 +800,10 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
   }
   const land = str(args["land"]);
   if (land !== undefined) {
-    const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: landBySlug(land)?.code ?? land, kinds, limit, road_class: ["motorway"] });
-    return toolResult(autobahnBody(r.data, language, limit), roadWeatherCredits([r.meta], r.data), language);
+    const row = landBySlug(land) ?? landByCode(land);
+    const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: row?.code ?? land, kinds, limit, road_class: ["motorway"] });
+    const beyond = elsewhereLine(r.data.elsewhere, row === undefined ? land : row[language], language);
+    return toolResult(autobahnBody(r.data, language, limit, undefined, false, undefined, beyond), roadWeatherCredits([r.meta], r.data), language);
   }
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
@@ -823,7 +894,13 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
       const registered = (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road);
       return toolError(unknownMotorwaySentence(language, code, nearestMotorways(code, registered)), "not_found");
     }
-    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window), [r.meta], language);
+    if (str(args["place"]) === undefined) return toolResult(situationsBody(r.data, language, limit, r.meta.page, window), [r.meta], language);
+    // The road with a place: its sites around the place, read with their distance, lead the road's list.
+    const pos = await position({ place: args["place"] }, ctx);
+    if (isResult(pos)) return pos;
+    const around = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at: atParam(pos.at), radius_m: ROADWORKS_NEAR_KM * 1000, kinds: ["roadworks"], from: window.from, to: window.to, limit: ROAD_READ });
+    const local = localEntries(code, around.data.situations, pos.label ?? str(args["place"]) ?? null, ROADWORKS_NEAR_KM);
+    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta, around.meta], language);
   }
   // `from` and `to` are the window's days (YYYY-MM-DD, the schema's pattern), never a place.
   const pos = await position({ place: args["place"] }, ctx);
