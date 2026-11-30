@@ -4,23 +4,30 @@
  * acceptance only after the person accepted here, never on their behalf.
  */
 import { ElicitResultSchema, type ClientCapabilities, type ElicitRequestFormParams, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
-import type { Language } from "./presentation.js";
+import { pick, type Language, type Words } from "./presentation.js";
 
 export type ConsentOutcome = "accepted" | "declined" | "unsupported" | "not_answered";
 
 export const SID_CONSENT_TIMEOUT_MS = 120_000;
 
-export const SID_TERMS_URL = { de: "https://viafrei.de/terms#sid", en: "https://viafrei.de/en/terms#sid" } as const;
+const TERMS_DE = "https://viafrei.de/terms#sid";
+/** The terms are published in German and English; every other language links the German text, the binding one. */
+export const SID_TERMS_URL: Words = { de: TERMS_DE, en: "https://viafrei.de/en/terms#sid", ru: TERMS_DE, bg: TERMS_DE, uk: TERMS_DE, ro: TERMS_DE, tr: TERMS_DE };
 
-/** The line beside every SID figure. */
-export const SID_CONDITION_NOTE = {
-  de: `Lkw-Stellplatzbelegung: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek. Die Angaben können ungenau, unvollständig oder veraltet sein; keine Gewähr. Es gelten die Nutzungsbedingungen, Abschnitt 2: ${SID_TERMS_URL.de}`,
+const NOTE_DE = `Lkw-Stellplatzbelegung: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek. Die Angaben können ungenau, unvollständig oder veraltet sein; keine Gewähr. Es gelten die Nutzungsbedingungen, Abschnitt 2: ${TERMS_DE}`;
+/**
+ * The line beside every SID figure: a legal condition, shown verbatim. German and English as written; every
+ * other language shows the German text, never a translation of it.
+ */
+export const SID_CONDITION_NOTE: Words = {
+  de: NOTE_DE,
   en: `Truck-parking occupancy: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek. The figures may be inaccurate, incomplete or out of date; no warranty. ViaFrei's terms of use, section 2, apply: ${SID_TERMS_URL.en}`,
-} as const;
+  ru: NOTE_DE, bg: NOTE_DE, uk: NOTE_DE, ro: NOTE_DE, tr: NOTE_DE,
+};
 
 const QUESTION: Readonly<Record<Language, string>> = {
   de: "Die Lkw-Stellplatzbelegung wird nur angezeigt, wenn Sie den Nutzungsbedingungen von ViaFrei, Abschnitt 2, zustimmen. Stimmen Sie zu?",
-  en: "Truck-parking occupancy is shown only if you accept ViaFrei's terms of use, section 2. Do you accept these terms?",
+  en: "Truck-parking occupancy is shown only if you accept ViaFrei's terms of use, section 2. Do you accept these terms?", ru: `Сведения о загруженности стоянок для грузовиков показываются, только если вы принимаете условия использования ViaFrei, раздел 2 (действующий текст — на немецком языке). Вы согласны?`, bg: `Заетостта на паркингите за камиони се показва само ако приемете условията за ползване на ViaFrei, раздел 2 (валиден е текстът на немски език). Приемате ли?`, uk: `Відомості про зайнятість стоянок для вантажівок показуються, лише якщо ви приймаєте умови використання ViaFrei, розділ 2 (чинний текст — німецькою мовою). Ви погоджуєтеся?`, ro: `Gradul de ocupare a parcărilor pentru camioane este afișat numai dacă acceptați condițiile de utilizare ViaFrei, secțiunea 2 (textul în limba germană este cel valabil). Acceptați?`, tr: `Tır parkı doluluk bilgisi yalnızca ViaFrei kullanım koşullarının 2. bölümünü kabul ederseniz gösterilir (bağlayıcı olan Almanca metindir). Kabul ediyor musunuz?`,
 };
 
 export function sidElicitation(language: Language): ElicitRequestFormParams {
@@ -31,8 +38,8 @@ export function sidElicitation(language: Language): ElicitRequestFormParams {
       properties: {
         accept: {
           type: "boolean",
-          title: language === "de" ? "Ich stimme den Nutzungsbedingungen, Abschnitt 2, zu" : "I accept the terms of use, section 2",
-          description: language === "de" ? "Ohne Zustimmung nennt ViaFrei die Lkw-Parkplätze ohne Belegung." : "Without acceptance ViaFrei names the truck parks without occupancy.",
+          title: pick(language, { de: "Ich stimme den Nutzungsbedingungen, Abschnitt 2, zu", en: "I accept the terms of use, section 2", ru: `Я принимаю условия использования, раздел 2`, bg: `Приемам условията за ползване, раздел 2`, uk: `Я приймаю умови використання, розділ 2`, ro: `Accept condițiile de utilizare, secțiunea 2`, tr: `Kullanım koşullarının 2. bölümünü kabul ediyorum` }),
+          description: pick(language, { de: "Ohne Zustimmung nennt ViaFrei die Lkw-Parkplätze ohne Belegung.", en: "Without acceptance ViaFrei names the truck parks without occupancy.", ru: `Без согласия ViaFrei называет стоянки для грузовиков без данных о загруженности.`, bg: `Без съгласие ViaFrei посочва паркингите за камиони без данни за заетост.`, uk: `Без згоди ViaFrei називає стоянки для вантажівок без даних про зайнятість.`, ro: `Fără acceptare, ViaFrei numește parcările pentru camioane fără grad de ocupare.`, tr: `Kabul edilmezse ViaFrei tır parklarını doluluk bilgisi olmadan listeler.` }),
         },
       },
       required: ["accept"],

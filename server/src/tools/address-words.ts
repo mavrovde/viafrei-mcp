@@ -29,6 +29,41 @@ const WORDS = {
     spread: (n: number, m: number): string => `The ${n} points lie up to ${m} m apart — further than ${SAME_OBJECT_M} m, so not one door mapped twice; probably several buildings under this house number.`,
     stand: (d: string): string => `OpenStreetMap data as of ${d}`,
   },
+  ru: {
+    head: (q: string, n: number): string => (n === 1 ? `"${q}":` : `"${q}" — нанесённых на карту объектов по этому адресу: ${n}:`),
+    folded: (n: number, spread: number, what: string): string => `(объекты OpenStreetMap по этому адресу: ${n}, на расстоянии до ${spread} м друг от друга, показаны одной точкой${what === "" ? "" : `: ${what}`})`,
+    fromFirst: (m: number): string => `${m} м от точки 1`,
+    spread: (n: number, m: number): string => `Точки (${n}) лежат на расстоянии до ${m} м друг от друга — дальше ${SAME_OBJECT_M} м, значит, это не одна дверь, нанесённая дважды; вероятно, несколько зданий под этим номером дома.`,
+    stand: (d: string): string => `Данные OpenStreetMap по состоянию на ${d}`,
+  },
+  bg: {
+    head: (q: string, n: number): string => (n === 1 ? `"${q}":` : `"${q}" — ${n} картирани обекта на този адрес:`),
+    folded: (n: number, spread: number, what: string): string => `(${n} обекта от OpenStreetMap на този адрес, на до ${spread} м един от друг, показани като една точка${what === "" ? "" : `: ${what}`})`,
+    fromFirst: (m: number): string => `${m} м от точка 1`,
+    spread: (n: number, m: number): string => `${n}-те точки са на до ${m} м една от друга — повече от ${SAME_OBJECT_M} м, така че не е една врата, картирана два пъти; вероятно няколко сгради под този номер.`,
+    stand: (d: string): string => `Данни от OpenStreetMap към ${d}`,
+  },
+  uk: {
+    head: (q: string, n: number): string => (n === 1 ? `"${q}":` : `"${q}" — нанесених на мапу об'єктів за цією адресою: ${n}:`),
+    folded: (n: number, spread: number, what: string): string => `(об'єкти OpenStreetMap за цією адресою: ${n}, на відстані до ${spread} м один від одного, показані однією точкою${what === "" ? "" : `: ${what}`})`,
+    fromFirst: (m: number): string => `${m} м від точки 1`,
+    spread: (n: number, m: number): string => `Точки (${n}) лежать на відстані до ${m} м одна від одної — далі ніж ${SAME_OBJECT_M} м, отже, це не одні двері, нанесені двічі; ймовірно, кілька будівель під цим номером будинку.`,
+    stand: (d: string): string => `Дані OpenStreetMap станом на ${d}`,
+  },
+  ro: {
+    head: (q: string, n: number): string => (n === 1 ? `"${q}":` : `"${q}" — ${n} obiecte cartografiate la această adresă:`),
+    folded: (n: number, spread: number, what: string): string => `(${n} obiecte OpenStreetMap ale acestei adrese, la până la ${spread} m distanță, afișate ca un singur punct${what === "" ? "" : `: ${what}`})`,
+    fromFirst: (m: number): string => `${m} m de punctul 1`,
+    spread: (n: number, m: number): string => `Cele ${n} puncte se află la până la ${m} m unul de altul — mai mult de ${SAME_OBJECT_M} m, deci nu este o ușă cartografiată de două ori; probabil mai multe clădiri sub acest număr.`,
+    stand: (d: string): string => `Date OpenStreetMap la ${d}`,
+  },
+  tr: {
+    head: (q: string, n: number): string => (n === 1 ? `"${q}":` : `"${q}" — bu adreste haritalanmış ${n} nesne:`),
+    folded: (n: number, spread: number, what: string): string => `(bu adresin ${n} OpenStreetMap nesnesi, birbirinden en fazla ${spread} m uzakta, tek nokta olarak gösterildi${what === "" ? "" : `: ${what}`})`,
+    fromFirst: (m: number): string => `1. noktadan ${m} m`,
+    spread: (n: number, m: number): string => `${n} nokta birbirinden en fazla ${m} m uzakta — ${SAME_OBJECT_M} m'den fazla, yani aynı kapı iki kez haritalanmamış; muhtemelen bu kapı numarası altında birden fazla bina var.`,
+    stand: (d: string): string => `OpenStreetMap verileri ${d} itibarıyla`,
+  },
 } as const;
 
 /** Today's osmTypeWord: what the loader stored, and nothing it did not. */
@@ -57,6 +92,41 @@ const AT_ADDRESS = {
     also: (names: string): string => `also mapped as ${names}`,
     more: (n: number, all: number): string => `… and ${n} more (${all} objects mapped at this address)`,
     none: `OpenStreetMap maps no named object at this address — none carries this address, and none without an address of its own lies within ${AT_ADDRESS_M} m.`,
+  },
+  ru: {
+    head: "Нанесено на карту OpenStreetMap по этому адресу:",
+    loose: (m: number): string => `без собственного адреса, в ${m} м`,
+    also: (names: string): string => `также нанесено как ${names}`,
+    more: (n: number, all: number): string => `… и ещё ${n} (всего объектов по этому адресу: ${all})`,
+    none: `По этому адресу в OpenStreetMap не нанесено ни одного названного объекта — ни один не носит этот адрес, и ни один без собственного адреса не лежит в радиусе ${AT_ADDRESS_M} м.`,
+  },
+  bg: {
+    head: "Картирано на този адрес в OpenStreetMap:",
+    loose: (m: number): string => `без собствен адрес, на ${m} м`,
+    also: (names: string): string => `картирано и като ${names}`,
+    more: (n: number, all: number): string => `… и още ${n} (${all} обекта, картирани на този адрес)`,
+    none: `В OpenStreetMap на този адрес няма картиран обект с име — никой не носи този адрес и никой без собствен адрес не е в радиус от ${AT_ADDRESS_M} м.`,
+  },
+  uk: {
+    head: "Нанесено на мапу OpenStreetMap за цією адресою:",
+    loose: (m: number): string => `без власної адреси, за ${m} м`,
+    also: (names: string): string => `також нанесено як ${names}`,
+    more: (n: number, all: number): string => `… і ще ${n} (усього об'єктів за цією адресою: ${all})`,
+    none: `За цією адресою в OpenStreetMap не нанесено жодного названого об'єкта — жоден не має цієї адреси, і жоден без власної адреси не лежить у радіусі ${AT_ADDRESS_M} м.`,
+  },
+  ro: {
+    head: "Cartografiat la această adresă în OpenStreetMap:",
+    loose: (m: number): string => `fără adresă proprie, la ${m} m`,
+    also: (names: string): string => `cartografiat și ca ${names}`,
+    more: (n: number, all: number): string => `… și încă ${n} (${all} obiecte cartografiate la această adresă)`,
+    none: `OpenStreetMap nu cartografiază niciun obiect cu nume la această adresă — niciunul nu poartă această adresă și niciunul fără adresă proprie nu se află pe o rază de ${AT_ADDRESS_M} m.`,
+  },
+  tr: {
+    head: "OpenStreetMap'te bu adreste haritalanmış:",
+    loose: (m: number): string => `kendi adresi yok, ${m} m uzakta`,
+    also: (names: string): string => `ayrıca ${names} olarak haritalanmış`,
+    more: (n: number, all: number): string => `… ve ${n} tane daha (bu adreste haritalanmış ${all} nesne)`,
+    none: `OpenStreetMap bu adreste adı olan hiçbir nesne göstermiyor — hiçbiri bu adresi taşımıyor ve kendi adresi olmayan hiçbiri ${AT_ADDRESS_M} m içinde değil.`,
   },
 } as const;
 

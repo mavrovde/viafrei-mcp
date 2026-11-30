@@ -1,0 +1,8 @@
+52.520, 13.405 yakını (yarıçap 5 km):
+- akaryakıt istasyonları: yarıçapta fiyat yok
+- şarj: yarıçapta hiçbir şey yok
+- otoparklar: yarıçapta hiçbir şey yok
+- istasyonlar: yarıçapta hiçbir şey yok
+- otoyol kavşakları: yarıçapta hiçbir şey yok
+
+Kaynak: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · Veri zamanı 02:00

@@ -10,7 +10,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { asOfDayLabel, toolResult, type Language } from "../presentation.js";
+import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, radiusM, str, type Handler } from "./context.js";
 import { haversineM } from "./location.js";
 
@@ -28,7 +28,7 @@ const COPY = {
     one: (q: string): string => `"${q}" — one match:`,
     more: (q: string, n: number, max: number): string => `"${q}" — ${n === 1 ? "the first match" : `the first ${n} matches`}; more exist, so this is not a count of every place with that name (narrow with near or kind, limit up to ${max}):`,
     empty: "This installation holds no place index.",
-  },
+  }, ru: { none: (q: string): string => `«${q}» в справочнике мест я не нахожу.`, head: (q: string, n: number): string => `«${q}» — совпадений: ${n}:`, one: (q: string): string => `«${q}» — одно совпадение:`, more: (q: string, n: number, max: number): string => `«${q}» — ${n === 1 ? "первое совпадение" : `первые ${n} совпадений`}; есть и другие, так что это не подсчёт всех мест с таким названием (уточните через near или kind, limit до ${max}):`, empty: "Для этой установки справочник мест не загружен.", }, bg: { none: (q: string): string => `Не намирам „${q}“ в справочника на местата.`, head: (q: string, n: number): string => `„${q}“ — ${n} съвпадения:`, one: (q: string): string => `„${q}“ — едно съвпадение:`, more: (q: string, n: number, max: number): string => `„${q}“ — ${n === 1 ? "първото съвпадение" : `първите ${n} съвпадения`}; има още, така че това не е преброяване на всички места с това име (стеснете с near или kind, limit до ${max}):`, empty: "За тази инсталация не е зареден справочник на местата.", }, uk: { none: (q: string): string => `«${q}» у довіднику місць я не знаходжу.`, head: (q: string, n: number): string => `«${q}» — збігів: ${n}:`, one: (q: string): string => `«${q}» — один збіг:`, more: (q: string, n: number, max: number): string => `«${q}» — ${n === 1 ? "перший збіг" : `перші ${n} збігів`}; є й інші, тож це не підрахунок усіх місць із такою назвою (уточніть через near або kind, limit до ${max}):`, empty: "Для цієї інсталяції довідник місць не завантажено.", }, ro: { none: (q: string): string => `Nu găsesc „${q}” în indexul de locuri.`, head: (q: string, n: number): string => `„${q}” — ${n} rezultate:`, one: (q: string): string => `„${q}” — un rezultat:`, more: (q: string, n: number, max: number): string => `„${q}” — ${n === 1 ? "primul rezultat" : `primele ${n} rezultate`}; există și altele, deci aceasta nu este o numărătoare a tuturor locurilor cu acest nume (restrângeți cu near sau kind, limit până la ${max}):`, empty: "Această instalare nu deține niciun index de locuri.", }, tr: { none: (q: string): string => `"${q}" yer dizininde bulunamadı.`, head: (q: string, n: number): string => `"${q}" — ${n} sonuç:`, one: (q: string): string => `"${q}" — bir sonuç:`, more: (q: string, n: number, max: number): string => `"${q}" — ${n === 1 ? "ilk sonuç" : `ilk ${n} sonuç`}; başkaları da var, yani bu adı taşıyan tüm yerlerin sayımı değildir (near veya kind ile daraltın, limit en fazla ${max}):`, empty: "Bu kurulumda yer dizini yüklü değil.", },
 } as const;
 
 /** Today's find_place limit cap (MAX_RESULTS). */
@@ -37,27 +37,27 @@ const MAX_RESULTS = 10;
 /** The API's place kinds in today's words (geo/distinguish.ts KIND_WORD, by the kind each maps from). */
 export function KIND_WORD(): Readonly<Record<string, Readonly<Record<Language, string>>>> {
   return {
-    municipality: { de: "Stadt/Gemeinde", en: "town" },
-    district: { de: "Kreis", en: "district" },
-    region: { de: "Verwaltungseinheit", en: "administrative area" },
-    station_area: { de: "Bahnhof", en: "station" },
-    stop: { de: "Haltestelle", en: "stop" },
-    motorway: { de: "Autobahn", en: "motorway" },
-    junction: { de: "Anschlussstelle", en: "junction" },
-    island: { de: "Insel", en: "island" },
+    municipality: { de: "Stadt/Gemeinde", en: "town", ru: `город/община`, bg: `град/община`, uk: `місто/громада`, ro: `oraș/comună`, tr: `şehir/belediye` },
+    district: { de: "Kreis", en: "district", ru: `район`, bg: `окръг`, uk: `район`, ro: `district`, tr: `ilçe` },
+    region: { de: "Verwaltungseinheit", en: "administrative area", ru: `административная единица`, bg: `административна единица`, uk: `адміністративна одиниця`, ro: `unitate administrativă`, tr: `idari birim` },
+    station_area: { de: "Bahnhof", en: "station", ru: `вокзал`, bg: `гара`, uk: `вокзал`, ro: `gară`, tr: `istasyon` },
+    stop: { de: "Haltestelle", en: "stop", ru: `остановка`, bg: `спирка`, uk: `зупинка`, ro: `stație`, tr: `durak` },
+    motorway: { de: "Autobahn", en: "motorway", ru: `автомагистраль`, bg: `магистрала`, uk: `автомагістраль`, ro: `autostradă`, tr: `otoyol` },
+    junction: { de: "Anschlussstelle", en: "junction", ru: `развязка`, bg: `пътен възел`, uk: `розв'язка`, ro: `nod rutier`, tr: `kavşak` },
+    island: { de: "Insel", en: "island", ru: `остров`, bg: `остров`, uk: `острів`, ro: `insulă`, tr: `ada` },
   };
 }
 
 /** The Länder by their AGS key (Statistisches Bundesamt; main packages/ingest/src/platform/ags.ts). */
 export function LAENDER(): Readonly<Record<string, Readonly<Record<Language, string>>>> {
   return {
-    "01": { de: "Schleswig-Holstein", en: "Schleswig-Holstein" }, "02": { de: "Hamburg", en: "Hamburg" },
-    "03": { de: "Niedersachsen", en: "Lower Saxony" }, "04": { de: "Bremen", en: "Bremen" },
-    "05": { de: "Nordrhein-Westfalen", en: "North Rhine-Westphalia" }, "06": { de: "Hessen", en: "Hesse" },
-    "07": { de: "Rheinland-Pfalz", en: "Rhineland-Palatinate" }, "08": { de: "Baden-Württemberg", en: "Baden-Württemberg" },
-    "09": { de: "Bayern", en: "Bavaria" }, "10": { de: "Saarland", en: "Saarland" }, "11": { de: "Berlin", en: "Berlin" },
-    "12": { de: "Brandenburg", en: "Brandenburg" }, "13": { de: "Mecklenburg-Vorpommern", en: "Mecklenburg-Western Pomerania" },
-    "14": { de: "Sachsen", en: "Saxony" }, "15": { de: "Sachsen-Anhalt", en: "Saxony-Anhalt" }, "16": { de: "Thüringen", en: "Thuringia" },
+    "01": { de: "Schleswig-Holstein", en: "Schleswig-Holstein", ru: `Шлезвиг-Гольштейн`, bg: `Шлезвиг-Холщайн`, uk: `Шлезвіг-Гольштейн`, ro: `Schleswig-Holstein`, tr: `Schleswig-Holstein` }, "02": { de: "Hamburg", en: "Hamburg", ru: `Гамбург`, bg: `Хамбург`, uk: `Гамбург`, ro: `Hamburg`, tr: `Hamburg` },
+    "03": { de: "Niedersachsen", en: "Lower Saxony", ru: `Нижняя Саксония`, bg: `Долна Саксония`, uk: `Нижня Саксонія`, ro: `Saxonia Inferioară`, tr: `Aşağı Saksonya` }, "04": { de: "Bremen", en: "Bremen", ru: `Бремен`, bg: `Бремен`, uk: `Бремен`, ro: `Bremen`, tr: `Bremen` },
+    "05": { de: "Nordrhein-Westfalen", en: "North Rhine-Westphalia", ru: `Северный Рейн — Вестфалия`, bg: `Северен Рейн-Вестфалия`, uk: `Північний Рейн — Вестфалія`, ro: `Renania de Nord-Westfalia`, tr: `Kuzey Ren-Vestfalya` }, "06": { de: "Hessen", en: "Hesse", ru: `Гессен`, bg: `Хесен`, uk: `Гессен`, ro: `Hessa`, tr: `Hessen` },
+    "07": { de: "Rheinland-Pfalz", en: "Rhineland-Palatinate", ru: `Рейнланд-Пфальц`, bg: `Рейнланд-Пфалц`, uk: `Рейнланд-Пфальц`, ro: `Renania-Palatinat`, tr: `Rheinland-Pfalz` }, "08": { de: "Baden-Württemberg", en: "Baden-Württemberg", ru: `Баден-Вюртемберг`, bg: `Баден-Вюртемберг`, uk: `Баден-Вюртемберг`, ro: `Baden-Württemberg`, tr: `Baden-Württemberg` },
+    "09": { de: "Bayern", en: "Bavaria", ru: `Бавария`, bg: `Бавария`, uk: `Баварія`, ro: `Bavaria`, tr: `Bavyera` }, "10": { de: "Saarland", en: "Saarland", ru: `Саар`, bg: `Саарланд`, uk: `Саар`, ro: `Saarland`, tr: `Saarland` }, "11": { de: "Berlin", en: "Berlin", ru: `Берлин`, bg: `Берлин`, uk: `Берлін`, ro: `Berlin`, tr: `Berlin` },
+    "12": { de: "Brandenburg", en: "Brandenburg", ru: `Бранденбург`, bg: `Бранденбург`, uk: `Бранденбург`, ro: `Brandenburg`, tr: `Brandenburg` }, "13": { de: "Mecklenburg-Vorpommern", en: "Mecklenburg-Western Pomerania", ru: `Мекленбург — Передняя Померания`, bg: `Мекленбург-Предна Померания`, uk: `Мекленбург — Передня Померанія`, ro: `Mecklenburg-Pomerania Inferioară`, tr: `Mecklenburg-Ön Pomeranya` },
+    "14": { de: "Sachsen", en: "Saxony", ru: `Саксония`, bg: `Саксония`, uk: `Саксонія`, ro: `Saxonia`, tr: `Saksonya` }, "15": { de: "Sachsen-Anhalt", en: "Saxony-Anhalt", ru: `Саксония-Анхальт`, bg: `Саксония-Анхалт`, uk: `Саксонія-Ангальт`, ro: `Saxonia-Anhalt`, tr: `Saksonya-Anhalt` }, "16": { de: "Thüringen", en: "Thuringia", ru: `Тюрингия`, bg: `Тюрингия`, uk: `Тюрингія`, ro: `Turingia`, tr: `Thüringen` },
   };
 }
 
@@ -75,8 +75,10 @@ export function kreisWord(kreis: string | null | undefined, language: Language):
   if (k === "") return null;
   if (language === "de") return k;
   const free = /^kreisfreie Stadt(?: (.+))?$/u.exec(k);
-  if (free !== null) return free[1] === undefined ? "independent city" : `independent city ${free[1]}`;
-  return `district ${/^Kreis (.+)$/u.exec(k)?.[1] ?? k}`;
+  const city = pick(language, { de: "kreisfreie Stadt", en: "independent city", ru: "город земельного подчинения", bg: "самостоятелен град", uk: "місто земельного підпорядкування", ro: "oraș independent", tr: "bağımsız şehir" });
+  if (free !== null) return free[1] === undefined ? city : `${city} ${free[1]}`;
+  const name = /^Kreis (.+)$/u.exec(k)?.[1] ?? k;
+  return pick(language, { de: k, en: `district ${name}`, ru: `район ${name}`, bg: `окръг ${name}`, uk: `район ${name}`, ro: `districtul ${name}`, tr: `${name} ilçesi` });
 }
 
 /** Two rows of one name and kind this close are one place held twice (a GeoNames point beside the BKG Gemeinde). */
@@ -197,10 +199,8 @@ export function inQualifier(towns: readonly T.PlaceItem[], qualifier: string): T
  */
 export function namesakeAnswer(q: string, towns: readonly T.PlaceItem[], meta: DataMeta, language: Language): CallToolResult {
   const shown = towns.slice(0, NAMESAKES_SHOWN);
-  const head = language === "de"
-    ? `„${q}“ heißen ${towns.length} Orte, ich rate nicht. Welcher ist gemeint? Bitte erneut fragen, mit dem Ort und seinem Kreis oder Land (z. B. „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}“) oder mit lat und lon des gemeinten Orts:`
-    : `${towns.length} places are called "${q}", so I do not guess. Which one is meant? Please ask again with the place and its Kreis or Land (for example "${q}, ${landOf(shown[0]!, language) ?? "district"}") or with the lat and lon of the one meant:`;
-  const more = towns.length > shown.length ? [language === "de" ? `… und ${towns.length - shown.length} weitere (find_place listet sie).` : `… and ${towns.length - shown.length} more (find_place lists them).`] : [];
+  const head = pick(language, { de: `„${q}“ heißen ${towns.length} Orte, ich rate nicht. Welcher ist gemeint? Bitte erneut fragen, mit dem Ort und seinem Kreis oder Land (z. B. „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}“) oder mit lat und lon des gemeinten Orts:`, en: `${towns.length} places are called "${q}", so I do not guess. Which one is meant? Please ask again with the place and its Kreis or Land (for example "${q}, ${landOf(shown[0]!, language) ?? "district"}") or with the lat and lon of the one meant:`, ru: `Мест с названием «${q}»: ${towns.length}, я не угадываю. Какое имеется в виду? Спросите снова, указав место и его район (Kreis) или землю (Land) (например, «${q}, ${landOf(shown[0]!, language) ?? "Kreis"}»), или lat и lon нужного места:`, bg: `Места с името „${q}“: ${towns.length}, затова не гадая. Кое се има предвид? Попитайте отново с мястото и неговия окръг (Kreis) или провинция (Land) (например „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}“) или с lat и lon на търсеното място:`, uk: `Місць із назвою «${q}»: ${towns.length}, я не вгадую. Яке мається на увазі? Запитайте знову, вказавши місце і його район (Kreis) або землю (Land) (наприклад, «${q}, ${landOf(shown[0]!, language) ?? "Kreis"}»), або lat і lon потрібного місця:`, ro: `${towns.length} locuri se numesc „${q}”, deci nu ghicesc. Care dintre ele? Vă rugăm să întrebați din nou cu locul și districtul (Kreis) sau landul lui (Land) (de exemplu „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}”) sau cu lat și lon ale locului dorit:`, tr: `"${q}" adını taşıyan ${towns.length} yer var, bu yüzden tahmin etmiyorum. Hangisi kastediliyor? Lütfen yeri ve ilçesini (Kreis) veya eyaletini (Land) ekleyerek (örneğin "${q}, ${landOf(shown[0]!, language) ?? "Kreis"}") ya da kastedilen yerin lat ve lon değerleriyle yeniden sorun:` });
+  const more = towns.length > shown.length ? [pick(language, { de: `… und ${towns.length - shown.length} weitere (find_place listet sie).`, en: `… and ${towns.length - shown.length} more (find_place lists them).`, ru: `… и ещё ${towns.length - shown.length} (их перечисляет find_place).`, bg: `… и още ${towns.length - shown.length} (find_place ги изброява).`, uk: `… і ще ${towns.length - shown.length} (їх перелічує find_place).`, ro: `… și încă ${towns.length - shown.length} (find_place le enumeră).`, tr: `… ve ${towns.length - shown.length} yer daha (find_place hepsini listeler).` })] : [];
   return toolResult([head, ...shown.map((p, i) => `${i + 1}. ${line(p, language, false)}`), ...more].join("\n"), [meta], language, {
     asOf: null,
     structured: { ambiguous: true, query: q, candidates: shown.map((p) => ({ name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, lat: p.location.lat, lon: p.location.lon })) },

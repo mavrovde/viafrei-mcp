@@ -1,0 +1,6 @@
+For consumer information only (synthetic).
+52.520, 13.405 çevresinde Super E10 (yarıçap 5 km), en ucuzu önce:
+1. Belnan — 1,633 €/l, 0,1 km, son görüldüğünde açıktı (veri zamanı 02:00)
+5 km yarıçapta yalnızca 1 istasyon için Super E10 fiyatım var (istenen: 5) — daha geniş bir yarıçap (en fazla 25 km) daha fazlasını bulabilir.
+
+Kaynak: Synthetic data from family gamma, licence CC BY 4.0. (https://gamma.example/terms/tankerkoenig_gamma; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 02:00

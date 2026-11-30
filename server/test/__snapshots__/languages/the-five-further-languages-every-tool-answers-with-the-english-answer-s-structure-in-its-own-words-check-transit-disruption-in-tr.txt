@@ -1,0 +1,8 @@
+Matfienland (Matfienland şehrinin bulunduğu ilçe — veriler ilçe bazında tutulur): son 60 dakikada bu bölgenin toplu taşımasından anlık bildirim yok.
+Kaynak yalnızca değişiklikleri bildiriyor: rakamlar tüm seferleri değil, gecikmesi aralık içinde değişen seferleri kapsar. Bu yüzden az bildirim tek başına "her şey zamanında" anlamına gelmez.
+Tek tek hatlar, seferler veya duraklar bu gecikme verilerinden değerlendirilemez — anlık veriler hat bilgisi olmadan gelir ve lisansları yalnızca bölge geneli toplamlara izin verir.
+
+Matfienland (Matfienland şehrinin bulunduğu ilçe — veriler ilçe bazında tutulur) için yürürlükte 1 aksaklık bildirimi:
+- RE 1: Bauarbeiten auf der Linie RE 1
+
+Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/delfi_sa_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:57

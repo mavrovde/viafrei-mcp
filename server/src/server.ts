@@ -22,7 +22,7 @@ import { toolErrorCodeOf, type ToolErrorCode } from "./usage-names.js";
 import type * as T from "./api/types.js";
 import type { Catalogue } from "./catalogue.js";
 import { log } from "./log.js";
-import { apiFailure, languageOf, toolError, withPlaceCredits } from "./presentation.js";
+import { apiFailure, apiLanguageOf, languageOf, pick, toolError, withPlaceCredits } from "./presentation.js";
 import { readPromptArgumentsFirst, registerPrompts } from "./prompts/index.js";
 import { ElicitResultSchema, SID_CONSENT_TIMEOUT_MS, SidConsent } from "./sid-consent.js";
 import { SessionWatches, type ToolContext } from "./tools/context.js";
@@ -102,12 +102,12 @@ export function createServer(deps: ServerDeps): McpServer {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     const language = languageOf(args["language"]);
     const handler = HANDLERS[name];
-    if (!toolNames.has(name) || handler === undefined) return withErrorCode(toolError(language === "de" ? `Unbekanntes Werkzeug: ${name}` : `Unknown tool: ${name}`, "not_found"), "not_found");
+    if (!toolNames.has(name) || handler === undefined) return withErrorCode(toolError(pick(language, { de: `Unbekanntes Werkzeug: ${name}`, en: `Unknown tool: ${name}`, ru: `Неизвестный инструмент: ${name}`, bg: `Непознат инструмент: ${name}`, uk: `Невідомий інструмент: ${name}`, ro: `Instrument necunoscut: ${name}`, tr: `Bilinmeyen araç: ${name}` }), "not_found"), "not_found");
     const refused = checkInput(name, args);
     if (refused !== null) return withErrorCode(refused, "invalid_input");
     const ctx: ToolContext = {
       tool: name,
-      api: deps.api.withLanguage(language),
+      api: deps.api.withLanguage(apiLanguageOf(language)),
       refreshWait: deps.refreshWait ?? REFRESH_WAIT,
       language,
       watches,
@@ -128,7 +128,7 @@ export function createServer(deps: ServerDeps): McpServer {
     } catch (err) {
       log.warn({ tool: name, ms: Date.now() - started, error: err instanceof Error ? err.name : "error", kind: err instanceof ApiError ? err.kind : null, ...crashOf(err) }, "tool call failed");
       if (err instanceof ApiError) return withErrorCode(apiFailure(err, language), API_FAILURE_CODE[err.kind]);
-      return withErrorCode(toolError(language === "de" ? "Bei dieser Anfrage ist ein Fehler aufgetreten." : "Something went wrong with this request.", "internal"), "internal");
+      return withErrorCode(toolError(pick(language, { de: "Bei dieser Anfrage ist ein Fehler aufgetreten.", en: "Something went wrong with this request.", ru: `При обработке этого запроса произошла ошибка.`, bg: `При обработката на това запитване възникна грешка.`, uk: `Під час обробки цього запиту сталася помилка.`, ro: `A apărut o eroare la această cerere.`, tr: `Bu istekte bir hata oluştu.` }), "internal"), "internal");
     }
   });
 

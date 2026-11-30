@@ -5,18 +5,20 @@
  * "14:24 Bus 2 → Fulda Galerie, Steig C, +3 Min. (voraussichtlich 14:27)".
  */
 import type * as T from "../api/types.js";
-import { berlinTime, datedTime, sameBerlinDay, type Language } from "../presentation.js";
+import { berlinTime, datedTime, localDay, sameBerlinDay, type Language, pick } from "../presentation.js";
 
 type Mode = "rail" | "subway" | "tram" | "bus" | "ferry" | "other";
 
-const MODE_WORDS: Record<Mode, Record<Language, string>> = {
-  rail: { de: "Zug", en: "train" },
-  subway: { de: "U-Bahn", en: "metro" },
-  tram: { de: "Tram", en: "tram" },
-  bus: { de: "Bus", en: "bus" },
-  ferry: { de: "Fähre", en: "ferry" },
-  other: { de: "Fahrt", en: "service" },
+function MODE_WORDS(): Record<Mode, Record<Language, string>> {
+  return {
+  rail: { de: "Zug", en: "train", ru: `поезд`, bg: `влак`, uk: `потяг`, ro: `tren`, tr: `tren` },
+  subway: { de: "U-Bahn", en: "metro", ru: `метро`, bg: `метро`, uk: `метро`, ro: `metrou`, tr: `metro` },
+  tram: { de: "Tram", en: "tram", ru: `трамвай`, bg: `трамвай`, uk: `трамвай`, ro: `tramvai`, tr: `tramvay` },
+  bus: { de: "Bus", en: "bus", ru: `автобус`, bg: `автобус`, uk: `автобус`, ro: `autobuz`, tr: `otobüs` },
+  ferry: { de: "Fähre", en: "ferry", ru: `паром`, bg: `ферибот`, uk: `пором`, ro: `feribot`, tr: `feribot` },
+  other: { de: "Fahrt", en: "service", ru: `рейс`, bg: `курс`, uk: `рейс`, ro: `cursă`, tr: `sefer` },
 };
+}
 
 const modeOf = (m: string | null | undefined): Mode =>
   m === "sbahn" ? "rail" : m === "rail" || m === "subway" || m === "tram" || m === "bus" || m === "ferry" ? m : "other";
@@ -24,15 +26,14 @@ const modeOf = (m: string | null | undefined): Mode =>
 /** The word for a row, finer than the mode where the extended route type says more (today's modeWord). */
 function modeWord(mode: Mode, routeType: number | null | undefined, language: Language): string {
   const t = routeType ?? Number.NaN;
-  const de = language === "de";
-  if (t === 101 || t === 102) return de ? "Fernzug" : "long-distance train";
-  if (t === 103 || t === 106) return de ? "Regionalzug" : "regional train";
+  if (t === 101 || t === 102) return pick(language, { de: "Fernzug", en: "long-distance train", ru: `поезд дальнего следования`, bg: `влак за дълги разстояния`, uk: `потяг далекого сполучення`, ro: `tren de lung parcurs`, tr: `şehirlerarası tren` });
+  if (t === 103 || t === 106) return pick(language, { de: "Regionalzug", en: "regional train", ru: `региональный поезд`, bg: `регионален влак`, uk: `регіональний потяг`, ro: `tren regional`, tr: `bölgesel tren` });
   if (t === 109) return "S-Bahn";
-  if (t >= 200 && t <= 209) return de ? "Fernbus" : "coach";
-  if (t === 715) return de ? "Rufbus" : "on-demand bus";
-  if (t === 1_501) return de ? "Ruftaxi" : "shared taxi";
-  if (t >= 1_500 && t <= 1_599) return de ? "Taxi" : "taxi";
-  return MODE_WORDS[mode][language];
+  if (t >= 200 && t <= 209) return pick(language, { de: "Fernbus", en: "coach", ru: `междугородний автобус`, bg: `междуградски автобус`, uk: `міжміський автобус`, ro: `autocar`, tr: `şehirlerarası otobüs` });
+  if (t === 715) return pick(language, { de: "Rufbus", en: "on-demand bus", ru: `автобус по вызову`, bg: `автобус по заявка`, uk: `автобус за викликом`, ro: `autobuz la cerere`, tr: `çağrılı otobüs` });
+  if (t === 1_501) return pick(language, { de: "Ruftaxi", en: "shared taxi", ru: `такси по вызову`, bg: `такси по заявка`, uk: `таксі за викликом`, ro: `taxi la cerere`, tr: `çağrılı taksi` });
+  if (t >= 1_500 && t <= 1_599) return pick(language, { de: "Taxi", en: "taxi", ru: `такси`, bg: `такси`, uk: `таксі`, ro: `taxi`, tr: `taksi` });
+  return MODE_WORDS()[mode][language];
 }
 
 const RAIL_LINE_NAME = /^(?:S|RE|RB|IRE|ICE|IC|EC|ECE|RJ|RJX|NJ|EN|FLX|MEX|TGV)\s?\d/u;
@@ -62,7 +63,7 @@ export function lineLabel(line: string, mode: Mode, routeType: number | null | u
   const name = line.trim();
   const claims = RAIL_LINE_NAME.test(name) ? "rail" : /^U\s?\d/u.test(name) ? "subway" : null;
   if (name !== "" && isReplacementRow(name, mode, routeType)) {
-    const word = language === "de" ? "SEV-Bus" : "rail replacement bus";
+    const word = pick(language, { de: "SEV-Bus", en: "rail replacement bus", ru: `автобус взамен поезда`, bg: `автобус вместо влак`, uk: `автобус замість потяга`, ro: `autobuz înlocuitor de tren`, tr: `tren yerine otobüs` });
     const n = replacementLineName(name);
     return n === "" ? word : `${word} ${n}`;
   }
@@ -75,7 +76,7 @@ export function lineLabel(line: string, mode: Mode, routeType: number | null | u
 /** `Gleis` or `Steig`, by mode (today's platformWord). */
 const platformWord = (mode: Mode, language: Language): string => {
   const rails = mode === "rail" || mode === "subway" || mode === "tram";
-  return language === "en" ? (rails ? "platform" : "stand") : rails ? "Gleis" : "Steig";
+  return pick(language, { de: rails ? "Gleis" : "Steig", en: (rails ? "platform" : "stand"), ru: `(rails ? "путь" : "посадочная площадка")`, bg: `(rails ? "коловоз" : "перон")`, uk: `(rails ? "колія" : "посадковий майданчик")`, ro: `(rails ? "linia" : "peronul")`, tr: `(rails ? "peron" : "durak yeri")` });
 };
 
 /** A long-distance trip's train number without DELFI's zero padding, else the line (today's lineShown). */
@@ -89,7 +90,7 @@ function lineShown(d: T.Departure): string {
 /** A replacement stop named by a code says it is one (today's shownDestination). */
 function shownDestination(name: string, language: Language): string {
   if (!/^\s*Ersatz(?:\s+\d+)+\s*$/u.test(name)) return name;
-  return language === "de" ? `Ersatzhaltestelle „${name.trim()}“` : `replacement stop "${name.trim()}"`;
+  return pick(language, { de: `Ersatzhaltestelle „${name.trim()}“`, en: `replacement stop "${name.trim()}"`, ru: `замещающая остановка «${name.trim()}»`, bg: `заместваща спирка „${name.trim()}“`, uk: `тимчасова зупинка «${name.trim()}»`, ro: `stație înlocuitoare „${name.trim()}”`, tr: `geçici durak "${name.trim()}"` });
 }
 
 /** A time beside now: with the day when it is another Berlin day (today's berlinTime(d, now)). */
@@ -105,14 +106,13 @@ const isLive = (d: T.Departure): boolean => d.realtime ?? d.delayMin !== null;
 
 /** The realtime state after a row, on a board with a live figure (today's liveSuffix). */
 function liveSuffix(d: T.Departure, now: Date, language: Language): string {
-  const de = language === "de";
-  if (d.cancelled) return de ? "fällt aus" : "cancelled";
-  if (!isLive(d)) return d.noForecast === true ? (de ? "ohne Prognose" : "no forecast") : de ? "Plan" : "timetable";
-  if (d.delayMin === null) return de ? "ohne Prognose" : "no forecast";
-  if (d.delayMin === 0) return de ? "pünktlich" : "on time";
+  if (d.cancelled) return pick(language, { de: "fällt aus", en: "cancelled", ru: `отменён`, bg: `отменен`, uk: `скасовано`, ro: `anulat`, tr: `iptal` });
+  if (!isLive(d)) return d.noForecast === true ? (pick(language, { de: "ohne Prognose", en: "no forecast", ru: `без прогноза`, bg: `без прогноза`, uk: `без прогнозу`, ro: `fără prognoză`, tr: `tahmin yok` })) : pick(language, { de: "Plan", en: "timetable", ru: `по расписанию`, bg: `по разписание`, uk: `за розкладом`, ro: `orar`, tr: `tarife` });
+  if (d.delayMin === null) return pick(language, { de: "ohne Prognose", en: "no forecast", ru: `без прогноза`, bg: `без прогноза`, uk: `без прогнозу`, ro: `fără prognoză`, tr: `tahmin yok` });
+  if (d.delayMin === 0) return pick(language, { de: "pünktlich", en: "on time", ru: `вовремя`, bg: `навреме`, uk: `вчасно`, ro: `la timp`, tr: `zamanında` });
   const expected = timeBeside(new Date(new Date(d.plannedAt).getTime() + d.delayMin * 60_000).toISOString(), now, language);
-  if (d.delayMin > 0) return de ? `+${d.delayMin} Min. (voraussichtlich ${expected})` : `+${d.delayMin} min (expected ${expected})`;
-  return de ? `${-d.delayMin} Min. früher (voraussichtlich ${expected})` : `${-d.delayMin} min early (expected ${expected})`;
+  if (d.delayMin > 0) return pick(language, { de: `+${d.delayMin} Min. (voraussichtlich ${expected})`, en: `+${d.delayMin} min (expected ${expected})`, ru: `+${d.delayMin} мин (ожидается ${expected})`, bg: `+${d.delayMin} мин (очаквано ${expected})`, uk: `+${d.delayMin} хв (очікується ${expected})`, ro: `+${d.delayMin} min (estimat ${expected})`, tr: `+${d.delayMin} dk (beklenen ${expected})` });
+  return pick(language, { de: `${-d.delayMin} Min. früher (voraussichtlich ${expected})`, en: `${-d.delayMin} min early (expected ${expected})`, ru: `на ${-d.delayMin} мин раньше (ожидается ${expected})`, bg: `${-d.delayMin} мин по-рано (очаквано ${expected})`, uk: `на ${-d.delayMin} хв раніше (очікується ${expected})`, ro: `cu ${-d.delayMin} min mai devreme (estimat ${expected})`, tr: `${-d.delayMin} dk erken (beklenen ${expected})` });
 }
 
 /** One departure (today's departureLine). `live` is the board's anyLive: a timetable-only board says no state. */
@@ -121,10 +121,10 @@ export function boardLine(d: T.Departure, live: boolean, now: Date, language: La
   const shown = lineShown(d);
   const label = shown.trim() === "" ? modeWord(mode, d.routeType, language) : lineLabel(shown, mode, d.routeType, language);
   const named = d.destination === null || d.destination.trim() === "" ? null : shownDestination(d.destination, language);
-  const head = `${timeBeside(d.plannedAt, now, language)} ${label} → ${named ?? (language === "de" ? "Ziel nicht angegeben" : "destination not given")}`;
+  const head = `${timeBeside(d.plannedAt, now, language)} ${label} → ${named ?? (pick(language, { de: "Ziel nicht angegeben", en: "destination not given", ru: `пункт назначения не указан`, bg: `не е посочена крайна спирка`, uk: `пункт призначення не вказано`, ro: `destinație neindicată`, tr: `varış yeri belirtilmemiş` }))}`;
   const platform = d.platform === null || d.platform.trim() === "" ? null : d.platform.trim();
   const at = platform !== null ? `${head}, ${platformWord(mode, language)} ${platform}`
-    : isReplacementRow(shown, mode, d.routeType) ? `${head}, ${language === "de" ? "ab der Ersatzhaltestelle" : "from the replacement bus stop"}` : head;
+    : isReplacementRow(shown, mode, d.routeType) ? `${head}, ${pick(language, { de: "ab der Ersatzhaltestelle", en: "from the replacement bus stop", ru: `от замещающей остановки`, bg: `от заместващата спирка`, uk: `від тимчасової зупинки`, ro: `de la stația înlocuitoare`, tr: `geçici duraktan` })}` : head;
   return live ? `${at}, ${liveSuffix(d, now, language)}` : at;
 }
 
@@ -149,13 +149,13 @@ export const BOARD = {
     nearNote: (live: boolean) => live
       ? "Timetable with delays and cancellations from the realtime data where held; \"timetable\" marks a planned time with no realtime figure. viafrei.de's place page shows the same stops and departures."
       : "Planned times (timetable). viafrei.de's place page shows the same stops and departures.",
-  },
+  }, ru: { head: (stop: string, from: string, to: string, live: boolean) => `Отправления от ${stop} — ${live ? "расписание с данными в реальном времени" : "плановые данные"}, с ${from} до ${to}:`, more: (n: number) => `… и ещё ${n} в этом интервале.`, stopId: (id: string) => `ID остановки (для watch_situation, kind "station"): ${id}`, nearHead: (where: string, km: number, to: string) => `Ближайшие остановки вокруг ${where} (радиус ${km} км) с ближайшими отправлениями до ${to}:`, nearNone: (to: string) => ` нет отправлений до ${to}`, nearNote: (live: boolean) => live ? "Расписание с задержками и отменами из данных реального времени, где они есть; «по расписанию» — плановое время без данных реального времени. Те же остановки и отправления показывает страница места на viafrei.de." : "Плановое время (расписание). Те же остановки и отправления показывает страница места на viafrei.de.", }, bg: { head: (stop: string, from: string, to: string, live: boolean) => `Заминавания от ${stop} — ${live ? "разписание с данни в реално време" : "планови данни"}, от ${from} до ${to}:`, more: (n: number) => `… и още ${n} в този интервал.`, stopId: (id: string) => `ID на спирката (за watch_situation, kind "station"): ${id}`, nearHead: (where: string, km: number, to: string) => `Най-близките спирки около ${where} (радиус ${km} км) с най-близките им заминавания до ${to}:`, nearNone: (to: string) => ` няма заминаване до ${to}`, nearNote: (live: boolean) => live ? "Разписание със закъснения и отмени от данните в реално време, където ги има; „по разписание“ е планов час без данни в реално време. Същите спирки и заминавания показва страницата на мястото във viafrei.de." : "Планови часове (разписание). Същите спирки и заминавания показва страницата на мястото във viafrei.de.", }, uk: { head: (stop: string, from: string, to: string, live: boolean) => `Відправлення від ${stop} — ${live ? "розклад із даними в реальному часі" : "планові дані"}, з ${from} до ${to}:`, more: (n: number) => `… і ще ${n} у цьому інтервалі.`, stopId: (id: string) => `ID зупинки (для watch_situation, kind "station"): ${id}`, nearHead: (where: string, km: number, to: string) => `Найближчі зупинки навколо ${where} (радіус ${km} км) з найближчими відправленнями до ${to}:`, nearNone: (to: string) => ` немає відправлень до ${to}`, nearNote: (live: boolean) => live ? "Розклад із затримками та скасуваннями з даних реального часу, де вони є; «за розкладом» — планований час без даних реального часу. Ті самі зупинки й відправлення показує сторінка місця на viafrei.de." : "Плановий час (розклад). Ті самі зупинки й відправлення показує сторінка місця на viafrei.de.", }, ro: { head: (stop: string, from: string, to: string, live: boolean) => `Plecări din ${stop} — ${live ? "orar cu date în timp real" : "date de orar"}, ${from} – ${to}:`, more: (n: number) => `… și încă ${n} în acest interval.`, stopId: (id: string) => `ID-ul stației (pentru watch_situation, kind "station"): ${id}`, nearHead: (where: string, km: number, to: string) => `Cele mai apropiate stații din jurul ${where} (rază ${km} km), cu următoarele plecări până la ${to}:`, nearNone: (to: string) => ` nicio plecare până la ${to}`, nearNote: (live: boolean) => live ? "Orar cu întârzieri și anulări din datele în timp real, acolo unde există; „orar” marchează o oră planificată fără date în timp real. Pagina locului de pe viafrei.de arată aceleași stații și plecări." : "Ore planificate (orar). Pagina locului de pe viafrei.de arată aceleași stații și plecări.", }, tr: { head: (stop: string, from: string, to: string, live: boolean) => `${stop} kalkışları — ${live ? "anlık verili tarife" : "tarife verisi"}, ${from} – ${to}:`, more: (n: number) => `… ve bu aralıkta ${n} kalkış daha.`, stopId: (id: string) => `Durak kimliği (watch_situation için, kind "station"): ${id}`, nearHead: (where: string, km: number, to: string) => `${where} çevresindeki en yakın duraklar (yarıçap ${km} km) ve ${to} saatine kadarki sonraki kalkışları:`, nearNone: (to: string) => ` ${to} saatine kadar kalkış yok`, nearNote: (live: boolean) => live ? "Anlık verilerin bulunduğu yerlerde gecikme ve iptallerle tarife; \"tarife\" anlık verisi olmayan planlanmış bir saati gösterir. viafrei.de yer sayfası aynı durakları ve kalkışları gösterir." : "Planlanmış saatler (tarife). viafrei.de yer sayfası aynı durakları ve kalkışları gösterir.", },
 } as const;
 
 /** Today's berlinStamp: the Berlin date with the year, then the clock ("28.11.2026 00:00", "2026-11-28 00:00"). */
 export function berlinStamp(iso: string, language: Language): string {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-  return `${language === "de" ? `${p["day"]}.${p["month"]}.${p["year"]}` : `${p["year"]}-${p["month"]}-${p["day"]}`} ${p["hour"]}:${p["minute"]}`;
+  return `${pick(language, { de: `${p["day"]}.${p["month"]}.${p["year"]}`, en: `${p["year"]}-${p["month"]}-${p["day"]}`, ru: localDay(iso, language, true), bg: localDay(iso, language, true), uk: localDay(iso, language, true), ro: localDay(iso, language, true), tr: localDay(iso, language, true) })} ${p["hour"]}:${p["minute"]}`;
 }
 
 /**
@@ -172,14 +172,25 @@ export function boardNote(window: { timetableUntil?: string | null; timetableLoa
       ? `Verspätungen und Ausfälle aus den DELFI-Echtzeitdaten, wo sie vorliegen; mit „Plan“ markierte Zeiten sind Fahrplanzeiten ohne Echtzeitangabe. ${reach}`
       : `Nur Fahrplan, keine Echtzeit: Verspätungen, Ausfälle und Gleiswechsel sind hier nicht enthalten. ${reach}`;
   }
-  const reach = `The timetable currently reaches ${until}${loaded === null ? "" : ` (timetable loaded ${loaded})`}.`;
-  return live
-    ? `Delays and cancellations from DELFI realtime data where held; times marked "timetable" are planned times with no realtime figure. ${reach}`
-    : `Timetable only, no realtime: delays, cancellations and platform changes are not included here. ${reach}`;
+  if (language === "en") {
+    const reach = `The timetable currently reaches ${until}${loaded === null ? "" : ` (timetable loaded ${loaded})`}.`;
+    return live
+      ? `Delays and cancellations from DELFI realtime data where held; times marked "timetable" are planned times with no realtime figure. ${reach}`
+      : `Timetable only, no realtime: delays, cancellations and platform changes are not included here. ${reach}`;
+  }
+  const w = pick(language, {
+    de: null, en: null,
+    ru: { reach: `Расписание сейчас действует до ${until}${loaded === null ? "" : ` (расписание загружено ${loaded})`}.`, live: "Задержки и отмены — из данных реального времени DELFI, где они есть; время с пометкой «по расписанию» — плановое, без данных реального времени.", plan: "Только расписание, без данных реального времени: задержки, отмены и смены путей здесь не учтены." },
+    bg: { reach: `Разписанието в момента важи до ${until}${loaded === null ? "" : ` (разписанието е заредено ${loaded})`}.`, live: "Закъснения и отмени от данните в реално време на DELFI, където ги има; часовете, отбелязани „по разписание“, са планови, без данни в реално време.", plan: "Само разписание, без данни в реално време: закъснения, отмени и смени на коловоз не са включени тук." },
+    uk: { reach: `Розклад зараз діє до ${until}${loaded === null ? "" : ` (розклад завантажено ${loaded})`}.`, live: "Затримки й скасування — з даних реального часу DELFI, де вони є; час із позначкою «за розкладом» — плановий, без даних реального часу.", plan: "Лише розклад, без даних реального часу: затримки, скасування та зміни колій тут не враховано." },
+    ro: { reach: `Orarul ajunge în prezent până la ${until}${loaded === null ? "" : ` (orar încărcat ${loaded})`}.`, live: "Întârzieri și anulări din datele în timp real DELFI, unde există; orele marcate „după orar” sunt planificate, fără date în timp real.", plan: "Doar orar, fără timp real: întârzierile, anulările și schimbările de linie nu sunt incluse aici." },
+    tr: { reach: `Tarife şu anda ${until} tarihine kadar geçerli${loaded === null ? "" : ` (tarife yüklenme zamanı ${loaded})`}.`, live: "Gecikmeler ve iptaller, bulunduğu yerde DELFI anlık verilerinden; \"tarifeye göre\" işaretli saatler anlık veri olmayan planlı saatlerdir.", plan: "Yalnızca tarife, anlık veri yok: gecikmeler, iptaller ve peron değişiklikleri burada yer almaz." },
+  })!;
+  return `${live ? w.live : w.plan} ${w.reach}`;
 }
 
 /** The share-alike sentence's subject on a board with a live figure (today's LIVE_SHARE_ALIKE_SUBJECT). */
 export const LIVE_SHARE_ALIKE_SUBJECT: Record<Language, string> = {
   de: "Die Echtzeitangaben aus DELFI GTFS-RT und DELFI SIRI ET",
-  en: "The realtime figures from DELFI GTFS-RT and DELFI SIRI ET",
+  en: "The realtime figures from DELFI GTFS-RT and DELFI SIRI ET", ru: `Данные реального времени из DELFI GTFS-RT и DELFI SIRI ET`, bg: `Данните в реално време от DELFI GTFS-RT и DELFI SIRI ET`, uk: `Дані реального часу з DELFI GTFS-RT і DELFI SIRI ET`, ro: `Datele în timp real din DELFI GTFS-RT și DELFI SIRI ET`, tr: `DELFI GTFS-RT ve DELFI SIRI ET'den gelen anlık veriler`,
 };

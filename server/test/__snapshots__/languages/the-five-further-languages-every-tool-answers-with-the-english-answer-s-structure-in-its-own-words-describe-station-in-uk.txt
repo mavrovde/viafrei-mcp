@@ -1,0 +1,8 @@
+Schömpingbach Hbf — Сторінка вокзалу: https://viafrei.de/en/station/seed-ijaijceeccig
+EVA 8001001
+
+Світлофор залізниці (Bahn-Ampel): Сірий — Замало поїздок для висновку (Станом на 02:00)
+
+Доступ без сходинок (Станом на 02:00):
+
+Джерело: Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 02:00

@@ -5,7 +5,7 @@
  */
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import type { Language } from "../presentation.js";
+import type { Language, Words } from "../presentation.js";
 import { atParam, num, str, type Args, type ToolContext } from "./context.js";
 import { haversineM } from "./location.js";
 
@@ -32,15 +32,15 @@ const fold = (s: string): string => s.normalize("NFC").toLocaleLowerCase("de").r
  * does not hold the Länder as places (getPlacesCoverage lists only the Länder its places carry). Built per call,
  * never held at module level, so Stryker mutates it per test rather than statically against the whole suite.
  */
-export function LANDS(): readonly { readonly code: string; readonly de: string; readonly en: string }[] {
+export function LANDS(): readonly ({ readonly code: string } & Words)[] {
   return [
-    { code: "01", de: "Schleswig-Holstein", en: "Schleswig-Holstein" }, { code: "02", de: "Hamburg", en: "Hamburg" },
-    { code: "03", de: "Niedersachsen", en: "Lower Saxony" }, { code: "04", de: "Bremen", en: "Bremen" },
-    { code: "05", de: "Nordrhein-Westfalen", en: "North Rhine-Westphalia" }, { code: "06", de: "Hessen", en: "Hesse" },
-    { code: "07", de: "Rheinland-Pfalz", en: "Rhineland-Palatinate" }, { code: "08", de: "Baden-Württemberg", en: "Baden-Württemberg" },
-    { code: "09", de: "Bayern", en: "Bavaria" }, { code: "10", de: "Saarland", en: "Saarland" }, { code: "11", de: "Berlin", en: "Berlin" },
-    { code: "12", de: "Brandenburg", en: "Brandenburg" }, { code: "13", de: "Mecklenburg-Vorpommern", en: "Mecklenburg-Western Pomerania" },
-    { code: "14", de: "Sachsen", en: "Saxony" }, { code: "15", de: "Sachsen-Anhalt", en: "Saxony-Anhalt" }, { code: "16", de: "Thüringen", en: "Thuringia" },
+    { code: "01", de: "Schleswig-Holstein", en: "Schleswig-Holstein", ru: `Шлезвиг-Гольштейн`, bg: `Шлезвиг-Холщайн`, uk: `Шлезвіг-Гольштейн`, ro: `Schleswig-Holstein`, tr: `Schleswig-Holstein` }, { code: "02", de: "Hamburg", en: "Hamburg", ru: `Гамбург`, bg: `Хамбург`, uk: `Гамбург`, ro: `Hamburg`, tr: `Hamburg` },
+    { code: "03", de: "Niedersachsen", en: "Lower Saxony", ru: `Нижняя Саксония`, bg: `Долна Саксония`, uk: `Нижня Саксонія`, ro: `Saxonia Inferioară`, tr: `Aşağı Saksonya` }, { code: "04", de: "Bremen", en: "Bremen", ru: `Бремен`, bg: `Бремен`, uk: `Бремен`, ro: `Bremen`, tr: `Bremen` },
+    { code: "05", de: "Nordrhein-Westfalen", en: "North Rhine-Westphalia", ru: `Северный Рейн — Вестфалия`, bg: `Северен Рейн-Вестфалия`, uk: `Північний Рейн — Вестфалія`, ro: `Renania de Nord-Westfalia`, tr: `Kuzey Ren-Vestfalya` }, { code: "06", de: "Hessen", en: "Hesse", ru: `Гессен`, bg: `Хесен`, uk: `Гессен`, ro: `Hessa`, tr: `Hessen` },
+    { code: "07", de: "Rheinland-Pfalz", en: "Rhineland-Palatinate", ru: `Рейнланд-Пфальц`, bg: `Рейнланд-Пфалц`, uk: `Рейнланд-Пфальц`, ro: `Renania-Palatinat`, tr: `Rheinland-Pfalz` }, { code: "08", de: "Baden-Württemberg", en: "Baden-Württemberg", ru: `Баден-Вюртемберг`, bg: `Баден-Вюртемберг`, uk: `Баден-Вюртемберг`, ro: `Baden-Württemberg`, tr: `Baden-Württemberg` },
+    { code: "09", de: "Bayern", en: "Bavaria", ru: `Бавария`, bg: `Бавария`, uk: `Баварія`, ro: `Bavaria`, tr: `Bavyera` }, { code: "10", de: "Saarland", en: "Saarland", ru: `Саар`, bg: `Саарланд`, uk: `Саар`, ro: `Saarland`, tr: `Saarland` }, { code: "11", de: "Berlin", en: "Berlin", ru: `Берлин`, bg: `Берлин`, uk: `Берлін`, ro: `Berlin`, tr: `Berlin` },
+    { code: "12", de: "Brandenburg", en: "Brandenburg", ru: `Бранденбург`, bg: `Бранденбург`, uk: `Бранденбург`, ro: `Brandenburg`, tr: `Brandenburg` }, { code: "13", de: "Mecklenburg-Vorpommern", en: "Mecklenburg-Western Pomerania", ru: `Мекленбург — Передняя Померания`, bg: `Мекленбург-Предна Померания`, uk: `Мекленбург — Передня Померанія`, ro: `Mecklenburg-Pomerania Inferioară`, tr: `Mecklenburg-Ön Pomeranya` },
+    { code: "14", de: "Sachsen", en: "Saxony", ru: `Саксония`, bg: `Саксония`, uk: `Саксонія`, ro: `Saxonia`, tr: `Saksonya` }, { code: "15", de: "Sachsen-Anhalt", en: "Saxony-Anhalt", ru: `Саксония-Анхальт`, bg: `Саксония-Анхалт`, uk: `Саксонія-Ангальт`, ro: `Saxonia-Anhalt`, tr: `Saksonya-Anhalt` }, { code: "16", de: "Thüringen", en: "Thuringia", ru: `Тюрингия`, bg: `Тюрингия`, uk: `Тюрингія`, ro: `Turingia`, tr: `Thüringen` },
   ];
 }
 
