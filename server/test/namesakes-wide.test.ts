@@ -104,6 +104,19 @@ describe("find_speed_cameras with a bare shared name (#291 A1-A3)", () => {
     expect(ops()).toEqual(["resolvePlace", "listPlaces", "listSpeedCameras"]);
     expect(afterNotice(r, "en").join("\n")).toContain("Halle (Saale)");
   });
+  it("a locality of no known size forces no new question: the town is answered as before", async () => {
+    const quarter = unpeopled(place({ name: "Halle-Neustadt", lat: 51.48, lon: 11.92, kind: "locality", population: 1 }));
+    pages([place({ name: "Halle (Saale)", lat: 51.48, lon: 11.97, population: 240_000 }), quarter], []);
+    const r = await call("find_speed_cameras", { place: "Halle", language: "en" });
+    expect(ops()).toEqual(["resolvePlace", "listPlaces", "listSpeedCameras"]);
+    expect(afterNotice(r, "en").join("\n")).toContain("Halle (Saale)");
+  });
+  it("localities alone, going on from the name, are no namesake towns: answered as before", () => {
+    const a = place({ name: "Neustadt-Süd", lat: 50, lon: 8, kind: "locality", population: 4_000 });
+    const b = place({ name: "Neustadt-Nord", lat: 51, lon: 9, kind: "locality", population: 3_000 });
+    expect(townsCalled("Neustadt", [a, b])).toEqual([]);
+    expect(townsCalled("Neustadt", [a, b, towns[0]!]).map((p) => p.name)).toEqual(["Neustadt-Süd", "Neustadt-Nord", "Neustadt an der Weinstraße"]);
+  });
   it("the same name with a Land given is read in that Land (API 2.1.1 state), not widened by kind", async () => {
     pages(firstPage, towns);
     await call("find_speed_cameras", { place: "Neustadt, Thüringen", language: "en" });

@@ -9,7 +9,7 @@ import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { autobahnLine, autobahnOrder, closureWhere, elsewhereLine, jamHeadline, lampLine, lampNow, redClosure } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closureWhere, elsewhereLine, jamHeadline, lampLine, lampNow, redClosure, roadClassOf } from "../src/tools/handlers.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
@@ -142,6 +142,26 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
     const l = body(await call("find_roadworks_ahead", { road: "A3", place: "Frankfurt am Main", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n");
     expect(l[2]).toMatch(/^Davon keine im Umkreis von 25 km um .+\.$/u);
     expect(l.slice(3)).toHaveLength(1);
+  });
+  it("the circle is read for the road's class only (API 2.1.1 road_class)", async () => {
+    world([site("Würzburg")], []);
+    await call("find_roadworks_ahead", { road: "A3", place: "Frankfurt am Main", from: "2026-11-30", to: "2026-12-06", language: "en" });
+    expect(calls.find((c) => c.operationId === "listRoadConditions")!.url.searchParams.get("road_class")).toBe("motorway");
+    expect([roadClassOf("B27"), roadClassOf("L1025"), roadClassOf("S296"), roadClassOf("K12")]).toEqual([["federal"], ["state"], ["state"], undefined]);
+  });
+  it("a circle read with more pages: its count is a floor (de, en)", async () => {
+    const circle = (rows: T.RoadSituation[]) => handlerFor("listRoadConditions", () => {
+      const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("listRoadConditions");
+      return HttpResponse.json({ ...ex, data: { ...ex.data, situations: rows }, meta: { ...ex.meta, page: { limit: 100, hasMore: true, nextCursor: "c2" } } });
+    });
+    const args = { road: "A3", place: "Frankfurt am Main", from: "2026-11-30", to: "2026-12-06" };
+    world([site("Offenbacher Kreuz"), site("Würzburg")], []);
+    mockServer.use(circle([site("Offenbacher Kreuz", { distanceM: 4_000 })]));
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^At least 1 of them within 25 km of .+, listed first with their distance:$/u);
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon mindestens 1 im Umkreis von 25 km um .+, zuerst gelistet, mit Entfernung:$/u);
+    mockServer.use(circle([]));
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^None of them among the entries read within 25 km of .+; there are more there than one read holds\.$/u);
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon keine unter den gelesenen Meldungen im Umkreis von 25 km um .+; dort gibt es mehr, als eine Lesung fasst\.$/u);
   });
   it("without a place, no read around one", async () => {
     world([site("Würzburg")], []);

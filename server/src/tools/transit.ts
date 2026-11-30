@@ -57,7 +57,7 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
 
 /**
  * The region's window as the text says it: the late share only where trips were observed (`thin` where none
- * was, the text's "no trip with a delay to count"), and the alerts counted.
+ * was, the text's "no trip with a delay to count"), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it).
  */
 function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData): Record<string, unknown> {
   const p = d.punctuality;
@@ -67,7 +67,7 @@ function transitStructured(code: string, name: string, line: string | undefined,
     tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || observed === 0 ? null : p.late / observed, thin: observed === 0,
     tripsSkippingStops: p?.tripsSkippingStops ?? 0, untimed: p?.untimed ?? 0, stopsReporting: p?.stopsReporting ?? 0,
     medianWorstDelaySeconds: p?.medianWorstDelaySeconds ?? null, observedAt: p?.observedAt ?? null,
-    alertsChecked: d.alertsChecked === true, alertsInForce: d.alerts.length, alertsTotal: d.alertsTotal,
+    alertsChecked: d.alertsChecked === true, alertsListed: d.alerts.length, alertsTotal: Math.max(d.alertsTotal, d.alerts.length),
   };
 }
 
