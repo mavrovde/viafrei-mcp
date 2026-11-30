@@ -150,6 +150,12 @@ export function dominantTown(towns: readonly T.PlaceItem[]): T.PlaceItem | undef
   return a.population >= DOMINANT_RATIO * b.population ? a : undefined;
 }
 
+/** The official key of the Land a qualifier names, by its German or English name ("thüringen", "thuringia": "16"); undefined for a Kreis or anything else. */
+export function landCodeOf(qualifier: string): string | undefined {
+  const asked = foldName(qualifier);
+  return Object.entries(LAENDER()).find(([, l]) => foldName(l.de) === asked || foldName(l.en) === asked)?.[0];
+}
+
 /**
  * A name asked with its Land or Kreis after a comma ("Neustadt, Thüringen", "Neustadt, Kreis Eichsfeld"; #291 A3):
  * the base name and the qualifier, or null where the part after the comma names no Land and no Kreis (an address
