@@ -69,7 +69,7 @@ describe("check_weather_warnings", () => {
 describe("check_transit_disruption", () => {
   it("no trip observed: thin, no share, the window and the region by its name", async () => {
     expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({
-      region: { code: "05", name: "Nordrhein-Westfalen" }, windowMinutes: 60, tripsObserved: 0, tripsLate: 0, lateShare: null, thin: true, alertsChecked: true, alertsListed: 1,
+      region: { code: "05", name: "Nordrhein-Westfalen" }, windowMinutes: 60, tripsObserved: 0, tripsLate: 0, lateShare: null, thin: true, coverage: null, alertsChecked: true, alertsListed: 1,
     });
   });
 
@@ -87,6 +87,16 @@ describe("check_transit_disruption", () => {
     expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ previous: { tripsObserved: 0, tripsLate: 0, lateShare: null }, trend: null });
     serve("listTransitDisruptions", punctuality(null));
     expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ lateThresholdMinutes: 5, previous: null, trend: null });
+  });
+
+  it("a share that is not the region's: thin with its reason and coverage, no share, the trend unknown, as the text says (old headlineSentence)", async () => {
+    const punctuality = (observed: number, untimed: number) => (d: Record<string, unknown>) => ({ ...d, punctuality: { code: "05", name: "Nordrhein-Westfalen", level: "state", windowMin: 60, observed, late: 4, lateOverMin: 5, tripsSkippingStops: 0, untimed, medianWorstDelaySeconds: null, stopsReporting: 3, observedAt: null, sourceFamily: "delfi_rt_tu", previous: { observed: 400, late: 80 } } });
+    serve("listTransitDisruptions", punctuality(20, 0));
+    expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ tripsObserved: 20, tripsLate: 4, lateShare: null, thin: true, thinReason: "few_trips", coverage: 1, trend: "unknown" });
+    serve("listTransitDisruptions", punctuality(342, 2_380));
+    expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ tripsObserved: 342, lateShare: null, thin: true, thinReason: "low_coverage", coverage: 342 / 2_722, trend: "unknown" });
+    serve("listTransitDisruptions", punctuality(30, 30));
+    expect(sc(await call("check_transit_disruption", { region: "Nordrhein-Westfalen" }))).toMatchObject({ lateShare: 4 / 30, thin: false, thinReason: null, coverage: 0.5, trend: "better" });
   });
 });
 

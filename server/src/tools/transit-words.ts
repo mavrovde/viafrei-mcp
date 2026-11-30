@@ -33,9 +33,45 @@ function delayText(language: Language, s: number): string {
   return `${Math.round(s / 60)} min`;
 }
 
-/** The window's head: the share late by more than the API's lateOverMin, its counts, the window, the stops, the skipping trips (#270). */
+/** The old platform's share rule (PUNCTUALITY_MIN_TRIPS): fewer counted trips than this give no share for the region. */
+export const SHARE_MIN_TRIPS = 30;
+/** The old platform's coverage rule (PUNCTUALITY_MIN_COVERAGE): the counted trips must be at least this part of the reported ones. */
+export const SHARE_MIN_COVERAGE = 0.5;
+/** Two shares this many percentage points apart or less are "about the same" (the old platform's TREND_BAND_PP). */
+export const TREND_BAND_PP = 3;
+export type Trend = "better" | "unchanged" | "worse" | "unknown";
+/** Why a window's share is not the region's (the old platform's PunctualityThin): too little of the region, or too few trips. */
+export type Thin = "low_coverage" | "few_trips";
+
+/** The counted trips' part of the reported ones (counted plus untimed); null when none was reported. */
+export function coverageOf(p: T.DisruptionPunctuality): number | null {
+  const reported = p.observed + p.untimed;
+  return reported === 0 ? null : p.observed / reported;
+}
+
+/** The old platform's punctualityThin: coverage first, then the trip count; null when the share may be stated. */
+export function thinOf(p: T.DisruptionPunctuality): Thin | null {
+  const coverage = coverageOf(p);
+  if (coverage !== null && coverage < SHARE_MIN_COVERAGE) return "low_coverage";
+  return p.observed < SHARE_MIN_TRIPS ? "few_trips" : null;
+}
+
+/**
+ * The window's head (the old platform's headlineSentence): the share late by more than the API's lateOverMin with its
+ * counts, the window, the stops and the skipping trips; where the share is not the region's (thinOf), why, with the counts.
+ */
 function headline(language: Language, label: string, p: T.DisruptionPunctuality, window: string, stops: string): string {
-  const late = count(language, p.late), observed = count(language, p.observed), pct = percent(language, p.late / p.observed), m = p.lateOverMin, skipped = skippedNote(language, p.tripsSkippingStops);
+  const late = count(language, p.late), observed = count(language, p.observed), m = p.lateOverMin, skipped = skippedNote(language, p.tripsSkippingStops);
+  const thin = thinOf(p);
+  if (thin === "low_coverage") {
+    const reported = count(language, p.observed + p.untimed), coverage = percent(language, coverageOf(p) ?? 0), needed = percent(language, SHARE_MIN_COVERAGE);
+    return pick(language, { de: `${label}: keine belastbare Quote für die Region — gezählt werden können nur ${observed} von ${reported} gemeldeten Fahrten ${window} (${coverage}; nötig sind mindestens ${needed}), davon ${late} mehr als ${m} Minuten zu spät${skipped}.`, en: `${label}: no reliable share for the region — only ${observed} of ${reported} reported trips ${window} can be counted (${coverage}; at least ${needed} is needed), of which ${late} were more than ${m} minutes late${skipped}.`, ru: `${label}: нет надёжной доли для региона — учесть можно только ${observed} из ${reported} поездок, о которых сообщено ${window} (${coverage}; нужно не менее ${needed}), из них опаздывали более чем на ${m} мин: ${late}${skipped}.`, bg: `${label}: няма надежден дял за региона — могат да се преброят само ${observed} от ${reported} съобщени пътувания ${window} (${coverage}; нужни са поне ${needed}), от тях ${late} са закъснели с повече от ${m} минути${skipped}.`, uk: `${label}: немає надійної частки для регіону — врахувати можна лише ${observed} з ${reported} поїздок, про які повідомлено ${window} (${coverage}; потрібно щонайменше ${needed}), з них запізнювалися більш ніж на ${m} хв: ${late}${skipped}.`, ro: `${label}: nicio pondere fiabilă pentru regiune — pot fi numărate doar ${observed} din ${reported} curse raportate ${window} (${coverage}; este nevoie de cel puțin ${needed}), dintre care ${late} au întârziat mai mult de ${m} minute${skipped}.`, tr: `${label}: bölge için güvenilir bir oran yok — ${window} bildirilen ${reported} seferden yalnızca ${observed} tanesi sayılabiliyor (${coverage}; en az ${needed} gerekli), bunların ${late} tanesi ${m} dakikadan fazla gecikti${skipped}.` });
+  }
+  if (thin === "few_trips") {
+    const min = SHARE_MIN_TRIPS;
+    return pick(language, { de: `${label}: zu wenige Fahrten für eine belastbare Quote — ${observed} statt mindestens ${min} ${window}, davon ${late} mehr als ${m} Minuten zu spät${skipped}.`, en: `${label}: too few trips for a reliable share — ${observed} instead of at least ${min} ${window}, of which ${late} were more than ${m} minutes late${skipped}.`, ru: `${label}: слишком мало поездок для надёжной доли — ${observed} вместо минимум ${min} ${window}, из них опаздывали более чем на ${m} мин: ${late}${skipped}.`, bg: `${label}: твърде малко пътувания за надежден дял — ${observed} вместо поне ${min} ${window}, от тях ${late} са закъснели с повече от ${m} минути${skipped}.`, uk: `${label}: замало поїздок для надійної частки — ${observed} замість щонайменше ${min} ${window}, з них запізнювалися більш ніж на ${m} хв: ${late}${skipped}.`, ro: `${label}: prea puține curse pentru o pondere fiabilă — ${observed} în loc de cel puțin ${min} ${window}, dintre care ${late} au întârziat mai mult de ${m} minute${skipped}.`, tr: `${label}: güvenilir bir oran için çok az sefer — ${window} en az ${min} yerine ${observed}, bunların ${late} tanesi ${m} dakikadan fazla gecikti${skipped}.` });
+  }
+  const pct = percent(language, p.late / p.observed);
   return pick(language, { de: `${label}: ${pct} der beobachteten Fahrten mehr als ${m} Minuten zu spät (${late} von ${observed} Fahrten ${window}${stops})${skipped}.`, en: `${label}: ${pct} of observed trips more than ${m} minutes late (${late} of ${observed} trips ${window}${stops})${skipped}.`, ru: `${label}: ${pct} наблюдаемых поездок опаздывали более чем на ${m} мин (${late} из ${observed} поездок ${window}${stops})${skipped}.`, bg: `${label}: ${pct} от наблюдаваните пътувания са закъснели с повече от ${m} минути (${late} от ${observed} пътувания ${window}${stops})${skipped}.`, uk: `${label}: ${pct} спостережених поїздок запізнювалися більш ніж на ${m} хв (${late} з ${observed} поїздок ${window}${stops})${skipped}.`, ro: `${label}: ${pct} din cursele observate au întârziat mai mult de ${m} minute (${late} din ${observed} curse ${window}${stops})${skipped}.`, tr: `${label}: gözlenen seferlerin ${pct} kadarı ${m} dakikadan fazla gecikti (${window} ${observed} seferden ${late} tanesi${stops})${skipped}.` });
 }
 
@@ -44,30 +80,27 @@ function countedNote(language: Language, m: number): string {
   return pick(language, { de: `Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal mehr als ${m} Minuten zu spät gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.`, en: `Trips are counted, not reports: a trip counts as late if it was reported more than ${m} minutes late at least once during the window, even if it caught up afterwards.`, ru: `Считаются поездки, а не сообщения: поездка считается опоздавшей, если в течение интервала о ней хотя бы раз сообщили об опоздании более чем на ${m} мин — даже если потом она нагнала.`, bg: `Броят се пътувания, не съобщения: пътуване се счита за закъсняло, ако поне веднъж в интервала е съобщено закъснение с повече от ${m} минути — дори да е наваксало след това.`, uk: `Рахуються поїздки, а не повідомлення: поїздка вважається такою, що запізнилася, якщо протягом інтервалу про неї хоча б раз повідомили про запізнення більш ніж на ${m} хв — навіть якщо потім вона надолужила.`, ro: `Se numără cursele, nu raportările: o cursă contează ca întârziată dacă a fost raportată cu o întârziere de peste ${m} minute cel puțin o dată în interval, chiar dacă a recuperat apoi.`, tr: `Bildirimler değil seferler sayılır: bir sefer, aralık içinde en az bir kez ${m} dakikadan fazla gecikmeli bildirildiyse, sonradan telafi etse bile gecikmiş sayılır.` });
 }
 
-/** The old platform's trend rule: a window of fewer trips gives no share to compare (its PUNCTUALITY_MIN_TRIPS). */
-export const TREND_MIN_TRIPS = 30;
-/** Two shares this many percentage points apart or less are "about the same" (the old platform's TREND_BAND_PP). */
-export const TREND_BAND_PP = 3;
-export type Trend = "better" | "unchanged" | "worse" | "unknown";
-
 /**
- * The trend against the window before, as the old platform judged it: none when the window before holds no counted
- * trip (the API's previous null or empty) or this window too few for a share; `unknown` when the window before
- * holds too few; else better, worse or unchanged by the band. With it the window before's late share, as the sentence says it.
+ * The trend against the window before, as the old platform judged it (its trendOf): none when the window before holds
+ * no counted trip (the API's previous null or empty); `unknown` when this window's share is not the region's (thinOf,
+ * `before` null) or the window before holds too few trips; else better, worse or unchanged by the band. With it the
+ * window before's late share, as the sentence says it.
  */
-export function trendOf(p: T.DisruptionPunctuality | null): { trend: Trend; before: number } | null {
-  if (p === null || p.previous === null || p.previous.observed === 0 || p.observed < TREND_MIN_TRIPS) return null;
+export function trendOf(p: T.DisruptionPunctuality | null): { trend: Trend; before: number | null } | null {
+  if (p === null || p.previous === null || p.previous.observed === 0) return null;
+  if (thinOf(p) !== null) return { trend: "unknown", before: null };
   const before = p.previous.late / p.previous.observed;
-  if (p.previous.observed < TREND_MIN_TRIPS) return { trend: "unknown", before };
+  if (p.previous.observed < SHARE_MIN_TRIPS) return { trend: "unknown", before };
   const deltaPp = (p.late / p.observed - before) * 100;
   if (deltaPp > TREND_BAND_PP) return { trend: "worse", before };
   return { trend: deltaPp < -TREND_BAND_PP ? "better" : "unchanged", before };
 }
 
-/** The trend sentence, one per trend (the old platform's trendSentence); none without a trend. */
+/** The trend sentence, one per trend (the old platform's trendSentence and its no-share line); none without a trend. */
 function trendLines(language: Language, p: T.DisruptionPunctuality): string[] {
   const t = trendOf(p);
   if (t === null) return [];
+  if (t.before === null) return [pick(language, { de: "Trend: nicht vergleichbar — für dieses Zeitfenster gibt es keine belastbare Quote.", en: "Trend: not comparable — there is no reliable share for this window.", ru: `Тенденция: сравнить нельзя — для этого интервала нет надёжной доли.`, bg: `Тенденция: не може да се сравни — за този интервал няма надежден дял.`, uk: `Тенденція: порівняти не можна — для цього інтервалу немає надійної частки.`, ro: `Tendință: nu se poate compara — pentru acest interval nu există o pondere fiabilă.`, tr: `Eğilim: karşılaştırılamaz — bu aralık için güvenilir bir oran yok.` })];
   const { trend } = t;
   const w = p.windowMin;
   const before = percent(language, t.before);

@@ -9,7 +9,7 @@ import { toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, placeMissing, str, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
 import { regionOf, type Region } from "./region.js";
-import { alertLines, regionAnswer, trendOf } from "./transit-words.js";
+import { alertLines, coverageOf, regionAnswer, thinOf, trendOf } from "./transit-words.js";
 
 
 /** Verbatim from today's server (changeOnlyNote, perLineNote for DELFI, windowPhrase, townNote, alertBlock). */
@@ -51,17 +51,19 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
 };
 
 /**
- * The region's window as the text says it: the late share only where trips were observed (`thin` where none
- * was, the text's "no trip with a delay to count"), the minutes past which a trip counts late, the window before and
+ * The region's window as the text says it: the late share only where it is the region's (`thin` and its reason where
+ * it is not: too little of the reported trips counted, or fewer than thirty, the text's "no reliable share"; the
+ * counted part of the reported trips as `coverage`), the minutes past which a trip counts late, the window before and
  * the trend the text says (null where it says none), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it).
  */
 function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData): Record<string, unknown> {
   const p = d.punctuality;
   const observed = p?.observed ?? 0;
   const before = p?.previous ?? null;
+  const thinReason = p === null ? null : thinOf(p);
   return {
     region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? d.windowMin, lateThresholdMinutes: p?.lateOverMin ?? null,
-    tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || observed === 0 ? null : p.late / observed, thin: observed === 0,
+    tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || thinReason !== null ? null : p.late / observed, thin: p === null || thinReason !== null, thinReason, coverage: p === null ? null : coverageOf(p),
     previous: before === null ? null : { tripsObserved: before.observed, tripsLate: before.late, lateShare: before.observed === 0 ? null : before.late / before.observed },
     trend: trendOf(p)?.trend ?? null,
     tripsSkippingStops: p?.tripsSkippingStops ?? 0, untimed: p?.untimed ?? 0, stopsReporting: p?.stopsReporting ?? 0,
