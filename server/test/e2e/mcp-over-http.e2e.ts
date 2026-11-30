@@ -178,6 +178,14 @@ describe("MCP over Streamable HTTP against the API", () => {
     });
   }
 
+  // #294 B3, round Q81: the pinned API release answers the kinds of their own (the contract's enum, 2.1.2 on).
+  it("tools/call find_nearby with pharmacy and cash_machine", async () => {
+    const args = { lat: 50.943, lon: 6.959, categories: ["pharmacy", "cash_machine"], language: "de" };
+    const r = await rpc("tools/call", { name: "find_nearby", arguments: fixture === undefined ? args : withFixture(args, fixture) });
+    const result = r.body.result as { isError?: boolean; content: { text: string }[] };
+    expect(result.isError, result.content[0]?.text).not.toBe(true);
+  });
+
   it("tools/call stop_watch", async () => {
     const r = await rpc("tools/call", { name: "stop_watch", arguments: { watch_id: 1, language: "en" } });
     expect((r.body.result as { isError?: boolean }).isError).not.toBe(true);

@@ -31,6 +31,8 @@ function LABEL(): Record<string, Record<Language, string>> {
   garage: { de: "Auto-Service", en: "car service", ru: `автосервис`, bg: `автосервиз`, uk: `автосервіс`, ro: `service auto`, tr: `oto servis` },
   police: { de: "Polizei", en: "police", ru: `полиция`, bg: `полиция`, uk: `поліція`, ro: `poliție`, tr: `polis` },
   toilets: { de: "Öffentliche Toiletten", en: "public toilets", ru: `общественные туалеты`, bg: `обществени тоалетни`, uk: `громадські туалети`, ro: `toalete publice`, tr: `umumi tuvaletler` },
+  pharmacy: { de: "Apotheken", en: "pharmacies", ru: `аптеки`, bg: `аптеки`, uk: `аптеки`, ro: `farmacii`, tr: `eczaneler` },
+  cash_machine: { de: "Geldautomaten", en: "cash machines", ru: `банкоматы`, bg: `банкомати`, uk: `банкомати`, ro: `bancomate`, tr: `ATM'ler` },
 };
 }
 
@@ -199,7 +201,8 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       const n = needs.get(cat);
       if (n === undefined) continue;
       if (n.places.length === 0) { lines.push(`- ${label}: ${c.needNone(kmText(n.radiusM, language))}`); continue; }
-      const mixed = new Set(n.places.map((p) => p.kind)).size > 1;
+      // A kind of its own (#294 B3, round Q81: "Apotheke und Geldautomat") is one kind, however OpenStreetMap tags it.
+      const mixed = cat !== "pharmacy" && cat !== "cash_machine" && new Set(n.places.map((p) => p.kind)).size > 1;
       lines.push(`- ${label} (${needHead(n, language)}): ${list(n.places, (p) => needPlaceText(p, language, mixed))}`);
     }
   }

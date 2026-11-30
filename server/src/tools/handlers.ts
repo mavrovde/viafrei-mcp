@@ -174,13 +174,17 @@ export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp"
   const ramps = counted("ramp_closed");
   if (closures.length === 0 || closures.length < counted("road_closed") + ramps) return d;
   const live = closures.filter((s) => inForce(s, now));
-  if (live.some((s) => s.closureScope === "carriageway" || (s.closureScope !== "ramp" && s.severity === "road_closed")) || live.length > ramps) return d;
-  const starts = closures.filter((s) => !inForce(s, now)).map((s) => s.validity.from).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
+  // A closure the API counted as the road's but whose publisher's text names a ramp is one more ramp (#289 Q2).
+  const textRamps = live.filter((s) => s.closureScope !== "ramp" && closureScopeOf(s) === "ramp").length;
+  if (live.some(closesCarriageway) || live.length > ramps + textRamps) return d;
+  const starts = closures.filter((s) => !inForce(s, now) && closureScopeOf(s) !== "ramp").map((s) => s.validity.from).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
   const rest = reasons.filter((r) => r.reason !== "road_closed");
   const next = rest.find((r) => r.lamp === "red" && r.reason !== "ramp_closed") ?? rest[0];
-  const lamp = next === undefined ? "green" : next.reason === "ramp_closed" ? "amber" : next.lamp;
+  // A ramp closed in force is yellow at least, the API's count of it or not.
+  const rampNow = textRamps > 0 && (next === undefined || next.lamp === "green");
+  const lamp = rampNow ? "amber" : next === undefined ? "green" : next.reason === "ramp_closed" ? "amber" : next.lamp;
   const total = d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: Math.max(1, d.lampReasonsTotal - 1) };
-  return { lamp, lampReason: next?.reason ?? null, ...total, ...(starts[0] === undefined ? {} : { plannedFrom: starts[0] }) };
+  return { lamp, lampReason: rampNow ? "ramp_closed" : next?.reason ?? null, ...total, ...(starts[0] === undefined ? {} : { plannedFrom: starts[0] }) };
 }
 
 /** The lamp's sentence for the answer: lampNow's lamp, and the planned full closure's start where only it had turned it red. */
@@ -199,7 +203,7 @@ export function lampLine(d: LampOf, language: Language, now: Date): string {
  * severity where the publisher gives no scope. Undefined when none of the rows read is one.
  */
 export function redClosure(rows: readonly T.RoadSituation[], now: Date): T.RoadSituation | undefined {
-  return rows.find((s) => isClosure(s) && inForce(s, now) && (s.closureScope === "carriageway" || ((s.closureScope ?? null) === null && s.severity === "road_closed")));
+  return rows.find((s) => isClosure(s) && inForce(s, now) && closesCarriageway(s));
 }
 
 /** Where a closure is, in the publisher's words (headline and subtitle), else on its road (roadPlace); "place not given" where neither says. */
@@ -229,7 +233,7 @@ export function autobahnOrder(rows: readonly T.RoadSituation[], now: Date): T.Ro
     if (isJam(s)) return 0;
     if (s.validity.from !== null && Date.parse(s.validity.from) > now.getTime()) return 4;
     if (!isClosure(s)) return 3;
-    return s.closureScope === "ramp" ? 2 : 1;
+    return closureScopeOf(s) === "ramp" ? 2 : 1;
   };
   return rows.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i).map((x) => x.s);
 }
@@ -415,6 +419,42 @@ export function KIND(): Record<Language, Record<string, string>> {
 }
 
 const isClosure = (s: T.RoadSituation): boolean => s.kind === "closure" || s.severity === "road_closed";
+
+/**
+ * What a closure closes (#289, round Q2: "Ampel Rot: Vollsperrung – A8 Brückenneubau · AS Neunkirchen-Oberstadt" over
+ * the Autobahn GmbH's closed "Auffahrt auf die A8" in Saarland). A ramp closure is a restriction at a junction, listed,
+ * never the road's full closure. The ingest's rule (closureScopeOf in the platform's motorway lamp): the publisher's
+ * FIRST location statement decides, whatever scope the API derived: "Auffahrt auf die A8: …", "Von Auffahrt …",
+ * "Abfahrt von der A92: …", "Anschlussstelle gesperrt" is a ramp; "A9: …", "Von A9: …" the carriageway, and a ramp
+ * phrase after it ("… nach Abfahrt von der A9: …", a detour "über die Ausfahrt …") never overrides it. With no
+ * location statement, a closure the API left unscoped is a ramp where its words close a junction's entry or exit
+ * (the subtitle "AS X (aus Richtung Y)", "Auffahrt auf …") and name no carriageway section; else the API's scope.
+ */
+export function closureScopeOf(s: T.RoadSituation): "ramp" | "carriageway" | null {
+  const scope = s.closureScope ?? null;
+  if (scope === "ramp" || !isClosure(s)) return scope;
+  // The patterns built per call: a module-level pattern's mutants are static, each a whole-suite run (STATIC_MAX).
+  // A location statement: a ramp's ("Von Auffahrt auf die A8:", "Anschlussstelle gesperrt") or the carriageway's ("Von A9:").
+  const location = /(?<![\p{L}\p{N}])(?:von\s+)?(?:(?<ramp>(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|in|zur|zum|nach)\s+(?:die\s+|der\s+|den\s+)?[AB]\s?\d{1,3}[a-z]?:|Anschlussstelle\s+gesperrt\b)|(?<road>A\s?\d{1,3}[a-z]?:\s))/iu;
+  const description = s.description ?? "";
+  const first = location.exec(description);
+  if (first !== null) return first.groups?.["ramp"] !== undefined ? "ramp" : scope;
+  // The carriageway itself named: a section between two points, a direction's carriageway.
+  const carriagewayWords = /\bzwischen\b[^·]*\bund\b|Richtungsfahrbahn|Vollsperrung\s+der\s+(?:Richtungs)?fahrbahn|\bcarriageway\b/iu;
+  const head = [s.headline, s.subtitle ?? ""].join(" · ");
+  if (scope !== null || carriagewayWords.test(`${head} · ${description}`)) return scope;
+  // A junction's entry or exit named as what is closed, a detour's sentence left out ("Umleitung über die Ausfahrt …").
+  const rampWords = /\b(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|zur|zum|in|nach|aus)\b|\bAnschlussstelle\s+(?:\S+\s+)?gesperrt|\bramps?\b/iu;
+  const rampSubtitle = /^AS\s[^·]*\(aus Richtung [^)]+\)/u;
+  const said = `${head} · ${description}`.split(/(?<=[.;])\s+/u).filter((x) => !/Umleitung|detour/iu.test(x)).join(" ");
+  return rampSubtitle.test((s.subtitle ?? "").trim()) || rampWords.test(said) ? "ramp" : scope;
+}
+
+/** A closure in force that closes the carriageway: by its scope, else by its severity where no scope is known. */
+const closesCarriageway = (s: T.RoadSituation): boolean => {
+  const scope = closureScopeOf(s);
+  return scope === "carriageway" || (scope === null && s.severity === "road_closed");
+};
 
 /** The lamp reasons as counted nouns ("13× junction ramp closed"): no article, unlike the lamp's sentence. */
 function COUNT_WORDS(): Record<Language, Record<string, string>> {
@@ -694,7 +734,7 @@ export function factWords(f: T.RoadFacts, language: Exclude<Language, "de"> = "e
  */
 export function autobahnLine(s: T.RoadSituation, language: Language, now: Date = new Date()): string {
   const typed = TRAFFIC_TYPE()[s.trafficType ?? ""];
-  const ramp = isClosure(s) && s.closureScope === "ramp" ? pick(language, { de: "Sperrung der Anschlussstelle", en: "Ramp closure (Sperrung der Anschlussstelle)", ru: `Закрытие съезда развязки (Sperrung der Anschlussstelle)`, bg: `Затваряне на изхода на възела (Sperrung der Anschlussstelle)`, uk: `Закриття з'їзду розв'язки (Sperrung der Anschlussstelle)`, ro: `Închiderea bretelei de nod (Sperrung der Anschlussstelle)`, tr: `Kavşak rampası kapalı (Sperrung der Anschlussstelle)` }) : null;
+  const ramp = isClosure(s) && closureScopeOf(s) === "ramp" ? pick(language, { de: "Sperrung der Anschlussstelle", en: "Ramp closure (Sperrung der Anschlussstelle)", ru: `Закрытие съезда развязки (Sperrung der Anschlussstelle)`, bg: `Затваряне на изхода на възела (Sperrung der Anschlussstelle)`, uk: `Закриття з'їзду розв'язки (Sperrung der Anschlussstelle)`, ro: `Închiderea bretelei de nod (Sperrung der Anschlussstelle)`, tr: `Kavşak rampası kapalı (Sperrung der Anschlussstelle)` }) : null;
   const kind = typed === undefined ? (ramp ?? KIND()[language][s.kind] ?? s.kind) : pick(language, { de: typed.de, en: `${typed.en} (${typed.de})`, ru: `${pick(language, typed)} (${typed.de})`, bg: `${pick(language, typed)} (${typed.de})`, uk: `${pick(language, typed)} (${typed.de})`, ro: `${pick(language, typed)} (${typed.de})`, tr: `${pick(language, typed)} (${typed.de})` });
   const head = isCode(s.headline) ? "" : s.headline;
   const desc = s.description === null ? "" : head !== "" && s.description.trimEnd().endsWith(head) ? s.description.trimEnd().slice(0, -head.length) : s.description;

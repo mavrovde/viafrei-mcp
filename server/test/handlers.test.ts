@@ -18,7 +18,7 @@ import type * as T from "../src/api/types.js";
 import { noMobileLine, SPEED_NOTICE_DE } from "../src/tools/speed-cameras.js";
 import { kmText } from "../src/tools/nearby.js";
 import { conditionSentence } from "../src/tools/watch-words.js";
-import { TRANSIT_WORDS } from "../src/tools/transit.js";
+import { linePunctualityNote, TRANSIT_WORDS } from "../src/tools/transit.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -1668,9 +1668,25 @@ describe("check_transit_disruption", () => {
     it(`a line alone (${language}): its alerts anywhere, or that the feeds are not current`, async () => {
       serve("listPlaces", []);
       serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [alerts[0]], alertsTotal: 1, alertsChecked: true, punctuality: null, alertsCoverage: null, line: { key: "S1", checked: true, inTimetable: true } });
-      expect(body(await call("check_transit_disruption", { line: "S1", language }))).toBe(language === "de" ? "1 Störungsmeldung in Kraft für Linie S1:\n- RE 1, RB 2: Bauarbeiten" : "1 service alert in force for line S1:\n- RE 1, RB 2: Bauarbeiten");
+      expect(body(await call("check_transit_disruption", { line: "S1", language }))).toBe(language === "de" ? `1 Störungsmeldung in Kraft für Linie S1:\n- RE 1, RB 2: Bauarbeiten\n${linePunctualityNote("de", "Linie S1")}` : `1 service alert in force for line S1:\n- RE 1, RB 2: Bauarbeiten\n${linePunctualityNote("en", "line S1")}`);
       serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: false, punctuality: null, alertsCoverage: null, line: null });
       expect(body(await call("check_transit_disruption", { line: "S1", language }))).toContain(language === "de" ? "Störungsmeldungen für Linie S1: Die Meldungsquellen sind gerade nicht aktuell" : "Service alerts for line S1: the alert feeds are not current right now");
+    });
+    it(`#270 Q98, a line alone with no alert (${language}): its punctuality is said not available, the region's figures offered, the Stand the read's time`, async () => {
+      serve("listPlaces", []);
+      // The API's asOf a timetable time (the round's "Stand 00:35"), its read 22:40 Berlin.
+      serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, punctuality: null, alertsCoverage: null, line: { key: "RB33", checked: true, inTimetable: true } }, { asOf: "2026-11-30T23:35:00Z", generatedAt: "2026-11-30T21:40:00Z" });
+      const r = await call("check_transit_disruption", { line: "RB33", language });
+      const lines = body(r).split("\n");
+      expect(lines[0]).toBe(language === "de" ? "Veröffentlichte Störungsmeldungen für Linie RB33 (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft." : "Published service alerts for line RB33 (diversions, closed stops): none in force now.");
+      expect(lines[1]).toBe(language === "de"
+        ? 'Pünktlichkeit (Linie RB33): Einzelne Linien, Fahrten oder Haltestellen kann ich mit den Verspätungszahlen nicht beurteilen — sie werden nur als Summe über die Region ausgewertet. Die Verspätungszahlen der Region, in der die Linie fährt, nenne ich, wenn Sie die Region angeben (Bundesland, Stadt oder Kreis, z. B. "Köln").'
+        : 'Punctuality (line RB33): individual lines, trips or stops cannot be judged from the delay figures — they are evaluated as a region-wide total only. Name the region the line runs in (a Bundesland, city or Kreis, for example "Köln") and I give that region\'s delay figures.');
+      expect(lines).toHaveLength(2);
+      expect(meta(r)["asOf"]).toBe("2026-11-30T21:40:00Z");
+      expect(meta(r)["asOfLocal"]).toContain("22:40");
+      expect(footer(r)).toMatch(language === "de" ? /Stand [^\n]*22:40/u : /As of [^\n]*22:40/u);
+      expect(footer(r)).not.toContain("00:35");
     });
     it(`an unknown region (${language})`, async () => {
       serve("listPlaces", []);
