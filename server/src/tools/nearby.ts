@@ -108,6 +108,18 @@ export function needPlaceText(p: T.NeedPlace, language: Language, mixed = true):
   return `${p.name} (${said ? "" : `${word}, `}${kmText(p.distanceM, language)})`;
 }
 
+/**
+ * An everyday need's head: its radius and, where the API counts more within it than it lists, how many of how many
+ * are shown (#294 A1, round Q68: the nearest of 32 listed, the 32 never said). The count is the API's total
+ * (2.1.1), said only where it sends one and it is above the places listed.
+ */
+export function needHead(n: { radiusM: number; widened: boolean; places: readonly unknown[]; total?: number }, language: Language): string {
+  // Its words built here, not in COPY: a module-level table's mutants are static and each runs the whole suite.
+  const radius = COPY[language].needRadius(kmText(n.radiusM, language), n.widened);
+  if (n.total === undefined || n.total <= n.places.length) return radius;
+  return language === "de" ? `${radius}, die nächsten ${n.places.length} von ${n.total}` : `${radius}, the nearest ${n.places.length} of ${n.total}`;
+}
+
 export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
   const c = COPY[language];
@@ -172,7 +184,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       if (n === undefined) continue;
       if (n.places.length === 0) { lines.push(`- ${label}: ${c.needNone(kmText(n.radiusM, language))}`); continue; }
       const mixed = new Set(n.places.map((p) => p.kind)).size > 1;
-      lines.push(`- ${label} (${c.needRadius(kmText(n.radiusM, language), n.widened)}): ${list(n.places, (p) => needPlaceText(p, language, mixed))}`);
+      lines.push(`- ${label} (${needHead(n, language)}): ${list(n.places, (p) => needPlaceText(p, language, mixed))}`);
     }
   }
   // A category that did not answer is said, never dropped (meta.parts).
