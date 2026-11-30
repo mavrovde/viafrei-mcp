@@ -5,6 +5,16 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.10.5](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.4...v2.10.5) (2026-11-30)
+
+
+### Fixed
+
+* **tools:** Kreis wordings resolve, roads beside a place, everyday places structured, roadworks exact total, namesakes with Kreis and Land ([7261896](https://github.com/mavrovde/viafrei-mcp/commit/7261896bb9ee02fe7a13f54c579ebd8ce5d86239))
+* **tools:** prod defects of 2.10.4 - Kreis wordings, roads beside a place, everyday places, roadworks total, namesakes' Kreis and Land, no false transit window ([6d51edb](https://github.com/mavrovde/viafrei-mcp/commit/6d51edbb05a87ff3ee00b83effc974d8d5f143fa))
+* **tools:** review - a failed location read keeps its namesake, a kreisfreie Stadt is told by its key, a keyless row's twin only under the same name ([9588eeb](https://github.com/mavrovde/viafrei-mcp/commit/9588eeb2ee10ae2a8791e5d2afe88cc595eee35a))
+* **transit:** no punctuality read says no window; window_min is said to bound neither the late share nor the trend ([bdf40b9](https://github.com/mavrovde/viafrei-mcp/commit/bdf40b950b63e1aa65701d21a2f8b7ca317f45cd))
+
 ## [2.10.4](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.3...v2.10.4) (2026-11-30)
 
 
