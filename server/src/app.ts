@@ -22,6 +22,7 @@ import express, { type Express, type Request, type Response } from "express";
 import { BlockList } from "node:net";
 import { bucketKey, clientIp } from "./client-ip.js";
 import { homePage } from "./home-page.js";
+import { ROBOTS_TXT } from "./robots.js";
 import { IpLimiter, type IpLimitOptions } from "./ip-limit.js";
 import type { ReadyState } from "./readiness.js";
 
@@ -1156,6 +1157,12 @@ export function createMcpApp(o: McpAppOptions): McpApp {
   app.get("/.well-known/security.txt", (_req, res) => {
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.redirect(301, SECURITY_TXT_URL);
+  });
+  // robots.txt: this host is an API, not a site. A crawler may read the browser page at `/` and the
+  // public metadata under `/.well-known/`; the protocol doors and the probes are not pages to crawl.
+  app.get("/robots.txt", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.type("text/plain; charset=utf-8").send(ROBOTS_TXT);
   });
   // GET/HEAD / (owner order): the page for a browser, the old empty 404 for every other client.
   app.get("/", homePage);
