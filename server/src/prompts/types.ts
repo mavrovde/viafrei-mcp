@@ -1,5 +1,6 @@
 // The MCP prompts, moved from the ViaFrei platform; comments removed in the move.
 import { z } from "zod";
+import { LANGUAGES } from "../presentation.js";
 export type PromptLanguage = "de" | "en" | "ru" | "bg" | "uk" | "ro" | "tr";
 export type PromptDef<S extends z.ZodRawShape = z.ZodRawShape> = {
     name: string;
@@ -20,7 +21,7 @@ export function definePrompt<S extends z.ZodRawShape>(d: PromptDef<S>): PromptDe
 }
 export const languageArg = {
     language: z
-        .enum(["de", "en", "ru", "bg", "uk", "ro", "tr"])
+        .enum(LANGUAGES)
         .optional()
         .describe("Set this to the language the traveller is writing in: \"de\" German, \"en\" English, \"ru\" Russian, \"bg\" Bulgarian, \"uk\" Ukrainian, \"ro\" Romanian, \"tr\" Turkish. It decides both the language you answer in and the language argument you pass to every tool call in the recipe. Leave it out only when the language is genuinely unclear — the fallback is German, because the road is German."),
 };
@@ -29,11 +30,11 @@ export function languageOf(args: {
 }): PromptLanguage {
     return args.language ?? "de";
 }
-const LANGUAGE_NAME: Readonly<Record<Exclude<PromptLanguage, "de">, string>> = { en: "English", ru: "Russian", bg: "Bulgarian", uk: "Ukrainian", ro: "Romanian", tr: "Turkish" };
 export function answerIn(language: PromptLanguage): string {
+    const name: Readonly<Record<Exclude<PromptLanguage, "de">, string>> = { en: "English", ru: "Russian", bg: "Bulgarian", uk: "Ukrainian", ro: "Romanian", tr: "Turkish" };
     return language === "de"
         ? "Answer the traveller in German, and pass language: \"de\" to every tool call in the recipe. Place names, station names and road numbers are never translated."
-        : `Answer the traveller in ${LANGUAGE_NAME[language]}, and pass language: "${language}" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.`;
+        : `Answer the traveller in ${name[language]}, and pass language: "${language}" to every tool call in the recipe. Place names, station names and road numbers are never translated; keep the German term in parentheses so the traveller recognises it on the signs.`;
 }
 export const ATTRIBUTION_RULE = "Show the attribution line of every result you used, verbatim and in full, at the end of your answer. When a result carries a purpose note in its metadata, repeat that sentence verbatim as well. Both are conditions of the licence, not captions you may summarise away.";
 export const TIME_RULE = "All times are Europe/Berlin. Render a departure as 08:05 (+3 min) and keep each result's Stand / As of line, so the traveller knows how old the answer is.";
