@@ -28,6 +28,14 @@ async function mutantsOf(files) {
   return mutants.map((m) => `${m.fileName}:${m.location.start.line}:${m.location.start.column}-${m.location.end.line}:${m.location.end.column} ${m.mutatorName} ${m.replacement}`);
 }
 
+// test/static-tables.test.ts exempts a table's functions under an `as` assertion: Stryker's instrumenter takes a
+// TSAsExpression for a type and mutates nothing inside it (@stryker-mutator/instrumenter 10.1.1, syntax-helpers.js).
+// Pinned here, where the instrumenter runs: a Stryker that starts mutating `as const` tables turns this red, and the
+// exemption with it. The same table without the assertion has mutants, so the check is not empty.
+const tableMutants = async (content) => (await new Instrumenter(quiet).instrument([{ name: "src/x.ts", mutate: true, content }], options)).mutants.length;
+check("a `{ k: () => 1 } as const` table yields no mutant (the static-tables exemption)", (await tableMutants("export const T = { k: () => 1 } as const;\n")) === 0);
+check("the same table without `as const` yields mutants", (await tableMutants("export const T = { k: () => 1 };\n")) > 0);
+
 const scope = inScope();
 const whole = await mutantsOf(Object.fromEntries(scope.map((f) => [f, true])));
 check("the whole scope has mutants", whole.length > 1000, `${whole.length}`);
