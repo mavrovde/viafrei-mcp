@@ -1,11 +1,11 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RefreshBudget } from "../refresh-budget.js";
-import type { ApiClient, Attribution, LatLon } from "../api/client.js";
+import type { ApiClient, Attribution, DataMeta, LatLon } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
 import type { PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
 import type { ConsentOutcome } from "../sid-consent.js";
-import { inQualifier, namesakeAnswer, namesakes, qualifiedName } from "./find-place.js";
+import { dominantTown, inQualifier, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
 import { placeWords } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -166,10 +166,30 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   const found = await ctx.api.get<PlaceItem[]>("listPlaces", { q, limit: PLACE_CANDIDATES });
   // The resolver named no one place: where several towns carry exactly this name, the question must say which.
   const towns = namesakes(q, found.data);
-  if (towns.length > 1) return namesakeAnswer(q, towns, found.meta, ctx.language);
+  if (towns.length > 1) return townOf(q, towns, found.meta, ctx);
+  // A bare word the search's first rows hold one town of (Q50 "Neustadt" beside its stations): the towns of that
+  // name and those going on from it ("Neustadt an der Weinstraße") are read too, and asked about where several are alike.
+  // Read only where the first rows were a full page: a shorter one already holds every match.
+  if (qualified === null && /^[^\s\d,]+$/u.test(q.trim())) {
+    const first = townsCalled(q, found.data);
+    if (first.length > 1) return townOf(q, first, found.meta, ctx);
+    if (found.data.length >= PLACE_CANDIDATES) {
+      const more = await ctx.api.get<PlaceItem[]>("listPlaces", { q, kind: "municipality", limit: PLACE_CANDIDATES });
+      const called = townsCalled(q, [...towns, ...more.data]);
+      if (called.length > 1) return townOf(q, called, more.meta, ctx);
+    }
+  }
   const first = pickPlace(q, found);
   if (first === undefined) return (await townCentre(q, ctx)) ?? (unknown === undefined ? placeUnknown(ctx, q) : unknown(q));
   return { at: first.location, label: first.name };
+}
+
+/** Several towns of a name: the one far larger is meant (dominantTown), else the person is asked which (namesakeAnswer). */
+function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ctx: ToolContext): Position | CallToolResult {
+  const big = dominantTown(towns);
+  if (big === undefined) return namesakeAnswer(q, towns, meta, ctx.language);
+  pickPlace(q, { data: [big], meta });
+  return { at: big.location, label: big.name };
 }
 
 /** Verbatim from today's server (place.ts CENTRE_NOTE): what was measured from, and what was not found. */

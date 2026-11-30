@@ -126,6 +126,31 @@ export function namesakes(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[
 }
 
 /**
+ * The towns a bare name may mean (#291 A1, prod 2026-11-30 Q50 "Neustadt": the search's first ten held one town of
+ * exactly that name beside stations, and that one was taken): those of exactly the name, and those whose name goes
+ * on with what tells one of them from another ("Neustadt an der Weinstraße", "Neustadt (Aisch)", "Neustadt/Harz",
+ * "Neustadt-Glewe", "Halle (Saale)"). A name that merely begins so ("Neustadtl", "Hallerndorf") is no namesake.
+ */
+export function townsCalled(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[] {
+  const asked = foldName(q);
+  const goesOn = (n: string): boolean => n === asked || (n.startsWith(asked) && /^[\s(/,-]/u.test(n.slice(asked.length)));
+  return onePerPlace(rows.filter((p) => (p.kind === "municipality" || p.kind === "locality") && namesOf(p).some(goesOn)));
+}
+
+/** How many times larger the largest namesake must be than the next for the name to mean it (#291 A3: one far larger). */
+export const DOMINANT_RATIO = 10;
+
+/**
+ * The namesake a name means without asking: the largest, where both it and the next carry a population and it is at
+ * least DOMINANT_RATIO times the next. Undefined where they are of similar rank or a population is not known.
+ */
+export function dominantTown(towns: readonly T.PlaceItem[]): T.PlaceItem | undefined {
+  const [a, b] = [...towns].sort((x, y) => (y.population ?? -1) - (x.population ?? -1));
+  if (a?.population === undefined || b?.population === undefined) return undefined;
+  return a.population >= DOMINANT_RATIO * b.population ? a : undefined;
+}
+
+/**
  * A name asked with its Land or Kreis after a comma ("Neustadt, Thüringen", "Neustadt, Kreis Eichsfeld"; #291 A3):
  * the base name and the qualifier, or null where the part after the comma names no Land and no Kreis (an address
  * keeps its comma and is searched whole).
