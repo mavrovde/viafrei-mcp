@@ -1779,7 +1779,7 @@ describe("check_transit_disruption", () => {
   for (const language of LANGS) {
     it(`a position with no punctuality read: today's words, no window said, the region with its centre's distance (${language})`, async () => {
       serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Hamburg", code: String(2_000).padStart(5, "0"), location: { lat: 53.5511, lon: 9.9937 } } });
-      // The window asked (window_min 120) bounds the alerts only; the source counted none, so no span is said.
+      // The window asked (window_min 120) bounds nothing; it is only echoed. The source counted none, so no span is said.
       serve("listTransitDisruptions", { alerts: [], alertsTotal: 0, alertsChecked: false, duplicatesOmitted: 0, punctuality: null, windowMin: 120 });
       const r = await call("check_transit_disruption", { lat: 53.551, lon: 9.993, window_min: 120, language });
       expect(body(r).split("\n")[0]).toBe(language === "de"

@@ -46,7 +46,7 @@
         "language": "de"
       },
       "isError": false,
-      "text": "Bayern: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Bayern: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
+      "text": "Bayern: in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Bayern: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -61,7 +61,7 @@
         "language": "de"
       },
       "isError": false,
-      "text": "Hamburg: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Hamburg: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
+      "text": "Hamburg: in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Hamburg: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -77,7 +77,7 @@
         "language": "de"
       },
       "isError": false,
-      "text": "Brandenburg: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Brandenburg: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
+      "text": "Brandenburg: in den letzten 30 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Brandenburg: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -92,7 +92,7 @@
         "language": "de"
       },
       "isError": false,
-      "text": "Frankfurt am Main: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Frankfurt am Main: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
+      "text": "Frankfurt am Main: in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Frankfurt am Main: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -107,7 +107,7 @@
         "language": "de"
       },
       "isError": false,
-      "text": "Hessen: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Hessen: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
+      "text": "Hessen: in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Hessen: Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -169,7 +169,7 @@
         "language": "en"
       },
       "isError": false,
-      "text": "Bavaria: no public-transport realtime reports from this region.\nThe source reports changes only: these figures cover the trips whose delay moved during the window, not every trip. Few reports therefore does not by itself mean \"everything on time\".\nIndividual lines, trips or stops cannot be judged from these delay figures — the realtime data arrives with no line reference, and its licence permits region-wide totals only.\n\nService alerts for Bavaria: the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.",
+      "text": "Bavaria: no public-transport realtime reports from this region in the last 60 minutes.\nThe source reports changes only: these figures cover the trips whose delay moved during the window, not every trip. Few reports therefore does not by itself mean \"everything on time\".\nIndividual lines, trips or stops cannot be judged from these delay figures — the realtime data arrives with no line reference, and its licence permits region-wide totals only.\n\nService alerts for Bavaria: the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -184,7 +184,7 @@
         "language": "en"
       },
       "isError": false,
-      "text": "Lower Saxony: no public-transport realtime reports from this region.\nThe source reports changes only: these figures cover the trips whose delay moved during the window, not every trip. Few reports therefore does not by itself mean \"everything on time\".\nIndividual lines, trips or stops cannot be judged from these delay figures — the realtime data arrives with no line reference, and its licence permits region-wide totals only.\n\nService alerts for Lower Saxony: the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.",
+      "text": "Lower Saxony: no public-transport realtime reports from this region in the last 60 minutes.\nThe source reports changes only: these figures cover the trips whose delay moved during the window, not every trip. Few reports therefore does not by itself mean \"everything on time\".\nIndividual lines, trips or stops cannot be judged from these delay figures — the realtime data arrives with no line reference, and its licence permits region-wide totals only.\n\nService alerts for Lower Saxony: the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -674,7 +674,7 @@
         "language": "de"
       },
       "isError": false,
-      "text": "Hamburg (nächstgelegene Region zum Punkt, Mittelpunkt 48 m entfernt): keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Hamburg (nächstgelegene Region zum Punkt, Mittelpunkt 48 m entfernt): Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
+      "text": "Hamburg (nächstgelegene Region zum Punkt, Mittelpunkt 48 m entfernt): in den letzten 60 Minuten keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.\nDie Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch \"alles pünktlich\".\nEinzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.\n\nStörungsmeldungen für Hamburg (nächstgelegene Region zum Punkt, Mittelpunkt 48 m entfernt): Die Meldungsquellen sind gerade nicht aktuell, daher kann ich nicht sagen, ob Umleitungen oder Sperrungen gemeldet sind.",
       "structuredContent": null,
       "meta": {},
       "pending": [
@@ -690,7 +690,7 @@
         "language": "en"
       },
       "isError": false,
-      "text": "Hamburg (nearest region to the point, centre 48 m away): no public-transport realtime reports from this region.\nThe source reports changes only: these figures cover the trips whose delay moved during the window, not every trip. Few reports therefore does not by itself mean \"everything on time\".\nIndividual lines, trips or stops cannot be judged from these delay figures — the realtime data arrives with no line reference, and its licence permits region-wide totals only.\n\nService alerts for Hamburg (nearest region to the point, centre 48 m away): the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.",
+      "text": "Hamburg (nearest region to the point, centre 48 m away): no public-transport realtime reports from this region in the last 60 minutes.\nThe source reports changes only: these figures cover the trips whose delay moved during the window, not every trip. Few reports therefore does not by itself mean \"everything on time\".\nIndividual lines, trips or stops cannot be judged from these delay figures — the realtime data arrives with no line reference, and its licence permits region-wide totals only.\n\nService alerts for Hamburg (nearest region to the point, centre 48 m away): the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.",
       "structuredContent": null,
       "meta": {},
       "pending": [

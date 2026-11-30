@@ -491,7 +491,7 @@ The server's own instructions to a connecting client, verbatim:
 - **`line`** — A line name as on the vehicle, e.g. "RB33", "S1", "RE 1", "U6". Give it when the question names a line; with no region the answer covers the Kreise the line runs through, or names the regions where lines of that name run. With region, it is that region's line of the name.
 - **`lon`** — Longitude in WGS 84, e.g. 11.576. Use with lat; otherwise use region.
 - **`region`** — The German region to report on, as free text: a Bundesland ("Bayern", "Bavaria", "Nordrhein-Westfalen"), a city ("Hamburg", "Köln"), a Kreis ("Landkreis Fulda") or one of the conurbations Ruhrgebiet, Rhein-Ruhr and Rhein-Main. A town inside a Kreis is reported as that Kreis and the answer says so, because the data is filed at Kreis level. Not a stop, not a street, not an address. Give either region OR lat+lon, never both.
-- **`window_min`** — How many minutes back to look, 5–120 (default 60), passed to the source as asked. The late share and the trend do not follow it: the source counts its own last 30 minutes against the 30 minutes before, and the answer names that window where the source counted one. The alerts listed are those in force now.
+- **`window_min`** — Currently has no effect on the answer: the late share and the trend are always the source's last 30 minutes against the 30 before, and the alerts are those in force now. Accepted (5–120, default 60) for compatibility.
 
 ### `check_weather_warnings` — Weather warnings and road-surface forecast
 
