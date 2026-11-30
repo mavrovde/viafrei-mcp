@@ -117,7 +117,7 @@ describe("check_autobahn_traffic", () => {
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
     expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "1", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported.\ntraffic light yellow: traffic report.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
+    expect(body(r)).toBe("No jam reported.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {
@@ -189,7 +189,7 @@ describe("check_road_status", () => {
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", horizon_days: "2", lang: "en" }]);
     // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
-    expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle");
+    expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle · place not given");
   });
 
   it("no road at a position keeps every situation", async () => {
@@ -248,7 +248,7 @@ describe("check_road_status", () => {
     const lines = body(await call("check_road_status", { place: "Köln", language: "de" })).split("\n");
     // Whether a jam is reported leads: a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
     // And which sources report jams at all: city streets have none throughout, so "no jam" is not "no jam in town".
-    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · 400 m", "- A46: Baustelle · 1,5 km"]);
+    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · Ort nicht angegeben · 400 m", "- A46: Baustelle · Ort nicht angegeben · 1,5 km"]);
     // A road asked at the place, or a Land, says no city-street note.
     expect(body(await call("check_road_status", { place: "Köln", road: "A46", language: "de" }))).not.toContain("Stadtstraßen");
   });
@@ -264,7 +264,7 @@ describe("check_road_status", () => {
     serve("listLorryRules", []);
     const r = await call("check_road_status", { ...at, vehicle: "long_lorry", language: "en" });
     expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", lang: "en" }]);
-    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · 500 m`);
+    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · place not given · 500 m`);
     expect(meta(r)["sources"]).toEqual(["roads_alpha", "lorry_bast_langlkw"]);
   });
 
@@ -285,7 +285,7 @@ describe("check_road_status", () => {
       const r = await call("check_road_status", { road, horizon_days: 2, language: "de" });
       expect(paths("getMotorwayConditions")).toEqual([`/v1/motorways/${road.replace(" ", "").toUpperCase()}/conditions`]);
       expect(query("getMotorwayConditions")).toEqual([{ horizon_days: "2", lang: "de" }]);
-      expect(body(r)).toBe("Kein Stau gemeldet.\n- B 27: Baustelle");
+      expect(body(r)).toBe("Kein Stau gemeldet.\n- B 27: Baustelle · Ort nicht angegeben");
     });
   }
 
@@ -430,7 +430,9 @@ describe("check_autobahn_traffic's lamp, as today's ampel says it", () => {
   for (const language of LANGS) {
     it(`names the first reason, and no count until the API folds the reasons as today's ampel does (${language})`, async () => {
       serve("getMotorwayConditions", { ...roads([]), lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 5 }, { reason: "jam", lamp: "amber", count: 3 }] });
-      expect(body(await call("check_autobahn_traffic", { roads: ["A9"], language })).split("\n").slice(0, 2)).toEqual(language === "de" ? ["A9 — 3 Staus.", "Ampel Rot: Vollsperrung."] : ["A9 — 3 jams.", "traffic light red: full closure."]);
+      expect(body(await call("check_autobahn_traffic", { roads: ["A9"], language })).split("\n").slice(0, 2)).toEqual(language === "de"
+        ? ["A9 — 3 Staus: Ort nicht angegeben (nicht unter den gelisteten Meldungen).", "Ampel Rot: Vollsperrung (die Sperrung steht nicht unter den gelisteten Meldungen)."]
+        : ["A9 — 3 jams: place not given (not among the listed entries).", "traffic light red: full closure (the closure is not among the listed entries)."]);
     });
   }
 
@@ -2264,7 +2266,7 @@ describe("stations", () => {
     expect(ops().sort()).toEqual(["getStationPage", "listStationFacilities", "listStations"]);
     expect(body(r)).toBe([
       "Schömpingbach Hbf", "Schleswig-Holstein · EVA 8001001", "",
-      "Lifts and escalators (As of 2026-03-29 14:00):", "- Escalator (Platform 1): state unknown", "- Escalator (Platform 2): state unknown", "",
+      "Lifts and escalators (As of 01:52):", "- Escalator (Platform 1): state unknown", "- Escalator (Platform 2): state unknown", "",
       "Parking and charging:", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 48.38815, lon 7.51821.",
     ].join("\n"));
     calls.length = 0;
@@ -2373,6 +2375,8 @@ describe("the credit footer and _meta of a tool answer", () => {
       asOf: "2026-03-30T00:00:00Z",
       asOfLocal: "30.03.2026, 02:00",
       sources: ["tankerkoenig_gamma"],
+      // A Tankerkönig feed by the register's id, whatever the API calls it: the id a licence rule (viafrei.de's cards) refuses.
+      registerSources: ["tankerkoenig"],
       purposeNote: "For consumer information only (synthetic).",
     });
   });

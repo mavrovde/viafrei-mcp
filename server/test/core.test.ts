@@ -105,6 +105,7 @@ describe("the result envelope", () => {
       asOf: "2026-03-29T23:00:00Z",
       asOfLocal: "30/03/2026, 01:00",
       sources: ["x", "y", "z"],
+      registerSources: ["x", "y", "z"],
       purposeNote: "P1 P2",
       conditionNote: "C1 C2",
       shareAlike: true,
@@ -118,7 +119,7 @@ describe("the result envelope", () => {
     expect((r.content[0] as { text: string }).text).toBe("B\n\nQuelle: X · Stand 30.03. 02:00");
     const bare = toolResult("B", [meta({ generatedAt: "2026-01-01T12:00:00Z" })], "de");
     expect((bare.content[0] as { text: string }).text).toBe("B\n\nStand 01.01. 13:00");
-    expect(bare._meta).toEqual({ attribution: "", license: "", licenses: {}, asOf: "2026-01-01T12:00:00Z", asOfLocal: "01.01.2026, 13:00", sources: [] });
+    expect(bare._meta).toEqual({ attribution: "", license: "", licenses: {}, asOf: "2026-01-01T12:00:00Z", asOfLocal: "01.01.2026, 13:00", sources: [], registerSources: [] });
   });
 
   it("asOf null: data without a time of its own; no as-of said, none in _meta or structuredContent", () => {

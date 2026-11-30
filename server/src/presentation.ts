@@ -122,6 +122,13 @@ export type ToolMeta = {
   asOf?: string;
   asOfLocal?: string;
   sources: string[];
+  /**
+   * The same sources by the ViaFrei source register's ids (SOURCES.md's first column), where they differ from
+   * the API's family ids: `dwd` for the DWD's warnings, `dwd_road` for its road forecast, `toll_collect_sid` for
+   * the Toll Collect SID's occupancy. A consumer that applies a licence rule by register id (viafrei.de's
+   * example cards) reads these.
+   */
+  registerSources: string[];
   purposeNote?: string;
   conditionNote?: string;
   shareAlike?: true;
@@ -150,6 +157,21 @@ export function creditWithLinks(a: Attribution): string {
   return links.length === 0 ? line : `${line} (${links.join("; ")})`;
 }
 
+/**
+ * The register id of an API family. The API names the DWD's warnings and its road forecast by their feeds
+ * (`dwd_warnings`, `dwd_warnings_en`, `dwd_road_catalogue`, `dwd_road_forecast`) where the register names one
+ * source each (`dwd`, `dwd_road`), and may name a Tankerkönig or Toll Collect feed by more than the register's
+ * id; every other family the register knows by the same id.
+ */
+export function registerIdOf(family: string): string {
+  if (family === "dwd_warnings" || family === "dwd_warnings_en") return "dwd";
+  if (family.startsWith("dwd_road_")) return "dwd_road";
+  if (family.startsWith("toll_collect")) return "toll_collect_sid";
+  // Every Tankerkönig feed is Tankerkönig's data under its MTS-K terms; only its history keeps its own id.
+  if (family.startsWith("tankerkoenig")) return family === "tankerkoenig_hist" ? family : "tankerkoenig";
+  return family;
+}
+
 function uniqueAttributions(list: readonly Attribution[]): Attribution[] {
   const seen = new Set<string>();
   return list.filter((a) => (seen.has(a.family) ? false : (seen.add(a.family), true)));
@@ -162,6 +184,8 @@ function uniqueAttributions(list: readonly Attribution[]): Attribution[] {
  */
 export function toolResult(body: string, metas: readonly DataMeta[], language: Language, extra: {
   conditionNote?: string; nextCursor?: string | null; structured?: Record<string, unknown>;
+  /** Register ids the answer's data carries beyond its credits' families (the SID's occupancy, given after consent). */
+  registerSources?: readonly string[];
   /** The data time when it is not the reads' (the driving rules: the review date); null when the data has none, so no as-of is said or sent. */
   asOf?: string | null;
   /** The Stand when it is not a clock time (the driving rules: "Stand 19.09.2026"). */
@@ -193,6 +217,7 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
     licenses,
     ...(undated ? {} : { asOf, asOfLocal: berlinDateTime(asOf, language) }),
     sources: attributions.map((a) => a.family),
+    registerSources: [...new Set([...attributions.map((a) => registerIdOf(a.family)), ...(extra.registerSources ?? [])])],
   };
   if (purpose.length > 0) meta.purposeNote = purpose.join(" ");
   if (condition.length > 0) meta.conditionNote = condition.join(" ");

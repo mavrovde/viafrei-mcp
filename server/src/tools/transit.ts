@@ -52,8 +52,24 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
   const label = `${name}${where.distanceM === undefined ? "" : TRANSIT_WORDS.placed(language, where.distanceM)}${where.town === undefined ? "" : TRANSIT_WORDS.town(language, where.town)}`;
   const alertsLabel = lineLabel === undefined ? label : `${name}, ${lineLabel}`;
   const answer = regionAnswer(language, label, alertsLabel, r.data);
-  return toolResult(lineLabel === undefined ? answer : [answer, ...timetableNote(language, lineLabel, r.data)].join("\n"), metas, language);
+  return toolResult(lineLabel === undefined ? answer : [answer, ...timetableNote(language, lineLabel, r.data)].join("\n"), metas, language, { structured: transitStructured(where.code, name, line, r.data) });
 };
+
+/**
+ * The region's window as the text says it: the late share only where trips were observed (`thin` where none
+ * was, the text's "no trip with a delay to count"), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it).
+ */
+function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData): Record<string, unknown> {
+  const p = d.punctuality;
+  const observed = p?.observed ?? 0;
+  return {
+    region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? d.windowMin,
+    tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || observed === 0 ? null : p.late / observed, thin: observed === 0,
+    tripsSkippingStops: p?.tripsSkippingStops ?? 0, untimed: p?.untimed ?? 0, stopsReporting: p?.stopsReporting ?? 0,
+    medianWorstDelaySeconds: p?.medianWorstDelaySeconds ?? null, observedAt: p?.observedAt ?? null,
+    alertsChecked: d.alertsChecked === true, alertsListed: d.alerts.length, alertsTotal: Math.max(d.alertsTotal, d.alerts.length),
+  };
+}
 
 /** A line asked with no area: its alerts anywhere, or why none is said, and whether the timetable knows it. */
 function lineAnswer(language: Language, label: string, data: T.DisruptionData): string[] {
