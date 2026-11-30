@@ -10,6 +10,7 @@ import { API_BASE, calls, exampleOf, handlerFor, mockServer } from "./api-mock.j
 import { connect, textOf } from "./harness.js";
 import { FUEL_REFRESH_CAP, FUEL_REFRESH_PER_MINUTE, FUEL_REFRESH_PRUNE_AT, FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../src/refresh-budget.js";
 import { depsFromEnv } from "../src/deps.js";
+import { log } from "../src/log.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { mockServer.resetHandlers(); calls.length = 0; vi.useRealTimers(); });
@@ -129,6 +130,28 @@ describe("fuel prices older than 30 min are refreshed (stale fuel prices)", () =
       expect(textOf(await ask(tool, new RefreshBudget()))).toContain("The price source did not answer the refresh; the prices above are the last reported.");
     });
   }
+  it("a refresh the API refuses is logged at warn with the API's problem code and the parameter it named, never the position", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const warns: { fields: Record<string, unknown>; message: string }[] = [];
+    const spy = vi.spyOn(log, "warn").mockImplementation(((fields: Record<string, unknown>, message: string) => { warns.push({ fields, message }); }) as never);
+    try {
+      prices(120);
+      // The API's answer to every fuel ask from 2026-11-27 to 11-30: the subject's position refused.
+      mockServer.use(handlerFor("createRefresh", () => HttpResponse.json({
+        type: "https://api.viafrei.de/problems/invalid-parameter", title: "Invalid parameter", status: 400,
+        detail: "The source does not admit this subject; see errors.", instance: "/v1/refreshes", requestId: "r", retryable: false,
+        errors: [{ parameter: "body.subject.at", code: "invalid", detail: "expected string to match pattern ^(ags:[0-9]{8}|anchor:[0-9]{1,6})$" }],
+      }, { status: 400, headers: { "content-type": "application/problem+json" } })));
+      expect(textOf(await ask("find_cheapest_fuel", new RefreshBudget()))).not.toContain(SAID.en);
+      const refused = warns.filter((w) => w.message === "fuel price refresh refused by the API");
+      expect(refused).toHaveLength(1);
+      expect(refused[0]!.fields).toMatchObject({ source: "fuel-prices-de", step: "ask", error: "invalid", status: 400, code: "invalid-parameter", parameters: ["body.subject.at:invalid"] });
+      expect(JSON.stringify(refused[0]!.fields)).not.toContain("52.52");
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it("the process's deps carry one budget, shared by every session", () => {
     expect(depsFromEnv({ VIAFREI_API_URL: "http://127.0.0.1:1", VIAFREI_API_KEY: "k" }).fuelAsks).toBeInstanceOf(RefreshBudget);
   });

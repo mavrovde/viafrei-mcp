@@ -12,7 +12,8 @@
  */
 import { hoursOpenness, osmFuelLines, unrankedLine, wholeDayOpen } from "./fuel-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
+import { ApiError, problemCode, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
+import { log, redact } from "../log.js";
 import type * as T from "../api/types.js";
 import { decimalMark, standTime, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, type Args, type Handler, type ToolContext } from "./context.js";
@@ -160,6 +161,21 @@ function observedOpen(s: T.FuelStation, p: T.FuelPrice | undefined, language: La
   return s.openingState === "open" ? `${pick(language, { de: "zuletzt offen", en: "open when last seen", ru: `было открыто при последней проверке`, bg: `отворено при последната проверка`, uk: `було відчинено під час останньої перевірки`, ro: `deschis la ultima verificare`, tr: `son görüldüğünde açıktı` })}${seen}` : `${pick(language, { de: "zuletzt geschlossen", en: "closed when last seen", ru: `было закрыто при последней проверке`, bg: `затворено при последната проверка`, uk: `було зачинено під час останньої перевірки`, ro: `închis la ultima verificare`, tr: `son görüldüğünde kapalıydı` })}${seen}`;
 }
 
+/**
+ * A refresh ask or read the API refused, logged at warn with the API's problem code and the parameters it named
+ * (stale fuel prices, 2026-11-27 to 11-30: every fuel ask was a 400 naming body.subject.at, and the tools read it
+ * as "not asked" without a word). The position is never logged.
+ */
+function warnRefreshRefused(step: "ask" | "read", err: ApiError): void {
+  const named: unknown = err.problem?.["errors"];
+  const errors = Array.isArray(named) ? (named as readonly { parameter?: unknown; code?: unknown }[]) : [];
+  log.warn({
+    source: FUEL_SOURCE, step, error: err.kind, status: err.status, code: problemCode(err.problem),
+    parameters: errors.map((e) => `${typeof e.parameter === "string" ? e.parameter : ""}:${typeof e.code === "string" ? e.code : ""}`),
+    reason: redact(err.message),
+  }, "fuel price refresh refused by the API");
+}
+
 /** pending: this call's ask is under way; joined: an earlier call's ask, still under way, was joined (reused). */
 type DiscoveryOutcome = "settled" | "pending" | "joined" | "refused" | "not_asked";
 
@@ -169,9 +185,9 @@ async function discover(ctx: ToolContext, at: LatLon): Promise<DiscoveryOutcome>
   try {
     data = (await ctx.api.post<T.RefreshData>("createRefresh", { source: FUEL_SOURCE, subject: { at: `pt:${at.lat},${at.lon}` } })).data;
   } catch (err) {
-    if (err instanceof ApiError && err.kind === "rate_limited") return "refused";
-    if (err instanceof ApiError) return "not_asked";
-    throw err;
+    if (!(err instanceof ApiError)) throw err;
+    warnRefreshRefused("ask", err);
+    return err.kind === "rate_limited" ? "refused" : "not_asked";
   }
   const deadline = Date.now() + ctx.refreshWait.totalMs;
   while (data.state === "pending" && Date.now() < deadline) {
@@ -179,8 +195,9 @@ async function discover(ctx: ToolContext, at: LatLon): Promise<DiscoveryOutcome>
     try {
       data = (await ctx.api.get<T.RefreshData>("getRefresh", { id: data.id })).data;
     } catch (err) {
-      if (err instanceof ApiError) return data.reused ? "joined" : "pending";
-      throw err;
+      if (!(err instanceof ApiError)) throw err;
+      warnRefreshRefused("read", err);
+      return data.reused ? "joined" : "pending";
     }
   }
   if (data.state === "pending") return data.reused ? "joined" : "pending";
@@ -208,8 +225,9 @@ async function refreshOld(ctx: ToolContext, at: LatLon, rows: readonly T.FuelSta
   try {
     d = (await ctx.api.post<T.RefreshData>("createRefresh", { source: FUEL_SOURCE, subject: { at: `pt:${at.lat},${at.lon}` } })).data;
   } catch (err) {
-    if (err instanceof ApiError) return "none";
-    throw err;
+    if (!(err instanceof ApiError)) throw err;
+    warnRefreshRefused("ask", err);
+    return "none";
   }
   if (d.state === "pending") return "asked";
   if (d.state === "refreshed" && !d.reused) return "fresh";
