@@ -3,14 +3,20 @@
   "name": "de.viafrei/mcp",
   "title": "ViaFrei",
   "description": "The German Real-Time Mobility Context Platform for AI: traffic, trains, charging, parking, weather.",
-  "version": "2.8.2",
+  "version": "2.9.0",
   "websiteUrl": "https://viafrei.de",
   "repository": {
     "url": "https://github.com/mavrovde/viafrei-mcp",
     "source": "github"
   },
   "remotes": [
-    { "type": "streamable-http", "url": "https://mcp.viafrei.de/mcp" },
-    { "type": "sse", "url": "https://mcp.viafrei.de/sse" }
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.viafrei.de/mcp"
+    },
+    {
+      "type": "sse",
+      "url": "https://mcp.viafrei.de/sse"
+    }
   ]
 }
