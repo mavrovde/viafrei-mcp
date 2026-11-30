@@ -27,12 +27,33 @@ const ALLOWED: Readonly<Record<string, number>> = {
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** The literals a module evaluates when it loads: none inside a function, a type or an instance field. */
-function loadLiterals(n: ts.Node): number {
+/**
+ * The literals a module evaluates when it loads: none inside a function, a type or an instance field. A function
+ * expression (arrow or `function`) held in an object or array literal counts as one: Stryker's ArrowFunction and
+ * block mutants of a table's functions are switched when the module loads, so each is static, though the literals
+ * inside the function are not (handlers.ts's count words, N_WORDS: 42 arrow functions, 50 static mutants with the
+ * table's object literals, ran shard 26 of the 2.10.3 run past its 20 minutes twice). Not under an `as` assertion
+ * (`{ … } as const`): Stryker takes a TSAsExpression for a type and mutates nothing inside it.
+ */
+function loadLiterals(n: ts.Node, inTable = false): number {
+  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return inTable ? 1 : 0;
   if (ts.isFunctionLike(n) || ts.isTypeNode(n)) return 0;
   if (ts.isPropertyDeclaration(n) && !(ts.getCombinedModifierFlags(n) & ts.ModifierFlags.Static)) return 0;
   let c = ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isNumericLiteral(n) || ts.isRegularExpressionLiteral(n) || ts.isTemplateExpression(n) ? 1 : 0;
-  ts.forEachChild(n, (x) => { c += loadLiterals(x); });
+  if (ts.isAsExpression(n)) {
+    ts.forEachChild(n, (x) => { c += loadLiteralsAsserted(x); });
+    return c;
+  }
+  const table = inTable || ts.isObjectLiteralExpression(n) || ts.isArrayLiteralExpression(n);
+  ts.forEachChild(n, (x) => { c += loadLiterals(x, table); });
+  return c;
+}
+
+/** Under an `as` assertion: the literals still count (the rule above), a table's functions do not (no mutant there). */
+function loadLiteralsAsserted(n: ts.Node): number {
+  if (ts.isFunctionLike(n) || ts.isTypeNode(n)) return 0;
+  let c = ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isNumericLiteral(n) || ts.isRegularExpressionLiteral(n) || ts.isTemplateExpression(n) ? 1 : 0;
+  ts.forEachChild(n, (x) => { c += loadLiteralsAsserted(x); });
   return c;
 }
 
@@ -97,6 +118,19 @@ describe("no word or pattern table at module level (Stryker would mutate it stat
     expect(overBound(tablesOf("src/x.ts", `class C { static readonly W = ${words}; }`))).toEqual([`src/x.ts:C ${TABLE_MAX + 1} > ${TABLE_MAX}`]);
     expect(overBound(tablesOf("src/x.ts", `class C { static { init(${words}); } }`))).toHaveLength(1);
     expect(overBound(tablesOf("src/x.ts", `class C { readonly w = ${words}; m() { return ${words}; } }`))).toEqual([]);
+    // Functions held in a table are static mutants (N_WORDS's shape: languages × count words, arrow functions).
+    const fns = (n: number) => many(n, (i) => `k${i}: (n: number) => \`${"${n}"} w${i}\``);
+    expect(overBound(tablesOf("src/x.ts", `const T = { de: { ${fns(13)} }, en: { ${fns(12)} } };`))).toEqual([`src/x.ts:T 25 > ${TABLE_MAX}`]);
+    expect(overBound(tablesOf("src/x.ts", `const T = { de: { ${fns(12)} }, en: { ${fns(12)} } };`))).toEqual([]);
+    expect(overBound(tablesOf("src/x.ts", `const T = [${many(TABLE_MAX + 1, (i) => `function () { return "${i}"; }`)}];`))).toHaveLength(1);
+    expect(overBound(tablesOf("src/x.ts", `function T() { return { de: { ${fns(TABLE_MAX + 1)} } }; }`))).toEqual([]);
+    expect(overBound(tablesOf("src/x.ts", `const T = (n: number) => [${many(TABLE_MAX + 1, (i) => `() => "${i}"`)}][n];`))).toEqual([]);
+    expect(overBound(tablesOf("src/x.ts", `register(${many(TABLE_MAX + 1, (i) => `() => ${i}`)});`))).toEqual([]);
+    expect(overBound(tablesOf("src/x.ts", `const T = { ${many(TABLE_MAX + 1, (i) => `m${i}() { return 1; }`)} };`))).toEqual([]);
+    // `as const`: Stryker mutates nothing under an assertion, so its functions are no mutants; its literals still count.
+    expect(overBound(tablesOf("src/x.ts", `const T = { de: { ${fns(13)} }, en: { ${fns(12)} } } as const;`))).toEqual([]);
+    expect(overBound(tablesOf("src/x.ts", `const T = { ${over} } as const;`))).toEqual([`src/x.ts:T ${TABLE_MAX + 1} > ${TABLE_MAX}`]);
+    expect(overBound(tablesOf("src/x.ts", `const T = { de: { ${fns(13)} }, en: { ${fns(12)} } } satisfies object;`))).toHaveLength(1);
     expect(overBound(tablesOf("src/x.ts", `type W = ${many(TABLE_MAX + 1, (i) => `"${i}"`).replaceAll(", ", " | ")};\nconst w: ${many(TABLE_MAX + 1, (i) => `"${i}"`).replaceAll(", ", " | ")} = "1";`))).toEqual([]);
   });
 });
