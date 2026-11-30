@@ -10,6 +10,8 @@ export type PlaceItem = { id: string; name: string; kind: string; location: LatL
   kreis?: string;
   /** The place's English name where it differs (Munich for München); absent else. */
   nameEn?: string;
+  /** API 2.1.1: the place's population where the gazetteer holds one; absent else. */
+  population?: number;
   /** The place's own AGS where it has one. */
   ags?: string;
 };

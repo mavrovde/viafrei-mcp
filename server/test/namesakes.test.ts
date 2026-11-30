@@ -81,7 +81,8 @@ describe("an ambiguous town name is asked (mcp #291 A1)", () => {
   });
 
   it("one clear match is answered at once: one town of the name, the others other names", async () => {
-    world([NEUSTADT[1]!, place({ name: "Neustadt an der Weinstraße", lat: 49.35, lon: 8.14 }), place({ name: "Neustadt (Hessen)", lat: 50.85, lon: 9.11 })]);
+    // A name that only begins with the asked one ("Neustadtl"), or holds it inside ("Bad Neustadt"), is no namesake (#291 A2).
+    world([NEUSTADT[1]!, place({ name: "Bad Neustadt an der Saale", lat: 50.32, lon: 10.21 }), place({ name: "Neustadtl", lat: 50.85, lon: 9.11 })]);
     expect(namesakes("Neustadt", [NEUSTADT[1]!, place({ name: "Neustadt an der Weinstraße", lat: 49.35, lon: 8.14 })])).toHaveLength(1);
     mockServer.use(handlerFor("listSpeedCameras", () => HttpResponse.json({ data: { official: [], officialTotal: 0, osm: [], osmTotal: 0 }, meta: exampleOf<{ meta: Record<string, unknown> }>("listSpeedCameras").meta })));
     const r = await call("find_speed_cameras", { place: "Neustadt", language: "en" });
