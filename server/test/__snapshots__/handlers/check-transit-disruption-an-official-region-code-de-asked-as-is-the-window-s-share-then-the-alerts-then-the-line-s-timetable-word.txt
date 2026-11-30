@@ -1,6 +1,7 @@
-Berlin: 23 % der beobachteten Fahrten mindestens einmal verspätet (1.007 von 4.437 Fahrten in den letzten 60 Minuten, Meldungen von 672 Haltestellen); außerdem 512 Fahrten lassen mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende).
+Berlin: 23 % der beobachteten Fahrten mehr als 5 Minuten zu spät (1.007 von 4.437 Fahrten in den letzten 60 Minuten, Meldungen von 672 Haltestellen); außerdem 512 Fahrten lassen mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende).
 Median der größten Verspätung je Fahrt: 3 min.
-Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal verspätet gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.
+Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal mehr als 5 Minuten zu spät gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.
+Trend: etwa wie in den 60 Minuten davor (23 %).
 Die Quelle meldet nur Änderungen: die Zahlen beruhen auf den Fahrten, deren Verspätung sich im Zeitfenster bewegt hat, nicht auf allen Fahrten. Wenig Meldungen heißt daher nicht automatisch "alles pünktlich".
 Einzelne Linien, Fahrten oder Haltestellen kann ich mit diesen Verspätungszahlen nicht beurteilen — die Echtzeitdaten kommen ohne Linienbezug, und ihre Lizenz erlaubt nur Summen über die Region.
 
