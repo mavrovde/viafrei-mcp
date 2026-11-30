@@ -173,7 +173,7 @@ function warnRefreshRefused(step: "ask" | "read", err: ApiError): void {
     source: FUEL_SOURCE, step, error: err.kind, status: err.status, code: problemCode(err.problem),
     parameters: errors.map((e) => `${typeof e.parameter === "string" ? e.parameter : ""}:${typeof e.code === "string" ? e.code : ""}`),
     reason: redact(err.message),
-  }, "fuel price refresh refused by the API");
+  }, "fuel price refresh refused or failed");
 }
 
 /** pending: this call's ask is under way; joined: an earlier call's ask, still under way, was joined (reused). */
