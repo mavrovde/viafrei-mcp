@@ -5,6 +5,15 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.10.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.2...v2.10.3) (2026-11-30)
+
+
+### Fixed
+
+* **transit:** a window without a reliable share says so, and its trend is unknown ([#270](https://github.com/mavrovde/viafrei-mcp/issues/270) review) ([cfeeba2](https://github.com/mavrovde/viafrei-mcp/commit/cfeeba2b6c860e95ecc560ee3bb23bc2781ebb13))
+* **transit:** check_transit_disruption says the late threshold and the trend again ([#270](https://github.com/mavrovde/viafrei-mcp/issues/270)) ([a8d8791](https://github.com/mavrovde/viafrei-mcp/commit/a8d879124d589883ce01279ec9968f55582fea20))
+* **transit:** check_transit_disruption says the late threshold, the trend and a thin share again ([#270](https://github.com/mavrovde/viafrei-mcp/issues/270)); eval corpus decisions ([#296](https://github.com/mavrovde/viafrei-mcp/issues/296)) ([f3b9391](https://github.com/mavrovde/viafrei-mcp/commit/f3b939140208209dba5cfad0018a1af25e476011))
+
 ## [2.10.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.1...v2.10.2) (2026-11-30)
 
 
