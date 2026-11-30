@@ -299,6 +299,8 @@ export const OPERATIONS = {
       "at",
       "radius_m",
       "limit",
+      "state",
+      "kreis",
       "lang"
     ],
     "required": [
@@ -355,6 +357,7 @@ export const OPERATIONS = {
       "category",
       "limit",
       "cursor",
+      "sort",
       "lang"
     ],
     "required": [

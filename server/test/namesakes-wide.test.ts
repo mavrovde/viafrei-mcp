@@ -10,7 +10,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { DOMINANT_RATIO, dominantTown, townsCalled } from "../src/tools/find-place.js";
+import { DOMINANT_RATIO, dominantTown, landCodeOf, townsCalled } from "../src/tools/find-place.js";
 import { speedNotice } from "../src/tools/speed-cameras.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -104,9 +104,22 @@ describe("find_speed_cameras with a bare shared name (#291 A1-A3)", () => {
     expect(ops()).toEqual(["resolvePlace", "listPlaces", "listSpeedCameras"]);
     expect(afterNotice(r, "en").join("\n")).toContain("Halle (Saale)");
   });
-  it("the same name with a Land given is not widened by kind", async () => {
+  it("the same name with a Land given is read in that Land (API 2.1.1 state), not widened by kind", async () => {
     pages(firstPage, towns);
     await call("find_speed_cameras", { place: "Neustadt, Thüringen", language: "en" });
-    expect(calls.filter((c) => c.operationId === "listPlaces").map((c) => c.url.searchParams.get("kind"))).not.toContain("municipality");
+    const reads = calls.filter((c) => c.operationId === "listPlaces").map((c) => c.url.searchParams);
+    expect(reads[0]!.get("q")).toBe("Neustadt");
+    expect(reads[0]!.get("state")).toBe("16");
+    expect(reads.map((p) => p.get("kind"))).not.toContain("municipality");
+  });
+  it("a Kreis given names no Land key: no state filter", async () => {
+    pages(firstPage, towns);
+    await call("find_speed_cameras", { place: "Neustadt, Kreis Eichsfeld", language: "en" });
+    expect(calls.find((c) => c.operationId === "listPlaces")!.url.searchParams.has("state")).toBe(false);
+  });
+  it("a Land's key by its German or English name", () => {
+    expect(landCodeOf("thüringen")).toBe("16");
+    expect(landCodeOf("Rhineland-Palatinate")).toBe("07");
+    expect(landCodeOf("kreis eichsfeld")).toBeUndefined();
   });
 });

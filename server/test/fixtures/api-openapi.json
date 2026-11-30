@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "x-source": {
-    "comment": "Copied from the viafrei-api repository, api/openapi.json at the release tag v2.0.7.",
-    "commit": "3dfdfa996c0133a6fee15b56b6a33be0d875e8fb"
+    "comment": "Copied from the viafrei-api repository, api/openapi.json at the release tag v2.1.1.",
+    "commit": "6b5e1c72dbd512daa6e87a93781407de0a0b356a"
   },
   "components": {
     "headers": {
@@ -51,70 +51,6 @@
       }
     },
     "schemas": {
-      "Address": {
-        "additionalProperties": false,
-        "properties": {
-          "dataAsOf": {
-            "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "land": {
-            "description": "The Land; null when not known.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Position"
-          },
-          "number": {
-            "description": "The house number; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "place": {
-            "description": "The town; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "postcode": {
-            "description": "The postcode; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sourceFamily": {
-            "type": "string"
-          },
-          "street": {
-            "description": "The street; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "street",
-          "number",
-          "postcode",
-          "place",
-          "land",
-          "location",
-          "dataAsOf",
-          "sourceFamily"
-        ],
-        "type": "object"
-      },
       "AddressCoverage": {
         "additionalProperties": false,
         "properties": {
@@ -149,7 +85,7 @@
         "properties": {
           "addresses": {
             "items": {
-              "$ref": "#/components/schemas/Address"
+              "$ref": "#/components/schemas/ListedAddress"
             },
             "type": "array"
           }
@@ -784,7 +720,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -827,7 +763,7 @@
             "$ref": "#/components/schemas/Notes"
           },
           "page": {
-            "$ref": "#/components/schemas/Page"
+            "$ref": "#/components/schemas/ChargingPage"
           },
           "pricesPublished": {
             "$ref": "#/components/schemas/ChargingPricesPublished",
@@ -859,6 +795,32 @@
           "requestId",
           "generatedAt",
           "language"
+        ],
+        "type": "object"
+      },
+      "ChargingPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "True when more items lie within the radius than were returned.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "The limit applied.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "hasMore"
         ],
         "type": "object"
       },
@@ -1354,7 +1316,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -1598,7 +1560,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -1841,7 +1803,12 @@
                 "type": "string"
               },
               "late": {
-                "description": "Of those, trips late at least once.",
+                "description": "Of those, trips late at least once, by more than lateOverMin minutes at a stop.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "lateOverMin": {
+                "description": "The delay, in minutes, past which a trip counts late.",
                 "format": "int64",
                 "type": "integer"
               },
@@ -1875,6 +1842,30 @@
                   "null"
                 ]
               },
+              "previous": {
+                "additionalProperties": false,
+                "description": "The same count over the window of windowMin minutes before this one, for the trend; null when the source counted no trip in it.",
+                "properties": {
+                  "late": {
+                    "description": "Of those, trips late by more than lateOverMin minutes at a stop.",
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "observed": {
+                    "description": "Trips with a delay report in the window.",
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "observed",
+                  "late"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
               "sourceFamily": {
                 "type": "string"
               },
@@ -1905,12 +1896,14 @@
               "windowMin",
               "observed",
               "late",
+              "lateOverMin",
               "tripsSkippingStops",
               "untimed",
               "medianWorstDelaySeconds",
               "stopsReporting",
               "observedAt",
-              "sourceFamily"
+              "sourceFamily",
+              "previous"
             ],
             "type": [
               "object",
@@ -1962,7 +1955,12 @@
             "type": "string"
           },
           "late": {
-            "description": "Of those, trips late at least once.",
+            "description": "Of those, trips late at least once, by more than lateOverMin minutes at a stop.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lateOverMin": {
+            "description": "The delay, in minutes, past which a trip counts late.",
             "format": "int64",
             "type": "integer"
           },
@@ -1996,6 +1994,30 @@
               "null"
             ]
           },
+          "previous": {
+            "additionalProperties": false,
+            "description": "The same count over the window of windowMin minutes before this one, for the trend; null when the source counted no trip in it.",
+            "properties": {
+              "late": {
+                "description": "Of those, trips late by more than lateOverMin minutes at a stop.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "observed": {
+                "description": "Trips with a delay report in the window.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "observed",
+              "late"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -2026,12 +2048,14 @@
           "windowMin",
           "observed",
           "late",
+          "lateOverMin",
           "tripsSkippingStops",
           "untimed",
           "medianWorstDelaySeconds",
           "stopsReporting",
           "observedAt",
-          "sourceFamily"
+          "sourceFamily",
+          "previous"
         ],
         "type": "object"
       },
@@ -2408,7 +2432,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -3300,6 +3324,103 @@
         ],
         "type": "object"
       },
+      "ListedAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "dataAsOf": {
+            "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromFirstM": {
+            "description": "How far in metres this address lies from the first one listed: the same street and number mapped again further than one door spans (150 m) is an address of its own, saying where it is. Null for the first.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "land": {
+            "description": "The Land; null when not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "mergedFrom": {
+            "$ref": "#/components/schemas/Merged",
+            "description": "The OpenStreetMap objects of this address folded into this one point: one door mapped more than once (street and number alike, postcode and town not contradicting, at most 150 m apart). A door mapped once has count 1 and spread 0."
+          },
+          "number": {
+            "description": "The house number; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "objects": {
+            "description": "The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded. Empty, never null, when none.",
+            "items": {
+              "$ref": "#/components/schemas/Object"
+            },
+            "type": "array"
+          },
+          "osmType": {
+            "description": "The OpenStreetMap object the point is: node (an address point), way or relation (an outline, usually the building; the point is its centre).",
+            "enum": [
+              "node",
+              "way",
+              "relation"
+            ],
+            "type": "string"
+          },
+          "place": {
+            "description": "The town; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postcode": {
+            "description": "The postcode; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "street": {
+            "description": "The street; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "osmType",
+          "mergedFrom",
+          "fromFirstM",
+          "objects",
+          "street",
+          "number",
+          "postcode",
+          "place",
+          "land",
+          "location",
+          "dataAsOf",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
       "LocationData": {
         "additionalProperties": false,
         "properties": {
@@ -3999,6 +4120,65 @@
           "distanceM",
           "sameZone",
           "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "Merged": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "How many OpenStreetMap objects were folded into the point.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "points": {
+            "description": "Each object folded, the one shown included.",
+            "items": {
+              "$ref": "#/components/schemas/MergedPoint"
+            },
+            "type": "array"
+          },
+          "spreadM": {
+            "description": "The largest distance in metres of one of them from the point shown.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "spreadM",
+          "points"
+        ],
+        "type": "object"
+      },
+      "MergedPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Its distance in metres from the point shown.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "osmType": {
+            "description": "node, way or relation.",
+            "enum": [
+              "node",
+              "way",
+              "relation"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "osmType",
+          "location",
+          "distanceM"
         ],
         "type": "object"
       },
@@ -4810,7 +4990,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -4902,7 +5082,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -5596,7 +5776,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -5714,6 +5894,11 @@
             "format": "int64",
             "type": "integer"
           },
+          "total": {
+            "description": "The places of the need within radiusM in all, of which places lists the nearest.",
+            "format": "int64",
+            "type": "integer"
+          },
           "widened": {
             "type": "boolean"
           }
@@ -5722,7 +5907,8 @@
           "need",
           "radiusM",
           "widened",
-          "places"
+          "places",
+          "total"
         ],
         "type": "object"
       },
@@ -5899,6 +6085,54 @@
         ],
         "type": "object"
       },
+      "Object": {
+        "additionalProperties": false,
+        "properties": {
+          "alsoNamed": {
+            "description": "The other names its folded rows carry; empty when none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "description": "Its distance in metres from the nearest point of the address.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kinds": {
+            "description": "Its OpenStreetMap kinds (key=value, such as building=house or office=ngo), in the order met.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownAddress": {
+            "description": "Whether its own tags carry this address; false: it has no house number of its own and this is its nearest address.",
+            "type": "boolean"
+          },
+          "sourceFamily": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "alsoNamed",
+          "kinds",
+          "distanceM",
+          "ownAddress",
+          "location",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
       "OverviewData": {
         "additionalProperties": false,
         "properties": {
@@ -5943,7 +6177,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -6537,7 +6771,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -7146,7 +7380,7 @@
             ]
           },
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -7475,6 +7709,15 @@
             "description": "The place's English name where it differs from name (Munich for München), as the platform's place search states it. Absent else.",
             "type": "string"
           },
+          "partOf": {
+            "description": "For a city district (kind locality), the municipality it is part of; its Land and Kreis are that municipality's (districtCode, kreis). Absent for any other place.",
+            "type": "string"
+          },
+          "population": {
+            "description": "The place's population where the gazetteer holds one. Absent else, as for a stop, a junction and a motorway.",
+            "format": "int64",
+            "type": "integer"
+          },
           "sourceFamily": {
             "type": "string"
           }
@@ -7644,7 +7887,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -7722,6 +7965,10 @@
               "null"
             ]
           },
+          "kreis": {
+            "description": "The Kreis asked for. Present when kreis is.",
+            "type": "string"
+          },
           "q": {
             "type": "string"
           },
@@ -7731,6 +7978,10 @@
               "integer",
               "null"
             ]
+          },
+          "state": {
+            "description": "The Land asked for. Present when state is.",
+            "type": "string"
           }
         },
         "required": [
@@ -8083,7 +8334,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -8700,7 +8951,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -8810,6 +9061,29 @@
           "radiusM",
           "kinds",
           "minSeverity"
+        ],
+        "type": "object"
+      },
+      "RoadCount": {
+        "additionalProperties": false,
+        "properties": {
+          "road": {
+            "description": "The road reference without spaces.",
+            "examples": [
+              "A8"
+            ],
+            "type": "string"
+          },
+          "situations": {
+            "description": "How many situations the filters keep on it.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "road",
+          "situations"
         ],
         "type": "object"
       },
@@ -8928,6 +9202,18 @@
           "blocked": {
             "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
             "type": "boolean"
+          },
+          "closureScope": {
+            "description": "For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration.",
+            "enum": [
+              "ramp",
+              "carriageway",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "delayMin": {
             "description": "The published delay in minutes; null when not published.",
@@ -9178,6 +9464,7 @@
           "textLanguage",
           "subtitle",
           "blocked",
+          "closureScope",
           "updatedAt",
           "updatedAtLocal",
           "position",
@@ -10389,6 +10676,13 @@
             },
             "type": "array"
           },
+          "elsewhere": {
+            "description": "For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count.",
+            "items": {
+              "$ref": "#/components/schemas/RoadCount"
+            },
+            "type": "array"
+          },
           "lamp": {
             "description": "The lamp over every situation of the Land and every official weather warning in force in its areas, by the rules of listRoadConditions.",
             "enum": [
@@ -10446,7 +10740,8 @@
           "lampReason",
           "lampReasons",
           "sight",
-          "situations"
+          "situations",
+          "elsewhere"
         ],
         "type": "object"
       },
@@ -10474,7 +10769,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -10923,7 +11218,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -11890,7 +12185,7 @@
         "additionalProperties": false,
         "properties": {
           "asOf": {
-            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly); of every family when none is live. A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
             "type": [
               "string",
@@ -12553,7 +12848,7 @@
     },
     "/v1/addresses": {
       "get": {
-        "description": "The addresses OpenStreetMap maps for a typed street and house number in a postcode or a town, those in the postcode first. Needs the scope places.",
+        "description": "The addresses OpenStreetMap maps for a typed street and house number in a postcode or a town, those in the postcode first; one door mapped more than once is one address (mergedFrom), and each names what is mapped at it (objects). Needs the scope places.",
         "operationId": "listAddresses",
         "parameters": [
           {
@@ -12620,7 +12915,24 @@
                               "lon": 7.897242
                             },
                             "dataAsOf": "2026-02-26",
-                            "sourceFamily": "osm"
+                            "sourceFamily": "osm",
+                            "osmType": "node",
+                            "mergedFrom": {
+                              "count": 1,
+                              "spreadM": 0,
+                              "points": [
+                                {
+                                  "osmType": "node",
+                                  "location": {
+                                    "lat": 47.609833,
+                                    "lon": 7.897242
+                                  },
+                                  "distanceM": 0
+                                }
+                              ]
+                            },
+                            "fromFirstM": null,
+                            "objects": []
                           }
                         ]
                       },
@@ -13502,7 +13814,8 @@
                         ],
                         "page": {
                           "limit": 2,
-                          "hasMore": false
+                          "hasMore": false,
+                          "total": 2
                         },
                         "query": {
                           "at": {
@@ -17590,6 +17903,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -17621,6 +17935,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -18407,7 +18722,8 @@
                             "need": "groceries",
                             "radiusM": 5000,
                             "widened": true,
-                            "places": []
+                            "places": [],
+                            "total": 0
                           },
                           {
                             "need": "health",
@@ -18426,13 +18742,15 @@
                                 "distanceM": 0,
                                 "sourceFamily": "osm"
                               }
-                            ]
+                            ],
+                            "total": 1
                           },
                           {
                             "need": "food",
                             "radiusM": 5000,
                             "widened": true,
-                            "places": []
+                            "places": [],
+                            "total": 0
                           }
                         ]
                       },
@@ -18847,7 +19165,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-03-29T23:57:30Z",
                         "freshness": [
                           {
                             "family": "dortmund_parksensoren_bays",
@@ -19608,6 +19926,34 @@
               "maximum": 10,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only places in this Land, by its official key (01 to 16, 15 Sachsen-Anhalt), as districtCode starts: tells namesakes apart beyond the limit. Default: every Land.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "Only places in this Land, by its official key (01 to 16, 15 Sachsen-Anhalt), as districtCode starts: tells namesakes apart beyond the limit. Default: every Land.",
+              "examples": [
+                "15"
+              ],
+              "pattern": "^(0[1-9]|1[0-6])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only places in this Kreis or kreisfreie Stadt, by its five-digit official key (15002 Halle (Saale)), as districtCode starts. With state, it must lie in that Land. Default: every Kreis.",
+            "explode": false,
+            "in": "query",
+            "name": "kreis",
+            "schema": {
+              "description": "Only places in this Kreis or kreisfreie Stadt, by its five-digit official key (15002 Halle (Saale)), as districtCode starts. With state, it must lie in that Land. Default: every Kreis.",
+              "examples": [
+                "15002"
+              ],
+              "pattern": "^[0-9]{5}$",
+              "type": "string"
             }
           },
           {
@@ -20376,7 +20722,7 @@
                       "data": {
                         "name": "Matfienland",
                         "label": "Matfienland",
-                        "kind": "region",
+                        "kind": "state",
                         "location": {
                           "lat": 48.24375,
                           "lon": 7.01625
@@ -20991,7 +21337,7 @@
     },
     "/v1/pois": {
       "get": {
-        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; the name spelt as asked first, then one that begins with it, then the nearest. Pages of up to 25, at most 50 in all. Needs the scope places.",
+        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. Pages of up to 25, at most 50 in all. Needs the scope places.",
         "operationId": "listPois",
         "parameters": [
           {
@@ -21091,6 +21437,19 @@
             "schema": {
               "description": "The meta.page.nextCursor of the page before; omit for the first page.",
               "pattern": "^[0-9]{1,2}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "distance: by ascending distanceM across every page, nearest first, whatever the name; needs at. Around a position that is the order anyway; the parameter states it. Default: around a position by distance, else the name spelt as asked first.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "distance: by ascending distanceM across every page, nearest first, whatever the name; needs at. Around a position that is the order anyway; the parameter states it. Default: around a position by distance, else the name spelt as asked first.",
+              "enum": [
+                "distance"
+              ],
               "type": "string"
             }
           },
@@ -22420,6 +22779,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -22767,6 +23127,7 @@
                         "textLanguage": "de",
                         "subtitle": null,
                         "blocked": false,
+                        "closureScope": null,
                         "updatedAt": "2026-03-29T23:57:30Z",
                         "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                         "position": null,
@@ -24274,6 +24635,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -24305,6 +24667,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -24336,10 +24699,17 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
                             "sourceFamily": "roads_alpha"
+                          }
+                        ],
+                        "elsewhere": [
+                          {
+                            "road": "A101",
+                            "situations": 7
                           }
                         ]
                       },
@@ -24347,7 +24717,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-03-29T23:57:30Z",
                         "freshness": [
                           {
                             "family": "bkg_gvisys",
@@ -25371,7 +25741,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-03-29T12:00:00Z",
                         "freshness": [
                           {
                             "family": "bkg_gvisys",
@@ -25487,7 +25857,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-03-29T12:00:00Z",
                         "freshness": [
                           {
                             "family": "bkg_gvisys",
@@ -26237,7 +26607,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": "2026-03-29T12:00:00Z",
+                        "asOf": "2026-03-29T23:52:30Z",
                         "freshness": [
                           {
                             "family": "delfi_static",
@@ -28200,6 +28570,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,

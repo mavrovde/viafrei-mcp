@@ -5,7 +5,7 @@ import { ApiError, atParam } from "../api/client.js";
 import type { PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
 import type { ConsentOutcome } from "../sid-consent.js";
-import { dominantTown, inQualifier, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
+import { dominantTown, inQualifier, landCodeOf, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
 import { placeWords } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -155,7 +155,8 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   // A shared name asked with its Land or Kreis ("Neustadt, Thüringen"): the namesakes there; one is answered at once.
   const qualified = qualifiedName(q);
   if (qualified !== null) {
-    const base = await ctx.api.get<PlaceItem[]>("listPlaces", { q: qualified.base, limit: PLACE_CANDIDATES });
+    // A Land asked is the API's state filter (2.1.1): its namesakes are read there, not cut by the limit elsewhere.
+    const base = await ctx.api.get<PlaceItem[]>("listPlaces", { q: qualified.base, limit: PLACE_CANDIDATES, state: landCodeOf(qualified.qualifier) });
     const there = inQualifier(namesakes(qualified.base, base.data), qualified.qualifier);
     if (there.length > 1) return namesakeAnswer(q, there, base.meta, ctx.language);
     if (there.length === 1) {
