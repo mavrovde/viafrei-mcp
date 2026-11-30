@@ -3,7 +3,7 @@
  * neither where nor from when nor how many): each site says where on the road and from when to when, the head
  * says how many the window holds and how many are listed, a place's sites come nearest first.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
@@ -59,6 +59,9 @@ describe("a site's line: where and when", () => {
 });
 
 describe("the answer: the window's count, the listed, nearest first for a place", () => {
+  // The rows carry fixed dates, so the clock is fixed too: a row's window must not run out under the test.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-30T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
   it("only sites overlapping the window are listed and counted (#290 AC 4, 5)", async () => {
     // Window 30.11.–06.12.2026 (Berlin): it starts 2026-11-29T23:00Z and ends 2026-12-06T23:00Z.
     world([
@@ -109,6 +112,9 @@ describe("the answer: the window's count, the listed, nearest first for a place"
 // description, only the chainage and a point. The hand-made rows above all carried a text, which is why the
 // 2.7.9 tests passed while prod did not.
 describe("roadworks rows as the API sends them", () => {
+  // The rows carry fixed dates, so the clock is fixed too: a row's window must not run out under the test.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-30T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
   const real = JSON.parse(readFileSync(new URL("./fixtures/roadworks-a7.json", import.meta.url), "utf8")) as { data: T.RoadConditionsData };
   for (const language of ["de", "en"] as const) {
     it(`each line says its kilometre, never "place not given" (${language})`, async () => {
