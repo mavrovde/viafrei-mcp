@@ -37,7 +37,7 @@ const site = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({
 });
 function world(situations: T.RoadSituation[], page: Record<string, unknown> = {}, op: "getMotorwayConditions" | "listRoadConditions" = "getMotorwayConditions") {
   const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>(op);
-  mockServer.use(handlerFor(op, () => HttpResponse.json({ ...ex, data: { ...ex.data, situations }, meta: { ...ex.meta, page: { limit: 10, hasMore: false, nextCursor: null, ...page } } })));
+  mockServer.use(handlerFor(op, () => HttpResponse.json({ ...ex, data: { ...ex.data, situations, counts: [] }, meta: { ...ex.meta, page: { limit: 10, hasMore: false, nextCursor: null, ...page } } })));
 }
 
 describe("a site's line: where and when", () => {
@@ -91,6 +91,12 @@ describe("the answer: the window's count, the listed, nearest first for a place"
     expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n")[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 eine Baustelle:");
     world([]);
     expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n")[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle gemeldet.");
+  });
+  it("no page total but the API's counts of the filtered set: the exact total, never at least (#290 AC 1, round Q13 A7: mindestens 20)", async () => {
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    mockServer.use(handlerFor("getMotorwayConditions", () => HttpResponse.json({ ...ex, data: { ...ex.data, situations: [site(), site({ id: "w2" })], counts: [{ sourceFamily: "autobahn", situations: 41 }, { sourceFamily: "baustellen", situations: 2 }] }, meta: { ...ex.meta, page: { limit: 2, hasMore: true, nextCursor: "c" } } })));
+    expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", limit: 2, language: "de" })).split("\n")[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 43 Baustellen; hier die ersten 2:");
+    expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", limit: 2, language: "en" })).split("\n")[1]).toBe("43 roadworks sites for 2026-11-30–2026-12-06; the first 2:");
   });
   it("a place: nearest first, the same distance in the API's order", async () => {
     world([site({ id: "a", distanceM: 2_400, subtitle: "far" }), site({ id: "b", distanceM: 300, subtitle: "near" }), site({ id: "c", distanceM: 300, subtitle: "near too" })], {}, "listRoadConditions");

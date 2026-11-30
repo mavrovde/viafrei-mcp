@@ -49,9 +49,16 @@ describe("regionAnswer (check_transit_disruption) on API 2.1's figures", () => {
     const lines = regionAnswer("en", "B", "B", data({ punctuality: p({ medianWorstDelaySeconds: null, observedAt: null }) })).split("\n");
     expect(lines[1]).toMatch(/^Trips are counted, not reports/u);
   });
-  it("no counted trip: says no reports in the window (its own, else the asked one), never a share, and still the alerts", () => {
+  it("no counted trip: says no reports, in the source's own window where it counted one, never the asked one; never a share, and still the alerts", () => {
+    // No punctuality read: the window asked (data.windowMin) was never counted, so no span is said, in any language.
+    for (const language of ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const) {
+      const line = regionAnswer(language, "B", "B", data({ punctuality: null, windowMin: 120 })).split("\n")[0]!;
+      expect(line, language).not.toMatch(/120|  | \.$/u);
+      expect(line.startsWith("B: "), language).toBe(true);
+    }
     const none = regionAnswer("en", "B", "B", data({ punctuality: null, windowMin: 30 })).split("\n");
-    expect(none[0]).toBe("B: no public-transport realtime reports from this region in the last 30 minutes.");
+    expect(none[0]).toBe("B: no public-transport realtime reports from this region.");
+    expect(regionAnswer("de", "B", "B", data({ punctuality: null, windowMin: 30 })).split("\n")[0]).toBe("B: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.");
     expect(none.at(-1)).toBe("Published service alerts for B (diversions, closed stops): none in force now.");
     // Nothing at all arrived, with a punctuality row: still "no realtime reports".
     expect(regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 0, late: 0, untimed: 0, stopsReporting: 0 }) })).split("\n")[0]).toBe("B: no public-transport realtime reports from this region in the last 60 minutes.");

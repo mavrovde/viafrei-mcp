@@ -2,10 +2,10 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RefreshBudget } from "../refresh-budget.js";
 import type { ApiClient, Attribution, DataMeta, LatLon } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
-import type { PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
+import type { LocationData, PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
 import type { ConsentOutcome } from "../sid-consent.js";
-import { dominantTown, inQualifier, landCodeOf, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
+import { dominantTown, inQualifier, landCodeOf, NAMESAKES_SHOWN, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
 import { placeWords } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -138,12 +138,16 @@ export async function resolvePlace(q: string, ctx: ToolContext): Promise<Positio
   }
 }
 
-/** The position a tool asks about: lat/lon as given, else the place name resolved through the API's place search. */
-export async function position(args: Args, ctx: ToolContext, placeKey = "place", unknown?: (q: string) => CallToolResult): Promise<Position | CallToolResult> {
+/**
+ * The position a tool asks about: lat/lon as given, else the place name resolved through the API's place search.
+ * A tool listed with ignorePlace answers a place given alone as no place; `beside` reads it all the same, where the
+ * place stands beside the tool's own argument (check_autobahn_traffic's roads, #289 AC 7).
+ */
+export async function position(args: Args, ctx: ToolContext, placeKey = "place", unknown?: (q: string) => CallToolResult, beside = false): Promise<Position | CallToolResult> {
   const lat = num(args["lat"]);
   const lon = num(args["lon"]);
   if (lat !== undefined && lon !== undefined) return { at: { lat, lon }, label: null };
-  const q = ctx.tool !== undefined && placeWords()[ctx.tool]?.ignorePlace === true ? undefined : str(args[placeKey]);
+  const q = !beside && ctx.tool !== undefined && placeWords()[ctx.tool]?.ignorePlace === true ? undefined : str(args[placeKey]);
   if (q === undefined) return placeMissing(ctx);
   // Today's resolver (geo/place.ts looksLikeHouseNumber) refuses a street and house number in one sentence where
   // no address data is held, rather than calling the place unknown; where addresses are loaded, the search goes on.
@@ -158,7 +162,7 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
     // A Land asked is the API's state filter (2.1.1): its namesakes are read there, not cut by the limit elsewhere.
     const base = await ctx.api.get<PlaceItem[]>("listPlaces", { q: qualified.base, limit: PLACE_CANDIDATES, state: landCodeOf(qualified.qualifier) });
     const there = inQualifier(namesakes(qualified.base, base.data), qualified.qualifier);
-    if (there.length > 1) return namesakeAnswer(q, there, base.meta, ctx.language);
+    if (there.length > 1) return namesakeAnswer(q, await keyed(there, ctx), base.meta, ctx.language);
     if (there.length === 1) {
       pickPlace(qualified.base, { data: there, meta: base.meta });
       return { at: there[0]!.location, label: there[0]!.name };
@@ -167,17 +171,17 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   const found = await ctx.api.get<PlaceItem[]>("listPlaces", { q, limit: PLACE_CANDIDATES });
   // The resolver named no one place: where several towns carry exactly this name, the question must say which.
   const towns = namesakes(q, found.data);
-  if (towns.length > 1) return townOf(q, towns, found.meta, ctx);
+  if (towns.length > 1) return await townOf(q, towns, found.meta, ctx);
   // A bare word the search's first rows hold one town of (Q50 "Neustadt" beside its stations): the towns of that
   // name and those going on from it ("Neustadt an der Weinstraße") are read too, and asked about where several are alike.
   // Read only where the first rows were a full page: a shorter one already holds every match.
   if (qualified === null && /^[^\s\d,]+$/u.test(q.trim())) {
     const first = townsCalled(q, found.data);
-    if (first.length > 1) return townOf(q, first, found.meta, ctx);
+    if (first.length > 1) return await townOf(q, first, found.meta, ctx);
     if (found.data.length >= PLACE_CANDIDATES) {
       const more = await ctx.api.get<PlaceItem[]>("listPlaces", { q, kind: "municipality", limit: PLACE_CANDIDATES });
       const called = townsCalled(q, [...towns, ...more.data]);
-      if (called.length > 1) return townOf(q, called, more.meta, ctx);
+      if (called.length > 1) return await townOf(q, called, more.meta, ctx);
     }
   }
   const first = pickPlace(q, found);
@@ -186,11 +190,47 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
 }
 
 /** Several towns of a name: the one far larger is meant (dominantTown), else the person is asked which (namesakeAnswer). */
-function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ctx: ToolContext): Position | CallToolResult {
+async function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ctx: ToolContext): Promise<Position | CallToolResult> {
   const big = dominantTown(towns);
-  if (big === undefined) return namesakeAnswer(q, towns, meta, ctx.language);
+  if (big === undefined) return namesakeAnswer(q, await keyed(towns, ctx), meta, ctx.language);
   pickPlace(q, { data: [big], meta });
   return { at: big.location, label: big.name };
+}
+
+/**
+ * The namesakes to be listed, each with its Kreis and its official key (so its Land): a row the search holds without
+ * a key (a GeoNames point, round Q50 "Neustadt": 47.912, 8.214 listed with no Kreis and no Land, #291 AC 1) takes
+ * the district the API's location read places its point in. A Kreis named for its own kind ("Region Hannover",
+ * "Rhein-Sieg-Kreis") is kept as named, another is "Kreis <name>", as the search names a Landkreis; a district
+ * that is the point's municipality itself is a kreisfreie Stadt.
+ */
+async function keyed(towns: readonly PlaceItem[], ctx: ToolContext): Promise<PlaceItem[]> {
+  return Promise.all(towns.map(async (p, i) => {
+    if (i >= NAMESAKES_SHOWN || (p.districtCode ?? null) !== null) return p;
+    // One lookup that fails leaves its candidate as the search gave it; the others and the question still stand.
+    let d: LocationData;
+    try {
+      d = (await ctx.api.get<LocationData>("describeLocation", { at: atParam(p.location) })).data;
+    } catch (e) {
+      if (e instanceof ApiError) return p;
+      throw e;
+    }
+    const district = d.district;
+    const code = district?.code ?? null;
+    if (district === null || code === null) return p;
+    return { ...p, districtCode: code, kreis: kreisNamed(district.name, code, d.municipality?.code ?? null) };
+  }));
+}
+
+/**
+ * How a namesake's Kreis is said: a kreisfreie Stadt where the town's official key is its Kreis's key and "000"
+ * (München 09162000 in 09162), by the key, not the name, since a Landkreis seat shares its Kreis's name (Stade,
+ * Fulda, Gießen); a name that says Kreis or Region already (Rhein-Sieg-Kreis, Region Hannover) as named; else
+ * "Kreis" and the name.
+ */
+export function kreisNamed(name: string, districtCode: string, municipalityCode: string | null): string {
+  if (municipalityCode !== null && municipalityCode === `${districtCode}000`) return "kreisfreie Stadt";
+  return /kreis|region/iu.test(name) ? name : `Kreis ${name}`;
 }
 
 /** Verbatim from today's server (place.ts CENTRE_NOTE): what was measured from, and what was not found. */

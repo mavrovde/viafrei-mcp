@@ -1408,7 +1408,7 @@
           },
           "window_min": {
             "default": 60,
-            "description": "How many minutes back to look, 5–120 (default 60). The trend compares this window with the equally long one before it, so 60 means \"the last hour against the hour before\". Use a short window for \"right now\" and a long one for \"has it been bad all morning\".",
+            "description": "Currently has no effect on the answer: the late share and the trend are always the source's last 30 minutes against the 30 before, and the alerts are those in force now. Accepted (5–120, default 60) for compatibility.",
             "type": "integer",
             "minimum": 5,
             "maximum": 120

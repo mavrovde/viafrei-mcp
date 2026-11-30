@@ -1,12 +1,15 @@
 /**
- * A region asked in words, as today's server resolves it: a Land by its name first (LANDS), else a Kreis by its name (listPlaces, kind district), else the Kreis a
+ * A region asked in words, as the old platform resolved it: a Land by its name first (LANDS), else a Kreis by its
+ * name (listPlaces, kind district; its keyed row, the Kreis words "Landkreis", "Kreis", "LK" or "Stadt" read off when
+ * the name as typed is none, and a kreisfreie Stadt told from the Landkreis of its name by them), else the Kreis a
  * town lies in (listPlaces, its districtCode; the answer says which town). A point is placed in the
  * Kreis describeLocation names. Every rule is national: no name is special-cased.
  */
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import type { Language, Words } from "../presentation.js";
+import { pick, type Language, type Words } from "../presentation.js";
 import { atParam, num, str, type Args, type ToolContext } from "./context.js";
+import { kreisWord } from "./find-place.js";
 import { haversineM } from "./location.js";
 
 export type Region = {
@@ -50,17 +53,79 @@ export function landOf(name: string, language: Language): { code: string; name: 
   return land === undefined ? undefined : { code: land.code, name: land[language] };
 }
 
+/**
+ * The words a Kreis is asked with that its own name does not carry, as the old platform read them (its kreisWordOf
+ * and KREIS_PREFIX): "Landkreis Fulda", "Kreis Fulda", "LK Fulda", "München, Landkreis" ask for the Landkreis;
+ * "Stadt München", "kreisfreie Stadt Rostock", "Stadtkreis Heilbronn" for the city. Read only after the name as
+ * typed matched no Kreis, so a Kreis whose own name holds such a word keeps its name.
+ */
+export function kreisWordOf(name: string): { base: string; want: "landkreis" | "stadt" } | undefined {
+  const n = name.normalize("NFC").replace(/\s+/gu, " ").trim();
+  const front = /^(landkreis|kreis|lkr\.?|lk|kreisfreie stadt|stadtkreis|stadt)\s+(.+)$/iu.exec(n);
+  if (front !== null) return { base: front[2]!, want: /^(landkreis|kreis|lkr\.?|lk)$/iu.test(front[1]!) ? "landkreis" : "stadt" };
+  const back = /^(.+?),?\s+(landkreis|kreis)$/iu.exec(n);
+  return back === null ? undefined : { base: back[1]!, want: "landkreis" };
+}
+
+/** The Kreis a name is, by the name as typed, else by its name without the Kreis words; undefined when none is. */
+async function kreisOf(region: string, ctx: ToolContext): Promise<Region | undefined> {
+  const typed = await kreiseNamed(region, ctx);
+  const only = typed.rows[0];
+  if (only !== undefined && typed.rows.length === 1) return { code: only.districtCode!, label: only.name, fromPoint: false, metas: [typed.meta] };
+  const word = kreisWordOf(region);
+  const asked = typed.rows.length > 1 || word === undefined ? { ...typed, base: region } : { ...(await kreiseNamed(word.base, ctx)), base: word.base };
+  const first = asked.rows[0];
+  if (first === undefined) return undefined;
+  if (asked.rows.length === 1) return { code: first.districtCode!, label: first.name, fromPoint: false, metas: [asked.meta] };
+  return cityOrLandkreis(asked.base, asked.rows, word?.want ?? "stadt", asked.meta, ctx);
+}
+
+/**
+ * The Kreise whose own name is `name`, one row a key, with the read that found them. Ten rows are read, not one:
+ * the gazetteer holds a Kreis twice, its BKG row with the key and a GeoNames copy with none ("Landkreis Fulda",
+ * "Rhein-Sieg-Kreis", "Region Hannover"), and the keyless copy can rank first; read alone, it refused the Kreis
+ * (prod 2026-11-30, viafrei-mcp 2.10.4).
+ */
+async function kreiseNamed(name: string, ctx: ToolContext): Promise<{ rows: T.PlaceItem[]; meta: DataMeta }> {
+  const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: name, kind: "district", limit: 10 });
+  const byCode = new Map<string, T.PlaceItem>();
+  for (const p of r.data) if (p.districtCode != null && fold(p.name) === fold(name) && !byCode.has(p.districtCode)) byCode.set(p.districtCode, p);
+  return { rows: [...byCode.values()], meta: r.meta };
+}
+
+/**
+ * A kreisfreie Stadt and the Landkreis of its name (München, Rostock, Heilbronn): the word asked decides, a bare
+ * name is the city (the old platform's rule, 1.8.4). The city is the Kreis the town of that name is a kreisfreie
+ * Stadt of; with none to tell, the first Kreis as the search ranks it. The label says which of the two it is.
+ */
+async function cityOrLandkreis(base: string, rows: readonly T.PlaceItem[], want: "landkreis" | "stadt", meta: DataMeta, ctx: ToolContext): Promise<Region> {
+  const towns = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: base, kind: "municipality", limit: 10 });
+  const cities = new Set(towns.data.filter((p) => p.kreis?.trim() === "kreisfreie Stadt" && p.districtCode != null && fold(p.name) === fold(base)).map((p) => p.districtCode!.slice(0, 5)));
+  const city = rows.find((p) => cities.has(p.districtCode!));
+  const landkreis = rows.find((p) => !cities.has(p.districtCode!));
+  const metas = [meta, towns.meta];
+  if (city === undefined || landkreis === undefined) return { code: rows[0]!.districtCode!, label: rows[0]!.name, fromPoint: false, metas };
+  const k = want === "stadt" ? city : landkreis;
+  const word = want === "stadt"
+    ? kreisWord("kreisfreie Stadt", ctx.language)!
+    : pick(ctx.language, { de: "Landkreis", en: "district", ru: "район", bg: "окръг", uk: "район", ro: "district", tr: "ilçe" });
+  return { code: k.districtCode!, label: `${k.name} (${word})`, fromPoint: false, metas };
+}
+
 export async function regionOf(args: Args, ctx: ToolContext): Promise<Region> {
   const region = str(args["region"]);
   if (region !== undefined && /^[0-9]{2,12}$/u.test(region)) return { code: region, label: region, fromPoint: false, metas: [] };
   if (region !== undefined) {
     const land = landOf(region, ctx.language);
     if (land !== undefined) return { code: land.code, label: land.name, fromPoint: false, metas: [] };
-    const kreis = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: region, kind: "district", limit: 1 });
-    const k = kreis.data[0];
-    if (k !== undefined && k.districtCode !== null && fold(k.name) === fold(region)) return { code: k.districtCode, label: k.name, fromPoint: false, metas: [kreis.meta] };
-    const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: region, limit: 1 });
-    const first = r.data[0];
+    const kreis = await kreisOf(region, ctx);
+    if (kreis !== undefined) return kreis;
+    const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: region, limit: 10 });
+    // The first place the gazetteer can place in a Kreis: a row held with no key (a GeoNames copy) places nothing,
+    // and its keyed twin is taken only under the same name, the top row's or the one asked, never another town.
+    const top = r.data[0];
+    const names = new Set([fold(region), ...(top === undefined ? [] : [fold(top.name)])]);
+    const first = r.data.find((p) => p.districtCode != null && names.has(fold(p.name)));
     const code = first?.districtCode ?? undefined;
     if (first === undefined || code === undefined) return { code: undefined, label: undefined, fromPoint: false, metas: [r.meta] };
     // The town's Kreis by its own name, when the gazetteer holds it; the town's name otherwise.

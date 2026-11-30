@@ -17,6 +17,26 @@ import { connect, textOf } from "./harness.js";
  */
 type Pending = "structuredContent" | "credit";
 type Case = { tool: string; args: Record<string, unknown>; isError: boolean; text: string; structuredContent: Record<string, unknown> | null; meta: Record<string, unknown>; pending?: Pending[] };
+
+/**
+ * Where today's answer departs from the recorded one on purpose, beside `pending`: the recorded text stays as the
+ * old server said it, and `from` is replaced by `to` in it before the comparison, for the reason `why`. `from` must
+ * occur in the recorded text, so an entry that no longer applies fails. Keyed by "<tool> <args as JSON>".
+ */
+type Diverge = { from: string; to: string; why: string };
+const NO_WINDOW = "API counts its own 30 min; window_min only echoed (api 9e688b2)";
+const DIVERGES = new Map<string, Diverge>([
+  [`check_transit_disruption {"region":"Bayern","language":"de"}`, { from: "in den letzten 60 Minuten ", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"region":"Hamburg","language":"de"}`, { from: "in den letzten 60 Minuten ", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"region":"Brandenburg","window_min":30,"language":"de"}`, { from: "in den letzten 30 Minuten ", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"region":"Frankfurt am Main","language":"de"}`, { from: "in den letzten 60 Minuten ", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"region":"Hessen","language":"de"}`, { from: "in den letzten 60 Minuten ", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"region":"Bayern","language":"en"}`, { from: " in the last 60 minutes", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"region":"Niedersachsen","language":"en"}`, { from: " in the last 60 minutes", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"lat":53.551,"lon":9.993,"language":"de"}`, { from: "in den letzten 60 Minuten ", to: "", why: NO_WINDOW }],
+  [`check_transit_disruption {"lat":53.551,"lon":9.993,"language":"en"}`, { from: " in the last 60 minutes", to: "", why: NO_WINDOW }],
+]);
+const keyOf = (c: Case): string => `${c.tool} ${JSON.stringify(c.args)}`;
 const golden = JSON.parse(readFileSync(new URL("./fixtures/parity-golden.json", import.meta.url), "utf8")) as { cases: Case[] };
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -129,6 +149,10 @@ const masked = (r: CallToolResult) => {
 };
 
 describe("today's answer, from the parity run", () => {
+  it("every declared divergence names a recorded case", () => {
+    const keys = new Set(golden.cases.map(keyOf));
+    expect([...DIVERGES.keys()].filter((k) => !keys.has(k))).toEqual([]);
+  });
   for (const c of golden.cases) {
     it(`${c.tool} ${JSON.stringify(c.args)}`, async () => {
       const state = STATE[c.tool];
@@ -139,7 +163,9 @@ describe("today's answer, from the parity run", () => {
         const r = (await client.callTool({ name: c.tool, arguments: c.args })) as CallToolResult;
         const got = masked(r);
         const pending = new Set(c.pending ?? []);
-        const want = { isError: c.isError, text: c.text, structuredContent: c.structuredContent, meta: c.meta };
+        const diverge = DIVERGES.get(keyOf(c));
+        if (diverge !== undefined) expect(c.text, `${keyOf(c)}: ${diverge.why}`).toContain(diverge.from);
+        const want = { isError: c.isError, text: diverge === undefined ? c.text : c.text.replace(diverge.from, diverge.to), structuredContent: c.structuredContent, meta: c.meta };
         if (pending.has("structuredContent")) { got.structuredContent = null; want.structuredContent = null; }
         if (pending.has("credit")) { got.text = withoutCredit(got.text); want.text = withoutCredit(want.text); got.meta = { attribution: undefined, license: undefined }; want.meta = { ...got.meta }; }
         expect(got).toEqual(want);
