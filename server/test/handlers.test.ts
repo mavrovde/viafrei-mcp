@@ -2373,6 +2373,8 @@ describe("the credit footer and _meta of a tool answer", () => {
       asOf: "2026-03-30T00:00:00Z",
       asOfLocal: "30.03.2026, 02:00",
       sources: ["tankerkoenig_gamma"],
+      // A Tankerkönig feed by the register's id, whatever the API calls it: the id a licence rule (viafrei.de's cards) refuses.
+      registerSources: ["tankerkoenig"],
       purposeNote: "For consumer information only (synthetic).",
     });
   });
