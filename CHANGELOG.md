@@ -5,6 +5,29 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.5...v2.11.0) (2026-11-30)
+
+
+### Added
+
+* **server:** mcp.viafrei.de serves its own robots.txt ([2e1d10c](https://github.com/mavrovde/viafrei-mcp/commit/2e1d10c651436d13b5b0f8068119de09d9b5f80a))
+* **server:** mcp.viafrei.de serves its own robots.txt ([65837a8](https://github.com/mavrovde/viafrei-mcp/commit/65837a8fa85d6606235063c35e68cbbbc13dadab))
+
+
+### Fixed
+
+* **fuel:** a refresh the API refuses is logged at warn with its problem code ([d2d8d0e](https://github.com/mavrovde/viafrei-mcp/commit/d2d8d0ec747d57b3e8341a4c79b075a51b55055f))
+* **fuel:** a refused or failed price refresh is logged at warn, never silent ([939c783](https://github.com/mavrovde/viafrei-mcp/commit/939c783af9674888d0765b6d5b25fb001cfdcb88))
+* **fuel:** the refresh warn covers a failed read; the mutation weights carry fuel.ts's moved pieces ([21c07ab](https://github.com/mavrovde/viafrei-mcp/commit/21c07ab18a651f6552934236779b50cd3dbf3a52))
+* prod defects of 2.10.5 - a line alone, ramp closures, pharmacy and cash machine, one input check per process ([c46d9de](https://github.com/mavrovde/viafrei-mcp/commit/c46d9dee744221a8feca952c7eb17a96cb48fffe))
+* **server:** build the catalogue's input check once, not once per session ([3ffb1c3](https://github.com/mavrovde/viafrei-mcp/commit/3ffb1c3625d5e47540c5a2eaad53919bf9d56d20))
+* **server:** the mutation weights carry validate.ts's grown input check ([310bf25](https://github.com/mavrovde/viafrei-mcp/commit/310bf25a108573a29699fd888042ac51f28f4283))
+* **server:** the server runs on API 2.1.4, whose contract takes the pharmacy and cash_machine needs ([2f88e79](https://github.com/mavrovde/viafrei-mcp/commit/2f88e79d196863f941e3b05149f4be2a503d088a))
+* **tools:** a closed junction ramp never turns a motorway's headline red as a full closure ([3cf2cc6](https://github.com/mavrovde/viafrei-mcp/commit/3cf2cc6994e5274728d4a333b1259e4a4f371e23))
+* **tools:** a line asked alone says its punctuality is not available and offers the region's figures; its Stand is the read time ([299931a](https://github.com/mavrovde/viafrei-mcp/commit/299931af1ceaa43431e522da330e995c1a56b61a))
+* **tools:** find_nearby asks pharmacy and cash_machine as kinds of their own ([f869120](https://github.com/mavrovde/viafrei-mcp/commit/f869120f596c942b66fad1c14f3a463dc88a0081))
+* **tools:** the publisher's first location statement decides a closure's scope; a carriageway section naming its end's exit stays red ([d466781](https://github.com/mavrovde/viafrei-mcp/commit/d4667818de6ff1574578e5794578fcc81e0e0714))
+
 ## [2.10.5](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.4...v2.10.5) (2026-11-30)
 
 
