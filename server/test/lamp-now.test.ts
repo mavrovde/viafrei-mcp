@@ -28,7 +28,7 @@ describe("inForce", () => {
 describe("lampNow (#289 A)", () => {
   it("red stands while a closure in force is read", () => {
     expect(lampNow(red([closure("2026-11-27T11:00:00Z", null)]), NOW).lamp).toBe("red");
-    expect(lampLine(red([closure(null, "2026-12-01T00:00:00Z")]), "de", NOW)).toBe("Ampel Rot: Vollsperrung.");
+    expect(lampLine(red([closure(null, "2026-12-01T00:00:00Z")]), "de", NOW)).toBe("Ampel Rot: Vollsperrung — A9, Ort nicht angegeben.");
   });
   it("a closure valid only from a later time never turns the lamp red; its start is said", () => {
     const d = red([closure("2026-12-03T19:00:00Z", "2026-12-04T05:00:00Z"), works], 1, [{ reason: "narrowing", lamp: "amber", count: 1 }]);

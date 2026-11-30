@@ -143,6 +143,8 @@ export type RoadSituation = {
   /** Chainage along the road (API RoadSituation.position); null when it cannot be placed on its road. */
   position?: { fromKm: number | null; toKm: number | null; junctionFrom: string | null; junctionTo: string | null } | null;
   location?: { lat: number; lon: number } | null;
+  /** API 2.1.1: what a closure closes where its publisher says (a junction's ramp, or the carriageway); null for any other kind and where unsaid. */
+  closureScope?: "ramp" | "carriageway" | null;
 };
 /** Proposed (today's check_road_status by road number): the window's tally, the page's entries, the rest, the sources that answered, the guidance. */
 export type RoadStatus = {
@@ -204,6 +206,8 @@ export type RoadConditionsData = {
   plannedNow?: { where: string | null; window: { from: string | null; to: string | null } }[];
   /** API 2.0.4: the road status by road number (MotorwayData.roadStatus); null when the key may read none of its sources. */
   roadStatus?: ApiRoadStatus | null;
+  /** API 2.1.1, a Land's read: per road, the situations the same filters keep on it outside the Land, counted, never listed. */
+  elsewhere?: { road: string; situations: number }[];
 };
 /** Proposed: today's road-wide figures (check_autobahn_traffic's Counts, policeCountsText and the NRW traffic state). */
 export type RoadWide = {

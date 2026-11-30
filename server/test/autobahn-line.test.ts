@@ -23,8 +23,8 @@ describe("check_autobahn_traffic's entry, as today's line", () => {
     expect(autobahnLine(sit({ kind: "jam", delayMin: 20, lengthM: 900, validity: { from: null, until: null } }), "de", now)).toBe("• Stau: AS Beispiel-Nord, +20 min, auf 0,9 km");
   });
   it("one not begun yet says from; one begun in an earlier year says its day", () => {
-    expect(autobahnLine(sit({ validity: { from: "2026-11-25T06:00:00Z", until: null } }), "en", now)).toBe("• Closure (Sperrung): A9, from 2026-11-25 07:00 — Provider text (German): \"AS Beispiel-Nord\"");
-    expect(autobahnLine(sit({ validity: { from: "2026-11-25T06:00:00Z", until: null } }), "de", now)).toBe("• Sperrung: AS Beispiel-Nord, ab 25.11. 07:00");
+    expect(autobahnLine(sit({ validity: { from: "2026-11-25T06:00:00Z", until: null } }), "en", now)).toBe("• Closure (Sperrung): A9, planned from 2026-11-25 07:00 — Provider text (German): \"AS Beispiel-Nord\"");
+    expect(autobahnLine(sit({ validity: { from: "2026-11-25T06:00:00Z", until: null } }), "de", now)).toBe("• Sperrung: AS Beispiel-Nord, geplant ab 25.11. 07:00");
     expect(autobahnLine(sit({ validity: { from: "2025-02-28T21:00:00Z", until: null } }), "en", now)).toBe("• Closure (Sperrung): A9, since 2025-02-28 — Provider text (German): \"AS Beispiel-Nord\"");
     expect(autobahnLine(sit({ validity: { from: "2025-02-28T21:00:00Z", until: null } }), "de", now)).toBe("• Sperrung: AS Beispiel-Nord, seit 28.02.2025");
   });

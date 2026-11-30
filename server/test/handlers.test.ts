@@ -430,7 +430,9 @@ describe("check_autobahn_traffic's lamp, as today's ampel says it", () => {
   for (const language of LANGS) {
     it(`names the first reason, and no count until the API folds the reasons as today's ampel does (${language})`, async () => {
       serve("getMotorwayConditions", { ...roads([]), lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 5 }, { reason: "jam", lamp: "amber", count: 3 }] });
-      expect(body(await call("check_autobahn_traffic", { roads: ["A9"], language })).split("\n").slice(0, 2)).toEqual(language === "de" ? ["A9 — 3 Staus.", "Ampel Rot: Vollsperrung."] : ["A9 — 3 jams.", "traffic light red: full closure."]);
+      expect(body(await call("check_autobahn_traffic", { roads: ["A9"], language })).split("\n").slice(0, 2)).toEqual(language === "de"
+        ? ["A9 — 3 Staus: Ort nicht angegeben (nicht unter den gelisteten Meldungen).", "Ampel Rot: Vollsperrung (die Sperrung steht nicht unter den gelisteten Meldungen)."]
+        : ["A9 — 3 jams: place not given (not among the listed entries).", "traffic light red: full closure (the closure is not among the listed entries)."]);
     });
   }
 
