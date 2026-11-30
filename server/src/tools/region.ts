@@ -121,8 +121,11 @@ export async function regionOf(args: Args, ctx: ToolContext): Promise<Region> {
     const kreis = await kreisOf(region, ctx);
     if (kreis !== undefined) return kreis;
     const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: region, limit: 10 });
-    // The first place the gazetteer can place in a Kreis: a row held with no key (a GeoNames copy) places nothing.
-    const first = r.data.find((p) => p.districtCode != null);
+    // The first place the gazetteer can place in a Kreis: a row held with no key (a GeoNames copy) places nothing,
+    // and its keyed twin is taken only under the same name, the top row's or the one asked, never another town.
+    const top = r.data[0];
+    const names = new Set([fold(region), ...(top === undefined ? [] : [fold(top.name)])]);
+    const first = r.data.find((p) => p.districtCode != null && names.has(fold(p.name)));
     const code = first?.districtCode ?? undefined;
     if (first === undefined || code === undefined) return { code: undefined, label: undefined, fromPoint: false, metas: [r.meta] };
     // The town's Kreis by its own name, when the gazetteer holds it; the town's name otherwise.

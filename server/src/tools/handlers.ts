@@ -544,14 +544,15 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
   const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
   const dropped = d.situations.length - kept.length;
   // The API counts the whole filtered set per family (data.counts, the window and kinds applied as for the list),
-  // past the limit too: their sum is the exact total where no page total comes (round Q13/Q14 "mindestens 20" on
-  // the A7 and the A1, #290 AC 1), as localLine reads the road-wide figure.
+  // past the limit too: their sum, less the rows this page set aside, is the total said where no page total comes
+  // (round Q13/Q14 "mindestens 20" on the A7 and the A1, #290 AC 1), as localLine reads the road-wide figure; a row
+  // beyond the page that would be set aside is still counted, so the figure can be over by those.
   const counted = d.counts === undefined || d.counts.length === 0 ? undefined : d.counts.reduce((n, c) => n + c.situations, 0);
   const total = page?.total !== undefined ? Math.max(rows.length, page.total - dropped)
     : counted !== undefined ? Math.max(rows.length, counted - dropped)
       : page?.hasMore === true ? null : rows.length;
   // More beyond this page and the page's total said: its rows outside the window were not checked here, so the total
-  // is a ceiling; the counts are the API's own filtered set, exact.
+  // is a ceiling; the counts are the API's own filtered set, said as a count.
   const atMost = page?.hasMore === true && page.total !== undefined;
   const count = rows.length === 0
     ? pick(language, { de: `Im Zeitraum ${span} ist keine Baustelle gemeldet.`, en: `No roadworks are reported for ${span}.`, ru: `За период ${span} дорожных работ не сообщено.`, bg: `За периода ${span} не са съобщени ремонтни работи.`, uk: `За період ${span} дорожніх робіт не повідомлено.`, ro: `Nu sunt raportate lucrări pentru ${span}.`, tr: `${span} için yol çalışması bildirilmedi.` })
