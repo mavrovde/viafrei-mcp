@@ -9,7 +9,7 @@ import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, landCountsLine, lampLine, lampNow, redClosure, ROAD_NEAR_PAGES, ROAD_READ } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, landCountsLine, lampLine, lampNow, nearbySitesLine, redClosure, ROAD_NEAR_PAGES, ROAD_READ } from "../src/tools/handlers.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
@@ -141,7 +141,8 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
   it("the road's sites near the place lead, nearest first with their distance; the road-wide and local counts both said", async () => {
     world([site("Altdorf - Nürnberg"), site("Frankfurter Kreuz", { location: north(9) }), site("Würzburg", { location: north(26) }), site("Offenbacher Kreuz", { location: north(4) }), site("no point", { location: null })]);
     const l = body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n");
-    expect(l[1]).toMatch(/^\d+ roadworks sites for 2026-11-30–2026-12-06\b/u);
+    // The road-wide figure is the API's own count of the road (the example's counts: 8), beside the 5 rows listed.
+    expect(l[1]).toBe("8 roadworks sites for 2026-11-30–2026-12-06; the first 5:");
     expect(l[2]).toMatch(/^2 of them within 25 km of .+, listed first with their distance:$/u);
     expect(l.slice(3).map((x) => x.split(" · ")[1]?.split(", at ")[0])).toEqual(["Offenbacher Kreuz", "Frankfurter Kreuz", "Altdorf - Nürnberg", "Würzburg", "no point"]);
     expect(l[3]).toMatch(/ · 4\.0 km$/u);
@@ -186,8 +187,8 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
     expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^At least 1 of them within 25 km of .+, listed first with their distance:$/u);
     expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon mindestens 1 im Umkreis von 25 km um .+, zuerst gelistet, mit Entfernung:$/u);
     world(...Array.from({ length: ROAD_NEAR_PAGES + 1 }, (_, i) => [site(`far ${i}`)]));
-    expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^None of them among the entries read within 25 km of .+; there are more there than one read holds\.$/u);
-    expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon keine unter den gelesenen Meldungen im Umkreis von 25 km um .+; dort gibt es mehr, als eine Lesung fasst\.$/u);
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^None of them within 25 km of .+ among the first 500 of the road's sites read; the road has more than were read\.$/u);
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon keine im Umkreis von 25 km um .+ unter den ersten 500 gelesenen Baustellen der Straße; die Straße hat mehr, als gelesen wurden\.$/u);
   });
   it("a road read in exactly the pages it has is whole, its count no floor", async () => {
     world(...Array.from({ length: ROAD_NEAR_PAGES }, (_, i) => [site(`far ${i}`, i === 0 ? { location: north(4) } : {})]));
@@ -366,5 +367,31 @@ describe("landCountsLine (#289 AC 5)", () => {
     expect(l[1]).toBe("Gezählt, in Kraft und geplant: 1 gesperrte Anschlussstelle.");
     expect(l[2]).toMatch(/^Ampel Gelb/u);
     expect(l[3]).toMatch(/^• Sperrung der Anschlussstelle:/u);
+  });
+});
+
+describe("nearbySitesLine when the road holds more than the reads (#289, review of 885575e)", () => {
+  it("each of the seven languages says its own floor and its own none-among-the-first-500, naming the place", () => {
+    const local = { label: "Frankfurt am Main", radiusKm: 25, items: [], partial: true };
+    const langs = ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const;
+    const none = langs.map((l) => nearbySitesLine(0, local, l));
+    const some = langs.map((l) => nearbySitesLine(2, local, l));
+    for (const t of none) expect(t).toMatch(/Frankfurt am Main.*500|500.*Frankfurt am Main/u);
+    for (const t of some) expect(t).toMatch(/2 .*Frankfurt am Main|Frankfurt am Main.*2/u);
+    expect(new Set(none).size).toBe(langs.length);
+    expect(new Set(some).size).toBe(langs.length);
+    expect(none.filter((t, i) => t === some[i])).toEqual([]);
+  });
+  it("a whole read and an unnamed place: each language its own words", () => {
+    const langs = ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const;
+    const whole = { label: "Frankfurt am Main", radiusKm: 25, items: [] };
+    const unnamed = { label: null, radiusKm: 25, items: [] };
+    for (const [n, local] of [[0, whole], [3, whole], [0, unnamed], [3, unnamed]] as const) {
+      const texts = langs.map((l) => nearbySitesLine(n, local, l));
+      for (const t of texts) expect(t).toContain("25");
+      for (const t of texts) if (local.label === null) expect(t).not.toContain("null"); else expect(t).toContain("Frankfurt am Main");
+      if (n === 3) for (const t of texts) expect(t).toContain("3");
+      expect(new Set(texts).size).toBe(langs.length);
+    }
   });
 });
