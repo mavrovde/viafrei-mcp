@@ -31,7 +31,7 @@ import { getTrainDepartures } from "./trains.js";
 import { landOf, regionOf } from "./region.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
-import { describeLocation } from "./location.js";
+import { describeLocation, haversineM } from "./location.js";
 import { findDisabledBays } from "./parking-bays.js";
 import { isStale, NOT_FULL_NOTE, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
@@ -1636,8 +1636,32 @@ const getDepartures: Handler = async (args, ctx) => {
     return town === undefined ? NOT_KNOWN.stop(asked, language) : toolError(STOP_IN_TOWN[language](asked, town), "not_found");
   }
   const r = await ctx.api.get<T.Board>("listStationDepartures", { stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), modes: strs(args["modes"]), limit: num(args["limit"]) });
-  return boardAnswer(r, [stations.meta, r.meta], language);
+  const other = r.data.departures.length === 0 ? await modesElsewhere(args, ctx, station) : null;
+  return other === null ? boardAnswer(r, [stations.meta, r.meta], language) : boardAnswer(other, [stations.meta, other.meta], language);
 };
+
+/**
+ * The asked modes from another stop of the asked name in the same town, when the first stop the search ranks has none
+ * (#296 Q90 on prod 2026-12-01: "Leipzig, Hauptbahnhof" with modes tram ranked the DB station "Leipzig Hbf" first, which
+ * has no trams, while "Leipzig, Hauptbahnhof (Tram/Bus)" had lines 15, 3 and 11 at 07:30). Read only on that path: modes
+ * asked by a stop's name and an empty first board; only a stop within a kilometre of the first is read (a station's tram
+ * or bus stop stands beside it; a same-named stop of another town or across the town never answers), the first with a
+ * departure answers, else null. The first search stays at one result, so this wider one is read on this path alone.
+ */
+async function modesElsewhere(args: Args, ctx: ToolContext, first: T.Station): Promise<Envelope<T.Board> | null> {
+  const modes = strs(args["modes"]);
+  const q = str(args["stop"]);
+  if (modes === undefined || modes.length === 0 || q === undefined || str(args["stop_id"]) !== undefined) return null;
+  // How many further stops are read and how near they stand; in the function, so they are no static mutants (STATIC_MAX).
+  const candidates = 5, besideM = 1000;
+  const beside = (c: T.Station): boolean => haversineM(first.location.lat, first.location.lon, c.location.lat, c.location.lon) <= besideM;
+  const more = await ctx.api.get<T.Station[]>("listStations", { q, limit: candidates + 1 });
+  for (const s of more.data.filter((c) => c.id !== first.id && beside(c)).slice(0, candidates)) {
+    const b = await ctx.api.get<T.Board>("listStationDepartures", { stationId: s.id, from: str(args["when"]), duration_min: num(args["duration_min"]), modes, limit: num(args["limit"]) });
+    if (b.data.departures.length > 0) return b;
+  }
+  return null;
+}
 
 function boardAnswer(r: Envelope<T.Board>, metas: DataMeta[], language: Language): CallToolResult {
   const now = new Date();

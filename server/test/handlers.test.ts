@@ -1993,6 +1993,31 @@ describe("parity of four answers with today's server", () => {
       const r = await call("get_departures", { stop: "Schömpingbach", language: "en" });
       expect(meta(r)["sources"]).toContain("zhv");
     });
+    /** Prod 2026-12-01 (#296 Q90): trams asked at "Leipzig, Hauptbahnhof"; the DB station ranked first has none. */
+    const at = (id: string, name: string, lat: number, lon: number) => ({ ...st(id, `de:${id}`, name, 0), location: { lat, lon } });
+    const hbf = at("1:db", "Leipzig Hbf", 51.3455, 12.3821), tramStop = at("1:tram", "Leipzig, Hauptbahnhof (Tram/Bus)", 51.3437, 12.3810);
+    const quiet = at("1:q", "Leipzig, Hauptbahnhof/Ostseite", 51.3459, 12.3850);
+    // Beyond a kilometre: a stop of the same town across it, and one of another town sharing the name's first word.
+    const across = at("1:far", "Leipzig, Hauptbahnhof Messe", 51.3970, 12.4030), otherTown = at("1:x", "Leipzig Hbf (Bad Dürrenberg)", 51.2930, 12.0650);
+    it("modes asked by name: the first stop with none of them yields to the next stop beside it that has them", async () => {
+      world([hbf, across, otherTown, quiet, tramStop], [], (path) => (path.includes("1%3Atram") ? [d({ mode: "tram", line: "15" })] : /1%3A(far|x)\//u.test(path) ? [d({ mode: "tram", line: "5" })] : []));
+      const r = await call("get_departures", { stop: "Leipzig, Hauptbahnhof", modes: ["tram"], language: "en" });
+      expect(query("listStations")).toEqual([{ q: "Leipzig, Hauptbahnhof", limit: "1", lang: "en" }, { q: "Leipzig, Hauptbahnhof", limit: "6", lang: "en" }]);
+      // The stops beyond a kilometre are never read; the quiet one beside it is read and passed over.
+      expect(calls.filter((c) => c.operationId === "listStationDepartures").map((c) => decodeURIComponent(c.url.pathname))).toEqual(["/v1/stations/1:db/departures", "/v1/stations/1:q/departures", "/v1/stations/1:tram/departures"]);
+      expect(body(r)).toBe("Departures from Board of x — timetable, 19:40 to 20:40:\n19:42 tram 15 → Flughafen BER, platform 3");
+    });
+    it("no further stop has the modes, no modes asked, or a stop_id asked: the first board's own answer, no further read", async () => {
+      world([hbf, quiet], [], () => []);
+      expect(body(await call("get_departures", { stop: "Leipzig, Hauptbahnhof", modes: ["tram"], language: "en" }))).toBe("Nothing is scheduled to leave Board of x between 19:40 and 20:40.");
+      expect(ops().filter((o) => o === "listStationDepartures")).toHaveLength(2);
+      world([hbf, tramStop], [], (path) => (path.includes("1%3Atram") ? [d({})] : []));
+      for (const args of [{ stop: "Leipzig, Hauptbahnhof" }, { stop: "Leipzig, Hauptbahnhof", modes: [] }, { stop_id: "1:db", modes: ["tram"] }]) {
+        await call("get_departures", { ...args, language: "en" });
+      }
+      // Only the first call (modes asked by name, an empty board) searched further.
+      expect(query("listStations").filter((q) => q["limit"] === "6")).toHaveLength(1);
+    });
     it("a board's rejection that is no API failure is thrown, never said as an unread stop", async () => {
       const station = (id: string, d: number) => ({ id, name: `Stop ${id}`, location: { lat: 52.52, lon: 13.41 }, stopCode: `de:${id}`, eva: null, evaNumbers: [], distanceM: d, districtCode: "11000" });
       const fault = new TypeError("a fault in the server");
