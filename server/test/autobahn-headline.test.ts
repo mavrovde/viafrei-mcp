@@ -9,7 +9,7 @@ import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
-import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, lampLine, lampNow, redClosure, roadClassOf } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, landCountsLine, lampLine, lampNow, redClosure, roadClassOf } from "../src/tools/handlers.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
@@ -110,10 +110,11 @@ describe("a Land question (#289 C8)", () => {
     const l = body(await call("check_autobahn_traffic", { land: "bayern", language: "de" })).split("\n");
     expect(calls.find((c) => c.operationId === "listStateRoadConditions")?.url.pathname).toBe("/v1/states/09/road-conditions");
     expect(l[0]).toBe("Kein Stau gemeldet.");
-    expect(l[1]).toMatch(/^Ampel Rot: Vollsperrung — A3 Erhaltungsabschnitt zwischen AS Iggensbach/u);
-    expect(l[2]).toBe("Außerhalb von Bayern auf denselben Straßen, gezählt, nicht gelistet: A3 7.");
-    expect(l.slice(3).map((x) => x.split(":")[0])).toEqual(["• Sperrung", "• Sperrung der Anschlussstelle", "• Baustelle", "• Sperrung"]);
-    expect(l[6]).toMatch(/geplant ab 01\.12\./u);
+    expect(l[1]).toBe("Gezählt: 1 Vollsperrung, 1 gesperrte Anschlussstelle.");
+    expect(l[2]).toMatch(/^Ampel Rot: Vollsperrung — A3 Erhaltungsabschnitt zwischen AS Iggensbach/u);
+    expect(l[3]).toBe("Außerhalb von Bayern auf denselben Straßen, gezählt, nicht gelistet: A3 7.");
+    expect(l.slice(4).map((x) => x.split(":")[0])).toEqual(["• Sperrung", "• Sperrung der Anschlussstelle", "• Baustelle", "• Sperrung"]);
+    expect(l[7]).toMatch(/geplant ab 01\.12\./u);
   });
 });
 
@@ -279,5 +280,29 @@ describe("a closed ramp the publisher's text names is no full closure of the roa
     expect(text).not.toMatch(/Ampel Rot/u);
     expect(text).toContain("Ampel Gelb: Anschlussstelle gesperrt.");
     expect(text).toMatch(/• Sperrung der Anschlussstelle: A8 Brückenneubau/u);
+  });
+});
+
+describe("landCountsLine (#289 AC 5)", () => {
+  const reasons: T.LampReason[] = [
+    { reason: "road_closed", lamp: "red", count: 3 }, { reason: "ramp_closed", lamp: "amber", count: 8 }, { reason: "jam", lamp: "amber", count: 1 },
+    { reason: "weather_warning", lamp: "amber", count: 31 }, { reason: "narrowing", lamp: "amber", count: 127 }, { reason: "road_closed", lamp: "red", count: 2 },
+  ];
+  it("says the Land's closures, ramp closures and narrowings as counted, in that order, jams and weather left out", () => {
+    expect(landCountsLine(reasons, "de")).toBe("Gezählt: 5 Vollsperrungen, 8 gesperrte Anschlussstellen, 127 Fahrbahnverengungen.");
+    expect(landCountsLine(reasons, "en")).toBe("Counted: 5 full closures, 8 ramp closures, 127 lane narrowings.");
+  });
+  it("leaves out a reason with no count, and is null when none is counted or no reasons came", () => {
+    expect(landCountsLine([{ reason: "ramp_closed", lamp: "amber", count: 2 }, { reason: "road_closed", lamp: "red", count: 0 }], "en")).toBe("Counted: 2 ramp closures.");
+    expect(landCountsLine([{ reason: "narrowing", lamp: "amber", count: 1 }], "en")).toBe("Counted: 1 lane narrowing.");
+    expect(landCountsLine([{ reason: "road_closed", lamp: "red", count: 1 }], "ru")).toBe("Посчитано: полные перекрытия: 1.");
+    expect(landCountsLine([{ reason: "jam", lamp: "amber", count: 4 }], "de")).toBeNull();
+    expect(landCountsLine([], "de")).toBeNull();
+    expect(landCountsLine(undefined, "de")).toBeNull();
+  });
+  it("has its own text in each of the seven languages", () => {
+    const texts = (["de", "en", "ru", "bg", "uk", "ro", "tr"] as const).map((l) => landCountsLine(reasons, l));
+    for (const t of texts) expect(t).toMatch(/5\D.*8\D.*127\D/u);
+    expect(new Set(texts).size).toBe(7);
   });
 });
