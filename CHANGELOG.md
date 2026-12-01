@@ -5,6 +5,13 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.4](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.3...v2.11.4) (2026-12-01)
+
+
+### Chores
+
+* re-cut the release as 2.11.4, since 2.11.3's run refused at the static-mutant bound ([fa30c38](https://github.com/mavrovde/viafrei-mcp/commit/fa30c387ffc462fcd4efd30e5e2b87e923306141))
+
 ## [2.11.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.2...v2.11.3) (2026-12-01)
 
 
