@@ -5,6 +5,15 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.7](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.6...v2.11.7) (2026-12-01)
+
+
+### Fixed
+
+* **roadworks:** a motorway's sites near a place are read from the road itself ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([b33ab78](https://github.com/mavrovde/viafrei-mcp/commit/b33ab7825e95ec97d34a95f7fdfb6718acff4d10))
+* **roadworks:** a motorway's sites near a place are read from the road itself ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([885575e](https://github.com/mavrovde/viafrei-mcp/commit/885575edd433797d6b2ab897be6fc2fbe6b5d2a9))
+* **roadworks:** the none-near floor says what the road reads know ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289), review) ([0e8ad83](https://github.com/mavrovde/viafrei-mcp/commit/0e8ad832dfdc9888b7b00e1a7a59c1b6d270ffd6))
+
 ## [2.11.6](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.5...v2.11.6) (2026-12-01)
 
 
