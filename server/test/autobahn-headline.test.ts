@@ -110,7 +110,7 @@ describe("a Land question (#289 C8)", () => {
     const l = body(await call("check_autobahn_traffic", { land: "bayern", language: "de" })).split("\n");
     expect(calls.find((c) => c.operationId === "listStateRoadConditions")?.url.pathname).toBe("/v1/states/09/road-conditions");
     expect(l[0]).toBe("Kein Stau gemeldet.");
-    expect(l[1]).toBe("Gezählt: 1 Vollsperrung, 1 gesperrte Anschlussstelle.");
+    expect(l[1]).toBe("Gezählt, in Kraft und geplant: 1 Vollsperrung, 1 gesperrte Anschlussstelle.");
     expect(l[2]).toMatch(/^Ampel Rot: Vollsperrung — A3 Erhaltungsabschnitt zwischen AS Iggensbach/u);
     expect(l[3]).toBe("Außerhalb von Bayern auf denselben Straßen, gezählt, nicht gelistet: A3 7.");
     expect(l.slice(4).map((x) => x.split(":")[0])).toEqual(["• Sperrung", "• Sperrung der Anschlussstelle", "• Baustelle", "• Sperrung"]);
@@ -288,21 +288,42 @@ describe("landCountsLine (#289 AC 5)", () => {
     { reason: "road_closed", lamp: "red", count: 3 }, { reason: "ramp_closed", lamp: "amber", count: 8 }, { reason: "jam", lamp: "amber", count: 1 },
     { reason: "weather_warning", lamp: "amber", count: 31 }, { reason: "narrowing", lamp: "amber", count: 127 }, { reason: "road_closed", lamp: "red", count: 2 },
   ];
-  it("says the Land's closures, ramp closures and narrowings as counted, in that order, jams and weather left out", () => {
-    expect(landCountsLine(reasons, "de")).toBe("Gezählt: 5 Vollsperrungen, 8 gesperrte Anschlussstellen, 127 Fahrbahnverengungen.");
-    expect(landCountsLine(reasons, "en")).toBe("Counted: 5 full closures, 8 ramp closures, 127 lane narrowings.");
+  const of = (r: T.LampReason[] | undefined, situations: T.RoadSituation[] = []) => ({ lampReasons: r, situations });
+  it("says the Land's closures, ramp closures and narrowings as counted, planned ones with them, in that order, jams and weather left out", () => {
+    expect(landCountsLine(of(reasons), "de")).toBe("Gezählt, in Kraft und geplant: 5 Vollsperrungen, 8 gesperrte Anschlussstellen, 127 Fahrbahnverengungen.");
+    expect(landCountsLine(of(reasons), "en")).toBe("Counted, in force and planned: 5 full closures, 8 ramp closures, 127 lane narrowings.");
+  });
+  it("a closure the API counted as the road's whose text names a ramp is counted as a ramp, as the lamp and the list read it (round Q2)", () => {
+    const two: T.LampReason[] = [{ reason: "road_closed", lamp: "red", count: 2 }];
+    expect(landCountsLine(of(two, [neunkirchen("carriageway"), carriage, works]), "de")).toBe("Gezählt, in Kraft und geplant: 1 Vollsperrung, 1 gesperrte Anschlussstelle.");
+    // A closure the API scoped as a ramp is in its ramp count already; the move never goes below no full closure.
+    expect(landCountsLine(of(two, [neunkirchen("ramp")]), "en")).toBe("Counted, in force and planned: 2 full closures.");
+    expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }], [neunkirchen(null), neunkirchen("carriageway")]), "en")).toBe("Counted, in force and planned: 1 ramp closure.");
   });
   it("leaves out a reason with no count, and is null when none is counted or no reasons came", () => {
-    expect(landCountsLine([{ reason: "ramp_closed", lamp: "amber", count: 2 }, { reason: "road_closed", lamp: "red", count: 0 }], "en")).toBe("Counted: 2 ramp closures.");
-    expect(landCountsLine([{ reason: "narrowing", lamp: "amber", count: 1 }], "en")).toBe("Counted: 1 lane narrowing.");
-    expect(landCountsLine([{ reason: "road_closed", lamp: "red", count: 1 }], "ru")).toBe("Посчитано: полные перекрытия: 1.");
-    expect(landCountsLine([{ reason: "jam", lamp: "amber", count: 4 }], "de")).toBeNull();
-    expect(landCountsLine([], "de")).toBeNull();
-    expect(landCountsLine(undefined, "de")).toBeNull();
+    expect(landCountsLine(of([{ reason: "ramp_closed", lamp: "amber", count: 2 }, { reason: "road_closed", lamp: "red", count: 0 }]), "en")).toBe("Counted, in force and planned: 2 ramp closures.");
+    expect(landCountsLine(of([{ reason: "narrowing", lamp: "amber", count: 1 }]), "en")).toBe("Counted, in force and planned: 1 lane narrowing.");
+    expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }]), "ru")).toBe("Посчитано, действующие и запланированные: полные перекрытия: 1.");
+    expect(landCountsLine(of([{ reason: "jam", lamp: "amber", count: 4 }]), "de")).toBeNull();
+    expect(landCountsLine(of([]), "de")).toBeNull();
+    expect(landCountsLine(of(undefined), "de")).toBeNull();
   });
   it("has its own text in each of the seven languages", () => {
-    const texts = (["de", "en", "ru", "bg", "uk", "ro", "tr"] as const).map((l) => landCountsLine(reasons, l));
+    const texts = (["de", "en", "ru", "bg", "uk", "ro", "tr"] as const).map((l) => landCountsLine(of(reasons), l));
     for (const t of texts) expect(t).toMatch(/5\D.*8\D.*127\D/u);
     expect(new Set(texts).size).toBe(7);
+  });
+  it("check_autobahn_traffic land=saarland: the count line, the lamp and the list agree on a ramp the API counted as the road's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    onTestFinished(() => { vi.useRealTimers(); });
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("listStateRoadConditions");
+    mockServer.use(handlerFor("listStateRoadConditions", () => HttpResponse.json({ ...ex, data: {
+      lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }], situations: [neunkirchen("carriageway")], elsewhere: [],
+    } })));
+    const l = body(await call("check_autobahn_traffic", { land: "saarland", language: "de" })).split("\n");
+    expect(l[1]).toBe("Gezählt, in Kraft und geplant: 1 gesperrte Anschlussstelle.");
+    expect(l[2]).toMatch(/^Ampel Gelb/u);
+    expect(l[3]).toMatch(/^• Sperrung der Anschlussstelle:/u);
   });
 });

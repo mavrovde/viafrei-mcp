@@ -118,7 +118,7 @@ describe("check_autobahn_traffic", () => {
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
     expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "1", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported.\nCounted: 1 lane narrowing.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
+    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 lane narrowing.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {

@@ -239,21 +239,24 @@ export function autobahnOrder(rows: readonly T.RoadSituation[], now: Date): T.Ro
 }
 
 /**
- * A Land's closures and narrowings as the API counts them (#289 AC 5): the lamp's reasons beyond the jams, in a fixed
- * order, each with its count. The API gives a Land no roadworks figure, so none is said. Null when none is counted.
+ * A Land's closures and narrowings as the API counts them (#289 AC 5), in force and planned alike: the lamp's reasons
+ * beyond the jams, in a fixed order, each with its count. A closure the API counted as the road's whose publisher's
+ * text names a ramp is counted as a ramp, as the lamp and the list read it (lampNow's textRamps, #289 Q2). The API
+ * gives a Land no roadworks figure, so none is said. Null when none is counted.
  */
-export function landCountsLine(reasons: readonly T.LampReason[] | undefined, language: Language): string | null {
-  const count = (reason: string): number => reasons?.filter((r) => r.reason === reason).reduce((sum, r) => sum + r.count, 0) ?? 0;
+export function landCountsLine(d: Pick<T.RoadConditionsData, "lampReasons" | "situations">, language: Language): string | null {
+  const count = (reason: string): number => d.lampReasons?.filter((r) => r.reason === reason).reduce((sum, r) => sum + r.count, 0) ?? 0;
+  const textRamps = Math.min(count("road_closed"), d.situations.filter((s) => isClosure(s) && s.closureScope !== "ramp" && closureScopeOf(s) === "ramp").length);
   // German and English put the count before a singular or a plural; the others put it after a plural, which reads for any count.
   const said = [
-    [count("road_closed"), ["Vollsperrung", "Vollsperrungen"], ["full closure", "full closures"], { ru: "полные перекрытия", bg: "пълни затваряния", uk: "повні перекриття", ro: "închideri complete", tr: "tam kapanma" }],
-    [count("ramp_closed"), ["gesperrte Anschlussstelle", "gesperrte Anschlussstellen"], ["ramp closure", "ramp closures"], { ru: "закрытые съезды", bg: "затворени пътни възли", uk: "закриті з’їзди", ro: "racorduri închise", tr: "kapalı bağlantı" }],
+    [count("road_closed") - textRamps, ["Vollsperrung", "Vollsperrungen"], ["full closure", "full closures"], { ru: "полные перекрытия", bg: "пълни затваряния", uk: "повні перекриття", ro: "închideri complete", tr: "tam kapanma" }],
+    [count("ramp_closed") + textRamps, ["gesperrte Anschlussstelle", "gesperrte Anschlussstellen"], ["ramp closure", "ramp closures"], { ru: "закрытые съезды", bg: "затворени пътни възли", uk: "закриті з’їзди", ro: "racorduri închise", tr: "kapalı bağlantı" }],
     [count("narrowing"), ["Fahrbahnverengung", "Fahrbahnverengungen"], ["lane narrowing", "lane narrowings"], { ru: "сужения полос", bg: "стеснения на платното", uk: "звуження смуг", ro: "îngustări de bandă", tr: "şerit daralması" }],
   ] as const;
   const list = said.filter(([n]) => n > 0).map(([n, de, en, other]) =>
     language === "de" ? `${n} ${de[n === 1 ? 0 : 1]}` : language === "en" ? `${n} ${en[n === 1 ? 0 : 1]}` : `${other[language]}: ${n}`).join(", ");
   if (list === "") return null;
-  return pick(language, { de: `Gezählt: ${list}.`, en: `Counted: ${list}.`, ru: `Посчитано: ${list}.`, bg: `Преброени: ${list}.`, uk: `Пораховано: ${list}.`, ro: `Numărate: ${list}.`, tr: `Sayılan: ${list}.` });
+  return pick(language, { de: `Gezählt, in Kraft und geplant: ${list}.`, en: `Counted, in force and planned: ${list}.`, ru: `Посчитано, действующие и запланированные: ${list}.`, bg: `Преброени, действащи и планирани: ${list}.`, uk: `Пораховано, чинні та заплановані: ${list}.`, ro: `Numărate, în vigoare și planificate: ${list}.`, tr: `Sayılan, yürürlükte ve planlanan: ${list}.` });
 }
 
 /**
@@ -913,7 +916,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     const row = landBySlug(land);
     const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: row?.code ?? land, kinds, limit, road_class: ["motorway"] });
     const beyond = elsewhereLine(r.data.elsewhere, row === undefined ? land : row[language], language);
-    return toolResult(autobahnBody(r.data, language, limit, undefined, false, undefined, beyond, landCountsLine(r.data.lampReasons, language)), roadWeatherCredits([r.meta], r.data), language, { structured: { land, ...autobahnStructured(r.data, r.meta, limit, kinds !== undefined), events: trafficEntries(autobahnRows(r.data, limit, new Date())) } });
+    return toolResult(autobahnBody(r.data, language, limit, undefined, false, undefined, beyond, landCountsLine(r.data, language)), roadWeatherCredits([r.meta], r.data), language, { structured: { land, ...autobahnStructured(r.data, r.meta, limit, kinds !== undefined), events: trafficEntries(autobahnRows(r.data, limit, new Date())) } });
   }
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
