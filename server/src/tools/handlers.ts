@@ -639,19 +639,12 @@ export function nearbySitesLine(n: number, local: LocalEntries, language: Langua
   const where = local.label === null ? pick(language, { de: `im Umkreis von ${local.radiusKm} km`, en: `within ${local.radiusKm} km`, ru: `в радиусе ${local.radiusKm} км`, bg: `в радиус от ${local.radiusKm} км`, uk: `у радіусі ${local.radiusKm} км`, ro: `pe o rază de ${local.radiusKm} km`, tr: `${local.radiusKm} km içinde` })
     : pick(language, { de: `im Umkreis von ${local.radiusKm} km um ${local.label}`, en: `within ${local.radiusKm} km of ${local.label}`, ru: `в радиусе ${local.radiusKm} км от ${local.label}`, bg: `в радиус от ${local.radiusKm} км около ${local.label}`, uk: `у радіусі ${local.radiusKm} км від ${local.label}`, ro: `pe o rază de ${local.radiusKm} km de ${local.label}`, tr: `${local.label} çevresinde ${local.radiusKm} km içinde` });
   if (local.partial === true) {
-    if (n === 0) return pick(language, { de: `Davon keine unter den gelesenen Meldungen ${where}; dort gibt es mehr, als eine Lesung fasst.`, en: `None of them among the entries read ${where}; there are more there than one read holds.`, ru: `Среди прочитанных сообщений ни одного ${where}; там их больше, чем вмещает одно чтение.`, bg: `Сред прочетените съобщения нито едно ${where}; там има повече, отколкото побира едно четене.`, uk: `Серед прочитаних повідомлень жодного ${where}; там їх більше, ніж вміщує одне читання.`, ro: `Niciuna dintre ele printre intrările citite ${where}; acolo sunt mai multe decât încap într-o citire.`, tr: `Okunan kayıtlar arasında ${where} hiçbiri yok; orada bir okumanın alabileceğinden fazlası var.` });
+    const read = ROAD_NEAR_PAGES * ROAD_READ;
+    if (n === 0) return pick(language, { de: `Davon keine ${where} unter den ersten ${read} gelesenen Baustellen der Straße; die Straße hat mehr, als gelesen wurden.`, en: `None of them ${where} among the first ${read} of the road's sites read; the road has more than were read.`, ru: `Среди первых ${read} прочитанных участков дороги ни одного ${where}; у дороги их больше, чем прочитано.`, bg: `Сред първите ${read} прочетени участъка на пътя нито един ${where}; пътят има повече, отколкото са прочетени.`, uk: `Серед перших ${read} прочитаних ділянок дороги жодної ${where}; у дороги їх більше, ніж прочитано.`, ro: `Niciuna ${where} printre primele ${read} lucrări citite ale drumului; drumul are mai multe decât s-au citit.`, tr: `Yolun okunan ilk ${read} çalışmasından hiçbiri ${where} değil; yolda okunandan daha fazlası var.` });
     return pick(language, { de: `Davon mindestens ${n} ${where}, zuerst gelistet, mit Entfernung:`, en: `At least ${n} of them ${where}, listed first with their distance:`, ru: `Из них не менее ${n} ${where}, перечислены первыми, с расстоянием:`, bg: `От тях поне ${n} ${where}, изброени първи, с разстояние:`, uk: `З них щонайменше ${n} ${where}, перелічені першими, з відстанню:`, ro: `Cel puțin ${n} dintre ele ${where}, listate primele, cu distanța:`, tr: `Bunların en az ${n} tanesi ${where}, önce listelendi, mesafeleriyle:` });
   }
   if (n === 0) return pick(language, { de: `Davon keine ${where}.`, en: `None of them ${where}.`, ru: `Из них ни одного ${where}.`, bg: `От тях нито едно ${where}.`, uk: `З них жодного ${where}.`, ro: `Niciuna dintre ele ${where}.`, tr: `Bunların hiçbiri ${where} değil.` });
   return pick(language, { de: `Davon ${n} ${where}, zuerst gelistet, mit Entfernung:`, en: `${n} of them ${where}, listed first with their distance:`, ru: `Из них ${n} ${where}, перечислены первыми, с расстоянием:`, bg: `От тях ${n} ${where}, изброени първи, с разстояние:`, uk: `З них ${n} ${where}, перелічені першими, з відстанню:`, ro: `${n} dintre ele ${where}, listate primele, cu distanța:`, tr: `Bunların ${n} tanesi ${where}, önce listelendi, mesafeleriyle:` });
-}
-
-/** The API's road class of a road number: A a motorway, B a federal road, L and S a Land road; else none (every class). */
-export function roadClassOf(code: string): ("motorway" | "federal" | "state")[] | undefined {
-  const letter = code.charAt(0);
-  if (letter === "A") return ["motorway"];
-  if (letter === "B") return ["federal"];
-  return letter === "L" || letter === "S" ? ["state"] : undefined;
 }
 
 /** The radius a road's sites are looked for around an asked place, as check_autobahn_traffic's default. */
@@ -1057,6 +1050,30 @@ function roadStatusStructured(place: string | null, road: string | null, d: T.Ro
   };
 }
 
+/** The most pages of a road's sites read to find those near a place: five reads, 500 sites. */
+export const ROAD_NEAR_PAGES = 5;
+
+/**
+ * A road's sites over a window within ROADWORKS_NEAR_KM of a position, each with its distance, read page by page
+ * from the road itself (its reads carry the families and credits the road's own read does); partial when the road
+ * holds more than ROAD_NEAR_PAGES reads.
+ */
+async function roadSitesNear(code: string, window: { from: string; to: string }, at: LatLon, ctx: ToolContext): Promise<{ items: T.RoadSituation[]; partial: boolean }> {
+  const items: T.RoadSituation[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < ROAD_NEAR_PAGES; page++) {
+    const r = await ctx.api.get<T.RoadConditionsData>("getMotorwayConditions", { road: code, kinds: ["roadworks"], from: window.from, to: window.to, limit: ROAD_READ, cursor });
+    for (const s of r.data.situations) {
+      if (!s.location) continue;
+      const distanceM = Math.round(haversineM(at.lat, at.lon, s.location.lat, s.location.lon));
+      if (distanceM <= ROADWORKS_NEAR_KM * 1000) items.push({ ...s, distanceM });
+    }
+    cursor = r.meta.page?.nextCursor ?? undefined;
+    if (cursor === undefined) return { items, partial: false };
+  }
+  return { items, partial: true };
+}
+
 const findRoadworksAhead: Handler = async (args, ctx) => {
   const { language } = ctx;
   const road = str(args["road"]);
@@ -1077,10 +1094,12 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
     // The road with a place: its sites around the place, read with their distance, lead the road's list.
     const pos = await position({ place: args["place"] }, ctx);
     if (isResult(pos)) return pos;
-    // The circle is read for the road's class only, so other roads' sites do not fill the read (API 2.1.1 road_class).
-    const around = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at: atParam(pos.at), radius_m: ROADWORKS_NEAR_KM * 1000, kinds: ["roadworks"], from: window.from, to: window.to, limit: ROAD_READ, road_class: roadClassOf(code) });
-    const local = { ...localEntries(code, around.data.situations, pos.label ?? str(args["place"]) ?? null, ROADWORKS_NEAR_KM), partial: around.meta.page?.hasMore === true };
-    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta, around.meta], language);
+    // The road's own sites over the window, placed by their point: the API's circle over a window reads the Länder's
+    // and the cities' planned works only, never a motorway's (its roads.planned_place_families), so it held none of
+    // the A3's sites at Frankfurt and the answer said none were there (prod 2026-12-01).
+    const near = await roadSitesNear(code, window, pos.at, ctx);
+    const local = { ...localEntries(code, near.items, pos.label ?? str(args["place"]) ?? null, ROADWORKS_NEAR_KM), partial: near.partial };
+    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta], language);
   }
   // `from` and `to` are the window's days (YYYY-MM-DD, the schema's pattern), never a place.
   const pos = await position({ place: args["place"] }, ctx);
