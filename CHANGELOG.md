@@ -5,6 +5,21 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.2...v2.11.3) (2026-12-01)
+
+
+### Fixed
+
+* **server:** a Land's answer counts its closures, ramp closures and narrowings below the jam line ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289) AC 5) ([8b9fed5](https://github.com/mavrovde/viafrei-mcp/commit/8b9fed5db095ca897b0c4489f91a870001ea84ac))
+* **server:** a Land's answer counts its closures, ramp closures and narrowings below the jam line ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289) AC 5) ([954e08e](https://github.com/mavrovde/viafrei-mcp/commit/954e08eb357893bedcdff5bbcfb78b3bb96e9bd1))
+* **server:** a ramp named with a bracketed direction and no colon is a ramp, not the road's full closure ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([ee453a4](https://github.com/mavrovde/viafrei-mcp/commit/ee453a449634bae1703a172a4a87222e5323db39))
+* **server:** a ramp named with a bracketed direction is a ramp, not the road's full closure ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289)) ([2b7f3d6](https://github.com/mavrovde/viafrei-mcp/commit/2b7f3d68405d2b4f927c5ff066c9a13aec1e74db))
+* **server:** each tool's place words are built alone, so the release's mutation shard 2 no longer times out ([c204867](https://github.com/mavrovde/viafrei-mcp/commit/c204867e1149c4be1f6de9d09cb7c49490ce4df9))
+* **server:** each tool's place words are built alone, so the release's mutation shard 2 no longer times out ([4ea6697](https://github.com/mavrovde/viafrei-mcp/commit/4ea6697987857facd47fd4616a80007983c749d5))
+* **server:** modes asked at a stop's name are read from a stop beside it when the first has none ([#296](https://github.com/mavrovde/viafrei-mcp/issues/296) Q90) ([3e775d2](https://github.com/mavrovde/viafrei-mcp/commit/3e775d2c78f72b0fd467a9263a85eeb55825ea84))
+* **server:** modes asked at a stop's name are read from a stop beside it when the first has none ([#296](https://github.com/mavrovde/viafrei-mcp/issues/296) Q90) ([a810c72](https://github.com/mavrovde/viafrei-mcp/commit/a810c72bd64a4919fcc14d39ebd8ed7bcc42cdc9))
+* **server:** the Land count line counts a closure the text names a ramp as a ramp, and says planned ones are in it (review) ([ea621ba](https://github.com/mavrovde/viafrei-mcp/commit/ea621ba891bcd5bb58f21f88fde01b59a1eb10b6))
+
 ## [2.11.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.1...v2.11.2) (2026-12-01)
 
 
