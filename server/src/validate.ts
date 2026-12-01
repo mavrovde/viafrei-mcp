@@ -26,12 +26,15 @@ function oneDateTimeCheck(value: unknown): unknown {
   return Object.fromEntries(Object.entries(o).filter(([k]) => !(drop && k === "pattern")).map(([k, v]) => [k, oneDateTimeCheck(v)]));
 }
 
-/** The calendar-day pattern and the old server's message for it (find_roadworks_ahead.schema.ts `isoDate`). */
-const DAY_PATTERN = "/^\\d{4}-\\d{2}-\\d{2}$/";
-const DAY_MESSAGE = "a calendar date as YYYY-MM-DD, e.g. 2026-07-25";
-
+/**
+ * The calendar-day pattern reworded in the old server's message for it (find_roadworks_ahead.schema.ts `isoDate`).
+ * Both strings live in the function, not at module level, so they are no static mutants (STATIC_MAX, scripts/mutation.mjs).
+ */
 function issueText(issue: z.core.$ZodIssue): z.core.$ZodIssue {
-  return issue.code === "invalid_format" && issue.format === "regex" && "pattern" in issue && issue.pattern === DAY_PATTERN ? { ...issue, message: DAY_MESSAGE } : issue;
+  const dayPattern = "/^\\d{4}-\\d{2}-\\d{2}$/";
+  return issue.code === "invalid_format" && issue.format === "regex" && "pattern" in issue && issue.pattern === dayPattern
+    ? { ...issue, message: "a calendar date as YYYY-MM-DD, e.g. 2026-07-25" }
+    : issue;
 }
 
 export type InputCheck = (name: string, args: Record<string, unknown>) => CallToolResult | null;
