@@ -199,6 +199,14 @@ describe("a closed ramp the publisher's text names is no full closure of the roa
     expect(closureScopeOf(sit({ id: "p3", ...bare, closureScope: null, headline: "A8 Richtungsfahrbahn Musterstadt", description: "Auffahrt auf die A8 gesperrt" }))).toBeNull();
     expect(closureScopeOf(sit({ id: "p4", ...bare, closureScope: "carriageway", subtitle: "Vollsperrung der Fahrbahn", description: "Abfahrt von der A8" }))).toBe("carriageway");
     expect(closureScopeOf(sit({ id: "p5", ...bare, closureScope: "carriageway", headline: "A8 closed, carriageway and ramp" }))).toBe("carriageway");
+    // Prod 2026-12-01, an A8 junction: the B10's ramps named with a bracketed direction and no colon, which the API scoped as
+    // the carriageway; a carriageway statement in the same bracket form stays the carriageway.
+    const phase = "Zeitraum dieser Bauphase: Beginn: 01.01.26 um 05:00 Uhr Ende: 01.07.27 um 00:00 Uhr (Ende der Gesamtmaßnahme: 01.01.28) ";
+    for (const where of ["Auffahrt auf die B10[BeispielstadtB1-Musterstadt]", "Von B10[BeispielstadtB1-Musterstadt] nach Abfahrt von der B10[BeispielstadtB1-Musterstadt]"]) {
+      const d = `${phase}${where} Länge: konnte nicht ermittelt werden A8 Neubau Talbrücke bei Beispiel-Ost`;
+      expect(closureScopeOf(sit({ id: where, ...bare, closureScope: "carriageway", headline: "A8 Neubau Talbrücke bei Beispiel-Ost", description: d }))).toBe("ramp");
+    }
+    expect(closureScopeOf(sit({ id: "p6", ...bare, closureScope: "carriageway", description: `${phase}Von A8[Beispielstadt-Musterstadt] nach Abfahrt von der A8[Beispielstadt-Musterstadt]` }))).toBe("carriageway");
     // Only a closure is scoped: roadworks keep the API's null.
     expect(closureScopeOf({ ...works, description: "Auffahrt auf die A3 eingeengt" })).toBeNull();
   });
