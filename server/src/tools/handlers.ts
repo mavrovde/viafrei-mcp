@@ -425,7 +425,8 @@ const isClosure = (s: T.RoadSituation): boolean => s.kind === "closure" || s.sev
  * the Autobahn GmbH's closed "Auffahrt auf die A8" in Saarland). A ramp closure is a restriction at a junction, listed,
  * never the road's full closure. The ingest's rule (closureScopeOf in the platform's motorway lamp): the publisher's
  * FIRST location statement decides, whatever scope the API derived: "Auffahrt auf die A8: …", "Von Auffahrt …",
- * "Abfahrt von der A92: …", "Anschlussstelle gesperrt" is a ramp; "A9: …", "Von A9: …" the carriageway, and a ramp
+ * "Abfahrt von der A92: …", "Anschlussstelle gesperrt" is a ramp, and so is a road named with its direction in brackets
+ * and no colon ("Auffahrt auf die B10[PforzheimB294-Stuttgart]", A8 Pforzheim-Ost, round 2026-12-01); "A9: …", "Von A9: …" the carriageway, and a ramp
  * phrase after it ("… nach Abfahrt von der A9: …", a detour "über die Ausfahrt …") never overrides it. With no
  * location statement, a closure the API left unscoped is a ramp where its words close a junction's entry or exit
  * (the subtitle "AS X (aus Richtung Y)", "Auffahrt auf …") and name no carriageway section; else the API's scope.
@@ -435,7 +436,7 @@ export function closureScopeOf(s: T.RoadSituation): "ramp" | "carriageway" | nul
   if (scope === "ramp" || !isClosure(s)) return scope;
   // The patterns built per call: a module-level pattern's mutants are static, each a whole-suite run (STATIC_MAX).
   // A location statement: a ramp's ("Von Auffahrt auf die A8:", "Anschlussstelle gesperrt") or the carriageway's ("Von A9:").
-  const location = /(?<![\p{L}\p{N}])(?:von\s+)?(?:(?<ramp>(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|in|zur|zum|nach)\s+(?:die\s+|der\s+|den\s+)?[AB]\s?\d{1,3}[a-z]?:|Anschlussstelle\s+gesperrt\b)|(?<road>A\s?\d{1,3}[a-z]?:\s))/iu;
+  const location = /(?<![\p{L}\p{N}])(?:von\s+)?(?:(?<ramp>(?:Auffahrt|Abfahrt|Ausfahrt|Zufahrt)\s+(?:auf|von|in|zur|zum|nach)\s+(?:die\s+|der\s+|den\s+)?[AB]\s?\d{1,3}[a-z]?(?::|\[[^\]\n]*\])|Anschlussstelle\s+gesperrt\b)|(?<road>A\s?\d{1,3}[a-z]?(?::\s|\[[^\]\n]*\])))/iu;
   const description = s.description ?? "";
   const first = location.exec(description);
   if (first !== null) return first.groups?.["ramp"] !== undefined ? "ramp" : scope;
