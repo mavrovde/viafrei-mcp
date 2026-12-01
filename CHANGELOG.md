@@ -5,6 +5,13 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.5](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.4...v2.11.5) (2026-12-01)
+
+
+### Chores
+
+* cut 2.11.5 with cross-spawn 7.1.2, since 2.11.4's image refused CVE-2026-137199 at the Trivy gate ([9db8d67](https://github.com/mavrovde/viafrei-mcp/commit/9db8d67280956f52aa20f636feb8c22aa2a84b7c))
+
 ## [2.11.4](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.3...v2.11.4) (2026-12-01)
 
 
