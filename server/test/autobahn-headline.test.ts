@@ -288,7 +288,7 @@ describe("landCountsLine (#289 AC 5)", () => {
     { reason: "road_closed", lamp: "red", count: 3 }, { reason: "ramp_closed", lamp: "amber", count: 8 }, { reason: "jam", lamp: "amber", count: 1 },
     { reason: "weather_warning", lamp: "amber", count: 31 }, { reason: "narrowing", lamp: "amber", count: 127 }, { reason: "road_closed", lamp: "red", count: 2 },
   ];
-  const of = (r: T.LampReason[] | undefined, situations: T.RoadSituation[] = []) => ({ lampReasons: r, situations });
+  const of = (r: T.LampReason[] | undefined, situations: T.RoadSituation[] = []) => (r === undefined ? { situations } : { lampReasons: r, situations });
   it("says the Land's closures, ramp closures and narrowings as counted, planned ones with them, in that order, jams and weather left out", () => {
     expect(landCountsLine(of(reasons), "de")).toBe("Gezählt, in Kraft und geplant: 5 Vollsperrungen, 8 gesperrte Anschlussstellen, 127 Fahrbahnverengungen.");
     expect(landCountsLine(of(reasons), "en")).toBe("Counted, in force and planned: 5 full closures, 8 ramp closures, 127 lane narrowings.");
