@@ -5,6 +5,15 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.0...v2.11.1) (2026-12-01)
+
+
+### Fixed
+
+* **test:** clock-dependent tests run on fixed clocks (v2.11.0 release failed) ([994a692](https://github.com/mavrovde/viafrei-mcp/commit/994a692fd69c59725edb0222a67dcaa4dbf47b6b))
+* **test:** the Land closure test runs on its rows' clock, not the wall clock ([2d50a75](https://github.com/mavrovde/viafrei-mcp/commit/2d50a75926d54bf5568e4116a5e3a12f5c7532ef))
+* **test:** the roadworks row tests run on a fixed clock inside their rows' windows (review) ([f4b9b4d](https://github.com/mavrovde/viafrei-mcp/commit/f4b9b4d296f4fc1ca632b2e47d55d40715a92648))
+
 ## [2.11.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.10.5...v2.11.0) (2026-11-30)
 
 
