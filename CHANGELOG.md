@@ -5,6 +5,14 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.1...v2.11.2) (2026-12-01)
+
+
+### Fixed
+
+* **server:** validate.ts inside its static-mutant bound (v2.11.1 release gather) ([91bf3c9](https://github.com/mavrovde/viafrei-mcp/commit/91bf3c93fb8cfbb23718239d02bccc45ea15a93a))
+* **server:** validate.ts keeps its calendar-day strings in the function, inside the static-mutant bound ([f02e144](https://github.com/mavrovde/viafrei-mcp/commit/f02e144123cbe4bec239d36c45f321f35f6a3241))
+
 ## [2.11.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.0...v2.11.1) (2026-12-01)
 
 
