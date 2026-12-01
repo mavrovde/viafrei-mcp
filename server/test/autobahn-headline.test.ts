@@ -300,6 +300,22 @@ describe("landCountsLine (#289 AC 5)", () => {
     expect(landCountsLine(of(two, [neunkirchen("ramp")]), "en")).toBe("Counted, in force and planned: 2 full closures.");
     expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }], [neunkirchen(null), neunkirchen("carriageway")]), "en")).toBe("Counted, in force and planned: 1 ramp closure.");
   });
+  it("moves to the ramps only what the listed carriageway closures leave of the road_closed count (Bayern 2026-12-01)", () => {
+    const by: T.LampReason[] = [{ reason: "road_closed", lamp: "red", count: 2 }, { reason: "ramp_closed", lamp: "amber", count: 7 }];
+    // Two carriageway closures listed, a ramp named in two more texts: the two counted are the carriageway's.
+    expect(landCountsLine(of(by, [carriage, { ...carriage, id: "c2" }, neunkirchen("carriageway"), neunkirchen(null)]), "de")).toBe("Gezählt, in Kraft und geplant: 2 Vollsperrungen, 7 gesperrte Anschlussstellen.");
+    // One carriageway closure listed: one of the two counted may be the ramp a text names, never both.
+    expect(landCountsLine(of(by, [carriage, neunkirchen("carriageway"), neunkirchen(null)]), "en")).toBe("Counted, in force and planned: 1 full closure, 8 ramp closures.");
+    // A closure with no scope named and the road_closed severity is the carriageway's, as the lamp reads it: it is the one counted.
+    const unnamed = sit({ id: "u", headline: "A1 Sperrung", subtitle: null });
+    expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }], [unnamed, neunkirchen(null)]), "en")).toBe("Counted, in force and planned: 1 full closure.");
+    // With no scope and a lesser severity it is neither; the count is left for the ramp a text names. A roadworks entry is no closure.
+    expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }], [{ ...unnamed, severity: "narrowing" }, neunkirchen(null)]), "en")).toBe("Counted, in force and planned: 1 ramp closure.");
+    expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }], [neunkirchen(null), { ...works, closureScope: "carriageway" }]), "en")).toBe("Counted, in force and planned: 1 ramp closure.");
+    expect(landCountsLine(of(by, [{ ...unnamed, severity: "narrowing" }, neunkirchen(null)]), "en")).toBe("Counted, in force and planned: 1 full closure, 8 ramp closures.");
+    // More carriageway closures listed than counted: none is moved, and none goes below zero.
+    expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }], [carriage, { ...carriage, id: "c2" }, neunkirchen(null)]), "en")).toBe("Counted, in force and planned: 1 full closure.");
+  });
   it("leaves out a reason with no count, and is null when none is counted or no reasons came", () => {
     expect(landCountsLine(of([{ reason: "ramp_closed", lamp: "amber", count: 2 }, { reason: "road_closed", lamp: "red", count: 0 }]), "en")).toBe("Counted, in force and planned: 2 ramp closures.");
     expect(landCountsLine(of([{ reason: "narrowing", lamp: "amber", count: 1 }]), "en")).toBe("Counted, in force and planned: 1 lane narrowing.");

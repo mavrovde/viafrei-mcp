@@ -241,12 +241,17 @@ export function autobahnOrder(rows: readonly T.RoadSituation[], now: Date): T.Ro
 /**
  * A Land's closures and narrowings as the API counts them (#289 AC 5), in force and planned alike: the lamp's reasons
  * beyond the jams, in a fixed order, each with its count. A closure the API counted as the road's whose publisher's
- * text names a ramp is counted as a ramp, as the lamp and the list read it (lampNow's textRamps, #289 Q2). The API
+ * text names a ramp is counted as a ramp, as the lamp and the list read it (lampNow's textRamps, #289 Q2), but never
+ * one the listed closures the lamp reads as the carriageway's (closesCarriageway) already account for. The API
  * gives a Land no roadworks figure, so none is said. Null when none is counted.
  */
 export function landCountsLine(d: Pick<T.RoadConditionsData, "lampReasons" | "situations">, language: Language): string | null {
   const count = (reason: string): number => d.lampReasons?.filter((r) => r.reason === reason).reduce((sum, r) => sum + r.count, 0) ?? 0;
-  const textRamps = Math.min(count("road_closed"), d.situations.filter((s) => isClosure(s) && s.closureScope !== "ramp" && closureScopeOf(s) === "ramp").length);
+  // Only what the listed carriageway closures leave of the road_closed count may be a ramp: the Land's lamp names a
+  // listed full closure, so the line never says none of them (Bayern 2026-12-01: A3 Iggensbach red, "0 Vollsperrungen").
+  const closures = d.situations.filter(isClosure);
+  const carriageways = closures.filter(closesCarriageway).length;
+  const textRamps = Math.max(0, Math.min(count("road_closed") - carriageways, closures.filter((s) => s.closureScope !== "ramp" && closureScopeOf(s) === "ramp").length));
   // German and English put the count before a singular or a plural; the others put it after a plural, which reads for any count.
   const said = [
     [count("road_closed") - textRamps, ["Vollsperrung", "Vollsperrungen"], ["full closure", "full closures"], { ru: "полные перекрытия", bg: "пълни затваряния", uk: "повні перекриття", ro: "închideri complete", tr: "tam kapanma" }],
