@@ -5,6 +5,14 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+## [2.11.6](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.5...v2.11.6) (2026-12-01)
+
+
+### Fixed
+
+* **server:** a Land's count line keeps the full closures the lamp reads as the carriageway's ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289) AC 5) ([9984f65](https://github.com/mavrovde/viafrei-mcp/commit/9984f65cdd5b81c1922c2a8c6867e31c00fc9089))
+* **server:** a Land's count line moves to the ramps only what the closures the lamp reads as the carriageway's leave of the full closures ([#289](https://github.com/mavrovde/viafrei-mcp/issues/289) AC 5) ([4c1a83b](https://github.com/mavrovde/viafrei-mcp/commit/4c1a83b6653d6251904a869646d170298f8b98ff))
+
 ## [2.11.5](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.4...v2.11.5) (2026-12-01)
 
 
