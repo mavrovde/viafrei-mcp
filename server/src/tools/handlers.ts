@@ -646,14 +646,6 @@ export function nearbySitesLine(n: number, local: LocalEntries, language: Langua
   return pick(language, { de: `Davon ${n} ${where}, zuerst gelistet, mit Entfernung:`, en: `${n} of them ${where}, listed first with their distance:`, ru: `Из них ${n} ${where}, перечислены первыми, с расстоянием:`, bg: `От тях ${n} ${where}, изброени първи, с разстояние:`, uk: `З них ${n} ${where}, перелічені першими, з відстанню:`, ro: `${n} dintre ele ${where}, listate primele, cu distanța:`, tr: `Bunların ${n} tanesi ${where}, önce listelendi, mesafeleriyle:` });
 }
 
-/** The API's road class of a road number: A a motorway, B a federal road, L and S a Land road; else none (every class). */
-export function roadClassOf(code: string): ("motorway" | "federal" | "state")[] | undefined {
-  const letter = code.charAt(0);
-  if (letter === "A") return ["motorway"];
-  if (letter === "B") return ["federal"];
-  return letter === "L" || letter === "S" ? ["state"] : undefined;
-}
-
 /** The radius a road's sites are looked for around an asked place, as check_autobahn_traffic's default. */
 export const ROADWORKS_NEAR_KM = 25;
 
@@ -1057,6 +1049,30 @@ function roadStatusStructured(place: string | null, road: string | null, d: T.Ro
   };
 }
 
+/** The most pages of a road's sites read to find those near a place: five reads, 500 sites. */
+export const ROAD_NEAR_PAGES = 5;
+
+/**
+ * A road's sites over a window within ROADWORKS_NEAR_KM of a position, each with its distance, read page by page
+ * from the road itself (its reads carry the families and credits the road's own read does); partial when the road
+ * holds more than ROAD_NEAR_PAGES reads.
+ */
+async function roadSitesNear(code: string, window: { from: string; to: string }, at: LatLon, ctx: ToolContext): Promise<{ items: T.RoadSituation[]; partial: boolean }> {
+  const items: T.RoadSituation[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < ROAD_NEAR_PAGES; page++) {
+    const r = await ctx.api.get<T.RoadConditionsData>("getMotorwayConditions", { road: code, kinds: ["roadworks"], from: window.from, to: window.to, limit: ROAD_READ, cursor });
+    for (const s of r.data.situations) {
+      if (!s.location) continue;
+      const distanceM = Math.round(haversineM(at.lat, at.lon, s.location.lat, s.location.lon));
+      if (distanceM <= ROADWORKS_NEAR_KM * 1000) items.push({ ...s, distanceM });
+    }
+    cursor = r.meta.page?.nextCursor ?? undefined;
+    if (cursor === undefined) return { items, partial: false };
+  }
+  return { items, partial: true };
+}
+
 const findRoadworksAhead: Handler = async (args, ctx) => {
   const { language } = ctx;
   const road = str(args["road"]);
@@ -1077,10 +1093,12 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
     // The road with a place: its sites around the place, read with their distance, lead the road's list.
     const pos = await position({ place: args["place"] }, ctx);
     if (isResult(pos)) return pos;
-    // The circle is read for the road's class only, so other roads' sites do not fill the read (API 2.1.1 road_class).
-    const around = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at: atParam(pos.at), radius_m: ROADWORKS_NEAR_KM * 1000, kinds: ["roadworks"], from: window.from, to: window.to, limit: ROAD_READ, road_class: roadClassOf(code) });
-    const local = { ...localEntries(code, around.data.situations, pos.label ?? str(args["place"]) ?? null, ROADWORKS_NEAR_KM), partial: around.meta.page?.hasMore === true };
-    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta, around.meta], language);
+    // The road's own sites over the window, placed by their point: the API's circle over a window reads the Länder's
+    // and the cities' planned works only, never a motorway's (its roads.planned_place_families), so it held none of
+    // the A3's sites at Frankfurt and the answer said none were there (prod 2026-12-01).
+    const near = await roadSitesNear(code, window, pos.at, ctx);
+    const local = { ...localEntries(code, near.items, pos.label ?? str(args["place"]) ?? null, ROADWORKS_NEAR_KM), partial: near.partial };
+    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta], language);
   }
   // `from` and `to` are the window's days (YYYY-MM-DD, the schema's pattern), never a place.
   const pos = await position({ place: args["place"] }, ctx);
