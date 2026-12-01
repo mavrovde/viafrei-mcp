@@ -3,7 +3,7 @@
  * a list led by ramp closures and closures from next week, Q2 "A8" said "1 jam." with no place, Q3 "A3 bei Frankfurt"
  * listed the A3 from its far end with no local count. Each case is built on the round's rows.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
@@ -98,6 +98,10 @@ describe("a Land question (#289 C8)", () => {
     expect(elsewhereLine(undefined, "Bayern", "de")).toBeNull();
   });
   it("check_autobahn_traffic land=bayern: the jam line, the lamp naming its closure, the count beyond, the closure in force first", async () => {
+    // The rows' dates are fixed, so the server's clock is too: on the planned closure's own day it reads "heute", not "ab 01.12.".
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    onTestFinished(() => { vi.useRealTimers(); });
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("listStateRoadConditions");
     mockServer.use(handlerFor("listStateRoadConditions", () => HttpResponse.json({ ...ex, data: {
       lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, { reason: "ramp_closed", lamp: "red", count: 1 }],
