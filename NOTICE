@@ -42,10 +42,12 @@ particular:
     separate ODbL 1.0 database, and P+R NRW (NRW.Mobidrom) is CC BY-SA. Both
     come back in lists of their own, and both are offered on request, free of
     charge, as SOURCES.md describes.
-  - Every other source - Autobahn GmbH, BKG, DWD, Deutsche Bahn, GeoNames, VBB,
-    the Bundesnetzagentur, the charging, parking, traffic-message and
-    bike-sharing feeds - carries its own licence and attribution string, and a
-    few carry a condition of use that the answer states.
+  - The Autobahn GmbH's open traffic API publishes no licence. Its texts are
+    not ours to relicense; the answer names the Autobahn GmbH as their source.
+  - Every other source - BKG, DWD, Deutsche Bahn, GeoNames, VBB, the
+    Bundesnetzagentur, the charging, parking, traffic-message and bike-sharing
+    feeds - carries its own licence and attribution string, and a few carry a
+    condition of use that the answer states.
 
 Every tool result from the server carries its own attribution line, and the
 server exposes the full register at the resource `viafrei://attribution`. Show
@@ -55,3 +57,41 @@ what comes back.
 
 SOURCES.md in this package lists every source, its publisher, its licence and
 the attribution line it requires, in full.
+
+TEST DATA
+
+The test fixtures in this repository (server/test/fixtures and the tests that
+read them) hold no Tankerkönig/MTS-K station data, no Autobahn GmbH situation
+text and no per-departure realtime rows: where an answer of that kind was
+recorded, its rows are synthetic stand-ins in the same shape. The fixtures keep
+recorded rows of these families, each under its licence and attribution line:
+
+  - Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet
+  - Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: as
+    SOURCES.md links them (Daten verändert)
+  - Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet
+  - Aufzüge und Fahrtreppen: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0,
+    bearbeitet
+  - Ladesäulenregister: Bundesnetzagentur.de, CC BY 4.0, bearbeitet
+  - Wasserstofftankstellen: H2 Mobility Deutschland GmbH & Co. KG via
+    Mobilithek, CC BY 4.0, bearbeitet
+  - Bikesharing: nextbike GmbH (GBFS), CC0 1.0
+  - Behindertenparkplätze: Stadt Frankfurt am Main – Straßenverkehrsamt,
+    www.frankfurt.de, Datenlizenz Deutschland – Namensnennung – Version 2.0,
+    bearbeitet
+  - Parksensoren Dortmund: Stadt Dortmund (Dortmunder Systemhaus – Smart City),
+    Open Data Dortmund, Datenlizenz Deutschland – Zero – Version 2.0
+  - Verkehrsmeldungen Schleswig-Holstein: Landesmeldestelle Polizei
+    Schleswig-Holstein via Mobilithek, Open Data (freie Nutzung)
+  - OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0. The OpenStreetMap
+    rows in these fixtures are a Produced Work of the OpenStreetMap database,
+    which https://www.openstreetmap.org makes available under the Open
+    Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+  - Störungsmeldungen: DELFI e.V. via Mobilithek, Datensatz „DELFI-Datensatz
+    SIRI SX“, CC BY-SA 4.0, bearbeitet. These files are adaptations licensed
+    CC BY-SA 4.0 (Adapter's License) as far as they hold DELFI SIRI rows:
+    https://creativecommons.org/licenses/by-sa/4.0/. The rest of each file is
+    under the licence above.
+
+Counts per source family (how many situations a source reported) are kept as
+recorded; they carry no row of the source.
