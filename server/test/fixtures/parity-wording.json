@@ -1,5 +1,5 @@
 {
-  "_about": "Today's server's answers, copied from the parity run's old side (scripts/parity-mcp.mjs) by a script, never typed: isError and the text's body, the part before the credit line (creditFooter's, tested on its own); a per-station Stand time masked as HH:MM, a five-digit number (a postcode) as NNNNN, a bare four-digit one (a train number) as NNNN. Exceptions: the train boards' lines and destinations and the charging sites' names, addresses and operators are synthetic; the fuel stations' streets, towns and prices (and their brands, except a brand the question asks for) are synthetic stand-ins of the recorded rows, edited in the same shape.",
+  "_about": "Today's server's answers, copied from the parity run's old side (scripts/parity-mcp.mjs) by a script, never typed: isError and the text's body, the part before the credit line (creditFooter's, tested on its own); a per-station Stand time masked as HH:MM, a five-digit number (a postcode) as NNNNN, a bare four-digit one (a train number) as NNNN. Exception: the fuel stations' streets, towns and prices (and their brands, except a brand the question asks for) are synthetic stand-ins of the recorded rows, edited in the same shape.",
   "cases": [
     {
       "tool": "find_place",
