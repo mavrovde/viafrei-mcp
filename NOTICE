@@ -62,16 +62,28 @@ TEST DATA
 
 The test fixtures in this repository (server/test/fixtures and the tests that
 read them) hold no Tankerkönig/MTS-K station data, no Autobahn GmbH situation
-text and no per-departure realtime rows: where an answer of that kind was
-recorded, its rows are synthetic stand-ins in the same shape. The fixtures keep
-recorded rows of these families, each under its licence and attribution line:
+text and no per-departure DELFI realtime rows (SIRI ET, GTFS-RT): where an
+answer of that kind was recorded, its rows are synthetic stand-ins in the same
+shape. The fixtures keep recorded rows of other families, each under its
+licence and attribution line; among them (full list in SOURCES.md):
 
+  - Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (delfi_static)
+  - Fahrplandaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet
+    (db_timetables)
   - Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet
-  - Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: as
-    SOURCES.md links them (Daten verändert)
+  - Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)
   - Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet
   - Aufzüge und Fahrtreppen: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0,
     bearbeitet
+  - Aufzüge und Fahrtreppen (Status): Deutsche Bahn AG / DB InfraGO AG
+    (OpenStation) via Mobilithek, CC0 1.0 (openstation_siri_fm)
+  - Arbeitsstellen: Bundesanstalt für Straßen- und Verkehrswesen (BASt) via
+    Mobilithek, CC BY 4.0, bearbeitet (roadworks_bast)
+  - Lang-Lkw-Netz: Bundesanstalt für Straßen- und Verkehrswesen (BASt),
+    Positivnetz Lang-LKW (Auszug Bundesfernstraßen), CC BY 4.0, bearbeitet
+    (lorry_bast_langlkw)
+  - Quelle: Deutscher Wetterdienst (dwd); Quelle: Deutscher Wetterdienst.
+    Datenquelle: BMVBS und Straßenbauverwaltungen der Länder (dwd_road)
   - Ladesäulenregister: Bundesnetzagentur.de, CC BY 4.0, bearbeitet
   - Wasserstofftankstellen: H2 Mobility Deutschland GmbH & Co. KG via
     Mobilithek, CC BY 4.0, bearbeitet
@@ -83,15 +95,14 @@ recorded rows of these families, each under its licence and attribution line:
     Open Data Dortmund, Datenlizenz Deutschland – Zero – Version 2.0
   - Verkehrsmeldungen Schleswig-Holstein: Landesmeldestelle Polizei
     Schleswig-Holstein via Mobilithek, Open Data (freie Nutzung)
-  - OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0. The OpenStreetMap
-    rows in these fixtures are a Produced Work of the OpenStreetMap database,
-    which https://www.openstreetmap.org makes available under the Open
-    Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
-  - Störungsmeldungen: DELFI e.V. via Mobilithek, Datensatz „DELFI-Datensatz
-    SIRI SX“, CC BY-SA 4.0, bearbeitet. These files are adaptations licensed
-    CC BY-SA 4.0 (Adapter's License) as far as they hold DELFI SIRI rows:
-    https://creativecommons.org/licenses/by-sa/4.0/. The rest of each file is
-    under the licence above.
+  - Contains information from OpenStreetMap, which is made available under the
+    Open Database License (ODbL) 1.0.
+
+DELFI SIRI (SIRI ET, SIRI SX, CC BY-SA 4.0): no file holds a recorded DELFI
+SIRI row. The family is named only by id and attribution line, in
+server/test/station-sections.test.ts, server/test/credit-golden.test.ts and
+server/test/fixtures/api-openapi.json; the alerts in the check_transit_disruption
+tests and snapshots are synthetic.
 
 Counts per source family (how many situations a source reported) are kept as
 recorded; they carry no row of the source.

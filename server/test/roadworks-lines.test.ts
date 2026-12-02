@@ -137,7 +137,7 @@ describe("roadworks rows as the API sends them", () => {
     const row = real.data.situations[0]!;
     expect(roadPlace({ ...row, position: { fromKm: 1, toKm: 2, junctionFrom: "AS Beispiel-Nord", junctionTo: "AS Beispiel-Süd" } }, "de")).toBe("zwischen AS Beispiel-Nord und AS Beispiel-Süd");
     expect(roadPlace({ ...row, position: { fromKm: 340, toKm: 350, junctionFrom: null, junctionTo: null } }, "en")).toBe("km 340.0–350.0");
-    expect(roadPlace({ ...row, position: { fromKm: 346.2, toKm: null, junctionFrom: "AS Beispiel-Nord", junctionTo: null } }, "de")).toBe("km 346,2");
+    expect(roadPlace({ ...row, position: { fromKm: 340, toKm: null, junctionFrom: "AS Beispiel-Nord", junctionTo: null } }, "de")).toBe("km 340,0");
     expect(roadPlace({ ...row, position: null }, "en")).toBe("at 50.300, 9.800");
     expect(roadPlace({ ...row, position: null, location: null }, "de")).toBeNull();
   });
