@@ -5,6 +5,8 @@ a Changelog and the versions follow Semantic Versioning.
 
 release-please writes each release's block from the Conventional Commits merged since the last release; there is no hand-kept Unreleased section.
 
+History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
+
 ## [2.11.7](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.6...v2.11.7) (2026-12-01)
 
 
