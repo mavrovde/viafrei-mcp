@@ -682,15 +682,15 @@ for a third need, `health`, whose doctors' practices are left out here.
 ```text
 The nearest stops around Köln-Ehrenfeld (within 5 km) with their next departures until 04:20:
 Köln Ehrenfeld Bf Ehrenfeld (11 m) — stop_id de:05315:14201:2:21:
-  03:34 S99 → Beispielstadt Bf, platform 1, +6 min (expected 03:40)
+  03:34 S99 → Beispielstadt Bf, platform 1, +5 min (expected 03:39)
   03:46 S99 → Musterstadt, Bf, platform 2, on time
   03:54 S99 → Beispielburg Bf, platform 1, no forecast
 Köln Ehrenfeld Venloer Str./Gürtel (0.1 km) — stop_id de:05315:14211:1:11:
   no departure until 04:20
 …
 Köln Müngersdorf Technologiepark S-Bahn (2.1 km) — stop_id de:05315:13501:7:71:
-  03:18 S99 → Musterdorf Bf, platform 2, +3 min (expected 03:21)
-  03:31 S99 → Beispielstadt Bf, platform 1, +7 min (expected 03:38)
+  03:18 S99 → Musterdorf Bf, platform 2, +4 min (expected 03:22)
+  03:31 S99 → Beispielstadt Bf, platform 1, +5 min (expected 03:36)
 …
 More departures of one stop: get_departures with its stop_id.
 
@@ -825,11 +825,11 @@ Departures from Hannover Kröpcke — timetable with realtime, 06:55 to 07:55:
 06:56 metro 91 → Beispielstadt Süd, platform #3/SB, on time
 06:56 metro 94 → Beispielstadt Ost, platform #5/SB, on time
 06:56 metro 97 → Beispielstadt West, platform #1/SB, on time
-06:57 metro 91 → Musterstadt, platform #4/SB, +2 min (expected 06:59)
+06:57 metro 91 → Musterstadt, platform #4/SB, +3 min (expected 07:00)
 06:57 bus 900 → Beispielstadt Musterplatz, stand Bus18, on time
 06:57 bus 920 → Beispielstadt Nord, stand Bus17, on time
 06:57 metro 94 → Musterdorf, platform SB6, on time
-06:57 metro 97 → Beispielstadt Mitte, platform #2/SB, +1 min (expected 06:58)
+06:57 metro 97 → Beispielstadt Mitte, platform #2/SB, +2 min (expected 06:59)
 … and 148 more in the window.
 …
 Source: Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (…) · … · Echtzeitdaten: DELFI e.V. via Mobilithek, CC BY-SA, bearbeitet (…) · Echtzeitdaten: DELFI e.V. via Mobilithek, Datensätze „DELFI-Realtime SIRI ET“ (Bahndaten und 14 Regionen), CC BY-SA, bearbeitet (…) · As of 06:55
@@ -1742,9 +1742,9 @@ The city's live counts, each with the time of its reading.
 Abfahrten ab Köln Neumarkt — Fahrplan mit Echtzeit, 06:41 bis 07:01:
 06:42 Tram 93 → Beispielstadt Nord, Gleis 14, pünktlich
 06:43 Tram 97 → Musterdorf West, Gleis 12, Plan
-06:44 Tram 96 → Beispielburg Stadthalle, Gleis 14, +1 Min. (voraussichtlich 06:45)
+06:44 Tram 96 → Beispielburg Stadthalle, Gleis 14, +2 Min. (voraussichtlich 06:46)
 06:45 Bus 946 → Musterstadt Süd, Steig 25, pünktlich
-06:47 Tram 98 → Beispielstadt Ost, Gleis 16, +1 Min. (voraussichtlich 06:48)
+06:47 Tram 98 → Beispielstadt Ost, Gleis 16, +3 Min. (voraussichtlich 06:50)
 … und 23 weitere im Fenster.
 
 Stand 06:41 · Quelle: Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (…) · … · Echtzeitdaten: DELFI e.V. via Mobilithek, CC BY-SA, bearbeitet (…)
