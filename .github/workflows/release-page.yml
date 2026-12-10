@@ -40,6 +40,13 @@ on:
         description: 'The tag to write the page for (vX.Y.Z)'
         required: true
         type: string
+      # publish.yml names the SNYK_DISABLED switch here when the release ran
+      # without Snyk; the page then says so. Empty: the page is unchanged.
+      snyk_skipped_by:
+        description: 'What skipped Snyk for this release, or empty'
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       tag:
@@ -151,6 +158,15 @@ jobs:
           cat "$RUNNER_TEMP/notes.out"
           cat "$RUNNER_TEMP/notes.out" >> "$GITHUB_OUTPUT"
           echo "body: $(wc -l < "$RUNNER_TEMP/body.md") line(s)"
+
+      - name: The page says when Snyk was skipped
+        if: steps.existing.outputs.state != 'published' && inputs.snyk_skipped_by != ''
+        env:
+          SNYK_SKIPPED_BY: ${{ inputs.snyk_skipped_by }}
+        run: |
+          set -eu
+          printf '\n## Snyk\n\nSnyk was skipped by %s: this release was published without a dependency scan. Every other gate held.\n' "$SNYK_SKIPPED_BY" >> "$RUNNER_TEMP/body.md"
+          echo "::warning::the release page says Snyk was skipped by $SNYK_SKIPPED_BY"
 
       # --verify-tag: the tag must already exist on GitHub; this never creates one.
       # A page created between the check above and this step makes GitHub refuse
