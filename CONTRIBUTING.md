@@ -214,7 +214,12 @@ scan runs on a tag only; a `workflow_dispatch` on a branch is the dry-run
 rehearsal, which skips the scan and publishes nothing. It needs the Actions
 repository secret `SNYK_TOKEN`, handed on by name. `npm run test:snyk` pins
 this wiring. An exhausted free-plan monthly test quota fails like an
-advisory, and is not forced through.
+advisory, and is not forced through. When Snyk itself cannot run for a while
+(an expired `SNYK_TOKEN`), the repository variable `SNYK_DISABLED` set to
+`true` switches it off for every run, weekly and per release, until it is
+unset: the scan is skipped, `publish` proceeds on that skip alone, and the run's
+warning and the release page say Snyk was skipped by the switch. A Snyk job
+that runs and fails still stops the release.
 
 ### Release pages are written from the CHANGELOG
 

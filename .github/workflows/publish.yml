@@ -89,9 +89,13 @@ jobs:
   # publish needs this job. Its own permissions replace the workflow-level
   # id-token grant, which only the publish job needs. It runs on a tag only;
   # a dispatch on a branch is the dry-run rehearsal, which publishes nothing.
+  # SNYK_DISABLED: the repository variable that switches Snyk off while it is
+  # 'true' (owner 2026-12-10, SNYK_TOKEN expired): this job is skipped, publish
+  # proceeds on that skip alone, and the run's warning and the release page name
+  # the switch. A FAILED Snyk still blocks. Unset, nothing changes.
   snyk:
     name: Snyk (dependencies)
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && vars.SNYK_DISABLED != 'true'
     permissions:
       contents: read
       security-events: write
@@ -263,8 +267,8 @@ jobs:
     needs: [snyk, mutation, server-e2e-api]
     # After a passed scan and a passed mutation run, or a branch dry run with
     # neither; never past a failed or cancelled one, and never a real publish
-    # without both.
-    if: ${{ !cancelled() && (needs.snyk.result == 'success' || (needs.snyk.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.dry_run)) && (needs.mutation.result == 'success' || (needs.mutation.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.dry_run)) && (needs.server-e2e-api.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) }}
+    # without both - but for a scan skipped by the SNYK_DISABLED switch.
+    if: ${{ !cancelled() && (needs.snyk.result == 'success' || (needs.snyk.result == 'skipped' && ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || vars.SNYK_DISABLED == 'true'))) && (needs.mutation.result == 'success' || (needs.mutation.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.dry_run)) && (needs.server-e2e-api.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) }}
     # Pinned, unlike ci.yml: this is the job that mints a published
     # artefact, so the runner image it is built on is part of what is
     # being released. ubuntu-latest moves under us on GitHub's schedule.
@@ -289,6 +293,11 @@ jobs:
     # "nobody looked".
     environment: npm
     steps:
+      - name: Snyk was skipped by the switch
+        if: needs.snyk.result == 'skipped' && vars.SNYK_DISABLED == 'true'
+        run: |
+          echo "::warning::Snyk was skipped by the switch: the repository variable SNYK_DISABLED is 'true'; this release is published without a dependency scan"
+          echo "Snyk was skipped by the switch (repository variable SNYK_DISABLED = 'true'); this release is published without a dependency scan." >> "$GITHUB_STEP_SUMMARY"
       # Pinned to a commit, not a tag: a tag is mutable and this workflow
       # publishes. ci.yml pins the same two shas, so there is one version of
       # each action in this repository rather than two.
@@ -460,10 +469,12 @@ jobs:
   # not called, so its cosign identity stays image.yml@refs/tags/vX.Y.Z, which
   # the deploy verifies. It runs its own gate (annotated tag, both versions, on
   # main, CI passed) and the server tests before it builds.
+  # !cancelled() && publish passed: with Snyk skipped by the switch, the implicit
+  # success() would skip this job too (a skipped ancestor skips its descendants).
   image:
     name: Start the image (image.yml on the tag)
     needs: publish
-    if: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -479,12 +490,14 @@ jobs:
 
   # The release page once npm serves the version: release-please's draft for
   # the tag, filled from the CHANGELOG block and published.
+  # The same explicit condition as image, and the page names the Snyk switch when it is on.
   release-page:
     name: Release page
     needs: publish
-    if: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
     permissions:
       contents: write
     uses: ./.github/workflows/release-page.yml
     with:
       tag: ${{ github.ref_name }}
+      snyk_skipped_by: ${{ vars.SNYK_DISABLED == 'true' && 'the repository variable SNYK_DISABLED' || '' }}
