@@ -818,7 +818,8 @@
     { "blob": "92d6fba9842373169b14ad4b520040fe4a2d5ba8", "findings": 2 },
     { "blob": "30ead4dd300f0ee947175418c1e6e6c1d8a34116", "findings": 3 },
     { "blob": "3cfe6d66ce284f274a7ff278405de474f5d4796e", "findings": 3 },
-    { "blob": "4e14420474a54f0030e0491e475c28abbd5d3584", "findings": 2 }
+    { "blob": "4e14420474a54f0030e0491e475c28abbd5d3584", "findings": 2 },
+    { "blob": "2f6150ad99d46667bf5ed492ec889846a3daa469", "findings": 1 }
   ],
   "_patterns": [
     "Each pattern is stored base64-encoded AND reversed, and both halves of that",
