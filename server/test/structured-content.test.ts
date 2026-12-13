@@ -216,6 +216,11 @@ describe("find_parking", () => {
     const one = (d: Body["data"]): unknown => (d as unknown as T.ParkingSite[]).slice(0, 1);
     serve("listMotorwayParking", one, { page: { limit: 1, hasMore: true }, scope: { sites: 131, withoutOccupancy: 120 } });
     expect(sc(await call("find_parking", { road: "A3", kind: "truck", limit: 1 }))).toMatchObject({ facilitiesInScope: 131, withoutOccupancy: 120 });
+    // The edges pass exactly: none without occupancy, and every site without one (a partial page counts nothing of its own).
+    for (const scope of [{ sites: 3, withoutOccupancy: 0 }, { sites: 5, withoutOccupancy: 5 }]) {
+      serve("listMotorwayParking", one, { page: { limit: 1, hasMore: true }, scope });
+      expect(sc(await call("find_parking", { road: "A3", kind: "truck", limit: 1 })), JSON.stringify(scope)).toMatchObject({ facilitiesInScope: scope.sites, withoutOccupancy: scope.withoutOccupancy });
+    }
     for (const scope of [{ sites: 3, withoutOccupancy: 4 }, { sites: -1, withoutOccupancy: 0 }, { sites: 2.5, withoutOccupancy: 1 }, { sites: "9", withoutOccupancy: 1 }, null]) {
       serve("listMotorwayParking", one, { page: { limit: 1, hasMore: true }, scope });
       expect(sc(await call("find_parking", { road: "A3", kind: "truck", limit: 1 })), JSON.stringify(scope)).toMatchObject({ facilitiesInScope: null, withoutOccupancy: null });
@@ -251,6 +256,16 @@ describe("find_parking", () => {
     }, { terms, page: { limit: 20, hasMore: false, nextCursor: null }, scope: undefined });
     const s = sc(await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) }));
     expect(s).toMatchObject({ occupancyWithheld: true, facilitiesInScope: 2, withoutOccupancy: 1 });
+  });
+
+  it("terms declined with the API's scope: its counts are taken as they are, a withheld SID site among those without occupancy", async () => {
+    const terms = [{ parameter: "accept_terms", accept: "sid-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }];
+    serve("listMotorwayParking", (d) => {
+      const [p] = d as unknown as Record<string, unknown>[];
+      return [{ ...p, id: "sid", termsRequired: true, occupancy: null }, { ...p, id: "pub", termsRequired: false, occupancy: null }];
+    }, { terms, page: { limit: 20, hasMore: false, nextCursor: null }, scope: { sites: 2, withoutOccupancy: 2 } });
+    const s = sc(await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) }));
+    expect(s).toMatchObject({ occupancyWithheld: true, facilitiesInScope: 2, withoutOccupancy: 2 });
   });
 });
 

@@ -1268,9 +1268,10 @@ const findParking: Handler = async (args, ctx) => {
  * find_parking's structured result for the publishers' sites the text lists: each with its figures as the line
  * says them (a stale reading flagged, never as current), and the scope: how many sites, how many publish no
  * occupancy. A road read takes both from the API's meta.scope, counted over every page whatever the limit asks (a
- * motorway holds more lorry parks than one answer may list). Without it they are counted where the read is whole
- * (no next page), a SID site whose occupancy was withheld being no site without occupancy (it publishes, it was
- * not given). `occupancyWithheld`: the SID's occupancy was not given.
+ * motorway holds more lorry parks than one answer may list), and taken as the API counts it: there a report the
+ * terms hold back counts as none, so a withheld SID site is one without occupancy. Without a scope they are counted
+ * where the read is whole (no next page), and there, unlike the scope, a SID site whose occupancy was withheld is no
+ * site without occupancy (it publishes, it was not given). `occupancyWithheld`: the SID's occupancy was not given.
  */
 function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean, r: Envelope<T.ParkingSite[]>, withheld: boolean, now: Date): Record<string, unknown> {
   const whole = r.meta.page?.hasMore !== true;
