@@ -7,6 +7,14 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.11.9](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.8...v2.11.9) (2026-12-13)
+
+
+### Fixed
+
+* **image:** base on node 26.15.0-alpine3.25, which carries the fixed busybox and OpenSSL ([27ba9b2](https://github.com/mavrovde/viafrei-mcp/commit/27ba9b23f1b5f7d31cc5146fc23973fdd8173867))
+* **image:** base on node 26.15.0-alpine3.25, which carries the fixed busybox and OpenSSL ([303154a](https://github.com/mavrovde/viafrei-mcp/commit/303154a95145f58ad37b51f83ab82c802457ebdf))
+
 ## [2.11.8](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.7...v2.11.8) (2026-12-13)
 
 
