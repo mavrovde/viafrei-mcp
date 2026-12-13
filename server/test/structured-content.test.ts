@@ -203,13 +203,23 @@ describe("find_parking", () => {
     expect(s["facilities"]).toEqual([expect.objectContaining({ name: "Stunsaltal Parken", spacesFree: 32, spacesTotal: 229, occupancyStale: true })]);
   });
 
-  it("a partial page counts no scope; a site with no reading is without occupancy, never stale", async () => {
-    serve("listMotorwayParking", (d) => [...(d as unknown as T.ParkingSite[]).slice(0, 1).map((p) => ({ ...p, occupancy: null }))], { page: { hasMore: true } });
+  it("a partial page counts no scope of its own; a site with no reading is without occupancy, never stale", async () => {
+    serve("listMotorwayParking", (d) => [...(d as unknown as T.ParkingSite[]).slice(0, 1).map((p) => ({ ...p, occupancy: null }))], { page: { hasMore: true }, scope: undefined });
     const s = sc(await call("find_parking", { road: "A3", kind: "truck", limit: 1 }));
     expect(s).toMatchObject({ facilitiesInScope: null, withoutOccupancy: null });
     expect(s["facilities"]).toEqual([expect.objectContaining({ spacesFree: null, occupancyStale: false, distanceKm: null })]);
-    serve("listMotorwayParking", undefined, { page: { hasMore: true, total: 40 } });
+    serve("listMotorwayParking", undefined, { page: { hasMore: true, total: 40 }, scope: undefined });
     expect(sc(await call("find_parking", { road: "A3", kind: "truck" }))).toMatchObject({ facilitiesInScope: 40, withoutOccupancy: null });
+  });
+
+  it("a road's scope is the API's meta.scope over every page, whatever the limit; a scope that does not add up is none", async () => {
+    const one = (d: Body["data"]): unknown => (d as unknown as T.ParkingSite[]).slice(0, 1);
+    serve("listMotorwayParking", one, { page: { limit: 1, hasMore: true }, scope: { sites: 131, withoutOccupancy: 120 } });
+    expect(sc(await call("find_parking", { road: "A3", kind: "truck", limit: 1 }))).toMatchObject({ facilitiesInScope: 131, withoutOccupancy: 120 });
+    for (const scope of [{ sites: 3, withoutOccupancy: 4 }, { sites: -1, withoutOccupancy: 0 }, { sites: 2.5, withoutOccupancy: 1 }, { sites: "9", withoutOccupancy: 1 }, null]) {
+      serve("listMotorwayParking", one, { page: { limit: 1, hasMore: true }, scope });
+      expect(sc(await call("find_parking", { road: "A3", kind: "truck", limit: 1 })), JSON.stringify(scope)).toMatchObject({ facilitiesInScope: null, withoutOccupancy: null });
+    }
   });
 
   it("around a place: its name, the radius and each site's distance in km", async () => {
@@ -238,7 +248,7 @@ describe("find_parking", () => {
     serve("listMotorwayParking", (d) => {
       const [p] = d as unknown as Record<string, unknown>[];
       return [{ ...p, id: "sid", termsRequired: true, occupancy: null }, { ...p, id: "pub", termsRequired: false, occupancy: null }];
-    }, { terms, page: { limit: 20, hasMore: false, nextCursor: null } });
+    }, { terms, page: { limit: 20, hasMore: false, nextCursor: null }, scope: undefined });
     const s = sc(await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) }));
     expect(s).toMatchObject({ occupancyWithheld: true, facilitiesInScope: 2, withoutOccupancy: 1 });
   });

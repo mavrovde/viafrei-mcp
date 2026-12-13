@@ -85,6 +85,8 @@ export type OsmCarPark = {
 };
 /** ParkingMeta.around: null fields where not read (a lorry or rest-area question, a key without OpenStreetMap). */
 export type ParkingAround = { osmCarParks: OsmCarPark[] | null; osmDataAsOf: string | null; roadContext: unknown[] | null } | null;
+/** MotorwayParkingMeta.scope (ParkingScope): what listMotorwayParking keeps over every page, whatever limit asks; a site whose terms are not accepted is not counted, a report the terms hold back counts as none. */
+export type ParkingScope = { sites: number; withoutOccupancy: number };
 export type ParkingSite = {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
   occupancy: { free: number | null; total: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;

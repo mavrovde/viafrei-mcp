@@ -1266,13 +1266,16 @@ const findParking: Handler = async (args, ctx) => {
 
 /**
  * find_parking's structured result for the publishers' sites the text lists: each with its figures as the line
- * says them (a stale reading flagged, never as current), and the scope counted where the read is whole (no next
- * page): how many sites, how many publish no occupancy (a SID site whose occupancy was withheld is not one of
- * them: it publishes, it was not given). `occupancyWithheld`: the SID's occupancy was not given.
+ * says them (a stale reading flagged, never as current), and the scope: how many sites, how many publish no
+ * occupancy. A road read takes both from the API's meta.scope, counted over every page whatever the limit asks (a
+ * motorway holds more lorry parks than one answer may list). Without it they are counted where the read is whole
+ * (no next page), a SID site whose occupancy was withheld being no site without occupancy (it publishes, it was
+ * not given). `occupancyWithheld`: the SID's occupancy was not given.
  */
 function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean, r: Envelope<T.ParkingSite[]>, withheld: boolean, now: Date): Record<string, unknown> {
   const whole = r.meta.page?.hasMore !== true;
-  const total = r.meta.page?.total ?? (whole ? r.data.length : null);
+  const scope = parkingScope(r.meta["scope"]);
+  const total = scope?.sites ?? r.meta.page?.total ?? (whole ? r.data.length : null);
   return {
     place: "place" in where ? where.place : null, road: "road" in where ? where.road : null, kind, radiusKm: "place" in where ? where.radiusKm : null, onlyWithFreeSpaces: freeOnly,
     facilities: r.data.map((p) => {
@@ -1284,9 +1287,17 @@ function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean,
         occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired,
       };
     }),
-    facilitiesInScope: total, withoutOccupancy: whole ? r.data.filter((p) => !(withheld && p.termsRequired) && (p.occupancy === null || p.occupancy.free === null)).length : null,
+    facilitiesInScope: total, withoutOccupancy: scope !== null ? scope.withoutOccupancy : whole ? r.data.filter((p) => !(withheld && p.termsRequired) && (p.occupancy === null || p.occupancy.free === null)).length : null,
     occupancyWithheld: withheld,
   };
+}
+
+/** The API's meta.scope where it carries whole counts that agree (no more sites without occupancy than sites), else null. */
+function parkingScope(v: unknown): T.ParkingScope | null {
+  if (typeof v !== "object" || v === null) return null;
+  const { sites, withoutOccupancy } = v as Record<string, unknown>;
+  const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  return count(sites) && count(withoutOccupancy) && withoutOccupancy <= sites ? { sites, withoutOccupancy } : null;
 }
 
 /**
