@@ -7,6 +7,27 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.11.8](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.7...v2.11.8) (2026-12-13)
+
+
+### Fixed
+
+* **leaks:** historyNumberResidue names the blobs of the 2026-12-02 history rewrite ([a811b84](https://github.com/mavrovde/viafrei-mcp/commit/a811b843f95aed9cd5a873c0818f49a4f48d8fcb))
+* **leaks:** historyNumberResidue names the rewritten blobs of the 2026-12-02 history rewrite ([e695c03](https://github.com/mavrovde/viafrei-mcp/commit/e695c03d0821a362798b40fe1f2a1a19573e49ee))
+* **parking:** a road's lorry parks are counted from the API's meta.scope, whatever the limit ([80c1e16](https://github.com/mavrovde/viafrei-mcp/commit/80c1e16b300263e86ad0a93aff4efc1f02dcd897))
+* **parking:** count a road's lorry parks from the API scope, whatever the limit ([ec99bf3](https://github.com/mavrovde/viafrei-mcp/commit/ec99bf3b7ffda17c8e3e5b177869aedac22163c8))
+
+
+### Documentation
+
+* **changelog:** note the 2026-12-02 history rewrite that removed third-party data from test fixtures ([6636f5d](https://github.com/mavrovde/viafrei-mcp/commit/6636f5d1b5d511b3c91a2a41f0d4b17b60cc6962))
+
+
+### Build and CI
+
+* the repository variable SNYK_DISABLED switches Snyk off, weekly and per release ([f01288f](https://github.com/mavrovde/viafrei-mcp/commit/f01288f0cd0da6d095edac107b8e46246303594f))
+* the repository variable SNYK_DISABLED switches Snyk off, weekly and per release ([0dd387e](https://github.com/mavrovde/viafrei-mcp/commit/0dd387eb5b65c977d05bcb2dc173a2b8d2c1a15d))
+
 ## [2.11.7](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.6...v2.11.7) (2026-12-01)
 
 
