@@ -7,7 +7,7 @@ to send a first patch.
 
 This repository holds the **bridge** — a stdio↔Streamable-HTTP relay to
 `https://mcp.viafrei.de/mcp`, published to npm — and, under `server/`, the
-**MCP server** itself (draft, being moved in).
+**MCP server** itself, the program behind `https://mcp.viafrei.de/mcp`.
 
 The server reads every answer from the public ViaFrei API; it holds no
 database. Its tool catalogue is `server/catalogue/catalogue.json`, a copy of

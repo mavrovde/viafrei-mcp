@@ -62,6 +62,8 @@ back as a station 40 km away"). Every other kind of result is fine to paste.
 
 ## Contact
 
-For anything that does not fit above, or that should not be public before it is
-understood: **smavrov@web.de**. A security report is better sent through the
-advisory form, which is private to the maintainers and keeps the history.
+For anything that does not fit above, open a
+[Discussion](https://github.com/mavrovde/viafrei-mcp/discussions). For anything
+that should not be public before it is understood, use the
+[private advisory form](https://github.com/mavrovde/viafrei-mcp/security/advisories/new):
+it is private to the maintainers and keeps the history.
