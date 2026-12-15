@@ -17,9 +17,9 @@ Use GitHub's private vulnerability reporting on this repository:
 (<https://github.com/mavrovde/viafrei-mcp/security/advisories/new>).
 
 That form is private to the maintainers. It is the right channel for a
-vulnerability in this bridge **and for one in the ViaFrei MCP server itself** —
-the server's source is closed, so this repository is the only address you have,
-and a server report is welcome here.
+vulnerability in this bridge **and for one in the ViaFrei MCP server itself**:
+the server's source is in this repository, under `server/`, and a report about
+the hosted endpoint is welcome here too.
 
 Please include what you did, what happened, what you expected, and how we can
 reproduce it. A proof of concept helps; a working exploit against a live system
@@ -41,6 +41,8 @@ is not required and we would rather you did not run one.
 
 - This bridge: the relay, its argument handling, its dependencies, what it
   writes to disk, and what it prints.
+- The MCP server under `server/` and its container image
+  `ghcr.io/mavrovde/viafrei-mcp`.
 - The published `viafrei` npm package: anything in the tarball that should not
   be there, and anything about how it is built or signed.
 - The public MCP endpoint `https://mcp.viafrei.de/mcp`: authentication,

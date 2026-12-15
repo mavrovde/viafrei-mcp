@@ -1574,7 +1574,7 @@ As of 22:38 · Source: Verkehrsdaten: Autobahn GmbH des Bundes (…) · Arbeitss
 ```
 Each closure in its publisher's words with its night-time windows, and the signed
 detour where Baden-Württemberg publishes one. The planned full closures on the
-[A7 page](https://viafrei.de/en/motorway/a7) are the same question asked by the
+[A7 page](https://viafrei.de/en/autobahn/a7) are the same question asked by the
 page itself, so the two cannot disagree.
 *Edited: seven of ten entries, the count of further entries, two notes and most of the source line omitted.*
 </details>
@@ -2550,9 +2550,12 @@ A flag wins over the variable, and the variable wins over the built-in default.
 A `--header` of the same name replaces one from the variable; a `--header` of a
 different name is added alongside it.
 
-**There is no self-hosted ViaFrei.** The server is a hosted service. `--url` is
-not a way to run your own: it exists for a proxy or gateway in front of the
-service, and for the stub server this repository's test suite starts.
+**`--url` is for a proxy, not for a data source.** It exists for a proxy or
+gateway in front of the hosted service, and for the stub server this
+repository's test suite starts. The server program itself is open (see
+[The server itself](#the-server-itself)), but every answer it gives is read from
+the ViaFrei API, so running your own copy needs an API key; the hosted endpoint
+needs none.
 
 ### When something is wrong
 
@@ -2674,12 +2677,26 @@ container image, `ghcr.io/mavrovde/viafrei-mcp:<version>`, for linux/amd64 and
 linux/arm64, signed keyless with cosign and carrying SLSA provenance and an SPDX
 SBOM. It runs as uid 10001 with a read-only root file system.
 
+Both ways below need `VIAFREI_API_KEY`, a key for the ViaFrei API. No key is
+issued while the API is in its private preview, so a self-hosted copy cannot
+answer a tool call until keys are offered; until then, use the hosted server.
+
+From source (Node 22 or newer):
+
+```sh
+cd server
+npm ci --ignore-scripts && npm run build
+VIAFREI_API_KEY=<your key> npm run start:http   # or npm run start:stdio
+```
+
+From the image:
+
 ```sh
 cosign verify ghcr.io/mavrovde/viafrei-mcp:<version> \
   --certificate-identity https://github.com/mavrovde/viafrei-mcp/.github/workflows/image.yml@refs/tags/v<version> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 docker run --read-only --tmpfs /tmp -p 127.0.0.1:8787:8787 \
-  -e MCP_HOST=0.0.0.0 -e MCP_ALLOW_PUBLIC=1 -e VIAFREI_API_URL=<the API> \
+  -e MCP_HOST=0.0.0.0 -e MCP_ALLOW_PUBLIC=1 -e VIAFREI_API_KEY=<your key> \
   ghcr.io/mavrovde/viafrei-mcp:<version>
 ```
 
@@ -2689,7 +2706,12 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 
 | key | default | what it bounds |
 |-|-|-|
+| `VIAFREI_API_URL` | `https://api.viafrei.de` | the ViaFrei API every answer is read from |
+| `VIAFREI_API_KEY` | none | the API key (none is issued during the API's private preview); without it a tool call is refused and no request is made |
+| `VIAFREI_API_TIMEOUT_MS` | `15000` | one API request |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8787` | the bind (`HOST`, `PORT` are read when these are unset) |
+| `MCP_ALLOW_PUBLIC` | `0` | `1` allows a bind beyond loopback; without it the process refuses to start |
+| `MCP_LOG_LEVEL` | `info` | the log level, on stderr (`LOG_LEVEL` is read when this is unset) |
 | `MCP_ALLOWED_ORIGINS` | the loopback origins | browser `Origin`s; any other is 403 |
 | `MCP_PUBLIC_URL` | none | the public URL; its host is an accepted `Host` |
 | `MCP_MAX_BODY_KB` | `64` | the request body; larger is 413 |
@@ -2700,6 +2722,9 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 
 `/healthz` is liveness, `/readyz` readiness (the API's own). On SIGTERM the server
 stops listening, writes its last usage counts and exits 143.
+
+The tests run offline, against a mock of the API's OpenAPI contract; how to run
+them is in [CONTRIBUTING.md](https://github.com/mavrovde/viafrei-mcp/blob/main/CONTRIBUTING.md#the-server-running-and-testing-it).
 
 ## Contributing · Security · Licence
 
