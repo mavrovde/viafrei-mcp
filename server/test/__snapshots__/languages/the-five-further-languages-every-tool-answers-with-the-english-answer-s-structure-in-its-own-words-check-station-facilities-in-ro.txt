@@ -1,4 +1,4 @@
-Nu pot spune dacă cele 2 echipamente raportate din Pienköckheim Nord funcționează — asta nu înseamnă că sunt defecte. DB nu raportează nicio stare pentru 2 echipamente. Sunt numărate echipamentele pe care DB le raportează pentru această gară. Lifturile din stațiile operatorului de transport urban (tramvai, metrou ușor, metrou) nu sunt incluse — nu dețin date în timp real despre ele pentru această gară.
+Nu pot spune dacă cele 2 echipamente raportate din Pienköckheim Nord funcționează — asta nu înseamnă că sunt defecte. DB nu raportează nicio stare pentru 2 echipamente. Sunt numărate echipamentele pe care DB le raportează pentru această gară. Lifturile din stațiile operatorului de transport urban (tramvai, metrou ușor, metrou) nu sunt incluse — nu dețin date în timp real despre ele pentru această gară. Niveluri și linii conform acestor înregistrări: linia (Gleis) 1, 2. Dacă un nivel nenumit aici, de exemplu un tunel S-Bahn, are echipamente nu reiese din ele.
 Scară rulantă („zu Gleis 1”, în germană): stare necunoscută
 Scară rulantă („zu Gleis 2”, în germană): stare necunoscută
 

@@ -89,6 +89,25 @@ export function parkingOccupancyText(o: T.ParkingSite["occupancy"], language: La
   return parts.length === 0 ? nothing : `${parts.join(", ")}${when}`;
 }
 
+/** A site whose occupancy waits for the terms (Toll Collect SID): said as that, never as "none published"; not whether there is one. */
+function occupancyHeldBack(language: Language): string {
+  return pick(language, { de: "Belegung nur nach Zustimmung zu den Nutzungsbedingungen", en: "occupancy only after the terms of use are accepted", ru: "занятость только после принятия условий использования", bg: "заетост само след приемане на условията за ползване", uk: "зайнятість лише після прийняття умов користування", ro: "gradul de ocupare doar după acceptarea condițiilor de utilizare", tr: "doluluk yalnızca kullanım koşulları kabul edildikten sonra" });
+}
+
+/** The closing sentence: a site without a "free" count is not full; beside one held back for the terms, that this too may be why. */
+export function notFullNote(language: Language, sites: readonly T.ParkingSite[]): string {
+  if (!sites.some((p) => p.termsRequired && p.occupancy === null)) return NOT_FULL_NOTE[language];
+  return pick(language, {
+    de: "Fehlt eine Angabe „frei“, veröffentlicht der Betreiber keine Belegung, oder ich nenne sie erst nach Zustimmung zu den Nutzungsbedingungen — das heißt nicht, dass die Anlage voll ist.",
+    en: "Where no \"free\" count is shown the operator publishes no occupancy, or I give it only after the terms of use are accepted — it does not mean the site is full.",
+    ru: "Где не указано число свободных мест, оператор не публикует занятость или я сообщаю её только после принятия условий использования — это не значит, что парковка заполнена.",
+    bg: "Където липсва брой „свободни“, операторът не публикува заетост или я давам само след приемане на условията за ползване — това не означава, че паркингът е пълен.",
+    uk: "Де не вказано кількість вільних місць, оператор не публікує зайнятість або я повідомляю її лише після прийняття умов користування — це не означає, що парковка заповнена.",
+    ro: "Unde nu este afișat numărul de locuri „libere”, operatorul nu publică gradul de ocupare sau îl comunic doar după acceptarea condițiilor de utilizare — asta nu înseamnă că parcarea este plină.",
+    tr: "\"Boş\" sayısı gösterilmeyen yerlerde işletmeci doluluk yayımlamıyor veya bunu yalnızca kullanım koşulları kabul edildikten sonra veriyorum — bu, otoparkın dolu olduğu anlamına gelmez.",
+  });
+}
+
 /** One site: "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
 export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date()): string {
   const de = language === "de";
@@ -104,7 +123,7 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
     name === null ? null : kindShown,
     p.distanceM === null || p.distanceM === undefined ? null : kmText(p.distanceM, language),
     spaces,
-    parkingOccupancyText(p.occupancy, language, now),
+    p.termsRequired && p.occupancy === null ? occupancyHeldBack(language) : parkingOccupancyText(p.occupancy, language, now),
   ].filter((x): x is string => x !== null);
   return `${i + 1}. ${name ?? kind} — ${parts.join(", ")}`;
 }

@@ -38,13 +38,17 @@ export function roadGapOf(place: Pick<Position, "code" | "name">, road: string |
   return gap === undefined || (road !== undefined && !gap.classes.some((c) => c === classOf(road))) ? undefined : gap;
 }
 
+/** A listed town by its key, else by its name in the same Land. */
+export function gapTown<T extends { readonly name: string }>(towns: Readonly<Record<string, T>>, code: string, name: string | undefined): T | undefined {
+  return towns[code] ?? Object.entries(towns).find(([key, t]) => key.slice(0, 2) === code.slice(0, 2) && t.name === name)?.[1];
+}
+
 function gapAt(code: string, name: string | undefined, language: Language): RoadGap | undefined {
   const land = code.slice(0, 2);
   if (landGap(land)) {
     return { name: LANDS().find((l) => l.code === land)![language], wholeLand: true, classes: ["federal", "state", "district", "municipal"], noJams: false };
   }
-  const towns = roadGapTowns();
-  const town = towns[code] ?? Object.entries(towns).find(([key, t]) => key.slice(0, 2) === land && t.name === name)?.[1];
+  const town = gapTown(roadGapTowns(), code, name);
   return town === undefined ? undefined : { ...town, wholeLand: false, classes: ["municipal"] };
 }
 

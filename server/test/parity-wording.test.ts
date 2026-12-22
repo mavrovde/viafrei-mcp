@@ -377,7 +377,8 @@ describe("today's wording, from the parity run (lane A)", () => {
         // A section left out whole leaves its blank line behind: one blank line between sections, as the answer has.
         const lines = rule?.squeeze === true ? kept.filter((x, k) => !(x.l === "" && kept[k - 1]?.l === "")) : kept;
         const want = lines.map((x) => x.l);
-        const got = bodyOf(r).split("\n");
+        // The levels the units name are said since after the parity run: its sentences end the first line.
+        const got = bodyOf(r).split("\n").map((l) => (c.tool === "check_station_facilities" ? l.replace(/ (?:Ebenen? und Gleise? |Levels and platforms|These entries name no level).*$/u, "") : l));
         const gapAt = new Set([...(GAP_LINES[key]?.lines ?? []), ...byRule(rule?.gap), ...byRule(rule?.tailGap)]);
         const gap = new Set(lines.flatMap((x, k) => (gapAt.has(x.i) ? [k] : [])));
         expect(got.length).toBe(want.length);

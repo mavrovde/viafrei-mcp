@@ -2398,14 +2398,14 @@ describe("stations", () => {
     it("every unit in service, one name twice told apart by its number (the equipment number, without the API's id prefix), and a list cut at the limit", async () => {
       serve("listStationFacilities", facilities([unit("fasta:10", "elevator", "zu Gleis 1", "active"), unit("equipment:11", "elevator", "zu Gleis 1", "active"), unit("12", "escalator", "Westseite", "active")]));
       expect(await text({ limit: 2, language: "de" })).toBe([
-        "In Schömpingbach Hbf sind alle 3 gemeldeten Anlagen in Betrieb. Gezählt sind die Anlagen, die die Bahn für diesen Bahnhof meldet. Aufzüge an Haltestellen städtischer Verkehrsbetriebe (Straßenbahn, Stadtbahn, U-Bahn) sind darin nicht enthalten — dazu liegen mir für diesen Bahnhof keine Live-Daten vor.",
+        "In Schömpingbach Hbf sind alle 3 gemeldeten Anlagen in Betrieb. Gezählt sind die Anlagen, die die Bahn für diesen Bahnhof meldet. Aufzüge an Haltestellen städtischer Verkehrsbetriebe (Straßenbahn, Stadtbahn, U-Bahn) sind darin nicht enthalten — dazu liegen mir für diesen Bahnhof keine Live-Daten vor. Ebenen und Gleise laut diesen Einträgen: Gleis 1. Ob eine hier nicht genannte Ebene, etwa ein S-Bahn-Tunnel, Anlagen hat, geht daraus nicht hervor.",
         "Fahrtreppe Westseite: in Betrieb", "Aufzug zu Gleis 1 (Anlage 10): in Betrieb", "… und 1 weitere.",
       ].join("\n"));
     });
     it("none with a known status: not that they are out of service; DB's German names in English, or quoted", async () => {
       serve("listStationFacilities", facilities([unit("10", "elevator", "zu Gleis 3/4 - Südsteg", "unknown"), unit("11", "escalator", "neben dem Kiosk", "unknown")]));
       expect(await text({ language: "en" })).toBe([
-        "I cannot say whether the 2 reported facilities at Schömpingbach Hbf are in service — that does not mean they are out of service. DB reports no status for 2 facilities. Counted are the facilities DB reports for this station. Lifts at stops of the city's transport operator (tram, light rail, underground) are not included — I hold no live data on them for this station.",
+        "I cannot say whether the 2 reported facilities at Schömpingbach Hbf are in service — that does not mean they are out of service. DB reports no status for 2 facilities. Counted are the facilities DB reports for this station. Lifts at stops of the city's transport operator (tram, light rail, underground) are not included — I hold no live data on them for this station. Levels and platforms these entries name: platform 3/4. Whether a level not named here, such as an S-Bahn tunnel, has any is not known from them.",
         'Escalator Provider text (German): "neben dem Kiosk": status unknown', "Lift to platform 3/4 - south footbridge: status unknown",
       ].join("\n"));
     });

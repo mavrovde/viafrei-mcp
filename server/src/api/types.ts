@@ -90,6 +90,8 @@ export type ParkingScope = { sites: number; withoutOccupancy: number };
 export type ParkingSite = {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
   occupancy: { free: number | null; total: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
+  /** The family of the site's own source; its credit is in meta.attribution. */
+  sourceFamily?: string;
 };
 /** SpeedData */
 export type SpeedCamera = { id: string; kind: string; enforces: string | null; street: string | null; locationLabel: string | null; municipality: string | null; direction: string | null; limitKmh: number | null; lorryLimitKmh: number | null; firstDay: string | null; lastDay: string | null; dataAsOf: string | null; staleYear: number | null; location: LatLon | null; sourceFamily: string };
@@ -328,6 +330,8 @@ export type StationFacilitiesData = {
     stateExplanation?: string | null;
     /** Proposed (today's): another unit at the station has the same kind and name, so the answer names its number. */
     nameShared?: boolean;
+    /** The family of the unit's source; its credit is in meta.attribution. */
+    sourceFamily?: string;
   }[];
   /** Proposed (today's platform block, DB OpenStation's inventory): per station, its platforms' accessibility. */
   platforms?: PlatformAccess | null;
