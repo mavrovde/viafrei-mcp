@@ -133,7 +133,7 @@ export type SharingData = { stations: SharingStation[]; stationsInRadius: number
 export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
   validity: { from: string | null; until: string | null }; headline: string; description: string | null; delayMin: number | null; lengthM: number | null; distanceM?: number;
-  subtitle?: string | null; sourceFamily?: string;
+  subtitle?: string | null; sourceFamily?: string; /** The other families that state this same situation, each to be credited; absent when one does. */ alsoFrom?: readonly string[];
   /** The next API release: who worded headline; null when headline is empty. Absent before it. */
   headlineBy?: string | null;
   /** The next API release: a headline ViaFrei worded, in the language asked; absent for German and for a publisher's. */
@@ -315,7 +315,7 @@ export type TrainBoardDeparture = {
   line: string | null; category: string | null; number: string | null; destination: string | null; plannedAt: string; expectedAt: string; delayMin: number;
   platform: string | null; plannedPlatform: string | null; platformChanged: boolean; cancelled: boolean;
 };
-export type TrainBoardData = { eva: string; fresh: boolean; fetchedAt: string | null; ageSeconds: number | null; departures: TrainBoardDeparture[] };
+export type TrainBoardData = { eva: string; fresh: boolean; fetchedAt: string | null; ageSeconds: number | null; departures: TrainBoardDeparture[]; capped?: { more: number; until: string } | null; /** Read in part: a plan hour or the changes missing. */ degraded?: boolean };
 /** RefreshData */
 export type RefreshState = "pending" | "refreshed" | "none_due" | "refused" | "failed";
 export type RefreshData = { id: string; source: string; state: RefreshState; settledAt: string | null; reason: string | null; reused: boolean };

@@ -105,7 +105,7 @@ describe("API 2.0.4's roadStatus, as prod sent it for the A7", () => {
       if (op === "resolvePlace") return { data: { name: "Seesen", label: "Seesen", kind: "municipality", location: { lat: 51.89, lon: 10.18 } }, meta: a7.meta };
       throw new Error(op);
     };
-    const r = await HANDLERS["check_road_status"]!({ language: "en", ...args }, { tool: "check_road_status", language: "en", api: { get } } as never);
+    const r = await HANDLERS["check_road_status"]!({ language: "en", ...args }, { tool: "check_road_status", language: "en", api: { get, config: {} } } as never);
     return { text: (r.content[0] as { text: string }).text, isError: r.isError === true, asked };
   };
   it("is read, not crashed on: the tally names its publishers, each entry its provider text", async () => {

@@ -187,8 +187,8 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
     expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^At least 1 of them within 25 km of .+, listed first with their distance:$/u);
     expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon mindestens 1 im Umkreis von 25 km um .+, zuerst gelistet, mit Entfernung:$/u);
     world(...Array.from({ length: ROAD_NEAR_PAGES + 1 }, (_, i) => [site(`far ${i}`)]));
-    expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^None of them within 25 km of .+ among the first 500 of the road's sites read; the road has more than were read\.$/u);
-    expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon keine im Umkreis von 25 km um .+ unter den ersten 500 gelesenen Baustellen der Straße; die Straße hat mehr, als gelesen wurden\.$/u);
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n")[2]).toMatch(/^None of them within 25 km of .+ among the first 5 of the road's sites read; the road has more than were read\.$/u);
+    expect(body(await call("find_roadworks_ahead", { ...args, language: "de" })).split("\n")[2]).toMatch(/^Davon keine im Umkreis von 25 km um .+ unter den ersten 5 gelesenen Baustellen der Straße; die Straße hat mehr, als gelesen wurden\.$/u);
   });
   it("a road read in exactly the pages it has is whole, its count no floor", async () => {
     world(...Array.from({ length: ROAD_NEAR_PAGES }, (_, i) => [site(`far ${i}`, i === 0 ? { location: north(4) } : {})]));

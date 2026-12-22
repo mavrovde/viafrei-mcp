@@ -18,15 +18,20 @@ export type ApiConfig = {
   readonly key: string | null;
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
+  /** The whole time a read of several pages may take; past it the pages read are the answer. */
+  readonly pagedReadMs?: number;
 };
 
 export function apiConfigFromEnv(env: Record<string, string | undefined> = process.env): ApiConfig {
   const key = env["VIAFREI_API_KEY"]?.trim() ?? "";
   const timeout = Number(env["VIAFREI_API_TIMEOUT_MS"] ?? "");
+  const paged = env["VIAFREI_API_PAGED_READ_MS"]?.trim() ?? "";
+  if (paged !== "" && !(Number.isInteger(Number(paged)) && Number(paged) >= 100 && Number(paged) <= 60_000)) throw new Error("VIAFREI_API_PAGED_READ_MS must be a whole number of milliseconds, from 100 ms to 60 s");
   return {
     baseUrl: (env["VIAFREI_API_URL"]?.trim() || DEFAULT_API_URL).replace(/\/+$/, ""),
     key: key === "" ? null : key,
     ...(Number.isFinite(timeout) && timeout > 0 ? { timeoutMs: timeout } : {}),
+    ...(paged === "" ? {} : { pagedReadMs: Number(paged) }),
   };
 }
 
@@ -56,7 +61,7 @@ export type TermsOffer = {
   readonly texts: readonly TermsBody[];
 };
 export type FreshnessEntry = {
-  readonly family: string; readonly dataAsOf: string | null; readonly ageS?: number | null; readonly stale?: boolean;
+  readonly family: string; readonly dataAsOf: string | null; readonly ageS?: number | null; readonly stale?: boolean; readonly staleAfterS?: number;
   /** Proposed: when the family's feed was last asked, also when it answered "unchanged" (listSources' SourceStamp). */
   readonly lastCheckedAt?: string | null;
 };
@@ -142,6 +147,11 @@ export class ApiClient {
   /** The same client, asking for its answers' texts in `lang` (one tool call's language). */
   withLanguage(lang: "de" | "en"): ApiClient {
     return new ApiClient(this.config, lang);
+  }
+
+  /** The same client, each request given at most `ms` (and never more than its own time limit). */
+  within(ms: number): ApiClient {
+    return new ApiClient({ ...this.config, timeoutMs: Math.max(1, Math.min(this.timeoutMs, Math.floor(ms))) }, this.lang);
   }
 
   /** The request URL of an operation, with its path parameters filled and its query in contract order. */
