@@ -7,6 +7,25 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.12.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.1...v2.12.2) (2026-12-22)
+
+
+### Fixed
+
+* answers before their credits, closed roads named, police messages whole ([f8c343c](https://github.com/mavrovde/viafrei-mcp/commit/f8c343c6b4c085a5d5c82ae800b3f351f62b0d73))
+* **answers:** credits keep each row's licence and whole addresses, long bodies cut between entries ([fb36609](https://github.com/mavrovde/viafrei-mcp/commit/fb36609a3d5df807f3684f9c57c5c8043ceaf60a))
+* **answers:** the answer is never cut for its credits, long credits are compact ([ad95c86](https://github.com/mavrovde/viafrei-mcp/commit/ad95c861143fa5b3cf6b6900140bb3e39699bc4b))
+* **http:** a POST's headers leave with its first event ([1bb94df](https://github.com/mavrovde/viafrei-mcp/commit/1bb94df4a1470703271c0481e09bd2c27725cd65))
+* **roads:** a closed road is said to be closed, and a town names the road classes without a source ([356fc3d](https://github.com/mavrovde/viafrei-mcp/commit/356fc3d93381d8e9d73fcf492b58d6a6b5da699a))
+* **roads:** a police message is said whole or in our own words, motorway entries are cut between them ([ed0e0ed](https://github.com/mavrovde/viafrei-mcp/commit/ed0e0ed1e2fbe0fb66ca9c26db0f97eaa76d76e8))
+* **roads:** a police message stands whole up to 400 characters, an entry left out is counted ([8150e70](https://github.com/mavrovde/viafrei-mcp/commit/8150e701cf88ed9ceff00bdabcf4540472b41a07))
+* **roads:** closed ramps and planned closures in their own words, gaps generated from the register ([ac43711](https://github.com/mavrovde/viafrei-mcp/commit/ac437111e06181ec1f058ba2a3ba0387dd50905b))
+
+
+### Documentation
+
+* **contributing:** the leak check reads the whole branch before a push ([94647e3](https://github.com/mavrovde/viafrei-mcp/commit/94647e3d14bc72ee9d586db7e10a1eaa22122470))
+
 ## [2.12.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.0...v2.12.1) (2026-12-22)
 
 
