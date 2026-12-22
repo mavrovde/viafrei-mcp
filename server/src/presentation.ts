@@ -171,7 +171,7 @@ export type ToolMeta = {
   nextCursor?: string;
 };
 
-/** The most characters a tool result carries, footer included. */
+/** The most characters an answer's own words carry; the notes and the credits stand after them and never shorten them. */
 export const TOOL_RESULT_CHARS = 8_000;
 
 const SOURCE_LABEL: Words = { de: "Quelle", en: "Source", ru: "Источник", bg: "Източник", uk: "Джерело", ro: "Sursa", tr: "Kaynak" };
@@ -183,15 +183,48 @@ const AS_OF_LABEL: Words = { de: "Stand", en: "As of", ru: "По состоян�
  * its own address), and so is a part the API does not give; no part left, no bracket.
  */
 export function creditWithLinks(a: Attribution): string {
+  const { terms, licence } = creditLinks(a);
+  const links = [...(terms === undefined ? [] : [terms]), ...(licence === undefined ? [] : [`Lizenz: ${licence.name}, ${licence.url}`])];
+  return links.length === 0 ? a.text : `${a.text} (${links.join("; ")})`;
+}
+
+/** The addresses a credit row still needs beside its line: the publisher's terms page, and the licence with its text's. */
+function creditLinks(a: Attribution): { terms?: string; licence?: { name: string; url: string } } {
   const line = a.text;
-  const bare = a.licenceUrl?.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
   // A licence with no text of its own (the API points it at the publisher's terms page, as the Autobahn GmbH's
   // open data) gets no reference: today's register links no licence text for it.
   const ownText = a.licenceUrl !== a.termsUrl;
-  const ref = ownText && a.licence !== undefined && a.licenceUrl !== undefined && bare !== undefined && !line.includes(bare) ? `Lizenz: ${a.licence}, ${a.licenceUrl}` : null;
-  const links = [...(typeof a.termsUrl === "string" && a.termsUrl !== "" && !line.includes(a.termsUrl) ? [a.termsUrl] : []), ...(ref === null ? [] : [ref])];
-  return links.length === 0 ? line : `${line} (${links.join("; ")})`;
+  return {
+    ...(typeof a.termsUrl === "string" && a.termsUrl !== "" && !line.includes(a.termsUrl) ? { terms: a.termsUrl } : {}),
+    ...(ownText && a.licence !== undefined && typeof a.licenceUrl === "string" && !line.includes(shortUrl(a.licenceUrl)) ? { licence: { name: a.licence, url: a.licenceUrl } } : {}),
+  };
 }
+
+/**
+ * The credit rows of an answer that asked many sources, no word lost (a town with nothing listed credits some 37
+ * sources, 9,000 characters): the rows of one publisher under one licence are one row, their data sets named before
+ * it, and each licence's address is said once, after the rows. An address is written without its "https://". Each
+ * source's full row stays in `_meta.attribution`.
+ */
+export function compactCredits(attributions: readonly Attribution[]): { rows: string[]; licences: string } {
+  const licences = new Set<string>();
+  const groups = new Map<string, { names: Set<string>; links: Set<string> }>();
+  for (const a of attributions) {
+    const own = [...OWN_LABELS, CHANGED_DATA_LEAD].some((l) => a.text.startsWith(l));
+    const cut = own ? -1 : a.text.indexOf(": ");
+    const [name, line] = cut < 0 ? ["", a.text] : [a.text.slice(0, cut), a.text.slice(cut + 2)];
+    const g = groups.get(line) ?? { names: new Set<string>(), links: new Set<string>() };
+    groups.set(line, g);
+    if (name !== "") g.names.add(name);
+    const { terms, licence } = creditLinks(a);
+    if (terms !== undefined) g.links.add(shortUrl(terms));
+    if (licence !== undefined) licences.add(`${licence.name}, ${shortUrl(licence.url)}`);
+  }
+  const rows = [...groups].map(([line, g]) => `${g.names.size === 0 ? "" : `${[...g.names].join("; ")}: `}${line}${g.links.size === 0 ? "" : ` (${[...g.links].join("; ")})`}`);
+  return { rows, licences: licences.size === 0 ? "" : `Lizenz: ${[...licences].join("; ")}` };
+}
+
+const shortUrl = (url: string): string => url.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
 
 /**
  * The register id of an API family. The API names the DWD's warnings and its road forecast by their feeds
@@ -240,11 +273,11 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
   const credits = attributions.map(creditWithLinks);
   const attributionText = credits.join(" · ");
   const shareAlike = shareAlikeNote(attributions, language, extra.shareAlikeSubject);
-  const footer = creditFooter(language, credits, extra.asOfLabel ?? (undated ? "" : `${AS_OF_LABEL[language]} ${standTime(asOf, language)}`))
-    + (shareAlike === undefined ? "" : `\n${shareAlike}`) + (extra.note === undefined ? "" : `\n${extra.note}`);
+  const stand = extra.asOfLabel ?? (undated ? "" : `${AS_OF_LABEL[language]} ${standTime(asOf, language)}`);
+  const after = (shareAlike === undefined ? "" : `\n${shareAlike}`) + (extra.note === undefined ? "" : `\n${extra.note}`);
   const lines = [...purpose, ...condition];
-  const room = TOOL_RESULT_CHARS - footer.length - lines.join("\n").length - 4;
-  const text = [...lines, body.length > room ? `${body.slice(0, Math.max(0, room - 1))}…` : body, "", footer].join("\n");
+  const full = [...lines, body, "", `${creditFooter(language, credits, stand)}${after}`].join("\n");
+  const text = full.length <= TOOL_RESULT_CHARS ? full : longText(body, lines, language, compactCredits(attributions), stand, after);
   const licenses: Record<string, string> = {};
   for (const a of attributions) if (a.licence !== undefined) licenses[a.family] = a.licence;
   const meta: ToolMeta = {
@@ -272,6 +305,16 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
     };
   }
   return result;
+}
+
+/**
+ * The text of an answer that does not fit with its notes and full credits: the answer first, then the notes, then
+ * the compact credits. The answer is cut at its own length only, never for the credits: a town with nothing listed
+ * credits every source asked, and their 9,000 characters once left "…" of the answer.
+ */
+function longText(body: string, notes: readonly string[], language: Language, credits: { rows: string[]; licences: string }, stand: string, after: string): string {
+  const answer = body.length > TOOL_RESULT_CHARS ? `${body.slice(0, TOOL_RESULT_CHARS - 1)}…` : body;
+  return [answer, ...notes, "", `${creditFooter(language, credits.rows, [credits.licences, stand].filter((x) => x !== "").join(" · "))}${after}`].join("\n");
 }
 
 /** The licence we release our adaptation of share-alike rows under (CC BY-SA 4.0 § 3(b)(2)). */
