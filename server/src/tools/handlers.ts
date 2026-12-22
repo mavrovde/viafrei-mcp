@@ -32,7 +32,7 @@ import { landOf, regionOf } from "./region.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
 import { describeLocation, haversineM } from "./location.js";
-import { roadGapLine, roadGapOf, uncoveredClasses, type RoadGap } from "./road-gaps.js";
+import { roadGapLine, roadGapOf, type RoadGap } from "./road-gaps.js";
 import { findDisabledBays } from "./parking-bays.js";
 import { isStale, NOT_FULL_NOTE, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
@@ -61,16 +61,25 @@ function stopUnknown(q: string, language: Language): string {
 export { MAX_WATCHES };
 
 /**
- * What a closure's line says beside its headline, which may name only the works or the section: closed, a ramp
- * closed, or a closure still to come. Undefined for any other entry, and where the line's own words say it.
+ * What a closure's line says beside its headline, which may name only the works or the section: the road closed or a
+ * junction's ramp closed, and from when where it is still to come. Undefined for any other entry, and where the
+ * headline says all of it: a road closed now by "gesperrt" or "Sperrung", a ramp closed now by naming the junction
+ * as well. A start still to come is always said, as the line carries only the end.
  */
 export function closedWord(s: T.RoadSituation, what: string, language: Language, now = new Date()): string | undefined {
-  if (!isClosure(s) || (language === "de" ? /sperr/iu.test(what) : what === KIND()[language]["closure"])) return undefined;
+  if (!isClosure(s)) return undefined;
+  const ramp = closureScopeOf(s) === "ramp";
   if (s.validity.from !== null && Date.parse(s.validity.from) > now.getTime()) {
     const from = berlinDateTime(s.validity.from, language);
-    return pick(language, { de: `gesperrt ab ${from}`, en: `closed from ${from}`, ru: `закрыто с ${from}`, bg: `затворено от ${from}`, uk: `закрито з ${from}`, ro: `închis din ${from}`, tr: `${from} itibarıyla kapalı` });
+    return ramp
+      ? pick(language, { de: `Anschlussstelle gesperrt ab ${from}`, en: `junction ramp closed from ${from}`, ru: `съезд закрыт с ${from}`, bg: `пътният възел е затворен от ${from}`, uk: `з’їзд закрито з ${from}`, ro: `racord închis din ${from}`, tr: `kavşak bağlantısı ${from} itibarıyla kapalı` })
+      : pick(language, { de: `gesperrt ab ${from}`, en: `closed from ${from}`, ru: `закрыто с ${from}`, bg: `затворено от ${from}`, uk: `закрито з ${from}`, ro: `închis din ${from}`, tr: `${from} itibarıyla kapalı` });
   }
-  if (closureScopeOf(s) === "ramp") return pick(language, { de: "Anschlussstelle gesperrt", en: "junction ramp closed", ru: "съезд закрыт", bg: "пътният възел е затворен", uk: "з’їзд закрито", ro: "racord închis", tr: "kavşak bağlantısı kapalı" });
+  if (ramp) {
+    if (language === "de" && /sperr/iu.test(what) && /Anschlussstelle|Auffahrt|Abfahrt|Ausfahrt|Zufahrt|Rampe|(?<!\p{L})AS(?!\p{L})/u.test(what)) return undefined;
+    return pick(language, { de: "Anschlussstelle gesperrt", en: "junction ramp closed", ru: "съезд закрыт", bg: "пътният възел е затворен", uk: "з’їзд закрито", ro: "racord închis", tr: "kavşak bağlantısı kapalı" });
+  }
+  if (language === "de" ? /sperr/iu.test(what) : what === KIND()[language]["closure"]) return undefined;
   return pick(language, { de: "gesperrt", en: "closed", ru: "закрыто", bg: "затворено", uk: "закрито", ro: "închis", tr: "kapalı" });
 }
 
@@ -432,8 +441,9 @@ function roadStatusRows(d: T.RoadConditionsData, limit: number | undefined, deta
 
 function roadStatusBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false, place = false, gap?: RoadGap): string {
   const { all, rows } = roadStatusRows(d, limit, detail);
-  // Where no source of the town or Land is held, the road classes without one are named (#253), the jams among them.
-  const cover = [...(gap === undefined ? [] : [roadGapLine(gap, language)]), ...(place && gap?.jamsHeld !== false ? [cityJamCover(language)] : [])];
+  // Where no source of the town or Land is held, the road classes without one are named (#253); the jam sentence
+  // stays beside it unless that names the jams too.
+  const cover = [...(gap === undefined ? [] : [roadGapLine(gap, language)]), ...(place && gap?.noJams !== true ? [cityJamCover(language)] : [])];
   if (rows.length === 0) {
     return [pick(language, { de: `${what}: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.`, en: `${what}: there is no report — which explicitly does not mean the road is clear.`, ru: `${what}: сообщений нет — что прямо не означает, что дорога свободна.`, bg: `${what}: няма съобщение — което изрично не означава, че пътят е свободен.`, uk: `${what}: повідомлень немає — що прямо не означає, що дорога вільна.`, ro: `${what}: nu există nicio raportare — ceea ce explicit nu înseamnă că drumul e liber.`, tr: `${what}: bildirim yok — bu, açıkça yolun açık olduğu anlamına gelmez.` }), ...cover].join("\n");
   }
@@ -1051,8 +1061,8 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: land.code, horizon_days: horizon, limit });
     metas.push(r.meta);
     const rows = asked === undefined ? r.data.situations : r.data.situations.filter((s) => (s.road ?? "").replace(/\s/g, "").toUpperCase() === asked);
-    const gap = roadGapOf(land.code, null, language);
-    structured = { ...roadStatusStructured(language, land.name, asked ?? null, onRoad(r.data, rows, asked), r.meta, limit), uncoveredRoadClasses: uncoveredClasses(gap, r.data.situations) };
+    const gap = roadGapOf({ code: land.code }, asked, language);
+    structured = { ...roadStatusStructured(language, land.name, asked ?? null, onRoad(r.data, rows, asked), r.meta, limit), ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
     body = roadStatusBody(onRoad(r.data, rows, asked), language, limit, asked === undefined ? land.name : pick(language, { de: `${asked} in ${land.name}`, en: `${asked} in ${land.name}`, ru: `${asked} в ${land.name}`, bg: `${asked} в ${land.name}`, uk: `${asked} у ${land.name}`, ro: `${asked} în ${land.name}`, tr: `${asked} (${land.name})` }), false, false, false, gap);
   } else {
     // A lorry question is today's lorry answer (check_road_status.lorry.ts), which words a place it cannot find
@@ -1063,8 +1073,8 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const r = await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at, horizon_days: horizon, limit });
     metas.push(r.meta);
     const rows = asked === undefined ? r.data.situations : r.data.situations.filter((s) => (s.road ?? "").replace(/\s/g, "").toUpperCase() === asked);
-    const gap = roadGapOf(pos.code, pos.label, language);
-    structured = { ...roadStatusStructured(language, aroundText(pos.label, pos.at), asked ?? null, onRoad(r.data, rows, asked), r.meta, limit), uncoveredRoadClasses: uncoveredClasses(gap, r.data.situations) };
+    const gap = roadGapOf(pos, asked, language);
+    structured = { ...roadStatusStructured(language, aroundText(pos.label, pos.at), asked ?? null, onRoad(r.data, rows, asked), r.meta, limit), ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
     body = roadStatusBody(onRoad(r.data, rows, asked), language, limit, asked === undefined ? aroundText(pos.label, pos.at) : pick(language, { de: `${asked} bei ${aroundText(pos.label, pos.at)}`, en: `${asked} near ${aroundText(pos.label, pos.at)}`, ru: `${asked} у ${aroundText(pos.label, pos.at)}`, bg: `${asked} при ${aroundText(pos.label, pos.at)}`, uk: `${asked} біля ${aroundText(pos.label, pos.at)}`, ro: `${asked} lângă ${aroundText(pos.label, pos.at)}`, tr: `${asked}, ${aroundText(pos.label, pos.at)} yakınında` }), false, false, asked === undefined, gap);
   }
   if (vehicle === "lorry" || vehicle === "long_lorry") {

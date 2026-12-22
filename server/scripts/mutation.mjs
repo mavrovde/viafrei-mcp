@@ -27,7 +27,8 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 35 since the 2.10.3 run (46433565693) re-measured the
+ * The shards of the release run (mutation.yml's matrix). 36 since the credits and road-gap
+ * lines after 2.12.1: their carried weights deal 35 shards ~607 s at most, past the 10 minutes. 35 since the 2.10.3 run (46433565693) re-measured the
  * weights: its shard 26 ran past its 20 minutes twice on 2.7.x weights that no longer held a static mutant's cost,
  * and on the new measure 35 shards deal ~586 s at most, 34 past 600. 36 since the seven answer languages: the five further
  * languages' word tables carry their files' weights per syntax weight (carried, not measured), the scope ~358
@@ -44,13 +45,13 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 35 shards exceed GitHub's 20 concurrent jobs: at least 15 shards wait for a runner, 17 beside the npm run's
+ * 36 shards exceed GitHub's 20 concurrent jobs: at least 16 shards wait for a runner, 18 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
  * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
  * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
  * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 35;
+export const SHARDS = 36;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its
@@ -77,7 +78,7 @@ const SERVER = resolve(fileURLToPath(new URL("..", import.meta.url)));
 /** The measured seconds of every piece (scripts/mutation-weights.mjs); the shards are dealt by them. */
 export const WEIGHTS = JSON.parse(readFileSync(join(SERVER, "scripts", "mutation-weights.json"), "utf8")).seconds;
 /** Generated files: pinned by their generator's --check, not mutated. */
-export const GENERATED = ["src/api/operations.ts", "src/content/home-page.ts"];
+export const GENERATED = ["src/api/operations.ts", "src/content/home-page.ts", "src/content/road-gap-towns.ts"];
 
 /** Every in-scope file, relative to server/, sorted. */
 export function inScope(root = SERVER) {

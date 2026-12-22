@@ -42,7 +42,10 @@ Every tool returns MCP content blocks. The text block is written to be read
 aloud to a person; `structuredContent` carries the figures the text says, and
 `_meta` carries the attribution, the licences, the data time and the sources
 (`_meta.sources` by the API's family ids, `_meta.registerSources` by the
-register ids of [SOURCES.md](SOURCES.md)).
+register ids of [SOURCES.md](SOURCES.md)). `check_road_status` for a place
+adds `uncoveredRoadClasses` (`federal`, `state`, `district`, `municipal`): the
+road classes no source of the town or the Land itself reports there. No field
+means that no such gap is recorded, not that every road is covered.
 
 Three things are conditions of use rather than presentation, and they are the
 same for every tool here:
