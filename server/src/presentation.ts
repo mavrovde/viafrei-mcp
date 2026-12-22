@@ -231,7 +231,7 @@ export function compactCredits(attributions: readonly Attribution[]): { rows: st
 }
 
 /** An address without its scheme: only to find it in a line that spells it so, never printed. */
-const shortUrl = (url: string): string => url.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
+function shortUrl(url: string): string { return url.replace(/^https?:\/\//u, "").replace(/\/$/u, ""); }
 
 /** Whether a credit line names its licence itself: by the name the API gives, or in the words its publishers use. */
 function namesLicence(line: string, licence: string): boolean {
