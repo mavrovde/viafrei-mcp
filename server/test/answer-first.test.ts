@@ -5,6 +5,7 @@
  */
 import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
+import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import type { Attribution, DataMeta } from "../src/api/client.js";
@@ -49,7 +50,7 @@ describe("the answer is never cut for the credits", () => {
     expect(textOf(toolResult(fits, [meta(one)], "en"))).toBe(`Purpose.\nCondition.\n${fits}\n\n${footer}`);
     expect(textOf(toolResult(`${fits}c`, [meta(one)], "en"))).toBe(`${fits}c\nPurpose.\nCondition.\n\nSource: Data: X (https://gamma.example/x; Lizenz: dl-de/zero-2-0) · Lizenz: dl-de/zero-2-0, https://licences.example/zero · As of 2026-03-30 02:00`);
   });
-  const bodyOf = (body: string): string => textOf(toolResult(body, [meta([], { purpose: [], condition: [] })], "en")).split("\n\nAs of")[0]!;
+  const bodyOf = (body: string, language: Language = "en"): string => textOf(toolResult(body, [meta([], { purpose: [], condition: [] })], language)).split(/\n\n(?=[^\n]*02:00)/u)[0]!;
   it("an answer too long by itself is cut between its entries, never in one: a police message stays unabridged", () => {
     const item = (n: number): string => `- ${"b".repeat(n - 2)}`;
     // The head, a full stop's worth of entries and the mark: exactly the limit, then one more character.
@@ -71,9 +72,14 @@ describe("the answer is never cut for the credits", () => {
   });
   it("a later entry longer than a whole answer is left out by itself, the entries after it stay", () => {
     const huge = `• ${"h".repeat(TOOL_RESULT_CHARS)}`;
-    expect(bodyOf(`• a\n${huge}\n• b\n• c`)).toBe("• a\n…\n• b\n• c");
-    expect(bodyOf(`• a\n${huge}\n${huge}\n• b`)).toBe("• a\n…\n• b");
-    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(TOOL_RESULT_CHARS - 6)}`)).toBe("• a\n…");
+    expect(bodyOf(`• a\n${huge}\n• b\n• c`)).toBe("• a\n1 report too long, not shown here\n• b\n• c");
+    expect(bodyOf(`• a\n${huge}\n• b\n${huge}\n${huge}`, "de")).toBe("• a\n1 Meldung zu lang, hier nicht gezeigt\n• b\n2 Meldungen zu lang, hier nicht gezeigt");
+    inEveryLanguage((l) => bodyOf(`• a\n${huge}\n${huge}`, l).split("\n")[1], "2");
+    expect(bodyOf(`• a\n${huge}\n${huge}\n• b`)).toBe("• a\n2 reports too long, not shown here\n• b");
+    // The count has its room beside the entries that fit: exactly the limit, then one more character.
+    const rest = TOOL_RESULT_CHARS - "• a\n1 report too long, not shown here\n• \n1 report too long, not shown here\n…".length;
+    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(rest)}\n• b`)).toBe(`• a\n1 report too long, not shown here\n• ${"f".repeat(rest)}\n…`);
+    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(rest + 1)}\n• b`)).toBe("• a\n1 report too long, not shown here\n…");
     // Exactly a whole answer long: no entry left out by itself, the answer ends before it.
     expect(bodyOf(`• a\n${huge.slice(0, TOOL_RESULT_CHARS)}\n• b`)).toBe("• a\n…");
   });
@@ -182,7 +188,8 @@ describe("a closed road is said to be closed", () => {
 describe("a police message is shown whole or not at all", () => {
   const first = "Landesstraße zwischen Musterdorf und Beispielhausen in beiden Richtungen gesperrt";
   const second = "Unfallaufnahme, eine Umleitung ist eingerichtet, bitte fahren Sie besonders vorsichtig und halten Sie eine Gasse frei";
-  const long = `${first}\n${second}`;
+  const short = `${first}\n${second}`;
+  const long = `${short}. ${"Weitere Hinweise folgen in Kürze. ".repeat(7)}`.trim();
   const police = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => entry({ headline: "", headlineBy: "viafrei", road: "L99", directionText: "Musterdorf", sourceFamily: "mobilithek_traffic_bw", description: long, ...o });
   const FAMILIES = ["traffic_bw", "nms_events", "traffic_nrw", "traffic_nrw_einzel", "traffic_sh", "traffic_lms_berlin", "traffic_hamburg"];
   const LINES: Record<string, (s: T.RoadSituation, l: Language) => string> = { streetOf, roadEventLine, roadworksLine, autobahnLine: (s, l) => autobahnLine(s, l, NOW) };
@@ -193,12 +200,13 @@ describe("a police message is shown whole or not at all", () => {
     expect(line).not.toContain("…");
   };
   it("its sources, with and without the platform's prefix; a family not known counts as one, any other is cut as before", () => {
-    expect(long.length).toBeGreaterThan(160);
+    expect(long.length).toBeGreaterThan(400);
+    expect(short.length).toBeGreaterThan(160);
     for (const f of FAMILIES) for (const family of [f, `mobilithek_${f}`]) { expect(unabridgedOnly(family)).toBe(true); expect(cutOrWhole(long, family)).toBeUndefined(); }
     expect(cutOrWhole(long, undefined)).toBeUndefined();
     for (const f of ["autobahn", "roadworks_bast", "traffic_berlin", "x_mobilithek_traffic_bw", "traffic_mobilithek_bw"]) { expect(unabridgedOnly(f)).toBe(false); expect(cutOrWhole(long, f)).toMatch(/^Landesstraße .*…$/u); }
-    expect(cutOrWhole("m".repeat(160), "traffic_sh")).toBe("m".repeat(160));
-    expect(cutOrWhole("m".repeat(161), "traffic_sh")).toBeUndefined();
+    expect(cutOrWhole("m".repeat(400), "traffic_sh", 100)).toBe("m".repeat(400));
+    expect(cutOrWhole("m".repeat(401), "traffic_sh")).toBeUndefined();
     expect(cutOrWhole("a\n b ", "traffic_sh")).toBe("a b");
   });
   for (const [name, line] of Object.entries(LINES)) {
@@ -213,27 +221,23 @@ describe("a police message is shown whole or not at all", () => {
         const placed = line(police({ position: { fromKm: 12.3, toKm: null, junctionFrom: null, junctionTo: null } }), l);
         expect(placed).toMatch(/km 12[.,]3/u);
         expect(placed).not.toContain(inTheMessage(l));
-        expect(line(police({ description: "L99 gesperrt\nUnfall bei Musterdorf", descriptionShown: "L99 …" }), l)).toContain("L99 gesperrt Unfall bei Musterdorf");
+        expect(line(police({ description: short, descriptionShown: "L99 …" }), l)).toContain(`${first} ${second}`);
         expect(line(police({ sourceFamily: "autobahn", description: "L99 gesperrt\nUnfall" }), l)).toContain("L99 gesperrt");
       }
     });
   }
   it("the lines as they read", () => {
-    expect(roadEventLine(police(), "de")).toBe("• Sperrung L99: Ort steht in der Meldung der Quelle — Musterdorf");
-    expect(autobahnLine(police(), "de", NOW)).toBe("• Sperrung: L99, Musterdorf, Ort steht in der Meldung der Quelle");
-    expect(autobahnLine(police({ directionText: null, kind: "jam" }), "en", NOW)).toBe("• Jam (Stau): L99, the place is in the source's own message");
-    expect(streetOf(police(), "en")).toBe("the place is in the source's own message");
-    // A place's list keeps its lines short: a message over 100 characters is not said there, a site's over 160.
-    expect(streetOf(police({ description: "m".repeat(100) }), "de")).toBe("m".repeat(100));
-    expect(streetOf(police({ description: "m".repeat(101) }), "de")).toBe("Ort steht in der Meldung der Quelle");
-    expect(roadworksLine(police({ description: "m".repeat(160) }), "de")).toContain("m".repeat(160));
+    expect(roadEventLine(police(), "de")).toBe("• Sperrung L99: Ort steht in der Meldung der Quelle, hier nicht gezeigt — Musterdorf");
+    expect(autobahnLine(police(), "de", NOW)).toBe("• Sperrung: L99, Musterdorf, Ort steht in der Meldung der Quelle, hier nicht gezeigt");
+    expect(autobahnLine(police({ directionText: null, kind: "jam" }), "en", NOW)).toBe("• Jam (Stau): L99, the place is in the source's own message, not shown here");
+    expect(streetOf(police(), "en")).toBe("the place is in the source's own message, not shown here");
     expect(streetOf(police({ description: null }), "de")).toBe("Ort nicht angegeben");
     expect(roadEventLine(police({ description: null }), "de")).toBe("• Sperrung L99: — Musterdorf");
   });
   it("a headline and a subtitle of a message left out are left out with it", () => {
     const o = { headline: "Unfall mit Lkw", headlineBy: null, subtitle: "Musterkreuz", description: long };
-    expect(roadEventLine(police(o), "de")).toBe("• Sperrung L99: Ort steht in der Meldung der Quelle — Musterdorf");
-    expect(autobahnLine(police(o), "en", NOW)).toBe("• Closure (Sperrung): L99, Musterdorf, the place is in the source's own message");
+    expect(roadEventLine(police(o), "de")).toBe("• Sperrung L99: Ort steht in der Meldung der Quelle, hier nicht gezeigt — Musterdorf");
+    expect(autobahnLine(police(o), "en", NOW)).toBe("• Closure (Sperrung): L99, Musterdorf, the place is in the source's own message, not shown here");
     expect(roadworksLine(police({ position: { fromKm: 12.3, toKm: null, junctionFrom: null, junctionTo: null } }), "de")).toBe("- L99 Musterdorf: Sperrung · km 12,3 · ohne Zeitangabe");
   });
   it("a message that ends with its headline keeps it; the Autobahn GmbH's copy is not read twice", () => {
@@ -241,7 +245,7 @@ describe("a police message is shown whole or not at all", () => {
     expect(roadEventLine(police(o), "de")).toContain('Meldungstext: "Unfall — L99 gesperrt nach Unfall"');
     expect(roadEventLine(police({ ...o, sourceFamily: "autobahn", description: `${o.description} \n` }), "de")).toContain('Meldungstext: "Unfall — L99 gesperrt nach"');
   });
-  it("check_road_status by road number: the place in our words, else that the message says it", () => {
+  it("check_road_status by road number: never the API's place for a message left out", () => {
     const item = { status: "closed", term: "closure", sourceFamily: "mobilithek_nms_events", road: "A7", kind: null, title: null, subtitle: null, description: [], place: "A7 Musterdorf", detail: long, from: null, to: null, measureTo: null };
     const line = (o: Partial<T.ApiRoadStatusItem>, l: Language): string => {
       const s = { windowEnd: "", counts: { currentFamilies: [] }, items: [{ ...item, ...o }], sourcesAnswered: [], guidance: [] } as unknown as T.ApiRoadStatus;
@@ -249,13 +253,25 @@ describe("a police message is shown whole or not at all", () => {
     };
     for (const l of LANGUAGES) {
       nothingQuoted(line({}, l));
-      expect(line({}, l)).toMatch(/ A7: A7 Musterdorf$/u);
-      for (const place of [null, long]) expect(line({ place }, l)).toMatch(new RegExp(` A7: ${inTheMessage(l)}$`, "u"));
-      expect(line({ detail: "L99 gesperrt\nUnfall" }, l)).toContain("L99 gesperrt Unfall");
+      for (const place of [first, null, long]) expect(line({ place }, l)).toMatch(new RegExp(` A7: ${inTheMessage(l)}$`, "u"));
+      expect(line({ detail: short }, l)).toContain(`${first} ${second}`);
       expect(line({ sourceFamily: "roadworks_bast" }, l)).toContain("…");
     }
     expect(line({ sourceFamily: "autobahn", title: long }, "de")).toContain("…");
     expect(line({ detail: null, place: null }, "de")).toBe("• Sperrung A7");
+  });
+  it("fifty entries of a recorded police message: the answer stays within its limit, every message in it whole", () => {
+    const recorded = JSON.parse(readFileSync(new URL("fixtures/road-status-a7.json", import.meta.url), "utf8")) as { data: { roadStatus: { items: { sourceFamily: string; detail: string }[] } } };
+    const message = recorded.data.roadStatus.items.find((i) => i.sourceFamily === "traffic_sh")!.detail;
+    const whole = message.replaceAll("\n", " ");
+    for (const line of [situationLine, roadworksLine, roadEventLine, (s: T.RoadSituation, l: Language) => autobahnLine(s, l, NOW)]) {
+      const lines = Array.from({ length: 50 }, () => line(police({ description: message }), "de"));
+      const said = textOf(toolResult(lines.join("\n"), [meta([], { purpose: [], condition: [] })], "de")).split("\n\n")[0]!.split("\n");
+      expect(said.join("\n").length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
+      expect(said.at(-1)).toBe("…");
+      expect(said.length - 1).toBeGreaterThanOrEqual(30);
+      for (const l of said.slice(0, -1)) expect(l).toContain(whole);
+    }
   });
 });
 

@@ -116,9 +116,8 @@ describe("API 2.0.4's roadStatus, as prod sent it for the A7", () => {
     expect(lines).toContain("A7: partly closed within the window — 20 closures, 137 restrictions, 22 planned roadworks sites, 38 current roadworks sites per Autobahn GmbH des Bundes and Bundesanstalt für Straßen- und Verkehrswesen (BASt) — window until 2026-11-28.");
     // The road operator's entry: title · junction — description; another publisher's: its message, the road named.
     expect(lines).toContain('• Closure (Sperrung): Provider text (German): "A7 von Beispiel-Nord (Rastanlage) nach Beispiel-Süd (Parkplatz) Fahrbahninstandsetzung · AS Beispiel-Nord (aus Richtung Beispiel-West) nach A7 — Die…" (2026-11-28, whole measure until 2026-11-28)');
-    // The police's message is longer than a line and may not be cut: the road and the place in our words, nothing quoted.
-    expect(lines.filter((l) => l.startsWith("• Closure (Sperrung) A7: A7 Hamburg Richtung Flensburg Einfahrt Neumünster-Mitte ("))).toHaveLength(1);
-    expect(text).not.toContain("Umleitungsbeschilderung");
+    // The police's message (173 characters, three lines) may not be cut: it stands whole, that the entry is closed included.
+    expect(lines.filter((l) => l.startsWith('• Closure (Sperrung) A7: Provider text (German): "A7 Hamburg Richtung Flensburg Einfahrt Neumünster-Mitte gesperrt, geplante Bauarbeiten, Fahrbahnerneuerung, der Umleitungsbeschilderung folgen, von 17.08.2026 bis 27.11.2026" ('))).toHaveLength(1);
     // The clock decides whether the day stands beside the time (standOf), so the day is optional here.
     expect(text).toMatch(/^Sources that answered: "Verkehrsdaten: Autobahn GmbH des Bundes" — As of (2026-11-27 )?06:32; "Arbeitsstellen: Bundesanstalt für Straßen- und Verkehrswesen \(BASt\)" — As of (2026-11-27 )?05:54; "Arbeitsstellen auf Autobahnen \(14 Tage\): Die Autobahn GmbH des Bundes"\.$/mu);
     expect(text).toMatch(/^Planned roadworks are filed by road and section/mu);

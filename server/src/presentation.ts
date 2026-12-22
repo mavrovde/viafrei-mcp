@@ -329,26 +329,37 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
  * credits every source asked, and their 9,000 characters once left "…" of the answer.
  */
 function longText(body: string, notes: readonly string[], language: Language, credits: { rows: string[]; licences: string }, stand: string, after: string): string {
-  return [wholeEntries(body), ...notes, "", `${creditFooter(language, credits.rows, [credits.licences, stand].filter((x) => x !== "").join(" · "))}${after}`].join("\n");
+  return [wholeEntries(body, language), ...notes, "", `${creditFooter(language, credits.rows, [credits.licences, stand].filter((x) => x !== "").join(" · "))}${after}`].join("\n");
 }
 
 /**
  * An answer cut to TOOL_RESULT_CHARS between its entries, "…" on a line of its own for the ones left out. An entry
  * starts at a list mark, a number or a blank line; one is never cut, because a police message may be shown only
  * unabridged: the first entry stays whole whatever its length, and a later one longer than a whole answer is left
- * out by itself, with "…" in its place.
+ * out by itself, counted and said in its place.
  */
-function wholeEntries(body: string): string {
+function wholeEntries(body: string, language: Language): string {
   if (body.length <= TOOL_RESULT_CHARS) return body;
   const entries = body.split(/\n(?=[-•] |\d+\. |\n)/u);
+  const tooLong = (e: string): boolean => e.length > TOOL_RESULT_CHARS;
+  const said = (n: number): string => (n === 0 ? "" : `\n${leftOut(n, language)}`);
+  // Room for "…" and for the count of every entry left out for its length.
+  const room = TOOL_RESULT_CHARS - "\n…".length - said(entries.slice(1).filter(tooLong).length).length;
   let kept = entries[0]!;
+  let left = 0;
   for (const e of entries.slice(1)) {
-    const alone = e.length > TOOL_RESULT_CHARS;
-    if (!alone && kept.length + e.length + "\n\n…".length > TOOL_RESULT_CHARS) return kept.endsWith("\n…") ? kept : `${kept}\n…`;
-    if (!alone) kept += `\n${e}`;
-    else if (!kept.endsWith("\n…")) kept += "\n…";
+    if (tooLong(e)) { left += 1; continue; }
+    const next = `${kept}${said(left)}\n${e}`;
+    if (next.length > room) return `${kept}${said(left)}\n…`;
+    kept = next;
+    left = 0;
   }
-  return kept;
+  return `${kept}${said(left)}`;
+}
+
+/** How many entries were left out because each is longer than a whole answer. */
+function leftOut(n: number, language: Language): string {
+  return pick(language, { de: `${n} ${n === 1 ? "Meldung" : "Meldungen"} zu lang, hier nicht gezeigt`, en: `${n} ${n === 1 ? "report" : "reports"} too long, not shown here`, ru: `слишком длинные сообщения, здесь не показаны: ${n}`, bg: `твърде дълги съобщения, не са показани тук: ${n}`, uk: `задовгі повідомлення, тут не показані: ${n}`, ro: `mesaje prea lungi, neafișate aici: ${n}`, tr: `${n} mesaj çok uzun, burada gösterilmiyor` });
 }
 
 /** The licence we release our adaptation of share-alike rows under (CC BY-SA 4.0 § 3(b)(2)). */

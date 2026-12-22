@@ -186,8 +186,8 @@ export type ApiRoadStatusItem = {
   title: string | null; subtitle: string | null; description: string[]; place: string | null; detail: string | null;
   from: string | null; to: string | null; measureTo: string | null;
 };
-/** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (or, where they may not be cut, the place alone), the facts, the span. */
-export type RoadStatusItem = { label: string; road: string; namedRoad: boolean; shown: string; place?: string; facts: RoadFacts | null; from: string | null; to: string | null; measureTo: string | null };
+/** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (withheld: too long and not to be cut), the facts, the span. */
+export type RoadStatusItem = { label: string; road: string; namedRoad: boolean; shown: string; withheld?: true; facts: RoadFacts | null; from: string | null; to: string | null; measureTo: string | null };
 /** The Autobahn GmbH's traffic guidance (strategic routing) switched on for the road. */
 export type RoadGuidance = { title: string | null; titleEn: string | null; words: string | null; wordsEn: string | null; from: string | null; to: string | null; via: string | null; until: string | null };
 /** Proposed: today's jam detail (JamDetail, as jamStructured sends it). */

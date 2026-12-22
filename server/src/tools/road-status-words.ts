@@ -54,7 +54,7 @@ export function roadStatusItem(i: T.RoadStatusItem, language: Language): string 
   const whole = i.measureTo === null ? "" : pick(language, { de: `Gesamtmaßnahme bis ${dayText(i.measureTo, language)}`, en: `whole measure until ${dayText(i.measureTo, language)}`, ru: `вся мера до ${dayText(i.measureTo, language)}`, bg: `цялата мярка до ${dayText(i.measureTo, language)}`, uk: `уся міра до ${dayText(i.measureTo, language)}`, ro: `întreaga măsură până la ${dayText(i.measureTo, language)}`, tr: `tüm önlem ${dayText(i.measureTo, language)} tarihine kadar` });
   const dates = [span, whole].filter((x) => x !== "").join(", ");
   const facts = language === "de" || i.facts === null ? [] : factWords(i.facts, language);
-  const shown = i.shown === "" ? (i.place === undefined ? "" : `: ${i.place}`) : `: ${pick(language, { de: i.shown, en: `Provider text (German): "${i.shown}"`, ru: `Текст поставщика (на немецком): «${i.shown}»`, bg: `Текст на доставчика (на немски): „${i.shown}“`, uk: `Текст постачальника (німецькою): «${i.shown}»`, ro: `Textul furnizorului (în germană): „${i.shown}”`, tr: `Sağlayıcı metni (Almanca): "${i.shown}"` })}`;
+  const shown = i.shown === "" ? (i.withheld === true ? `: ${inTheMessage(language)}` : "") : `: ${pick(language, { de: i.shown, en: `Provider text (German): "${i.shown}"`, ru: `Текст поставщика (на немецком): «${i.shown}»`, bg: `Текст на доставчика (на немски): „${i.shown}“`, uk: `Текст постачальника (німецькою): «${i.shown}»`, ro: `Textul furnizorului (în germană): „${i.shown}”`, tr: `Sağlayıcı metni (Almanca): "${i.shown}"` })}`;
   return `• ${i.label}${i.namedRoad ? ` ${i.road}` : ""}${shown}${facts.length === 0 ? "" : ` — ${facts.join(", ")}`}${dates === "" ? "" : ` (${dates})`}`;
 }
 
@@ -132,8 +132,8 @@ export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Langu
     return {
       label: BUCKET[language][i.status] ?? KIND()[language][i.term] ?? i.term,
       road: i.road, namedRoad: i.sourceFamily !== "autobahn", shown: shown ?? "",
-      // A message that may not be cut and is too long for a line: its place alone, else that the message says it.
-      ...(shown === undefined ? { place: cutOrWhole(i.place ?? "", i.sourceFamily) || inTheMessage(language) } : {}),
+      // A message that may not be cut and is too long for an entry: nothing of it, not its place either.
+      ...(shown === undefined ? { withheld: true } : {}),
       facts: null, from: i.from, to: i.to, measureTo: i.measureTo,
     };
   };
