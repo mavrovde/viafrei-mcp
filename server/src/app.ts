@@ -158,10 +158,10 @@ function watchAnswers(transport: StreamableHTTPServerTransport, answers: Map<str
 type PendingRpc = { readonly line: RequestStart; readonly release: () => void };
 
 /**
- * A POST's headers leave with its first event, not before it. The SDK sends them at once and the event when the
- * tool has finished, and a proxy in front cut such an open, still empty stream in about one answer of six: the
- * client got a 200 without a body. Held back, there is no empty stream; the question a tool asks its user is an
- * event too and leaves as it is written. The standalone GET stream is untouched: it has no first event to wait for.
+ * A POST's headers leave with its first event, not before it. The SDK sends them at once and the event when the tool
+ * has finished; a proxy in front cut such an open, empty stream in about one answer of six: a 200 without a body. Held
+ * back, there is no empty stream; a keep-alive comment (a tool still running after 15 s) and a tool's question to its
+ * user take the headers with them. The standalone GET stream is untouched: it has no first event to wait for.
  */
 export function holdHeaders(res: { flushHeaders: () => void }): void {
   res.flushHeaders = () => undefined;

@@ -203,28 +203,44 @@ function creditLinks(a: Attribution): { terms?: string; licence?: { name: string
 /**
  * The credit rows of an answer that asked many sources, no word lost (a town with nothing listed credits some 37
  * sources, 9,000 characters): the rows of one publisher under one licence are one row, their data sets named before
- * it, and each licence's address is said once, after the rows. An address is written without its "https://". Each
- * source's full row stays in `_meta.attribution`.
+ * it ("Parkleitsystem Freiburg; P+R-Belegung Freiburg — Datengrundlage: Stadt Freiburg, …"), and each licence's
+ * address is said once, after the rows. A row whose own line does not name its licence keeps the name beside it.
+ * Addresses are whole ones: a licence may ask for its URI (ODbL § 4.3a). Each source's full row stays in
+ * `_meta.attribution`.
  */
 export function compactCredits(attributions: readonly Attribution[]): { rows: string[]; licences: string } {
   const licences = new Set<string>();
   const groups = new Map<string, { names: Set<string>; links: Set<string> }>();
   for (const a of attributions) {
     const own = [...OWN_LABELS, CHANGED_DATA_LEAD].some((l) => a.text.startsWith(l));
-    const cut = own ? -1 : a.text.indexOf(": ");
-    const [name, line] = cut < 0 ? ["", a.text] : [a.text.slice(0, cut), a.text.slice(cut + 2)];
-    const g = groups.get(line) ?? { names: new Set<string>(), links: new Set<string>() };
-    groups.set(line, g);
-    if (name !== "") g.names.add(name);
+    // What the row names (its data set), and the rest the rows of one publisher share, the separator with it.
+    const named = own ? null : /^(?<name>.+?)(?<rest>(?: — [^:]*)?: .*)$/su.exec(a.text);
+    const name = named?.groups?.["name"] ?? "", rest = named?.groups?.["rest"] ?? a.text;
+    const g = groups.get(rest) ?? { names: new Set<string>(), links: new Set<string>() };
+    groups.set(rest, g);
+    g.names.add(name);
     const { terms, licence } = creditLinks(a);
-    if (terms !== undefined) g.links.add(shortUrl(terms));
-    if (licence !== undefined) licences.add(`${licence.name}, ${shortUrl(licence.url)}`);
+    if (terms !== undefined) g.links.add(terms);
+    if (licence !== undefined) {
+      licences.add(`${licence.name}, ${licence.url}`);
+      if (!namesLicence(a.text, licence.name)) g.links.add(`Lizenz: ${licence.name}`);
+    }
   }
-  const rows = [...groups].map(([line, g]) => `${g.names.size === 0 ? "" : `${[...g.names].join("; ")}: `}${line}${g.links.size === 0 ? "" : ` (${[...g.links].join("; ")})`}`);
+  const rows = [...groups].map(([rest, g]) => `${[...g.names].join("; ")}${rest}${g.links.size === 0 ? "" : ` (${[...g.links].join("; ")})`}`);
   return { rows, licences: licences.size === 0 ? "" : `Lizenz: ${[...licences].join("; ")}` };
 }
 
+/** An address without its scheme: only to find it in a line that spells it so, never printed. */
 const shortUrl = (url: string): string => url.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
+
+/** Whether a credit line names its licence itself: by the name the API gives, or in the words its publishers use. */
+function namesLicence(line: string, licence: string): boolean {
+  const words: Readonly<Record<string, string>> = {
+    "dl-de/zero-2-0": "Zero – Version 2.0", "dl-de/by-2-0": "Namensnennung – Version 2.0", "ODbL 1.0": "Open Database License",
+    LICENSE_FREE_USE_OPEN_DATA: "freie Nutzung", LICENSE_RESTRICTED_USE_FREE_OF_CHARGE: "eingeschränkte Nutzung",
+  };
+  return line.includes(licence) || (words[licence] !== undefined && line.includes(words[licence]));
+}
 
 /**
  * The register id of an API family. The API names the DWD's warnings and its road forecast by their feeds
@@ -313,8 +329,23 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
  * credits every source asked, and their 9,000 characters once left "…" of the answer.
  */
 function longText(body: string, notes: readonly string[], language: Language, credits: { rows: string[]; licences: string }, stand: string, after: string): string {
-  const answer = body.length > TOOL_RESULT_CHARS ? `${body.slice(0, TOOL_RESULT_CHARS - 1)}…` : body;
-  return [answer, ...notes, "", `${creditFooter(language, credits.rows, [credits.licences, stand].filter((x) => x !== "").join(" · "))}${after}`].join("\n");
+  return [wholeEntries(body), ...notes, "", `${creditFooter(language, credits.rows, [credits.licences, stand].filter((x) => x !== "").join(" · "))}${after}`].join("\n");
+}
+
+/**
+ * An answer cut to TOOL_RESULT_CHARS between its entries, "…" on a line of its own for the ones left out. An entry
+ * starts at a list mark, a number or a blank line; one is never cut, because a police message may be shown only
+ * unabridged: the first entry stays whole whatever its length.
+ */
+function wholeEntries(body: string): string {
+  if (body.length <= TOOL_RESULT_CHARS) return body;
+  const entries = body.split(/\n(?=- |\d+\. |\n)/u);
+  let kept = entries[0]!;
+  for (const e of entries.slice(1)) {
+    if (kept.length + e.length + "\n\n…".length > TOOL_RESULT_CHARS) return `${kept}\n…`;
+    kept += `\n${e}`;
+  }
+  return kept;
 }
 
 /** The licence we release our adaptation of share-alike rows under (CC BY-SA 4.0 § 3(b)(2)). */

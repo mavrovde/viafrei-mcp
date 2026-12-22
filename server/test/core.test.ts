@@ -139,7 +139,7 @@ describe("the result envelope", () => {
     }
   });
 
-  it("a body longer than the cap is cut at its own length, the notes and the footer whole after it", () => {
+  it("a body that does not fit with its notes and footer stays whole, they follow it", () => {
     expect(TOOL_RESULT_CHARS).toBe(8_000);
     const m = meta({ asOf: "2026-03-30T00:00:00Z", attribution: [a("x", "X")], notes: { purpose: ["Purpose."], condition: [] } });
     const footer = "Source: X · As of 2026-03-30 02:00";
@@ -149,7 +149,7 @@ describe("the result envelope", () => {
     const text = (toolResult(`${fits}cc`, [m], "en").content[0] as { text: string }).text;
     expect(text).toBe(`${fits}cc\nPurpose.\n\n${footer}`);
     const tiny = (toolResult("x".repeat(9_000), [meta({ notes: { purpose: ["p".repeat(8_000)], condition: [] } })], "en").content[0] as { text: string }).text;
-    expect(tiny.split("\n").slice(0, 2)).toEqual([`${"x".repeat(7_999)}…`, "p".repeat(8_000)]);
+    expect(tiny.split("\n").slice(0, 2)).toEqual(["x".repeat(9_000), "p".repeat(8_000)]);
   });
 
   it("times in Berlin; a missing or broken time is a dash", () => {
