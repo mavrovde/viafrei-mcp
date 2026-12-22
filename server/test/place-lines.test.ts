@@ -26,7 +26,7 @@ describe("a place's entry says its street, or that the source gives none (#290 A
   });
   it("the line: what, where, until when, how far (de, en)", () => {
     expect(situationLine(closure({ description: "Hohenzollernring" }), "de")).toBe("- Straßensperrung · Hohenzollernring bis 23.12.2026, 00:00 · 400 m");
-    expect(situationLine(closure(), "en")).toBe("- Straßensperrung · place not given until 23/12/2026, 00:00 · 400 m");
+    expect(situationLine(closure(), "en")).toBe("- closed · Straßensperrung · place not given until 23/12/2026, 00:00 · 400 m");
   });
   it("a long text is cut at a word", () => {
     const long = `${"Hohenzollernring ".repeat(10)}Ende`;
