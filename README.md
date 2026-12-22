@@ -2709,6 +2709,7 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 | `VIAFREI_API_URL` | `https://api.viafrei.de` | the ViaFrei API every answer is read from |
 | `VIAFREI_API_KEY` | none | the API key (none is issued during the API's private preview); without it a tool call is refused and no request is made |
 | `VIAFREI_API_TIMEOUT_MS` | `15000` | one API request |
+| `VIAFREI_API_PAGED_READ_MS` | `8000` | a read of several API pages as a whole (100 ms to 60 s); past it the answer is what was read, said as not all |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8787` | the bind (`HOST`, `PORT` are read when these are unset) |
 | `MCP_ALLOW_PUBLIC` | `0` | `1` allows a bind beyond loopback; without it the process refuses to start |
 | `MCP_LOG_LEVEL` | `info` | the log level, on stderr (`LOG_LEVEL` is read when this is unset) |

@@ -217,6 +217,11 @@ function cutLine(end: string, none: { station: string; within: string } | null, 
   return pick(language, { de: `${read}; ob ab ${station} ${within} ein Zug fährt, ist damit offen. Bitte näher an der Zeit noch einmal fragen.`, en: `${read}; whether a train leaves ${station} ${within} is therefore not known. Please ask again closer to the time.`, ru: `${read}; есть ли поезд от ${station} ${within}, поэтому неизвестно. Спросите ещё раз ближе ко времени.`, bg: `${read}; затова не е известно дали има влак от ${station} ${within}. Попитайте отново по-близо до часа.`, uk: `${read}; тому невідомо, чи є потяг від ${station} ${within}. Запитайте ще раз ближче до часу.`, ro: `${read}; prin urmare nu se știe dacă există un tren din ${station} ${within}. Întrebați din nou mai aproape de oră.`, tr: `${read}; bu nedenle ${station} istasyonundan ${within} tren olup olmadığı bilinmiyor. Lütfen saate daha yakın tekrar sorun.` });
 }
 
+/** None read in the window, and the board is not whole: whether a train runs is not known. */
+function partlyHeldLine(station: string, within: string, language: Language): string {
+  return pick(language, { de: `Die Abfahrtstafel der DB für ${station} ist unvollständig: Ob dort ${within} ein Zug fährt, ist nicht bekannt. Bitte gleich noch einmal fragen.`, en: `The DB departure board for ${station} is incomplete: whether a train leaves ${within} is not known. Please ask again in a moment.`, ru: `Табло отправлений DB для ${station} неполное: есть ли поезд ${within}, неизвестно. Спросите ещё раз чуть позже.`, bg: `Таблото за заминаващи на DB за ${station} е непълно: дали има влак ${within}, не е известно. Попитайте отново след малко.`, uk: `Табло відправлень DB для ${station} неповне: чи є потяг ${within}, невідомо. Запитайте ще раз трохи пізніше.`, ro: `Tabela de plecări DB pentru ${station} este incompletă: nu se știe dacă există un tren ${within}. Întrebați din nou peste puțin timp.`, tr: `${station} için DB kalkış tablosu eksik: ${within} tren olup olmadığı bilinmiyor. Lütfen birazdan tekrar sorun.` });
+}
+
 async function liveBoard(evas: readonly string[], stationName: string | null, args: Record<string, unknown>, ctx: ToolContext, metas: DataMeta[]): Promise<CallToolResult> {
   const { language } = ctx;
   const limit = num(args["limit"]) ?? 10;
@@ -277,9 +282,15 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
   const within = when === undefined ? c.withinNext(windowMin) : c.withinSpan(datedClock(from.toISOString(), language), clockAt(end, from, language));
   const types = categories === undefined ? null : typesOf(categories, language);
   const lines: string[] = [];
+  // A part not current, or one the API read in part (a plan hour or the changes missing), leaves the board incomplete:
+  // today's note, after the credit line. A number no board was ever held for, and whose refresh settled, is one DB does
+  // not file trains under: nothing is said of it.
+  const degraded = parts.some((p) => (p.board.data.fresh ? p.board.data.degraded === true : p.outcome !== "settled" || p.board.data.fetchedAt !== null));
   const readTo = readUntil(fresh.map((p) => p.board.data), ask, askedAt, until);
   if (rows.length === 0 && readTo !== null) {
     lines.push(cutLine(clockAt(readTo, now, language), { station, within }, language), c.stationRead(station, asked[0]!));
+  } else if (rows.length === 0 && degraded) {
+    lines.push(partlyHeldLine(station, within, language), c.stationRead(station, asked[0]!));
   } else if (rows.length === 0) {
     // Today's empty board names the station asked, by its number. Today's DELFI timetable reading beside it (a
     // train the timetable plans that DB does not carry) is not in the contract: api-gap.md, lane A.
@@ -290,14 +301,11 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
     if (inWindow.length > rows.length) lines.push(c.capped(inWindow.length - rows.length, clockAt(end, now, language), limit, MAX_DEPARTURES));
     if (readTo !== null) lines.push(cutLine(clockAt(readTo, now, language), null, language));
   }
-  // A part not current leaves the board incomplete: today's note, after the credit line. A number no board was
-  // ever held for, and whose refresh did not fail, is one DB does not file trains under: today says nothing of it.
-  const degraded = parts.some((p) => !p.board.data.fresh && (p.outcome === "failed" || p.board.data.fetchedAt !== null));
   const oldest = fresh.map((p) => p.board.data.fetchedAt).filter((x): x is string => x !== null).sort()[0] ?? null;
   // The oldest FRESH board is the answer's time, not the station register read beside it (see above).
   return toolResult(lines.join("\n"), [...metas, { ...fresh[0]!.board.meta, asOf: oldest }], language, {
     ...(oldest === null ? {} : { asOf: oldest }),
-    structured: { ...head, departures: rows.map(departureStructured), ...(readTo === null ? {} : { readUntil: readTo }) },
+    structured: { ...head, departures: rows.map(departureStructured), ...(readTo === null ? {} : { readUntil: readTo }), ...(degraded ? { incomplete: true } : {}) },
     ...(degraded ? { note: c.unavailable } : {}),
   });
 }

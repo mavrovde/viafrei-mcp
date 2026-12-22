@@ -23,14 +23,14 @@ const dep = (plannedAt: string, number: string) => ({
   delayMin: 0, platform: "4", plannedPlatform: "4", platformChanged: false, cancelled: false, stationPart: null, sourceFamily: "db_timetables",
 });
 /** A board of trains at 02:05 and 02:12 Berlin; `capped` as the API states what its limit cut. */
-async function ask(args: Record<string, unknown>, capped: unknown): Promise<CallToolResult> {
+async function ask(args: Record<string, unknown>, capped: unknown, board: (eva: string) => Record<string, unknown> = () => ({})): Promise<CallToolResult> {
   mockServer.use(
     http.post(`${API_BASE}/v1/refreshes`, () => { const r = exampleOf<Body>("getRefresh"); return HttpResponse.json({ ...r, data: { ...r.data, source: "train-board-de" } }, { status: 201 }); }),
-    handlerFor("getTrainBoard", () => { const b = exampleOf<Body>("getTrainBoard"); return HttpResponse.json({ ...b, data: { ...b.data, capped, departures: [dep("2026-03-30T00:05:00Z", "1"), dep("2026-03-30T00:12:00Z", "2")] } }); }),
+    handlerFor("getTrainBoard", (url) => { const b = exampleOf<Body>("getTrainBoard"); return HttpResponse.json({ ...b, data: { ...b.data, capped, departures: [dep("2026-03-30T00:05:00Z", "1"), dep("2026-03-30T00:12:00Z", "2")], ...board(url.pathname.split("/").at(-1)!) } }); }),
   );
   const { client, close } = await connect();
   try {
-    return (await client.callTool({ name: "get_train_departures", arguments: { eva_no: "8001001", language: "de", ...args } })) as CallToolResult;
+    return (await client.callTool({ name: "get_train_departures", arguments: { ...("station" in args ? {} : { eva_no: "8001001" }), language: "de", ...args } })) as CallToolResult;
   } finally {
     await close();
   }
@@ -72,5 +72,34 @@ describe("a board read that ends before the asked window", () => {
     const r = await ask({ limit: 1 }, CAPPED);
     expect(textOf(r)).toContain("mindestens 1 weitere");
     expect(textOf(r)).toContain(CUT.de);
+  });
+});
+
+describe("a board not fully held", () => {
+  const UNKNOWN = { de: "ist unvollständig", en: "is incomplete", ru: "неполное", bg: "е непълно", uk: "неповне", ro: "este incompletă", tr: "eksik" };
+  it.each(LANGS)("a plan hour or the changes missing (degraded), none in the window: not known (%s)", async (language) => {
+    const r = await ask({ language }, null, () => ({ degraded: true, departures: [] }));
+    expect(textOf(r)).not.toContain(NONE[language]);
+    expect(textOf(r)).toContain(UNKNOWN[language]);
+    expect(textOf(r)).toContain("8001001");
+    expect(r.structuredContent).toMatchObject({ departures: [], incomplete: true });
+  });
+
+  it("one part of the station not current, the other empty: not known", async () => {
+    const r = await ask({ station: "Schömpingbach Hbf" }, null, (eva) => (eva === "8001001" ? { departures: [] } : { departures: [], fresh: false, fetchedAt: "2026-03-29T20:00:00Z" }));
+    expect(textOf(r)).not.toContain(NONE.de);
+    expect(textOf(r)).toContain(UNKNOWN.de);
+    expect(r.structuredContent).toMatchObject({ incomplete: true });
+  });
+
+  it("a degraded board with trains lists them and says it is not complete", async () => {
+    const r = await ask({}, null, () => ({ degraded: true }));
+    expect(textOf(r)).toContain("ICE 1");
+    expect(textOf(r)).toContain("Die Bahn-Daten sind gerade nicht vollständig erreichbar.");
+    expect(r.structuredContent).toMatchObject({ incomplete: true });
+  });
+
+  it("a whole board says nothing of it", async () => {
+    expect((await ask({}, null)).structuredContent).not.toHaveProperty("incomplete");
   });
 });

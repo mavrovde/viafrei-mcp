@@ -6,7 +6,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
+import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import * as handlers from "../src/tools/handlers.js";
 import type * as T from "../src/api/types.js";
@@ -32,22 +32,24 @@ type AreaOp = "listStateRoadConditions" | "listRoadConditions";
 const LAND = { op: "listStateRoadConditions" as AreaOp, args: { place: "Baden-Württemberg" } };
 const POINT = { op: "listRoadConditions" as AreaOp, args: { lat: 48.78, lon: 9.18 } };
 
-/** Serves the pages in turn by their cursor; with `endless` the last one again and again. */
-function pages(op: AreaOp, list: T.RoadSituation[][], endless = false): void {
-  mockServer.use(handlerFor(op, (url) => {
+/** Serves the pages in turn by their cursor; with `endless` the last one again and again; `at` answers a page itself, where it gives an answer. */
+function pages(op: AreaOp, list: T.RoadSituation[][], endless = false, own: (at: number) => Promise<Response | undefined> | Response | undefined = () => undefined, meta: Record<string, unknown> = META): void {
+  mockServer.use(handlerFor(op, async (url) => {
     const at = Number(url.searchParams.get("cursor") ?? 0);
+    const answer = await own(at);
+    if (answer !== undefined) return answer;
     const hasMore = endless || at + 1 < list.length;
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>(op);
     return HttpResponse.json({
       data: { ...ex.data, lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 4 }, { reason: "jam", lamp: "amber", count: 9 }], situations: list[Math.min(at, list.length - 1)] },
-      meta: { ...ex.meta, ...META, page: { limit: 100, hasMore, nextCursor: hasMore ? String(at + 1) : null } },
+      meta: { ...ex.meta, ...meta, page: { limit: 100, hasMore, nextCursor: hasMore ? String(at + 1) : null } },
     });
   }));
 }
-async function ask(args: Record<string, unknown>): Promise<CallToolResult> {
-  const { client, close } = await connect();
+async function ask(args: Record<string, unknown>, tool = "check_road_status"): Promise<CallToolResult> {
+  const { client, close } = await connect(tool === "slow" ? { pagedReadMs: 60 } : {});
   try {
-    return (await client.callTool({ name: "check_road_status", arguments: { language: "de", ...args } })) as CallToolResult;
+    return (await client.callTool({ name: tool === "slow" ? "check_road_status" : tool, arguments: { language: "de", ...args } })) as CallToolResult;
   } finally {
     await close();
   }
@@ -82,13 +84,49 @@ describe.each([["a Land", LAND], ["a place", POINT]])("a road in %s", (_name, ar
     expect(textOf(r)).not.toContain(UNREAD.de);
   });
 
-  it("without a row, read to the end: no report, no lamp, the time of the current sources", async () => {
+  it("without a row, read to the end: no report, no lamp, the time of the oldest live source, a stale one too", async () => {
     pages(op, [[other], [other]]);
     const r = await ask(args);
     expect(queries(op)).toHaveLength(2);
     expect(textOf(r)).toContain(NO_REPORT.de);
-    expect(sc(r)).toMatchObject({ lamp: null, lampReason: null, more: false, events: [], counts: { jams: 0, closed: 0, restricted: 0, entries: 0 }, asOf: "2026-12-22T11:55:00Z" });
+    expect(sc(r)).toMatchObject({ lamp: null, lampReason: null, more: false, events: [], counts: { jams: 0, closed: 0, restricted: 0, entries: 0 }, asOf: "2026-10-05T08:00:00Z" });
     expect(sc(r).attribution).toBe("Credit area_feed · Credit road_feed · Credit gazetteer");
+  });
+
+  it("a live source whose time is unknown leaves the answer undated, with a row and without one", async () => {
+    const meta = { ...META, freshness: [fresh("area_feed", "2026-12-22T11:50:00Z"), fresh("road_feed", null)] };
+    for (const list of [[other], [b27]]) {
+      pages(op, [list], false, undefined, meta);
+      const r = await ask(args);
+      expect(r.structuredContent).not.toHaveProperty("asOf");
+      expect(textOf(r)).not.toContain("Stand ");
+    }
+  });
+
+  it("a row two sources state credits both", async () => {
+    pages(op, [[other, { ...b27, alsoFrom: ["area_feed"] } as T.RoadSituation]]);
+    expect(sc(await ask(args)).attribution).toBe("Credit area_feed · Credit road_feed · Credit gazetteer");
+  });
+
+  it("a later page that fails, or comes after the deadline, leaves what was read, said as not all", async () => {
+    pages(op, [[other, b27], [], []], false, (at) => (at === 1 ? problem(503, "unavailable") : undefined));
+    const failed = await ask(args);
+    expect(failed.isError).toBeUndefined();
+    expect(textOf(failed)).toContain("Fahrbahnerneuerung");
+    expect(textOf(failed)).toContain("nur die ersten 2; ");
+    expect(sc(failed)).toMatchObject({ more: true, counts: null, lamp: "amber" });
+    vi.useRealTimers();
+    pages(op, [[other, b27], [], []], false, async (at) => { if (at === 1) await new Promise((r) => setTimeout(r, 600)); return undefined; });
+    const t0 = Date.now();
+    const late = await ask(args, "slow");
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect(textOf(late)).toContain("Fahrbahnerneuerung");
+    expect(textOf(late)).toContain("nur die ersten 2; ");
+  });
+
+  it("the first page's failure is the answer's", async () => {
+    pages(op, [[b27]], false, () => problem(503, "unavailable"));
+    expect((await ask(args)).isError).toBe(true);
   });
 
   it("a row that moved to the next page between two reads is counted once", async () => {
@@ -149,6 +187,17 @@ describe("the lamp of one road's rows", () => {
     ["a ramp over a jam", [jam(5), ramp], "amber", "ramp_closed"],
     ["a wrong-way driver", [hazard({ headline: "Falschfahrer unterwegs" })], "red", "safety"],
     ["an object, said in the description", [hazard({ headline: "Gefahr", description: "Gegenstände auf der Fahrbahn" })], "red", "safety"],
+    ["an accident with the road closed, by its words", [row({ kind: "accident", severity: "major", headline: "Unfall", description: "Fahrbahn\nvoll   gesperrt" })], "red", "safety"],
+    ["the road closed after an accident", [row({ kind: "other", severity: "info", headline: "Vollsperrung", description: "nach Unfall" })], "red", "safety"],
+    ["an accident with a lane closed", [row({ kind: "accident", severity: "major", headline: "Unfall", description: "rechter Fahrstreifen gesperrt" })], "amber", "warning"],
+    ["an umlaut written out", [hazard({ headline: "Fussgaenger auf der Fahrbahn" })], "red", "safety"],
+    ["the same with its umlaut", [hazard({ headline: "Fußgänger auf der Fahrbahn" })], "red", "safety"],
+    ["a danger on a message typed as works", [row({ headline: "Hindernis auf der Fahrbahn" })], "red", "safety"],
+    ["a danger on a message typed as a restriction", [row({ kind: "restriction", headline: "Verlorene Ladung" })], "red", "safety"],
+    ["the operator's works are works, whatever they say", [row({ sourceFamily: "autobahn", headline: "Hindernis auf der Fahrbahn" })], "amber", "narrowing"],
+    ["the operator's hazard by its words", [hazard({ sourceFamily: "autobahn", headline: "Tiere auf der Autobahn" })], "red", "safety"],
+    ["a message's jam with an object on the road", [row({ kind: "jam", severity: "minor", delayMin: 5, headline: "Stau, Gegenstände auf der Fahrbahn" })], "red", "safety"],
+    ["the operator's jam is a jam", [row({ kind: "jam", sourceFamily: "autobahn", delayMin: 5, headline: "Gegenstände auf der Fahrbahn" })], "amber", "jam"],
     ["a hazard over works", [row({}), hazard({ headline: "Gefahr" })], "amber", "warning"],
     ["a restriction", [row({ kind: "restriction" })], "amber", "narrowing"],
   ])("%s", (_n, rows, lamp, lampReason) => {
@@ -186,5 +235,24 @@ describe("check_autobahn_traffic with roads and a place", () => {
     expect(none).toContain(UNREAD[language]);
     expect(none).toContain(" 5 ");
     expect(none).not.toMatch(/(?<!\d)0 |: 0,/u);
+  });
+});
+
+describe("find_roadworks_ahead with a road and a place", () => {
+  it("credits the sources of the sites near the place, and keeps them when a later page fails", async () => {
+    const site = row({ id: "near", road: "A3", sourceFamily: "area_feed", subtitle: "Offenbach", location: { lat: 50.1, lon: 8.7 } });
+    mockServer.use(handlerFor("listPlaces", () => { const ex = exampleOf<{ data: Record<string, unknown>[] }>("listPlaces"); return HttpResponse.json({ ...ex, data: [{ ...ex.data[0], name: "Frankfurt", location: { lat: 50.1, lon: 8.7 } }] }); }));
+    mockServer.use(handlerFor("getMotorwayConditions", (url) => {
+      const at = url.searchParams.get("cursor");
+      if (at !== null) return problem(503, "unavailable");
+      const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+      const near = url.searchParams.get("limit") === "100";
+      return HttpResponse.json({ data: { ...ex.data, situations: [near ? site : row({ road: "A3", id: "far" })] }, meta: { ...ex.meta, ...META, attribution: [credit(near ? "area_feed" : "road_feed")], page: { limit: 20, hasMore: near, nextCursor: near ? "1" : null } } });
+    }));
+    const r = await ask({ road: "A3", place: "Frankfurt" }, "find_roadworks_ahead");
+    expect(r.isError).toBeUndefined();
+    expect(textOf(r)).toContain("Offenbach");
+    expect(textOf(r)).toContain("Davon mindestens 1 ");
+    expect(textOf(r)).toContain("Credit area_feed");
   });
 });

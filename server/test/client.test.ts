@@ -18,6 +18,10 @@ describe("ApiClient", () => {
 
   it("reads its configuration from generic env names", () => {
     expect(apiConfigFromEnv({})).toEqual({ baseUrl: DEFAULT_API_URL, key: null });
+    expect(apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: "2500" })).toMatchObject({ pagedReadMs: 2500 });
+    for (const bad of ["0", "99", String(60_000 + 1), "2.5", "soon"]) expect(() => apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: bad }), bad).toThrow(/VIAFREI_API_PAGED_READ_MS/u);
+    expect(apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: " " })).not.toHaveProperty("pagedReadMs");
+    expect(["100", String(60_000)].map((v) => apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: v }).pagedReadMs)).toEqual([100, 60_000]);
     expect(apiConfigFromEnv({ VIAFREI_API_URL: "http://127.0.0.1/", VIAFREI_API_KEY: " k " })).toEqual({ baseUrl: "http://127.0.0.1", key: "k" });
   });
 
