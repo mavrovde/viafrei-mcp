@@ -158,6 +158,16 @@ function watchAnswers(transport: StreamableHTTPServerTransport, answers: Map<str
 type PendingRpc = { readonly line: RequestStart; readonly release: () => void };
 
 /**
+ * A POST's headers leave with its first event, not before it. The SDK sends them at once and the event when the tool
+ * has finished; a proxy in front cut such an open, empty stream in about one answer of six: a 200 without a body. Held
+ * back, there is no empty stream; a keep-alive comment (a tool still running after 15 s) and a tool's question to its
+ * user take the headers with them. The standalone GET stream is untouched: it has no first event to wait for.
+ */
+export function holdHeaders(res: { flushHeaders: () => void }): void {
+  res.flushHeaders = () => undefined;
+}
+
+/**
  * One line per MCP request. What it carries is a closed list, and what it does NOT carry is the
  * point: no arguments, no address, no session id, no user agent — nothing a
  * person typed and nothing that identifies who typed it.
@@ -821,6 +831,7 @@ export function createMcpApp(o: McpAppOptions): McpApp {
 
   // The three handlers are named because `/sse` serves them too (below).
   const postMcp = async (req: Request, res: Response): Promise<void> => {
+    holdHeaders(res);
     // An EMPTY `Mcp-Session-Id: ""` is no id, deliberately: it
     // names no session, so it is read exactly like an absent header — a bare
     // `tools/list` with it is answered statelessly, an `initialize` with it

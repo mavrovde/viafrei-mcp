@@ -10,7 +10,7 @@ import { situationLine, streetOf } from "../src/tools/handlers.js";
 const closure = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({
   id: "k1", kind: "closure", severity: "road_closed", road: null, direction: null, directionText: null,
   validity: { from: null, until: "2026-12-22T23:00:00Z" }, headline: "Straßensperrung", description: null, delayMin: null, lengthM: null,
-  distanceM: 400, location: { lat: 50.94, lon: 6.96 }, ...o,
+  distanceM: 400, sourceFamily: "roadworks_koeln", location: { lat: 50.94, lon: 6.96 }, ...o,
 });
 
 describe("a place's entry says its street, or that the source gives none (#290 A1)", () => {
@@ -26,7 +26,7 @@ describe("a place's entry says its street, or that the source gives none (#290 A
   });
   it("the line: what, where, until when, how far (de, en)", () => {
     expect(situationLine(closure({ description: "Hohenzollernring" }), "de")).toBe("- Straßensperrung · Hohenzollernring bis 23.12.2026, 00:00 · 400 m");
-    expect(situationLine(closure(), "en")).toBe("- Straßensperrung · place not given until 23/12/2026, 00:00 · 400 m");
+    expect(situationLine(closure(), "en")).toBe("- closed · Straßensperrung · place not given until 23/12/2026, 00:00 · 400 m");
   });
   it("a long text is cut at a word", () => {
     const long = `${"Hohenzollernring ".repeat(10)}Ende`;

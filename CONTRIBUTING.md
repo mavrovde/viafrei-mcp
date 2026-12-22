@@ -489,6 +489,10 @@ See [NOTICE](NOTICE).
 - Keep the commit history readable. Squash your own noise *before you push*; do
   not rewrite anyone else's. That is about your local commits, and it is not the
   same thing as the button you press at the end — see below.
+- **Run `npm run check:leaks -- --history` before a push.** It reads every commit
+  of your branch, not only the last one, and takes a few minutes. A finding that
+  a later commit removed is still in the branch's history: fold the correction
+  into the commit that brought it in, while the commits are still yours alone.
 
 ## Merging: a merge commit, never a squash
 

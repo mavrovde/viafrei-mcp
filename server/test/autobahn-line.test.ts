@@ -5,7 +5,7 @@ import { autobahnLine } from "../src/tools/handlers.js";
 const now = new Date("2026-11-24T21:13:00Z");
 const sit = (o: Partial<T.RoadSituation>): T.RoadSituation => ({
   id: "s", kind: "closure", severity: "road_closed", road: "A9", direction: "south", directionText: null, validity: { from: "2026-11-03T15:00:00Z", until: "2026-12-11T11:00:00Z" },
-  headline: "AS Beispiel-Nord", description: null, delayMin: null, lengthM: null, ...o,
+  headline: "AS Beispiel-Nord", description: null, delayMin: null, lengthM: null, sourceFamily: "autobahn", ...o,
 });
 
 describe("check_autobahn_traffic's entry, as today's line", () => {
