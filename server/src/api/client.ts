@@ -56,7 +56,7 @@ export type TermsOffer = {
   readonly texts: readonly TermsBody[];
 };
 export type FreshnessEntry = {
-  readonly family: string; readonly dataAsOf: string | null; readonly ageS?: number | null; readonly stale?: boolean;
+  readonly family: string; readonly dataAsOf: string | null; readonly ageS?: number | null; readonly stale?: boolean; readonly staleAfterS?: number;
   /** Proposed: when the family's feed was last asked, also when it answered "unchanged" (listSources' SourceStamp). */
   readonly lastCheckedAt?: string | null;
 };

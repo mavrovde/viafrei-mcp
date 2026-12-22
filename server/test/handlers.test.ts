@@ -188,7 +188,7 @@ describe("check_road_status", () => {
   it("another road at a position keeps only that road's situations", async () => {
     serve("listRoadConditions", roads(rich, "narrowing"));
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
-    expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", horizon_days: "2", lang: "en" }]);
+    expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", horizon_days: "2", limit: "100", road_class: "federal", lang: "en" }]);
     // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
     expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle · place not given");
   });
