@@ -7,6 +7,14 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.12.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.0...v2.12.1) (2026-12-22)
+
+
+### Fixed
+
+* **image:** the runtime stage installs the fixed busybox from Alpine's repository ([8cf916a](https://github.com/mavrovde/viafrei-mcp/commit/8cf916a7cc9ad136b45014537cdab0e50f949770))
+* **image:** the runtime stage installs the fixed busybox from Alpine's repository ([e768df8](https://github.com/mavrovde/viafrei-mcp/commit/e768df8389bfdaccbb1b7e3089690b4aa16be35d))
+
 ## [2.12.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.9...v2.12.0) (2026-12-22)
 
 
