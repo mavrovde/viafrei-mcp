@@ -81,6 +81,40 @@ describe("the HTTP program (http-server.ts)", () => {
     expect(s.program.server.address()).toMatchObject({ address: "0.0.0.0" });
   });
 
+  it("answers a Host MCP_ALLOWED_HOSTS names, exactly; every other Host and a foreign Origin stay 403, and unset it accepts none of them", async () => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "hosts", version: "0" } } });
+    /** One handshake naming `host`: its status and body. */
+    const ask = (port: number, host: string, origin?: string): Promise<{ status: number; text: string }> => new Promise((resolve, reject) => {
+      const headers = { host, "content-type": "application/json", accept: "application/json, text/event-stream", ...(origin === undefined ? {} : { origin }) };
+      const req = request({ host: "127.0.0.1", port, path: "/mcp", method: "POST", headers }, (res) => {
+        let text = "";
+        res.on("data", (c) => { text += String(c); });
+        res.on("end", () => { resolve({ status: res.statusCode ?? 0, text }); });
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+    const s = await start({ MCP_ALLOWED_HOSTS: "gateway:8080", MCP_PUBLIC_URL: "https://alpha.example" });
+    for (const host of ["gateway:8080", "alpha.example", `localhost:${String(s.port)}`, `127.0.0.1:${String(s.port)}`]) {
+      const r = await ask(s.port, host);
+      expect(r.status, host).toBe(200);
+      expect(r.text, host).toContain("serverInfo");
+    }
+    for (const host of ["gateway", "gateway:9110", "sub.gateway:8080", "gateway:8080.gamma.example", "gamma.example"]) {
+      const r = await ask(s.port, host);
+      expect([r.status, r.text], host).toEqual([403, expect.stringContaining(`Invalid Host header: ${host}`)]);
+    }
+    const foreign = await ask(s.port, "gateway:8080", "https://gamma.example");
+    expect([foreign.status, foreign.text]).toEqual([403, expect.stringContaining("Invalid Origin header: https://gamma.example")]);
+    const plain = await start({ MCP_PUBLIC_URL: "https://alpha.example" });
+    expect((await ask(plain.port, "gateway:8080")).status).toBe(403);
+    expect((await ask(plain.port, "alpha.example")).status).toBe(200);
+  });
+
+  it("refuses to start on a wildcard in MCP_ALLOWED_HOSTS, naming the key", () => {
+    expect(() => startHttp({ MCP_PORT: "1", MCP_ALLOWED_HOSTS: "*.example" }, { exit: vi.fn(), onSignal: () => undefined })).toThrow(/^MCP_ALLOWED_HOSTS: "\*\.example" is not a host name/u);
+  });
+
   it("on SIGTERM: stops listening, writes the last usage bucket as ONE structured line, exits 143; SIGINT exits 130", async () => {
     const lines: { fields: Record<string, unknown>; message: string }[] = [];
     vi.spyOn(log, "info").mockImplementation(((fields: Record<string, unknown>, message: string) => { lines.push({ fields, message }); }) as never);
@@ -142,6 +176,29 @@ describe("env.ts: main's MCP_* keys, bounds and defaults", () => {
 
   it("accepts the bind, loopback and the public URL's host as Host headers", () => {
     expect(allowedHostsOf(mcpEnv({ MCP_PORT: "8787", MCP_PUBLIC_URL: "https://mcp.viafrei.de/mcp" }))).toEqual(["127.0.0.1:8787", "localhost:8787", "127.0.0.1:8787", "mcp.viafrei.de"]);
+  });
+
+  it("MCP_ALLOWED_HOSTS adds its names after those, trimmed and in lower case; unset, empty or blank adds none", () => {
+    const today = ["127.0.0.1:8787", "localhost:8787", "127.0.0.1:8787"];
+    for (const none of [undefined, "", "  "]) expect(allowedHostsOf(mcpEnv({ MCP_ALLOWED_HOSTS: none })), String(none)).toEqual(today);
+    const label63 = "a".repeat(63);
+    expect(allowedHostsOf(mcpEnv({ MCP_ALLOWED_HOSTS: ` gateway:8080 , MCP.example,a-1.b2.example:${String(65_535)},x:1,mcp-1,mcp.1a,${label63}` }))).toEqual([...today, "gateway:8080", "mcp.example", `a-1.b2.example:${String(65_535)}`, "x:1", "mcp-1", "mcp.1a", label63]);
+    const name253 = `${`${"a".repeat(49)}.`.repeat(5)}abc`;
+    expect(name253).toHaveLength(253);
+    expect(allowedHostsOf(mcpEnv({ MCP_ALLOWED_HOSTS: name253 }))).toEqual([...today, name253]);
+  });
+
+  it("refuses a malformed MCP_ALLOWED_HOSTS entry at boot, naming it: a wildcard, a URL, an address, a bad port, an empty entry", () => {
+    const bad = [
+      "*", "*.example", "*:8787", "mcp.*", "https://alpha.example", "mcp.example/mcp", "me@mcp.example", "mcp example", "mcp_server",
+      "mcp.example:", "mcp.example:0", "mcp.example:080", `mcp.example:${String(65_536)}`, "mcp.example:100000", "mcp.example:http", "mcp.example:80:81",
+      "-mcp", "mcp-", ".example", "mcp..example", "mcp.example.", ":8787", "a".repeat(64), `${`${"a".repeat(49)}.`.repeat(5)}abcd`, "192.0.2.1", "192.0.2.10", "192.0.2.1:8787", "[::1]:8787", "::1",
+    ];
+    for (const entry of bad) {
+      expect(() => mcpEnv({ MCP_ALLOWED_HOSTS: entry }), entry).toThrow(`MCP_ALLOWED_HOSTS: "${entry}" is not a host name with an optional port`);
+      expect(() => mcpEnv({ MCP_ALLOWED_HOSTS: `gateway:8080,${entry}` }), entry).toThrow(`MCP_ALLOWED_HOSTS: "${entry}" is not`);
+    }
+    for (const gap of ["gateway,", ",gateway", "gateway,,mcp.example", ","]) expect(() => mcpEnv({ MCP_ALLOWED_HOSTS: gap }), gap).toThrow('MCP_ALLOWED_HOSTS: "" is not');
   });
 });
 

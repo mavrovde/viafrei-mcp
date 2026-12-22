@@ -2714,6 +2714,7 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 | `MCP_LOG_LEVEL` | `info` | the log level, on stderr (`LOG_LEVEL` is read when this is unset) |
 | `MCP_ALLOWED_ORIGINS` | the loopback origins | browser `Origin`s; any other is 403 |
 | `MCP_PUBLIC_URL` | none | the public URL; its host is an accepted `Host` |
+| `MCP_ALLOWED_HOSTS` | none | further accepted `Host`s, comma-separated, for a client that reaches the server by another name than the public one (`gateway:8080,mcp.example`): each is one exact host name with the port as the client sends it, none for port 80 or 443. A wildcard, an address or a malformed entry stops the start; any `Host` not accepted is 403 |
 | `MCP_MAX_BODY_KB` | `64` | the request body; larger is 413 |
 | `MCP_SESSION_TTL_S`, `MCP_SESSION_SWEEP_S` | `1800`, `60` | the idle session lifetime and its sweep |
 | `MCP_MAX_SESSIONS`, `MCP_MAX_SESSIONS_PER_ADDRESS` | `500`, `0` (off) | open sessions; past the cap 503 or 429 with `Retry-After` |
