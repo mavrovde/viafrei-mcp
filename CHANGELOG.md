@@ -7,6 +7,16 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.12.4](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.3...v2.12.4) (2026-12-22)
+
+
+### Fixed
+
+* **roads:** a part-read board, a shared row's credits, the oldest source's time and the API's danger rule ([564063d](https://github.com/mavrovde/viafrei-mcp/commit/564063d2792e1565f3932c4775d2d3c34b75931d))
+* **roads:** a road asked with a Land or a place is read to the end, its lamp and credits its own ([e600814](https://github.com/mavrovde/viafrei-mcp/commit/e600814bb3dabbf5e5946658e828f00e80ec7933))
+* **roads:** a road asked with a Land or a place is read to the end, its lamp and credits its own ([f6dbfa7](https://github.com/mavrovde/viafrei-mcp/commit/f6dbfa7659d1e1c7de7d943f52081fff9b378353))
+* **roads:** reports near a place and a cut train board are never counted as whole ([f95fd0b](https://github.com/mavrovde/viafrei-mcp/commit/f95fd0b4fc42716a243d74f984fb490f5f0e4b50))
+
 ## [2.12.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.2...v2.12.3) (2026-12-22)
 
 
