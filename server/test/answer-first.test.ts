@@ -280,7 +280,9 @@ describe("a place no source of the town or Land covers names the road classes (#
   it("a town by its key, else by its name in the same Land; no key or no recorded gap says nothing", () => {
     expect(gapOf("05114000")).toEqual({ name: "Krefeld", wholeLand: false, classes: ["municipal"], noJams: true });
     expect(gapOf("05314000")?.noJams).toBe(false);
-    expect(gapOf("06999000", "de", "Hanau")?.name).toBe("Hanau");
+    expect(gapOf("06435014".slice(0, 5), "de", "Hanau")?.name).toBe("Hanau");
+    // A full key that is not listed is another town of that name.
+    expect(gapOf("06999000", "de", "Hanau")).toBeUndefined();
     expect(gapOf("05774032".slice(0, 5), "de", "Paderborn")?.name).toBe("Paderborn");
     expect(gapOf("05999000", "de", "Hanau")).toBeUndefined();
     expect(gapOf("05774032".slice(0, 5), "de", "Delbrück")).toBeUndefined();

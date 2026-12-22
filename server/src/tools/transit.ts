@@ -56,7 +56,7 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
  * it is not: too little of the reported trips counted, or fewer than thirty, the text's "no reliable share"; the
  * counted part of the reported trips as `coverage`), the minutes past which a trip counts late, the window before and
  * the trend the text says (null where it says none), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it);
- * `alertsCovered` false where no source read covers the region, so an empty list says nothing.
+ * `alertsCovered` false where no source read had an alert for the region lately, so an empty list says nothing.
  */
 function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData): Record<string, unknown> {
   const p = d.punctuality;

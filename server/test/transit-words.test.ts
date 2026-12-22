@@ -94,7 +94,7 @@ describe("the alerts", () => {
     expect(noAlertBlock("en", "B", data({ alertsChecked: false }))).toBe("Service alerts for B: the alert feeds are not current right now, so I cannot say whether any diversions or closures are published.");
     expect(noAlertBlock("de", "B", data({ alertsCoverage: { covered: false, lookbackDays: 14, lands: lands(null, "2026-11-01T23:30:00Z", "2026-10-01T10:00:00Z") } }))).toContain("in den letzten 14 Tagen eine Meldung für dieses Gebiet veröffentlicht — die letzte kam am 02.11.2026. Dass keine");
     expect(noAlertBlock("en", "B", data({ alertsCoverage: { covered: false, lookbackDays: 7, lands: lands("2026-11-01T23:30:00Z") } }))).toContain("in the last 7 days — the last one arrived on 2026-11-02, so");
-    expect(noAlertBlock("en", "B", data({ alertsCoverage: { covered: false, lookbackDays: 14, lands: lands(null) } }))).toContain("— none for this area has reached me since I began reading these sources");
+    expect(noAlertBlock("en", "B", data({ alertsCoverage: { covered: false, lookbackDays: 14, lands: lands(null) } }))).toContain("no alert source I read has ever reported a disruption for this area, so \"none in force\" means nothing here");
     expect(noAlertBlock("en", "B", data({ alertsCoverage: null }))).toBe("Published service alerts for B (diversions, closed stops): none in force now.");
     expect(noAlertBlock("en", "B", data({ alerts: [alert()] }))).toBeUndefined();
   });

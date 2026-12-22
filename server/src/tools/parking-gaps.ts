@@ -9,6 +9,7 @@ import type * as T from "../api/types.js";
 import { parkingGapTowns } from "../content/parking-gap-towns.js";
 import { localDay, pick, type Language } from "../presentation.js";
 import type { Position } from "./context.js";
+import { LANDS } from "./region.js";
 import { gapTown } from "./road-gaps.js";
 
 export type ParkingGap = { readonly name: string; readonly offered: boolean; readonly checked: string };
@@ -24,10 +25,13 @@ export function parkingGapOf(place: Pick<Position, "code" | "name">, kind: strin
   return gap === undefined || sources.some((s) => namesTown(s.name, gap.name)) ? undefined : gap;
 }
 
-/** The town's name as words of their own: "Hamm" is not in "Hammer Straße". */
+/**
+ * The town's name as words of their own, in full or without its addition ("Stadt Frankfurt" for Frankfurt am Main,
+ * "Stadt Halle" for Halle (Saale)): "Hamm" is not in "Hammer Straße", Mainz not in "Mainz-Kastel" (Wiesbaden's).
+ */
 function namesTown(source: string, town: string): boolean {
-  const at = source.indexOf(town);
-  return at >= 0 && !/^\p{L}/u.test(source.slice(at + town.length)) && !/\p{L}$/u.test(source.slice(0, at));
+  const short = town.replace(/ (?:\(|am |an der ).*$/u, "");
+  return new RegExp(`(?<![\\p{L}-])${short}(?!-?\\p{L})`, "u").test(source);
 }
 
 /** An answer that lists nothing, the gap said before it; the answer as it is where there is none. */
@@ -42,19 +46,34 @@ export type FigureSource = { readonly name: string; readonly sites: number };
 
 /**
  * The sources of the car parks listed with an occupancy, each with how many: the source's credit up to its licence
- * ("Parkhäuser Wiesbaden: Landeshauptstadt Wiesbaden, … via Mobilithek"), which names whose they are. The API states
- * no town of a site, so none is given for it.
+ * ("Parkhäuser Wiesbaden: Landeshauptstadt Wiesbaden, … via Mobilithek"), which names whose they are. A Land's bundle
+ * ("Parkhäuser NRW") does not: its site is the operator's where the API names one, else said to be the bundle's. The
+ * API states no town of a site, so none is given for it.
  */
-export function figureSources(sites: readonly T.ParkingSite[], credits: readonly Attribution[]): FigureSource[] {
+export function figureSources(sites: readonly T.ParkingSite[], credits: readonly Attribution[], language: Language): FigureSource[] {
   const counted = new Map<string, number>();
   for (const p of sites) {
     if (!hasFigure(p)) continue;
     const text = credits.find((a) => a.family === p.sourceFamily)?.text;
     if (text === undefined) continue;
-    const name = text.replace(/,\s*(?:Datenlizenz|dl-de|CC0?[ -]|ODbL).*$/su, "").trim();
+    const source = text.replace(/,\s*(?:Datenlizenz|dl-de|CC0?[ -]|ODbL).*$/su, "").trim();
+    const name = isBundle(source) ? p.operator?.trim() || bundleText(source, language) : source;
     counted.set(name, (counted.get(name) ?? 0) + 1);
   }
   return [...counted].map(([name, n]) => ({ name, sites: n }));
+}
+
+/** Whether a credit's title ("Parkhäuser NRW: …") names a whole Land: a city state is its own town. */
+function isBundle(source: string): boolean {
+  const title = source.split(":")[0]!;
+  return /\bNRW\b/u.test(title) || LANDS().some((l) => !["02", "04", "11"].includes(l.code) && title.includes(l.de));
+}
+
+function bundleText(source: string, language: Language): string {
+  return `${source} — ${pick(language, {
+    de: "Sammeldaten des Landes, Stadt und Betreiber nicht genannt", en: "the Land's bundled data, town and operator not named", ru: "сводные данные земли, город и оператор не названы",
+    bg: "обобщени данни на провинцията, градът и операторът не са посочени", uk: "зведені дані землі, місто й оператора не названо", ro: "date centralizate ale landului, orașul și operatorul nu sunt numiți", tr: "eyaletin toplu verileri, şehir ve işletmeci belirtilmemiş",
+  })}`;
 }
 
 /** A car park whose occupancy the list says; a lorry park or a rest area is not a town's car park. */

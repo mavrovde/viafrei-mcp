@@ -378,7 +378,7 @@ describe("today's wording, from the parity run (lane A)", () => {
         const lines = rule?.squeeze === true ? kept.filter((x, k) => !(x.l === "" && kept[k - 1]?.l === "")) : kept;
         const want = lines.map((x) => x.l);
         // The levels the units name are said since after the parity run: its sentences end the first line.
-        const got = bodyOf(r).split("\n").map((l) => (c.tool === "check_station_facilities" ? l.replace(/ (?:Ebenen? und Gleise? |Levels and platforms|These entries name no level).*$/u, "") : l));
+        const got = bodyOf(r).split("\n").map((l) => (c.tool === "check_station_facilities" ? l.replace(/ (?:Ebenen? und Gleise? |Levels and platforms|Whether a level|Ob eine Ebene).*$/u, "") : l));
         const gapAt = new Set([...(GAP_LINES[key]?.lines ?? []), ...byRule(rule?.gap), ...byRule(rule?.tailGap)]);
         const gap = new Set(lines.flatMap((x, k) => (gapAt.has(x.i) ? [k] : [])));
         expect(got.length).toBe(want.length);

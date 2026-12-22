@@ -27,8 +27,7 @@ function classOf(road: string): RoadClass | undefined {
 
 /**
  * The gap of a place by its official key: a Land's two digits, a town's eight, or the five of its Kreis. The town is
- * found by its key, else by its name in the same Land, so a key the gazetteer changes (a town that becomes its own
- * Kreis) does not silence it. With a road asked, only where the gap is about that road's class. Undefined where no
+ * found by its key; by its name in the same Land where only its Kreis or Land is known. With a road asked, only where the gap is about that road's class. Undefined where no
  * gap is recorded or no key is known (a question by coordinates), and then nothing is said about one: it is not
  * known that nothing is missing.
  */
@@ -38,9 +37,10 @@ export function roadGapOf(place: Pick<Position, "code" | "name">, road: string |
   return gap === undefined || (road !== undefined && !gap.classes.some((c) => c === classOf(road))) ? undefined : gap;
 }
 
-/** A listed town by its key, else by its name in the same Land. */
+/** A listed town by its key; by its name in the same Land only where the place has no full municipality key: a full key that is not listed is another town, or one the register must be regenerated for. */
 export function gapTown<T extends { readonly name: string }>(towns: Readonly<Record<string, T>>, code: string, name: string | undefined): T | undefined {
-  return towns[code] ?? Object.entries(towns).find(([key, t]) => key.slice(0, 2) === code.slice(0, 2) && t.name === name)?.[1];
+  if (/^\d{8}$/u.test(code)) return towns[code];
+  return Object.entries(towns).find(([key, t]) => key.slice(0, 2) === code.slice(0, 2) && t.name === name)?.[1];
 }
 
 function gapAt(code: string, name: string | undefined, language: Language): RoadGap | undefined {

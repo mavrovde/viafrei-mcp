@@ -49,7 +49,7 @@ means that no such gap is recorded, not that every road is covered.
 `find_parking` adds `noLiveOccupancySource` with the name of a town that has no
 usable source of live car-park occupancy: the figures listed are then of other
 sources. `check_transit_disruption` gives `alertsCovered`: `false` where no
-source read publishes service alerts for the region, so an empty list says
+source read had a service alert for the region lately, so an empty list says
 nothing about disruptions there.
 
 Three things are conditions of use rather than presentation, and they are the

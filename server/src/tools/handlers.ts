@@ -1485,7 +1485,7 @@ const findParking: Handler = async (args, ctx) => {
   const osmAsOf = around?.osmDataAsOf ?? null;
   const notJudged = common.free_min !== undefined ? "free" : common.facilities !== undefined ? "amenities" : null;
   // A town with no usable source of live occupancy says so, and whose the listed figures are.
-  const sources = figureSources(r.data, r.meta.attribution ?? []);
+  const sources = figureSources(r.data, r.meta.attribution ?? [], language);
   const gap = parkingGapOf(town, kind, sources);
   const gapLine = gap === undefined ? [] : [parkingGapLine(gap, sources, language)];
   const gapStructured = gap === undefined ? {} : { noLiveOccupancySource: gap.name };

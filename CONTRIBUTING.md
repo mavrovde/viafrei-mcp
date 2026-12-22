@@ -142,8 +142,13 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
    pull request's held runs (`scripts/approve-release-runs.sh`). To give the
    release page a lead sentence, add a bold lead to the block in the pull
    request; otherwise the page is titled by the first entry.
-2. **Merge.** Merge it with a merge commit once CI is green. Nothing else is
-   needed by hand.
+2. **Gap towns, then merge.** Before a minor release, run
+   `node server/scripts/gen-road-gaps.mjs --check <gaps.json>` with the current
+   register of open-data gaps, which is not in this repository. CI cannot do
+   this: its test only proves that the generated town lists were not edited by
+   hand, not that the register has not moved on. Where it fails, rerun the script
+   as its header says and merge that change first. Then merge the release pull
+   request with a merge commit once CI is green. Nothing else is needed by hand.
 3. **Tag.** On that merge's CI success, release-please writes a draft release,
    and the `tag` job checks CI passed on the release commit
    (`scripts/ci-gate.mjs`), pushes the annotated tag `vX.Y.Z` on it, and

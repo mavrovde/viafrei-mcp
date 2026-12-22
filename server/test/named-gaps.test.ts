@@ -120,7 +120,8 @@ describe("find_parking in a town without a usable source of live occupancy", () 
     for (const kind of ["truck", "rest_area", "park_and_ride"]) expect(parkingGapOf({ code: "07315000" }, kind, [])).toBeUndefined();
     expect(parkingGapOf({ code: "07315000" }, "car_park", [])?.name).toBe("Mainz");
     expect(parkingGapOf({}, undefined, [])).toBeUndefined();
-    expect(parkingGapOf({ code: "07999000", name: "Mainz" }, undefined, [])?.name).toBe("Mainz");
+    expect(parkingGapOf({ code: "07315000".slice(0, 5), name: "Mainz" }, undefined, [])?.name).toBe("Mainz");
+    expect(parkingGapOf({ code: "07999000", name: "Mainz" }, undefined, [])).toBeUndefined();
   });
   it("a source that names the town itself has overtaken the register: no gap is said", () => {
     const of = (name: string, code = "07315000") => parkingGapOf({ code }, undefined, [{ name, sites: 1 }]);
@@ -130,15 +131,35 @@ describe("find_parking in a town without a usable source of live occupancy", () 
     expect(of("Kurmainz")).toEqual(parkingGapTowns()["07315000"]);
     const hamm = Object.entries(parkingGapTowns()).find(([, t]) => t.name === "Hamm")![0];
     expect(of("Hammer Parkhaus", hamm)?.name).toBe("Hamm");
+    expect(of("Hammer Parkhaus: Stadt Hamm", hamm)).toBeUndefined();
+    // Mainz-Kastel is Wiesbaden's.
+    expect(of("Parkhaus Mainz-Kastel")?.name).toBe("Mainz");
+    // The short name a city calls itself by.
+    const key = (name: string): string => Object.entries(parkingGapTowns()).find(([, t]) => t.name === name)![0];
+    for (const [name, own] of [["Frankfurt am Main", "Stadt Frankfurt"], ["Halle (Saale)", "Stadt Halle"], ["Ludwigshafen am Rhein", "Stadt Ludwigshafen"], ["Mülheim an der Ruhr", "Stadt Mülheim"]] as const) {
+      expect(of(own, key(name)), own).toBeUndefined();
+      expect(of("Stadt Wiesbaden", key(name))?.name).toBe(name);
+    }
+  });
+  it("a Land's bundle is not whose the car park is: its operator, else that the bundle names none", () => {
+    const NRW = credit("nrw", "Parkhäuser NRW: NRW.Mobidrom via Mobilithek, Datenlizenz Deutschland – Namensnennung – Version 2.0, Daten verändert");
+    const sites = [site({ sourceFamily: "nrw", operator: "Parkbetriebe A" }), site({ sourceFamily: "nrw", operator: " " }), site({ sourceFamily: "nrw" }), site({ operator: "Q-Park" })];
+    expect(figureSources(sites, [NRW, WI], "de")).toEqual([
+      { name: "Parkbetriebe A", sites: 1 }, { name: "Parkhäuser NRW: NRW.Mobidrom via Mobilithek — Sammeldaten des Landes, Stadt und Betreiber nicht genannt", sites: 2 },
+      { name: "Parkhäuser Wiesbaden: Landeshauptstadt Wiesbaden, Tiefbauamt via Mobilithek", sites: 1 }]);
+    const one = (text: string, l: Language = "de") => figureSources([site()], [credit("wi", text)], l)[0]!.name;
+    inEveryLanguage((l) => one("Parkhäuser NRW: X", l), "Parkhäuser NRW: X — ");
+    expect(one("Parkdaten Hessen: X")).toContain("Sammeldaten");
+    for (const own of ["Parkhäuser Hamburg: X", "Parkdaten Bremen: X", "P+R Berlin: X", "Parkdaten: Stadt A via NRW.Mobidrom"]) expect(one(own)).toBe(own);
   });
   it("the sources counted: car parks with a figure or a word, by the credit up to its licence", () => {
     const occ = (o: object) => ({ free: null, total: null, state: "unknown", observedAt: null, ...o });
     const BW = credit("bw", "Parkdaten: Stadt Mannheim via MobiData BW, CC BY 4.0, bearbeitet");
     const sites = [site(), site({ occupancy: occ({}) }), site({ occupancy: null }), site({ kind: "truck_parking" }), site({ kind: "truck" }), site({ kind: "rest_area" }), site({ sourceFamily: "unnamed" }),
       ...["free", "filling", "full", "closed"].map((state) => site({ sourceFamily: "bw", occupancy: occ({ state }) }))];
-    expect(figureSources(sites, [WI, BW])).toEqual([
+    expect(figureSources(sites, [WI, BW], "de")).toEqual([
       { name: "Parkhäuser Wiesbaden: Landeshauptstadt Wiesbaden, Tiefbauamt via Mobilithek", sites: 1 }, { name: "Parkdaten: Stadt Mannheim via MobiData BW", sites: 4 }]);
-    const bare = (text: string) => figureSources([site()], [credit("wi", text)])[0]!.name;
+    const bare = (text: string) => figureSources([site()], [credit("wi", text)], "de")[0]!.name;
     for (const l of ["CC0 1.0", "dl-de/zero-2-0", "ODbL 1.0", "CC-BY 4.0"]) expect(bare(`Stadt X, ${l}, a`)).toBe("Stadt X");
     expect(bare("Stadt X, CCB Amt")).toBe("Stadt X, CCB Amt");
   });
@@ -185,26 +206,38 @@ describe("a station's lift answer names its operators and levels (Leipzig Hbf)",
   const unit = (position: string | null, o: Partial<Unit> = {}): Unit => ({ id: `db:${position ?? "x"}`, kind: "elevator", position, state: "active", sourceFamily: "openstation_siri_fm", ...o });
   const leipzig = [unit("von EG zu UG"), unit("von UG zu Gleis 1/2"), unit("zu Gleis 1/2"), unit("Osthalle")];
   const data = (facilities: Unit[], active = facilities.length) => ({ station: { name: "Leipzig Hbf" }, counts: { active, inactive: 0, unknown: 0 }, facilities, platforms: null });
-  it("the levels and platforms the units name, and that an unnamed level is not known", async () => {
-    serve("listStationFacilities", data(leipzig));
+  it("the levels the recorded names state, the tunnel among them, and never that they name none", async () => {
+    // DB's own names, recorded: Leipzig Hbf's City-Tunnel units, and the lift at Köln Neumarkt.
+    const recorded = ["City-Tunnel, Bahnsteig Gleis 1/2", "City-Tunnel, Verteilerebene zu Gleis 1/2", "City-Tunnel, Gleis 1/2 aufwärts Richtung Querbahnsteig", "City-Tunnel, Verteilerebene abwärts", "City-Tunnel, Westhalle zur Verteilerebene", "Querbahnsteig zu Gleis 10/11"];
+    expect(levelsNamed(recorded.map((x) => unit(x)))).toEqual({ levels: [], words: ["City-Tunnel", "Verteilerebene", "Querbahnsteig"], platforms: ["1/2", "10/11"] });
+    expect(levelsNamed([unit("Aufzug Neumarkt Zwischenebene")]).words).toEqual(["Zwischenebene"]);
+    expect(levelsNamed([unit("City-Tunnel, Verteilerebene abwärts")]).words).toEqual(["City-Tunnel", "Verteilerebene"]);
+    serve("listStationFacilities", data(recorded.map((x, i) => unit(x, { id: `r${i}` }))));
     const r = await call("check_station_facilities", { station: "Leipzig Hbf" });
     expect(r.lines[0]).toContain("Aufzüge an Haltestellen städtischer Verkehrsbetriebe (Straßenbahn, Stadtbahn, U-Bahn) sind darin nicht enthalten");
-    expect(r.lines[0]).toMatch(/Ebenen und Gleise laut diesen Einträgen: Erdgeschoss \(EG\), Untergeschoss \(UG\), Gleis 1\/2\. Ob eine hier nicht genannte Ebene, etwa ein S-Bahn-Tunnel, Anlagen hat, geht daraus nicht hervor\.$/u);
+    expect(r.lines[0]).toMatch(/Ebenen und Gleise laut diesen Einträgen: City-Tunnel, Verteilerebene, Querbahnsteig, Gleis 1\/2, 10\/11\. Ob eine Ebene, die diese Einträge nicht nennen, Anlagen hat, geht daraus nicht hervor\.$/u);
+    expect(r.text).not.toContain("S-Bahn-Tunnel");
   });
-  it("read off DB's names in their forms, each once, platforms by number", () => {
+  it("DB's abbreviations and other words, each once, platforms by number", () => {
     expect(levelsNamed([unit("1. UG zu 2.UG"), unit("zum OG"), unit("zu Gl. 10"), unit("Gleise 3 und 4a"), unit("Bahnsteig Gleis 1-3"), unit("Gleis 1-3"), unit(null)]))
-      .toEqual({ levels: ["1. UG", "2. UG", "OG"], platforms: ["1-3", "3 und 4a", "10"] });
-    expect(levelsNamed([unit("EGON-Platz"), unit("SUG"), unit("Zugleis 5"), unit("Gleis")])).toEqual({ levels: [], platforms: [] });
+      .toEqual({ levels: ["1. UG", "2. UG", "OG"], words: [], platforms: ["1-3", "3 und 4a", "10"] });
+    expect(levelsNamed([unit("Bahnsteig 6 zu Ebene -1"), unit("Zwischengeschoss"), unit("1. Untergeschoss"), unit("Fußgängertunnel"), unit("Bahnsteig Nord")]).words)
+      .toEqual(["Bahnsteig 6", "Ebene -1", "Zwischengeschoss", "1. Untergeschoss", "Fußgängertunnel", "Bahnsteig"]);
+    expect(levelsNamed([unit("EGON-Platz"), unit("SUG"), unit("Zugleis 5"), unit("Gleis"), unit("ebenerdig"), unit("Tunnelstraße")])).toEqual({ levels: [], words: [], platforms: [] });
   });
-  it("in every language; a cut list speaks for its entries only, a list of none says so", () => {
+  it("in every language; a cut list speaks for its entries only; names nobody recognises claim nothing", () => {
     inEveryLanguage((l) => levelsLine(l, [unit("1. OG"), unit("EG"), unit("UG")], true), "S-Bahn");
     inEveryLanguage((l) => levelsLine(l, [unit("1. OG"), unit("EG"), unit("UG zu Gleis 7")], false), "(1. OG)");
-    inEveryLanguage((l) => levelsLine(l, [unit("Osthalle")], false), "");
+    inEveryLanguage((l) => levelsLine(l, [unit("City-Tunnel")], true), "City-Tunnel");
     for (const l of LANGUAGES) {
       expect(levelsLine(l, leipzig, false)).not.toContain("S-Bahn");
-      expect(levelsLine(l, [unit("Osthalle")], true)).toContain("S-Bahn");
+      expect(levelsLine(l, [unit("City-Tunnel")], true)).not.toMatch(/S-Bahn|,,| ,/u);
+      expect(levelsLine(l, leipzig, true)).not.toMatch(/,,| ,/u);
+      expect(levelsLine(l, [unit("Osthalle")], false)).toBe("");
+      expect(levelsLine(l, leipzig, true).endsWith(levelsLine(l, [unit("Osthalle")], true))).toBe(true);
       expect(new Set(["1. OG", "1. UG", "EG"].map((x) => levelsLine(l, [unit(x)], false).replace(x, ""))).size).toBe(3);
     }
+    expect(levelsLine("de", [unit("Osthalle")], true)).toBe("Ob eine Ebene, die diese Einträge nicht nennen, etwa ein S-Bahn-Tunnel, Anlagen hat, geht daraus nicht hervor.");
     expect(levelsLine("en", [unit("1. UG"), unit("Gleis 7")], false)).toBe("Levels and platforms these entries name: basement (1. UG), platform 7.");
     expect(levelsLine("de", [unit("EG")], false)).toBe("Ebenen und Gleise laut diesen Einträgen: Erdgeschoss (EG).");
     expect(facilitiesText("de", data(leipzig), undefined, 20)).toContain("S-Bahn-Tunnel");
@@ -225,24 +258,24 @@ describe("a station's lift answer names its operators and levels (Leipzig Hbf)",
   });
 });
 
-describe("a region no source of service alerts covers says that none is connected (Köln, Aachen)", () => {
+describe("a region no alert was ever seen for says that no source read has reported one (Köln, Aachen)", () => {
   const data = (newestAlertSeenAt: string | null, o: Partial<T.DisruptionData> = {}): T.DisruptionData =>
     ({ alerts: [], alertsTotal: 0, alertsChecked: true, windowMin: 60, punctuality: null, line: null, alertsCoverage: { covered: false, lookbackDays: 14, lands: [{ land: "05", alertsSeen: 0, newestAlertSeenAt }] }, ...o });
-  it("in the answer, never as no disruption", async () => {
+  it("in the answer, never as no disruption, and never that no source is connected: two read nationwide", async () => {
     serve("listTransitDisruptions", data(null));
     const r = await call("check_transit_disruption", { region: "Nordrhein-Westfalen" });
-    expect(r.text).toContain("Störungsmeldungen für Nordrhein-Westfalen: Für dieses Gebiet ist keine Quelle angeschlossen, die Störungen meldet. Keine der Meldungsquellen, die ich lese,");
+    expect(r.text).toContain("Störungsmeldungen für Nordrhein-Westfalen: Keine der Meldungsquellen, die ich lese, hat je eine Störung für dieses Gebiet gemeldet. Dass keine in Kraft ist, heißt hier also nichts");
     expect(r.text).not.toContain("derzeit keine in Kraft");
     expect(r.structured["alertsCovered"]).toBe(false);
     serve("listTransitDisruptions", data(null, { alertsCoverage: null }));
     expect((await call("check_transit_disruption", { region: "Nordrhein-Westfalen" })).structured["alertsCovered"]).toBeNull();
   });
-  it("in every language; a source that once published and is silent is not said to be missing", () => {
+  it("in every language; a source silent for the lookback is dated, not said never to have reported", () => {
     inEveryLanguage((l) => noAlertBlock(l, "Köln", data(null))!, "Köln");
-    inEveryLanguage((l) => noAlertBlock(l, "Köln", data("2026-11-02T10:00:00Z"))!, "Köln");
-    const lead = (l: Language, newest: string | null) => noAlertBlock(l, "Köln", data(newest))!.split(". ")[0]!;
-    for (const l of LANGUAGES) expect(lead(l, null)).not.toBe(lead(l, "2026-11-02T10:00:00Z"));
-    expect(lead("en", null)).toBe("Service alerts for Köln: no source that reports disruptions is connected for this area");
-    expect(lead("en", "2026-11-02T10:00:00Z")).toBe("Service alerts for Köln: at present no connected source reports disruptions for this area");
+    inEveryLanguage((l) => noAlertBlock(l, "Köln", data("2026-11-02T10:00:00Z"))!, "14");
+    for (const l of LANGUAGES) {
+      expect(noAlertBlock(l, "Köln", data(null))).not.toMatch(/14|connected|angeschlossen|подключ|свързан|підключ|conectat|bağlı/u);
+      expect(noAlertBlock(l, "Köln", data("2026-11-02T10:00:00Z"))).toMatch(/2026/u);
+    }
   });
 });
