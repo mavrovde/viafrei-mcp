@@ -134,6 +134,10 @@ export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
   validity: { from: string | null; until: string | null }; headline: string; description: string | null; delayMin: number | null; lengthM: number | null; distanceM?: number;
   subtitle?: string | null; sourceFamily?: string;
+  /** The next API release: who worded headline; null when headline is empty. Absent before it. */
+  headlineBy?: string | null;
+  /** The next API release: a headline ViaFrei worded, in the language asked; absent for German and for a publisher's. */
+  headlineTranslation?: { language: string; text: string };
   /** Proposed (today's segments): the sections the Autobahn GmbH publishes this one site as, merged into this entry. */
   segments?: number;
   /** Proposed (today's phase dates): the phase's end and the whole measure's, as the description states them (Berlin stamps). */
