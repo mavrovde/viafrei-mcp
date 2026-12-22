@@ -73,21 +73,25 @@ describe("ViaFrei's word is no text of the publisher", () => {
 });
 
 describe("the structured result", () => {
-  const events = async (tool: string, args: Record<string, unknown>, situations: T.RoadSituation[]): Promise<unknown[]> => {
+  const events = async (tool: string, args: Record<string, unknown>, situations: T.RoadSituation[]): Promise<Record<string, unknown>[]> => {
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
     mockServer.use(handlerFor("getMotorwayConditions", () => HttpResponse.json({ ...ex, data: { ...ex.data, situations, counts: [] } })));
     const { client, close } = await connect();
     try {
       const r = (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
       expect(textOf(r)).not.toContain("operatorAction:");
-      return ((r.structuredContent as { events: { headline: string }[] }).events).map((e) => e.headline).sort();
+      return ((r.structuredContent as { events: Record<string, unknown>[] }).events);
     } finally {
       await close();
     }
   };
-  const rows = [sit({ id: "a" }), ours("en", "Traffic measure", { id: "b" }), sit({ id: "c", headline: "maintenanceWorks" }), sit({ id: "d", headline: "A7 | Nord - Süd", headlineBy: "publisher" })];
-  it.each([["check_autobahn_traffic", { roads: ["A7"] }], ["check_road_status", { road: "A7" }]])("%s: never empty, ViaFrei's in the answer's language, any other as sent", async (tool, args) => {
-    expect(await events(tool, { ...args, language: "en" }, rows)).toEqual(["A7 | Nord - Süd", "Roadworks (Baustelle)", "Traffic measure", "maintenanceWorks"]);
+  const { headlineBy: _, ...today } = sit({ id: "c", headline: "maintenanceWorks" });
+  const rows = [sit({ id: "a" }), ours("en", "Traffic measure", { id: "b" }), today, sit({ id: "d", headline: "A7 | Nord - Süd", headlineBy: "publisher" })];
+  it.each([["check_autobahn_traffic", { roads: ["A7"] }], ["check_road_status", { road: "A7" }]])("%s: never empty, ViaFrei's in the answer's language and marked, today's as sent with no mark", async (tool, args) => {
+    const said = new Map((await events(tool, { ...args, language: "en" }, rows)).map((e) => [e["id"], ["headlineBy" in e ? e["headlineBy"] : "no mark", e["headline"]]]));
+    expect(Object.fromEntries(said)).toEqual({
+      a: [null, "Roadworks (Baustelle)"], b: ["viafrei", "Traffic measure"], c: ["no mark", "maintenanceWorks"], d: ["publisher", "A7 | Nord - Süd"],
+    });
   });
 });
 

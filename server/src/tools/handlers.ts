@@ -539,6 +539,11 @@ function structuredHeadline(s: T.RoadSituation, language: Language): string {
   return s.headlineBy === "viafrei" || s.headline.trim() === "" ? headlineWords(s, language) : s.headline;
 }
 
+/** Who worded the structured headline, only when the API says it: null for the kind standing in for an empty one. */
+function headlineMark(s: T.RoadSituation): { headlineBy?: string | null } {
+  return s.headlineBy === undefined ? {} : { headlineBy: s.headlineBy };
+}
+
 function roadEventLine(s: T.RoadSituation, language: Language): string {
   const kind = KIND()[language][s.kind] ?? s.kind;
   const head = publisherHeadline(s);
@@ -951,7 +956,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
 /** The entries an Autobahn answer lists, as structured rows (the text's lines, in the text's order). */
 function trafficEntries(rows: readonly T.RoadSituation[], language: Language): Record<string, unknown>[] {
   return rows.map((x) => ({
-    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language),
+    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x),
     delayMinutes: x.delayMin, lengthM: x.lengthM, from: x.validity.from, until: x.validity.until,
   }));
 }
@@ -1071,7 +1076,7 @@ function roadStatusStructured(language: Language, place: string | null, road: st
     place, road, radiusKm: radiusM === null ? null : radiusM / 1000, lamp: d.lamp, lampReason: d.lampReason,
     counts: more ? null : { jams: Math.max(jams, lampJams), closed, restricted: all.length - jams - closed, entries: all.length },
     more,
-    events: rows.map((x) => ({ id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until })),
+    events: rows.map((x) => ({ id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until })),
   };
 }
 
