@@ -7,6 +7,26 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.12.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.9...v2.12.0) (2026-12-22)
+
+
+### Added
+
+* further accepted Host names, and no empty headline on a road entry ([96c6ace](https://github.com/mavrovde/viafrei-mcp/commit/96c6ace631f018326f454a2d38e15c5a218dc065))
+* **http:** MCP_ALLOWED_HOSTS accepts further exact Host names ([79edd2c](https://github.com/mavrovde/viafrei-mcp/commit/79edd2c6fc336d9df5d905c6a06d1dfa65a8e45d))
+* **roads:** the structured road events name who worded their headline ([8926ccb](https://github.com/mavrovde/viafrei-mcp/commit/8926ccb8f17a8f002b650c9e41d765730cf8b4c2))
+
+
+### Fixed
+
+* **roads:** an empty headline is said by its kind, one ViaFrei worded in the answer's language ([af64d22](https://github.com/mavrovde/viafrei-mcp/commit/af64d225c093a8e1e37f277581e907c1a9780164))
+
+
+### Documentation
+
+* correct the public documents against main ([c425da5](https://github.com/mavrovde/viafrei-mcp/commit/c425da5b762829e8066ae0183c401c62b814bafe))
+* correct the public documents against main (server config, self-hosting, contacts) ([a763f42](https://github.com/mavrovde/viafrei-mcp/commit/a763f42ecc03e48be41fcb6512599c576e70229c))
+
 ## [2.11.9](https://github.com/mavrovde/viafrei-mcp/compare/v2.11.8...v2.11.9) (2026-12-13)
 
 
