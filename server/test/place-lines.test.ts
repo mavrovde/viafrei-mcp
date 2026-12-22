@@ -10,7 +10,7 @@ import { situationLine, streetOf } from "../src/tools/handlers.js";
 const closure = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({
   id: "k1", kind: "closure", severity: "road_closed", road: null, direction: null, directionText: null,
   validity: { from: null, until: "2026-12-22T23:00:00Z" }, headline: "Straßensperrung", description: null, delayMin: null, lengthM: null,
-  distanceM: 400, location: { lat: 50.94, lon: 6.96 }, ...o,
+  distanceM: 400, sourceFamily: "roadworks_koeln", location: { lat: 50.94, lon: 6.96 }, ...o,
 });
 
 describe("a place's entry says its street, or that the source gives none (#290 A1)", () => {

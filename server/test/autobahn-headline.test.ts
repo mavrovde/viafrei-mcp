@@ -32,7 +32,7 @@ const NOW = new Date("2026-11-30T00:25:00Z");
 const sit = (o: Partial<T.RoadSituation> & { id: string }): T.RoadSituation => ({
   kind: "closure", severity: "road_closed", road: "A3", direction: null, directionText: null,
   validity: { from: "2026-11-17T17:00:00Z", until: "2026-12-18T23:00:00Z" }, headline: "A3 Erhaltungsabschnitt zwischen AS Beispiel-Nord und AS Beispiel-Süd",
-  description: null, delayMin: null, lengthM: null, subtitle: "Beispielstadt -> Musterstadt", ...o,
+  description: null, delayMin: null, lengthM: null, subtitle: "Beispielstadt -> Musterstadt", sourceFamily: "autobahn", ...o,
 });
 // Q4's rows: a carriageway closure in force, a ramp closure in force, a closure from 01.12, a roadworks site.
 const carriage = sit({ id: "c", closureScope: "carriageway" });

@@ -112,7 +112,7 @@ describe("an entry's merged sections, phase dates, cut description and facts", (
   const nowRow = new Date("2026-11-24T21:13:00Z");
   const sit = (o: Partial<T.RoadSituation>): T.RoadSituation => ({
     id: "s", kind: "roadworks", severity: "none", road: "A9", direction: null, directionText: null, validity: { from: "2026-08-02T03:00:00Z", until: "2026-08-03T03:00:00Z" },
-    headline: "AS Alpha", description: "Zeitraum dieser Bauphase: Beginn Ende", delayMin: null, lengthM: 300, subtitle: null, ...o,
+    headline: "AS Alpha", description: "Zeitraum dieser Bauphase: Beginn Ende", delayMin: null, lengthM: 300, subtitle: null, sourceFamily: "autobahn", ...o,
   });
   it("English: the phase's end in full, the sections, the facts, the description as cut", () => {
     const s = sit({ segments: 3, phase: { end: "2027-08-02T05:00+02:00", measureEnd: "2028-01-31T00:00+01:00" }, descriptionShown: "Zeitraum […] Ende …", facts: { between: { from: "junction A", to: "interchange B" }, towards: "Nürnberg", lengthKm: 0.4, maxWidthM: 3.254 } });

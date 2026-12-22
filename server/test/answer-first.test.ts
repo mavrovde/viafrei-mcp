@@ -11,7 +11,8 @@ import type { Attribution, DataMeta } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { createMcpApp, holdHeaders } from "../src/app.js";
 import { compactCredits, LANGUAGES, toolResult, TOOL_RESULT_CHARS, type Language } from "../src/presentation.js";
-import { closedWord, HANDLERS, situationLine } from "../src/tools/handlers.js";
+import { autobahnLine, closedWord, cutOrWhole, HANDLERS, inTheMessage, roadEventLine, roadworksLine, situationLine, streetOf, unabridgedOnly } from "../src/tools/handlers.js";
+import { roadStatusItem, roadStatusOf } from "../src/tools/road-status-words.js";
 import { roadGapTowns } from "../src/content/road-gap-towns.js";
 import { roadGapLine, roadGapOf } from "../src/tools/road-gaps.js";
 // @ts-expect-error a plain script, no types
@@ -59,6 +60,22 @@ describe("the answer is never cut for the credits", () => {
     const message = `1. ${"m".repeat(9_000)}\nits second line`;
     expect(bodyOf(`${message}\n12. next\n\nblock`)).toBe(`${message}\n…`);
     expect(bodyOf(message)).toBe(message);
+  });
+  it("a motorway's entries (\"• \") are cut between them too", () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `• Jam ${i}: ${"b".repeat(170)}`);
+    const said = bodyOf(["Head.", ...lines].join("\n")).split("\n");
+    expect(said.at(-1)).toBe("…");
+    expect(said.slice(0, -1)).toEqual(["Head.", ...lines].slice(0, said.length - 1));
+    expect(said.join("\n").length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
+    expect(said.join("\n").length).toBeGreaterThan(TOOL_RESULT_CHARS - 200);
+  });
+  it("a later entry longer than a whole answer is left out by itself, the entries after it stay", () => {
+    const huge = `• ${"h".repeat(TOOL_RESULT_CHARS)}`;
+    expect(bodyOf(`• a\n${huge}\n• b\n• c`)).toBe("• a\n…\n• b\n• c");
+    expect(bodyOf(`• a\n${huge}\n${huge}\n• b`)).toBe("• a\n…\n• b");
+    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(TOOL_RESULT_CHARS - 6)}`)).toBe("• a\n…");
+    // Exactly a whole answer long: no entry left out by itself, the answer ends before it.
+    expect(bodyOf(`• a\n${huge.slice(0, TOOL_RESULT_CHARS)}\n• b`)).toBe("• a\n…");
   });
   const CC = { licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/" };
   const BY = { licence: "dl-de/by-2-0", licenceUrl: "https://www.govdata.de/dl-de/by-2-0" };
@@ -159,6 +176,86 @@ describe("a closed road is said to be closed", () => {
     expect(closedWord(entry(), "Closure (Sperrung)", "en", NOW)).toBeUndefined();
     expect(closedWord(entry(), "Straßensperrung", "en", NOW)).toBe("closed");
     expect(closedWord(entry({ kind: "roadworks", severity: "none" }), "x", "de", NOW)).toBeUndefined();
+  });
+});
+
+describe("a police message is shown whole or not at all", () => {
+  const first = "Landesstraße zwischen Musterdorf und Beispielhausen in beiden Richtungen gesperrt";
+  const second = "Unfallaufnahme, eine Umleitung ist eingerichtet, bitte fahren Sie besonders vorsichtig und halten Sie eine Gasse frei";
+  const long = `${first}\n${second}`;
+  const police = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => entry({ headline: "", headlineBy: "viafrei", road: "L99", directionText: "Musterdorf", sourceFamily: "mobilithek_traffic_bw", description: long, ...o });
+  const FAMILIES = ["traffic_bw", "nms_events", "traffic_nrw", "traffic_nrw_einzel", "traffic_sh", "traffic_lms_berlin", "traffic_hamburg"];
+  const LINES: Record<string, (s: T.RoadSituation, l: Language) => string> = { streetOf, roadEventLine, roadworksLine, autobahnLine: (s, l) => autobahnLine(s, l, NOW) };
+  /** No three words of the message in a row, no cut mark. */
+  const nothingQuoted = (line: string): void => {
+    const words = long.split(/\s+/u);
+    for (let i = 0; i + 3 <= words.length; i++) expect(line).not.toContain(words.slice(i, i + 3).join(" "));
+    expect(line).not.toContain("…");
+  };
+  it("its sources, with and without the platform's prefix; a family not known counts as one, any other is cut as before", () => {
+    expect(long.length).toBeGreaterThan(160);
+    for (const f of FAMILIES) for (const family of [f, `mobilithek_${f}`]) { expect(unabridgedOnly(family)).toBe(true); expect(cutOrWhole(long, family)).toBeUndefined(); }
+    expect(cutOrWhole(long, undefined)).toBeUndefined();
+    for (const f of ["autobahn", "roadworks_bast", "traffic_berlin", "x_mobilithek_traffic_bw", "traffic_mobilithek_bw"]) { expect(unabridgedOnly(f)).toBe(false); expect(cutOrWhole(long, f)).toMatch(/^Landesstraße .*…$/u); }
+    expect(cutOrWhole("m".repeat(160), "traffic_sh")).toBe("m".repeat(160));
+    expect(cutOrWhole("m".repeat(161), "traffic_sh")).toBeUndefined();
+    expect(cutOrWhole("a\n b ", "traffic_sh")).toBe("a b");
+  });
+  for (const [name, line] of Object.entries(LINES)) {
+    it(`${name}: a long one gives our words in every language, a short one stands whole with both its lines`, () => {
+      inEveryLanguage((l) => line(police(), l));
+      for (const l of LANGUAGES) {
+        for (const s of [police(), police({ sourceFamily: "nms_events" }), police({ descriptionShown: `${first} …` })]) {
+          nothingQuoted(line(s, l));
+          expect(line(s, l)).toContain(inTheMessage(l));
+        }
+        // Its stretch where the API places it.
+        const placed = line(police({ position: { fromKm: 12.3, toKm: null, junctionFrom: null, junctionTo: null } }), l);
+        expect(placed).toMatch(/km 12[.,]3/u);
+        expect(placed).not.toContain(inTheMessage(l));
+        expect(line(police({ description: "L99 gesperrt\nUnfall bei Musterdorf", descriptionShown: "L99 …" }), l)).toContain("L99 gesperrt Unfall bei Musterdorf");
+        expect(line(police({ sourceFamily: "autobahn", description: "L99 gesperrt\nUnfall" }), l)).toContain("L99 gesperrt");
+      }
+    });
+  }
+  it("the lines as they read", () => {
+    expect(roadEventLine(police(), "de")).toBe("• Sperrung L99: Ort steht in der Meldung der Quelle — Musterdorf");
+    expect(autobahnLine(police(), "de", NOW)).toBe("• Sperrung: L99, Musterdorf, Ort steht in der Meldung der Quelle");
+    expect(autobahnLine(police({ directionText: null, kind: "jam" }), "en", NOW)).toBe("• Jam (Stau): L99, the place is in the source's own message");
+    expect(streetOf(police(), "en")).toBe("the place is in the source's own message");
+    // A place's list keeps its lines short: a message over 100 characters is not said there, a site's over 160.
+    expect(streetOf(police({ description: "m".repeat(100) }), "de")).toBe("m".repeat(100));
+    expect(streetOf(police({ description: "m".repeat(101) }), "de")).toBe("Ort steht in der Meldung der Quelle");
+    expect(roadworksLine(police({ description: "m".repeat(160) }), "de")).toContain("m".repeat(160));
+    expect(streetOf(police({ description: null }), "de")).toBe("Ort nicht angegeben");
+    expect(roadEventLine(police({ description: null }), "de")).toBe("• Sperrung L99: — Musterdorf");
+  });
+  it("a headline and a subtitle of a message left out are left out with it", () => {
+    const o = { headline: "Unfall mit Lkw", headlineBy: null, subtitle: "Musterkreuz", description: long };
+    expect(roadEventLine(police(o), "de")).toBe("• Sperrung L99: Ort steht in der Meldung der Quelle — Musterdorf");
+    expect(autobahnLine(police(o), "en", NOW)).toBe("• Closure (Sperrung): L99, Musterdorf, the place is in the source's own message");
+    expect(roadworksLine(police({ position: { fromKm: 12.3, toKm: null, junctionFrom: null, junctionTo: null } }), "de")).toBe("- L99 Musterdorf: Sperrung · km 12,3 · ohne Zeitangabe");
+  });
+  it("a message that ends with its headline keeps it; the Autobahn GmbH's copy is not read twice", () => {
+    const o = { headline: "Unfall", headlineBy: null, description: "L99 gesperrt nach Unfall" };
+    expect(roadEventLine(police(o), "de")).toContain('Meldungstext: "Unfall — L99 gesperrt nach Unfall"');
+    expect(roadEventLine(police({ ...o, sourceFamily: "autobahn", description: `${o.description} \n` }), "de")).toContain('Meldungstext: "Unfall — L99 gesperrt nach"');
+  });
+  it("check_road_status by road number: the place in our words, else that the message says it", () => {
+    const item = { status: "closed", term: "closure", sourceFamily: "mobilithek_nms_events", road: "A7", kind: null, title: null, subtitle: null, description: [], place: "A7 Musterdorf", detail: long, from: null, to: null, measureTo: null };
+    const line = (o: Partial<T.ApiRoadStatusItem>, l: Language): string => {
+      const s = { windowEnd: "", counts: { currentFamilies: [] }, items: [{ ...item, ...o }], sourcesAnswered: [], guidance: [] } as unknown as T.ApiRoadStatus;
+      return roadStatusItem(roadStatusOf(s, meta([]), l).items[0]!, l);
+    };
+    for (const l of LANGUAGES) {
+      nothingQuoted(line({}, l));
+      expect(line({}, l)).toMatch(/ A7: A7 Musterdorf$/u);
+      for (const place of [null, long]) expect(line({ place }, l)).toMatch(new RegExp(` A7: ${inTheMessage(l)}$`, "u"));
+      expect(line({ detail: "L99 gesperrt\nUnfall" }, l)).toContain("L99 gesperrt Unfall");
+      expect(line({ sourceFamily: "roadworks_bast" }, l)).toContain("…");
+    }
+    expect(line({ sourceFamily: "autobahn", title: long }, "de")).toContain("…");
+    expect(line({ detail: null, place: null }, "de")).toBe("• Sperrung A7");
   });
 });
 
@@ -289,6 +386,24 @@ describe("a POST's headers leave with its first event", () => {
       s.stub.release();
       await vi.waitFor(() => { expect(slow.got()).toContain('"id":3'); });
       expect(slow.got().match(/HTTP\/1\.1/gu)).toHaveLength(1);
+    } finally {
+      await s.stop();
+    }
+  });
+  it("a tool that fails after a keep-alive: the error is the answer on the open stream, the stream ends, the log says it", async () => {
+    const lines: { rpc: string; status: number; toolError?: true }[] = [];
+    const s = await open({ keepAliveMs: 40, requestLog: (l) => { lines.push(l as (typeof lines)[number]); } });
+    try {
+      const slow = s.send(call(6));
+      await vi.waitFor(() => { expect(slow.got()).toContain(": keepalive"); });
+      expect(slow.got()).not.toContain("isError");
+      // The API's answer is a 503.
+      s.stub.release();
+      await vi.waitFor(() => { expect(slow.got()).toMatch(/\r\n0\r\n\r\n$/u); });
+      expect(slow.got().match(/HTTP\/1\.1/gu)).toHaveLength(1);
+      expect(slow.got()).toMatch(/: keepalive[\s\S]*data: [^\n]*"isError":true/u);
+      expect(slow.got()).toContain('"id":6');
+      await vi.waitFor(() => { expect(lines.find((l) => l.rpc === "tools/call")).toMatchObject({ status: 200, toolError: true }); });
     } finally {
       await s.stop();
     }

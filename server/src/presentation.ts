@@ -335,15 +335,18 @@ function longText(body: string, notes: readonly string[], language: Language, cr
 /**
  * An answer cut to TOOL_RESULT_CHARS between its entries, "…" on a line of its own for the ones left out. An entry
  * starts at a list mark, a number or a blank line; one is never cut, because a police message may be shown only
- * unabridged: the first entry stays whole whatever its length.
+ * unabridged: the first entry stays whole whatever its length, and a later one longer than a whole answer is left
+ * out by itself, with "…" in its place.
  */
 function wholeEntries(body: string): string {
   if (body.length <= TOOL_RESULT_CHARS) return body;
-  const entries = body.split(/\n(?=- |\d+\. |\n)/u);
+  const entries = body.split(/\n(?=[-•] |\d+\. |\n)/u);
   let kept = entries[0]!;
   for (const e of entries.slice(1)) {
-    if (kept.length + e.length + "\n\n…".length > TOOL_RESULT_CHARS) return `${kept}\n…`;
-    kept += `\n${e}`;
+    const alone = e.length > TOOL_RESULT_CHARS;
+    if (!alone && kept.length + e.length + "\n\n…".length > TOOL_RESULT_CHARS) return kept.endsWith("\n…") ? kept : `${kept}\n…`;
+    if (!alone) kept += `\n${e}`;
+    else if (!kept.endsWith("\n…")) kept += "\n…";
   }
   return kept;
 }

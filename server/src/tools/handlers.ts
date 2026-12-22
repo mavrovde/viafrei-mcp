@@ -96,12 +96,14 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
 /**
  * Where a place's entry is (#290 A1, round Q9 "Stau in Köln": "Straßensperrung until 23/12/2026 · 400 m" named no
  * street): the publisher's subtitle, else the first line of its text, else its stretch on the road; "place not
- * given" where the source has none. A bare point is no street and is not read out.
+ * given" where the source has none. A bare point is no street and is not read out. A message that may not be cut is
+ * said whole or in our own words (publisherPlace).
  */
 export function streetOf(s: T.RoadSituation, language: Language): string {
-  const text = [s.subtitle ?? "", (s.descriptionShown ?? s.description ?? "").split("\n")[0] ?? ""].map((x) => x.trim()).find((x) => x !== "" && x !== s.headline.trim());
-  if (text !== undefined) return excerpt(text, 100);
-  return (s.position === undefined || s.position === null ? null : roadPlace({ ...s, location: null }, language)) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
+  const text = publisherPlace(s, 100, 100);
+  if (typeof text === "string") return text;
+  const on = s.position === undefined || s.position === null ? null : roadPlace({ ...s, location: null }, language);
+  return on ?? (text === undefined ? inTheMessage(language) : null) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
 }
 
 /**
@@ -540,6 +542,39 @@ export const excerpt = (t: string, max = 160): string => {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20))}…`;
 };
 
+/**
+ * Whether a source's messages may be shown only unabridged: the police messages of the Länder and their relay. A
+ * family not known is taken for one of them. The list is built per call: a module-level one is mutated statically.
+ */
+export function unabridgedOnly(family: string | undefined): boolean {
+  if (family === undefined) return true;
+  const police = ["traffic_bw", "nms_events", "traffic_nrw", "traffic_nrw_einzel", "traffic_sh", "traffic_lms_berlin", "traffic_hamburg"];
+  return police.includes(family.replace(/^mobilithek_/u, ""));
+}
+
+/** A publisher's text in one line, cut at `max`; undefined for a longer one that may be shown only unabridged. */
+export function cutOrWhole(text: string, family: string | undefined, max = 160): string | undefined {
+  const whole = excerpt(text, Infinity);
+  return whole.length > max && unabridgedOnly(family) ? undefined : excerpt(whole, max);
+}
+
+/** Our words for a place that only the message itself says, where the message is too long for a line and may not be cut. */
+export function inTheMessage(language: Language): string {
+  return pick(language, { de: "Ort steht in der Meldung der Quelle", en: "the place is in the source's own message", ru: "место указано в сообщении источника", bg: "мястото е посочено в съобщението на източника", uk: "місце вказано в повідомленні джерела", ro: "locul este indicat în mesajul sursei", tr: "yer, kaynağın kendi mesajında belirtiliyor" });
+}
+
+/**
+ * Where an entry is in its publisher's words: its subtitle, else the first line of its text, cut at `max`. Of a
+ * message that may not be cut, the whole text up to `whole` characters and never its first line alone. Undefined
+ * where such a message is longer, null where the publisher says nothing beside the headline.
+ */
+function publisherPlace(s: T.RoadSituation, max: number, whole: number): string | null | undefined {
+  const police = unabridgedOnly(s.sourceFamily);
+  const text = police ? s.description ?? "" : (s.descriptionShown ?? s.description ?? "").split("\n")[0]!;
+  const said = [s.subtitle ?? "", text].map((x) => x.trim()).find((x) => x !== "" && x !== s.headline.trim());
+  return said === undefined ? null : cutOrWhole(said, s.sourceFamily, police ? whole : max);
+}
+
 /** A provider code with no words in it (a DATEX "abnormalTraffic") is said by its kind, never read out. */
 const isCode = (t: string): boolean => /^[A-Za-z][a-z]+(?:[A-Z][a-z]+)+$/u.test(t);
 
@@ -571,13 +606,19 @@ function headlineMark(s: T.RoadSituation): { headlineBy?: string | null } {
   return s.headlineBy === undefined ? {} : { headlineBy: s.headlineBy };
 }
 
-function roadEventLine(s: T.RoadSituation, language: Language): string {
+/** The description without the headline it repeats at its end (the Autobahn GmbH's form), which is not read twice; a message that may not be cut stays as it is. */
+function ownDescription(s: T.RoadSituation, head: string): string {
+  const desc = (s.description ?? "").trimEnd();
+  return head !== "" && desc.endsWith(head) && !unabridgedOnly(s.sourceFamily) ? desc.slice(0, -head.length) : desc;
+}
+
+export function roadEventLine(s: T.RoadSituation, language: Language): string {
   const kind = KIND()[language][s.kind] ?? s.kind;
   const head = publisherHeadline(s);
-  // The description repeats the headline at its end (the Autobahn GmbH's form); that copy is not read twice.
-  const desc = s.description === null ? "" : head !== "" && s.description.trimEnd().endsWith(head) ? s.description.trimEnd().slice(0, -head.length) : s.description;
-  const text = [[head, s.subtitle].filter((x) => x).join(" · "), desc.trim() === "" ? "" : excerpt(desc)].filter((x) => x).join(" — ");
-  const quoted = text === "" ? "" : pick(language, { de: ` Meldungstext: "${text}"`, en: ` Provider text (German): "${text}"`, ru: ` Текст поставщика (на немецком): "${text}"`, bg: ` Текст на доставчика (на немски): "${text}"`, uk: ` Текст постачальника (німецькою): "${text}"`, ro: ` Textul furnizorului (în germană): "${text}"`, tr: ` Sağlayıcı metni (Almanca): "${text}"` });
+  const desc = cutOrWhole(ownDescription(s, head), s.sourceFamily);
+  // A message that may not be cut and is too long for a line: the kind, the road, the direction and the place in our words.
+  const text = desc === undefined ? "" : [[head, s.subtitle].filter((x) => x).join(" · "), desc].filter((x) => x).join(" — ");
+  const quoted = desc === undefined ? ` ${roadPlace(s, language) ?? inTheMessage(language)}` : text === "" ? "" : pick(language, { de: ` Meldungstext: "${text}"`, en: ` Provider text (German): "${text}"`, ru: ` Текст поставщика (на немецком): "${text}"`, bg: ` Текст на доставчика (на немски): "${text}"`, uk: ` Текст постачальника (німецькою): "${text}"`, ro: ` Textul furnizorului (în germană): "${text}"`, tr: ` Sağlayıcı metni (Almanca): "${text}"` });
   const dir = s.directionText === null ? "" : ` — ${s.directionText}`;
   const from = s.validity.from === null ? null : berlinDateTime(s.validity.from, language);
   const until = s.validity.until === null ? null : berlinDateTime(s.validity.until, language);
@@ -596,8 +637,8 @@ function roadEventLine(s: T.RoadSituation, language: Language): string {
 export function roadworksLine(s: T.RoadSituation, language: Language): string {
   const road = [s.road ?? "", s.directionText ?? ""].filter((x) => x.trim() !== "").join(" ");
   const what = headlineWords(s, language);
-  const text = [s.subtitle ?? "", (s.descriptionShown ?? s.description ?? "").split("\n")[0] ?? ""].map((x) => x.trim()).find((x) => x !== "" && x !== s.headline);
-  const on = roadPlace(s, language);
+  const text = publisherPlace(s, Infinity, 160);
+  const on = roadPlace(s, language) ?? (text === undefined ? inTheMessage(language) : null);
   const where = [text, on].filter((x) => x !== undefined && x !== null).join(", ") || pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
   const from = s.validity.from === null ? null : berlinDateTime(s.validity.from, language);
   const until = s.validity.until === null ? null : berlinDateTime(s.validity.until, language);
@@ -813,10 +854,12 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   const ramp = isClosure(s) && closureScopeOf(s) === "ramp" ? pick(language, { de: "Sperrung der Anschlussstelle", en: "Ramp closure (Sperrung der Anschlussstelle)", ru: `Закрытие съезда развязки (Sperrung der Anschlussstelle)`, bg: `Затваряне на изхода на възела (Sperrung der Anschlussstelle)`, uk: `Закриття з'їзду розв'язки (Sperrung der Anschlussstelle)`, ro: `Închiderea bretelei de nod (Sperrung der Anschlussstelle)`, tr: `Kavşak rampası kapalı (Sperrung der Anschlussstelle)` }) : null;
   const kind = typed === undefined ? (ramp ?? KIND()[language][s.kind] ?? s.kind) : pick(language, { de: typed.de, en: `${typed.en} (${typed.de})`, ru: `${pick(language, typed)} (${typed.de})`, bg: `${pick(language, typed)} (${typed.de})`, uk: `${pick(language, typed)} (${typed.de})`, ro: `${pick(language, typed)} (${typed.de})`, tr: `${pick(language, typed)} (${typed.de})` });
   const head = publisherHeadline(s);
-  const desc = s.description === null ? "" : head !== "" && s.description.trimEnd().endsWith(head) ? s.description.trimEnd().slice(0, -head.length) : s.description;
+  const desc = cutOrWhole(ownDescription(s, head), s.sourceFamily);
+  // A message that may not be cut and is too long for a line: nothing of it is quoted, its place is said in our words.
+  const ownPlace = desc === undefined ? [s.directionText, roadPlace(s, language) ?? inTheMessage(language)].filter((x) => x).join(", ") : null;
   // The signed destination is the provider's words too: it stands with them, quoted in English.
-  const where = [head, s.subtitle, s.directionText].filter((x) => x).join(" · ");
-  const shown = s.descriptionShown === undefined ? (desc.trim() === "" ? "" : excerpt(desc)) : (s.descriptionShown ?? "");
+  const where = desc === undefined ? "" : [head, s.subtitle, s.directionText].filter((x) => x).join(" · ");
+  const shown = s.descriptionShown === undefined || unabridgedOnly(s.sourceFamily) ? desc ?? "" : (s.descriptionShown ?? "");
   const words = [where, shown].filter((x) => x !== "").join(" — ");
   const from = s.validity.from;
   const started = from === null || new Date(from).getTime() <= now.getTime();
@@ -826,7 +869,7 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   const parts = [
     pick(language, { de: (where === "" ? s.road : where), en: s.road, ru: s.road, bg: s.road, uk: s.road, ro: s.road, tr: s.road }),
     // A jam is said with where it is; the source giving no place is said, not left out (#289 AC 6).
-    isJam(s) && jamPlace(s, language) === null ? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` }) : null,
+    ownPlace ?? (isJam(s) && jamPlace(s, language) === null ? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` }) : null),
     jam,
     fromText === null ? null : started ? pick(language, { de: `seit ${fromText}`, en: `since ${fromText}`, ru: `с ${fromText}`, bg: `от ${fromText}`, uk: `з ${fromText}`, ro: `din ${fromText}`, tr: `${fromText} saatinden beri` }) : pick(language, { de: `geplant ab ${fromText}`, en: `planned from ${fromText}`, ru: `запланировано с ${fromText}`, bg: `планирано от ${fromText}`, uk: `заплановано з ${fromText}`, ro: `planificat de la ${fromText}`, tr: `${fromText} itibarıyla planlandı` }),
     s.phase !== undefined && s.phase !== null ? phaseEndWords(s.phase, language).slice(2) : s.validity.until === null ? null : pick(language, { de: `bis ${standTime(s.validity.until, language, now)}`, en: `until ${standTime(s.validity.until, language, now)}`, ru: `до ${standTime(s.validity.until, language, now)}`, bg: `до ${standTime(s.validity.until, language, now)}`, uk: `до ${standTime(s.validity.until, language, now)}`, ro: `până la ${standTime(s.validity.until, language, now)}`, tr: `${standTime(s.validity.until, language, now)} tarihine kadar` }),

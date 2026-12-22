@@ -33,7 +33,7 @@ const body = (r: CallToolResult): string => textOf(r).slice(0, textOf(r).lastInd
 const site = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({
   id: "w1", kind: "roadworks", severity: "lane_closed", road: "A7", direction: null, directionText: "Richtung Hamburg",
   validity: { from: "2026-11-30T05:00:00Z", until: "2029-07-26T22:00:00Z" }, headline: "constructionWorks", description: null,
-  delayMin: null, lengthM: null, subtitle: "AS Soltau-Ost - AS Bispingen", ...o,
+  delayMin: null, lengthM: null, subtitle: "AS Soltau-Ost - AS Bispingen", sourceFamily: "autobahn", ...o,
 });
 function world(situations: T.RoadSituation[], page: Record<string, unknown> = {}, op: "getMotorwayConditions" | "listRoadConditions" = "getMotorwayConditions") {
   const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>(op);
