@@ -315,7 +315,7 @@ export type TrainBoardDeparture = {
   line: string | null; category: string | null; number: string | null; destination: string | null; plannedAt: string; expectedAt: string; delayMin: number;
   platform: string | null; plannedPlatform: string | null; platformChanged: boolean; cancelled: boolean;
 };
-export type TrainBoardData = { eva: string; fresh: boolean; fetchedAt: string | null; ageSeconds: number | null; departures: TrainBoardDeparture[] };
+export type TrainBoardData = { eva: string; fresh: boolean; fetchedAt: string | null; ageSeconds: number | null; departures: TrainBoardDeparture[]; capped?: { more: number; until: string } | null };
 /** RefreshData */
 export type RefreshState = "pending" | "refreshed" | "none_due" | "refused" | "failed";
 export type RefreshData = { id: string; source: string; state: RefreshState; settledAt: string | null; reason: string | null; reused: boolean };

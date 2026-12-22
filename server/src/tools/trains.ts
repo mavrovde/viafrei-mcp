@@ -197,6 +197,26 @@ function staleLine(station: string, b: T.TrainBoardData, outcome: Outcome, langu
   return `${pick(language, { de: `Für ${station} liegt gerade keine aktuelle Abfahrtstafel der DB vor; `, en: `There is no current DB departure board for ${station} right now; `, ru: `Для ${station} сейчас нет актуального табло отправлений DB; `, bg: `За ${station} в момента няма актуално табло за заминаващи на DB; `, uk: `Для ${station} зараз немає актуального табло відправлень DB; `, ro: `Nu există acum o tabelă de plecări DB actuală pentru ${station}; `, tr: `${station} için şu anda güncel bir DB kalkış tablosu yok; ` })}${held}${why}`;
 }
 
+/**
+ * How far the boards were read, where that is before the asked window's end; null where the whole window was. The API
+ * reads 120 minutes ahead at most and gives BOARD_ASK departures at most, in planned order with no next page: what its
+ * limit cut (`capped`) leaves after the last departure it gave.
+ */
+function readUntil(boards: readonly T.TrainBoardData[], ask: BoardAsk, nowMs: number, until: number): string | null {
+  const ends = boards.flatMap((b) => (b.capped === undefined || b.capped === null ? [] : [b.departures.at(-1)?.plannedAt ?? new Date(nowMs).toISOString()]));
+  const reach = nowMs + ask.durationMin * 60_000;
+  if (reach < until) ends.push(new Date(reach).toISOString());
+  return ends.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+}
+
+/** The board read ended at `end`, before the window: later trains may run; with none read in the window (`none`: where and when), whether one runs is not known. */
+function cutLine(end: string, none: { station: string; within: string } | null, language: Language): string {
+  const read = pick(language, { de: `Die Tafel wurde nur bis ${end} gelesen`, en: `The board was read only up to ${end}`, ru: `Табло прочитано только до ${end}`, bg: `Таблото е прочетено само до ${end}`, uk: `Табло прочитано лише до ${end}`, ro: `Tabela a fost citită numai până la ${end}`, tr: `Tablo yalnızca ${end} saatine kadar okundu` });
+  if (none === null) return pick(language, { de: `${read}; danach können in der gefragten Zeit weitere Züge fahren. Dafür bitte später noch einmal fragen.`, en: `${read}; more trains may leave after that within the time asked. Please ask again later for those.`, ru: `${read}; позже в запрошенное время могут быть ещё поезда. О них спросите ещё раз позже.`, bg: `${read}; след това в питаното време може да има още влакове. За тях попитайте отново по-късно.`, uk: `${read}; пізніше в запитаний час можуть бути ще потяги. Про них запитайте ще раз пізніше.`, ro: `${read}; după aceea pot exista și alte trenuri în intervalul cerut. Pentru ele întrebați din nou mai târziu.`, tr: `${read}; sorulan sürede bundan sonra başka trenler olabilir. Onlar için lütfen daha sonra tekrar sorun.` });
+  const { station, within } = none;
+  return pick(language, { de: `${read}; ob ab ${station} ${within} ein Zug fährt, ist damit offen. Bitte näher an der Zeit noch einmal fragen.`, en: `${read}; whether a train leaves ${station} ${within} is therefore not known. Please ask again closer to the time.`, ru: `${read}; есть ли поезд от ${station} ${within}, поэтому неизвестно. Спросите ещё раз ближе ко времени.`, bg: `${read}; затова не е известно дали има влак от ${station} ${within}. Попитайте отново по-близо до часа.`, uk: `${read}; тому невідомо, чи є потяг від ${station} ${within}. Запитайте ще раз ближче до часу.`, ro: `${read}; prin urmare nu se știe dacă există un tren din ${station} ${within}. Întrebați din nou mai aproape de oră.`, tr: `${read}; bu nedenle ${station} istasyonundan ${within} tren olup olmadığı bilinmiyor. Lütfen saate daha yakın tekrar sorun.` });
+}
+
 async function liveBoard(evas: readonly string[], stationName: string | null, args: Record<string, unknown>, ctx: ToolContext, metas: DataMeta[]): Promise<CallToolResult> {
   const { language } = ctx;
   const limit = num(args["limit"]) ?? 10;
@@ -211,8 +231,9 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
   const head = { station, evaNo: asked[0], evaNos: asked, windowMin, ...(categories === undefined ? {} : { categories: [...categories] }) };
 
   let parts: Part[];
+  const askedAt = Date.now();
+  const ask: BoardAsk = { durationMin: boardMinutes(until, askedAt), categories };
   try {
-    const ask: BoardAsk = { durationMin: boardMinutes(until, Date.now()), categories };
     parts = await Promise.all(asked.map((eva) => part(ctx, eva, ask)));
   } catch (err) {
     if (err instanceof ApiError && err.kind === "invalid") {
@@ -256,7 +277,10 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
   const within = when === undefined ? c.withinNext(windowMin) : c.withinSpan(datedClock(from.toISOString(), language), clockAt(end, from, language));
   const types = categories === undefined ? null : typesOf(categories, language);
   const lines: string[] = [];
-  if (rows.length === 0) {
+  const readTo = readUntil(fresh.map((p) => p.board.data), ask, askedAt, until);
+  if (rows.length === 0 && readTo !== null) {
+    lines.push(cutLine(clockAt(readTo, now, language), { station, within }, language), c.stationRead(station, asked[0]!));
+  } else if (rows.length === 0) {
     // Today's empty board names the station asked, by its number. Today's DELFI timetable reading beside it (a
     // train the timetable plans that DB does not carry) is not in the contract: api-gap.md, lane A.
     lines.push(types === null ? c.empty(station, within) : c.emptyOfType(station, within, types), c.stationRead(station, asked[0]!));
@@ -264,6 +288,7 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
     lines.push(types === null ? c.head(station, windowText) : c.headOfType(station, windowText, types), ...rows.map((d) => departureLine(d, language, now)));
     // A capped board says so. The board holds only the hours the API fetched, so the count is a floor.
     if (inWindow.length > rows.length) lines.push(c.capped(inWindow.length - rows.length, clockAt(end, now, language), limit, MAX_DEPARTURES));
+    if (readTo !== null) lines.push(cutLine(clockAt(readTo, now, language), null, language));
   }
   // A part not current leaves the board incomplete: today's note, after the credit line. A number no board was
   // ever held for, and whose refresh did not fail, is one DB does not file trains under: today says nothing of it.
@@ -272,7 +297,7 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
   // The oldest FRESH board is the answer's time, not the station register read beside it (see above).
   return toolResult(lines.join("\n"), [...metas, { ...fresh[0]!.board.meta, asOf: oldest }], language, {
     ...(oldest === null ? {} : { asOf: oldest }),
-    structured: { ...head, departures: rows.map(departureStructured) },
+    structured: { ...head, departures: rows.map(departureStructured), ...(readTo === null ? {} : { readUntil: readTo }) },
     ...(degraded ? { note: c.unavailable } : {}),
   });
 }

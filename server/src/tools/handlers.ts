@@ -935,8 +935,8 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampR
 }
 
 /** The entries of one road near the asked place, nearest first, and where they were looked for. */
-/** `partial`: the circle read had more pages, so the road's entries in it are a floor ("at least"). */
-export type LocalEntries = { readonly label: string | null; readonly radiusKm: number; readonly items: readonly T.RoadSituation[]; readonly partial?: boolean };
+/** `partial`: the circle read had more pages, so the road's entries in it are a floor ("at least"); `read`: how many entries were read of it. */
+export type LocalEntries = { readonly label: string | null; readonly radiusKm: number; readonly items: readonly T.RoadSituation[]; readonly partial?: boolean; readonly read?: number };
 
 /** A road reference compared as the API writes it: upper case, no spaces ("a 3" is "A3"). */
 function roadKey(road: string | null | undefined): string {
@@ -960,6 +960,12 @@ export function localLine(road: string, local: LocalEntries, d: Pick<T.RoadCondi
   const where = local.label === null
     ? pick(language, { de: `im Umkreis von ${local.radiusKm} km`, en: `within ${local.radiusKm} km`, ru: `в радиусе ${local.radiusKm} км`, bg: `в радиус от ${local.radiusKm} км`, uk: `у радіусі ${local.radiusKm} км`, ro: `pe o rază de ${local.radiusKm} km`, tr: `${local.radiusKm} km içinde` })
     : pick(language, { de: `im Umkreis von ${local.radiusKm} km um ${local.label}`, en: `within ${local.radiusKm} km of ${local.label}`, ru: `в радиусе ${local.radiusKm} км от ${local.label}`, bg: `в радиус от ${local.radiusKm} км около ${local.label}`, uk: `у радіусі ${local.radiusKm} км від ${local.label}`, ro: `pe o rază de ${local.radiusKm} km de ${local.label}`, tr: `${local.label} çevresinde ${local.radiusKm} km içinde` });
+  if (local.read !== undefined) {
+    const { read } = local;
+    const more = unreadWords(language);
+    if (n === 0) return pick(language, { de: `Unter den ersten ${read} gelesenen Meldungen ${where} ist keine zur ${name}; ${more}. Auf der gesamten ${name}: ${total}.`, en: `None of the first ${read} reports read ${where} is on the ${name}; ${more}. On the whole ${name}: ${total}.`, ru: `Среди первых ${read} прочитанных сообщений ${where} нет ни одного о ${name}; ${more}. На всей ${name}: ${total}.`, bg: `Сред първите ${read} прочетени съобщения ${where} няма нито едно за ${name}; ${more}. По цялата ${name}: ${total}.`, uk: `Серед перших ${read} прочитаних повідомлень ${where} немає жодного про ${name}; ${more}. На всій ${name}: ${total}.`, ro: `Niciuna dintre primele ${read} raportări citite ${where} nu privește ${name}; ${more}. Pe toată ${name}: ${total}.`, tr: `${where} okunan ilk ${read} bildirimden hiçbiri ${name} ile ilgili değil; ${more}. ${name} genelinde: ${total}.` });
+    return pick(language, { de: `Mindestens ${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where} (${more}), ${total} auf der gesamten ${name}.`, en: `At least ${n} ${n === 1 ? "report" : "reports"} ${where} (${more}), ${total} on the whole ${name}.`, ru: `Сообщений ${where}: не менее ${n} (${more}), на всей ${name}: ${total}.`, bg: `Съобщения ${where}: поне ${n} (${more}), по цялата ${name}: ${total}.`, uk: `Повідомлень ${where}: щонайменше ${n} (${more}), на всій ${name}: ${total}.`, ro: `Cel puțin ${n} ${n === 1 ? "raportare" : "raportări"} ${where} (${more}), ${total} pe toată ${name}.`, tr: `${where} en az ${n} bildirim (${more}), ${name} genelinde ${total}.` });
+  }
   return pick(language, { de: `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${name}.`, en: `${n} ${n === 1 ? "report" : "reports"} ${where}, ${total} on the whole ${name}.`, ru: `Сообщений ${where}: ${n}, на всей ${name}: ${total}.`, bg: `${n} ${n === 1 ? "съобщение" : "съобщения"} ${where}, ${total} по цялата ${name}.`, uk: `Повідомлень ${where}: ${n}, на всій ${name}: ${total}.`, ro: `${n} ${n === 1 ? "raportare" : "raportări"} ${where}, ${total} pe toată ${name}.`, tr: `${where} ${n} bildirim, ${name} genelinde ${total}.` });
 }
 
@@ -998,8 +1004,8 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     if (pos !== undefined && isResult(pos)) return pos;
     const radiusKm = num(args["radius_km"]) ?? 25;
     const near = pos === undefined ? undefined
-      : await ctx.api.get<T.RoadConditionsData>("listRoadConditions", { at: atParam(pos.at), radius_m: radiusM(radiusKm), kinds, limit: 100, road_class: ["motorway"] });
-    const localOf = (road: string): LocalEntries | undefined => (pos === undefined || near === undefined ? undefined : localEntries(road, near.data.situations, pos.label ?? str(args["place"]) ?? null, radiusKm));
+      : await areaPages("listRoadConditions", { at: atParam(pos.at), radius_m: radiusM(radiusKm), kinds, road_class: ["motorway"] }, ctx);
+    const localOf = (road: string): LocalEntries | undefined => (pos === undefined || near === undefined ? undefined : { ...localEntries(road, near.situations, pos.label ?? str(args["place"]) ?? null, radiusKm), ...(near.unread === null ? {} : { partial: true, read: near.unread }) });
     const all = await Promise.all(asked.map((road) => ctx.api.get<T.RoadConditionsData>("getMotorwayConditions", { road, kinds, limit, cursor: str(args["cursor"]) })
       .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; })));
     const registered = all.includes(null) ? (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road) : [];
@@ -1008,7 +1014,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
       return toolError(UNKNOWN_ROAD.all(asked.join(", "), registered.length, asked.length === 1 ? nearestMotorways(asked[0]!, registered).join(", ") : "", language), "not_found");
     }
     const body = all.map((r, i) => (r === null ? UNKNOWN_ROAD.one(asked[i]!, nearestMotorways(asked[i]!, registered).join(", "), language) : `${asked[i]} — ${autobahnBody(r.data, language, limit, asked[i], all.length === 1 && (r.meta.page?.nextCursor ?? null) !== null, localOf(asked[i]!))}`)).join("\n\n");
-    const nearCredits = near === undefined ? [] : roadWeatherCredits([near.meta], near.data);
+    const nearCredits = near === undefined ? [] : roadWeatherCredits(near.metas, near.first);
     const byRoad = asked.map((road, i) => { const r = all[i]; return r === null || r === undefined ? { road, known: false } : { road, known: true, ...autobahnStructured(r.data, r.meta, limit, kinds !== undefined || str(args["cursor"]) !== undefined) }; });
     const now = new Date();
     const events = all.flatMap((r, i) => (r === null ? [] : trafficEntries(autobahnRows(r.data, limit, now, localOf(asked[i]!)), language)));
@@ -1136,29 +1142,40 @@ async function areaRoads(op: "listStateRoadConditions" | "listRoadConditions", q
     const r = await ctx.api.get<T.RoadConditionsData>(op, { ...query, limit });
     return { data: r.data, meta: r.meta, unread: null };
   }
+  const { first, metas, situations: all, unread } = await areaPages(op, { ...query, road_class: roadClassOf(asked) }, ctx);
+  const situations = all.filter((s) => roadKey(s.road) === asked);
+  return { data: { area: first.area ?? null, ...rowsLamp(situations, new Date()), situations }, meta: rowsMeta(metas, situations, unread !== null), unread };
+}
+
+/** An area's entries read page by page to the end, at most ROAD_NEAR_PAGES reads; `unread`: how many were read where the area holds more. */
+async function areaPages(op: "listStateRoadConditions" | "listRoadConditions", query: Record<string, string | string[] | number | undefined>, ctx: ToolContext): Promise<{ first: T.RoadConditionsData; metas: DataMeta[]; situations: T.RoadSituation[]; unread: number | null }> {
   const metas: DataMeta[] = [];
   const situations: T.RoadSituation[] = [];
   const seen = new Set<string>();
-  let area: NonNullable<T.RoadConditionsData["area"]> | null = null;
+  let first: T.RoadConditionsData | undefined;
   let read = 0;
   let cursor: string | undefined;
   do {
-    const r = await ctx.api.get<T.RoadConditionsData>(op, { ...query, limit: ROAD_READ, road_class: roadClassOf(asked), cursor });
+    const r = await ctx.api.get<T.RoadConditionsData>(op, { ...query, limit: ROAD_READ, cursor });
     metas.push(r.meta);
-    area = r.data.area ?? null;
+    first ??= r.data;
     read += r.data.situations.length;
     // An entry that slid onto the next page between two reads is one entry.
-    const mine = r.data.situations.filter((s) => (s.road ?? "").replace(/\s/g, "").toUpperCase() === asked && !seen.has(s.id));
-    situations.push(...mine);
-    for (const s of mine) seen.add(s.id);
+    situations.push(...r.data.situations.filter((s) => !seen.has(s.id)));
+    for (const s of r.data.situations) seen.add(s.id);
     cursor = r.meta.page?.nextCursor ?? undefined;
   } while (cursor !== undefined && metas.length < ROAD_NEAR_PAGES);
-  return { data: { area, ...rowsLamp(situations, new Date()), situations }, meta: rowsMeta(metas, situations, cursor !== undefined), unread: cursor === undefined ? null : read };
+  return { first, metas, situations, unread: cursor === undefined ? null : read };
+}
+
+/** That an area holds more reports than the bound let be read. */
+function unreadWords(language: Language): string {
+  return pick(language, { de: "es gibt mehr, als gelesen wurden", en: "there are more than were read", ru: "их больше, чем прочитано", bg: "те са повече от прочетените", uk: "їх більше, ніж прочитано", ro: "sunt mai multe decât s-au citit", tr: "okunandan daha fazlası var" });
 }
 
 /** An area read to its bound, not to its end: how much was read, and that the asked road may have further reports. */
 function unreadLine(read: number, none: boolean, language: Language): string {
-  const more = pick(language, { de: "es gibt mehr, als gelesen wurden", en: "there are more than were read", ru: "их больше, чем прочитано", bg: "те са повече от прочетените", uk: "їх більше, ніж прочитано", ro: "sunt mai multe decât s-au citit", tr: "okunandan daha fazlası var" });
+  const more = unreadWords(language);
   if (none) return pick(language, { de: `Unter den ersten ${read} gelesenen Meldungen der Gegend ist keine zu dieser Straße; ${more}. Ob zu ihr eine vorliegt, ist damit offen.`, en: `None of the first ${read} reports read in the area is on this road; ${more}. Whether it has one is therefore not known.`, ru: `Среди первых ${read} прочитанных сообщений района нет ни одного об этой дороге; ${more}. Есть ли о ней сообщение, поэтому неизвестно.`, bg: `Сред първите ${read} прочетени съобщения в района няма нито едно за този път; ${more}. Затова не е известно дали за него има съобщение.`, uk: `Серед перших ${read} прочитаних повідомлень району немає жодного про цю дорогу; ${more}. Тому невідомо, чи є про неї повідомлення.`, ro: `Niciuna dintre primele ${read} raportări citite din zonă nu privește acest drum; ${more}. Prin urmare nu se știe dacă există una despre el.`, tr: `Bölgede okunan ilk ${read} bildirimden hiçbiri bu yolla ilgili değil; ${more}. Bu nedenle bu yol için bildirim olup olmadığı bilinmiyor.` });
   return pick(language, { de: `Nicht alle Meldungen der Gegend wurden gelesen, nur die ersten ${read}; ${more}, auch zu dieser Straße kann es weitere geben.`, en: `Not every report in the area was read, only the first ${read}; ${more}, and this road may have further ones.`, ru: `Прочитаны не все сообщения района, только первые ${read}; ${more}, и об этой дороге могут быть ещё.`, bg: `Не всички съобщения в района са прочетени, само първите ${read}; ${more}, и за този път може да има още.`, uk: `Прочитано не всі повідомлення району, лише перші ${read}; ${more}, і про цю дорогу можуть бути ще.`, ro: `Nu s-au citit toate raportările din zonă, doar primele ${read}; ${more}, și despre acest drum pot exista altele.`, tr: `Bölgedeki bildirimlerin tümü okunmadı, yalnızca ilk ${read} tanesi; ${more}, bu yol için de başkaları olabilir.` });
 }

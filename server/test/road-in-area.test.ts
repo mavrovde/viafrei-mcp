@@ -155,3 +155,36 @@ describe("the lamp of one road's rows", () => {
     expect(handlers.rowsLamp(rows, now)).toEqual({ lamp, lampReason });
   });
 });
+
+describe("check_autobahn_traffic with roads and a place", () => {
+  const { op, args } = POINT;
+  const a3 = (id: string) => row({ id, road: "A3", distanceM: 900 });
+  const traffic = async (language: string) => {
+    const { client, close } = await connect();
+    try {
+      return textOf(await client.callTool({ name: "check_autobahn_traffic", arguments: { roads: ["A3"], ...args, language } }));
+    } finally {
+      await close();
+    }
+  };
+  const FLOOR = { de: "Mindestens 1 Meldung im Umkreis", en: "At least 1 report within", ru: "не менее 1", bg: "поне 1", uk: "щонайменше 1", ro: "Cel puțin 1", tr: "en az 1" };
+
+  it("counts the road's reports of every page around the place", async () => {
+    pages(op, [[row({ road: "A5" })], [a3("one")], [a3("two")]]);
+    expect(await traffic("de")).toContain("2 Meldungen im Umkreis von 25 km, ");
+    expect(queries(op).map((q) => q["cursor"])).toEqual([undefined, "1", "2"]);
+  });
+
+  it.each(LANGS)("the bound reached first: at least so many, or none among those read, never an exact count (%s)", async (language) => {
+    pages(op, [[a3("one")]], true);
+    const some = await traffic(language);
+    expect(queries(op)).toHaveLength(5);
+    expect(some).toContain(FLOOR[language]);
+    expect(some).toContain(UNREAD[language]);
+    pages(op, [[row({ road: "A5" })]], true);
+    const none = await traffic(language);
+    expect(none).toContain(UNREAD[language]);
+    expect(none).toContain(" 5 ");
+    expect(none).not.toMatch(/(?<!\d)0 |: 0,/u);
+  });
+});
