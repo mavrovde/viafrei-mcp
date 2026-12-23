@@ -65,13 +65,17 @@ function tally(s: T.ChargingSite): Tally {
   return t;
 }
 
-/** A site's status (main availabilityText, its live cases): "1 von 3 frei, 2 ohne Status", "belegt", "keine Statusdaten". */
-function statusText(t: Tally, language: Language): string {
-  const unknownTail = t.unknown === 0 ? "" : pick(language, { de: `, ${t.unknown} ohne Status`, en: `, ${t.unknown} without status`, ru: `, ${t.unknown} без статуса`, bg: `, ${t.unknown} без статус`, uk: `, ${t.unknown} без статусу`, ro: `, ${t.unknown} fără stare`, tr: `, ${t.unknown} durumu bilinmiyor` });
-  if (t.available > 0) return `${pick(language, { de: `${t.available} von ${t.available + t.occupied + t.outOfOrder} frei`, en: `${t.available} of ${t.available + t.occupied + t.outOfOrder} free`, ru: `свободно ${t.available} из ${t.available + t.occupied + t.outOfOrder}`, bg: `свободни ${t.available} от ${t.available + t.occupied + t.outOfOrder}`, uk: `вільно ${t.available} з ${t.available + t.occupied + t.outOfOrder}`, ro: `${t.available} din ${t.available + t.occupied + t.outOfOrder} libere`, tr: `${t.available + t.occupied + t.outOfOrder} noktadan ${t.available} boş` })}${unknownTail}`;
-  if (t.occupied > 0) return `${pick(language, { de: "belegt", en: "occupied", ru: `занято`, bg: `заето`, uk: `зайнято`, ro: `ocupat`, tr: `dolu` })}${unknownTail}`;
-  if (t.outOfOrder > 0) return `${pick(language, { de: "außer Betrieb", en: "out of order", ru: `не работает`, bg: `не работи`, uk: `не працює`, ro: `defect`, tr: `arızalı` })}${unknownTail}`;
-  return pick(language, { de: "keine Statusdaten", en: "no status data", ru: `нет данных о статусе`, bg: `няма данни за статуса`, uk: `немає даних про статус`, ro: `fără date de stare`, tr: `durum verisi yok` });
+/**
+ * A record's status as a place's is counted (ChargingPlace.status): the current reports with the newest one's time; with
+ * none, stale reports by their newest time alone (their counts are not published). Null when no point has a report.
+ */
+function recordStatus(s: T.ChargingSite, t: Tally): PlaceStatus | null {
+  const known = t.available + t.occupied + t.outOfOrder;
+  if (known + t.stale === 0) return null;
+  const counted = known > 0 ? ["available", "occupied", "reserved", "out_of_order"] : ["stale"];
+  const observedAt = (s.chargePoints ?? []).flatMap((p) => (p.availability !== null && counted.includes(p.availability.state) ? [p.availability.observedAt] : []))
+    .reduce((x, y) => (new Date(y).getTime() > new Date(x).getTime() ? y : x));
+  return { free: t.available, occupied: t.occupied, outOfOrder: t.outOfOrder, total: known === 0 ? t.unknown : known + t.unknown + t.stale, observedAt, stale: known === 0 };
 }
 
 const wholeOutOfOrder = (t: Tally): boolean => t.outOfOrder > 0 && t.available + t.occupied + t.unknown + t.stale === 0;
@@ -87,7 +91,7 @@ function ageText(ms: number, language: Language): string {
 
 type PlaceStatus = NonNullable<T.ChargingPlace["status"]>;
 /**
- * A place's live counts (ChargingPlace.status): "2 of 3 free, 1 without status (as of 09:36)"; a status no point
+ * A place's live counts (ChargingPlace.status), or a record's (recordStatus): "2 of 3 free, 1 without status (as of 09:36)"; a status no point
  * confirms now (stale) leads with its last counts and says how old it is: "7 free, 1 occupied, status from 09:36
  * (8 h 17 min ago) — possibly out of date". null: no point has a status, "no status data", never 0.
  */
@@ -137,7 +141,7 @@ export function publicationOf(value: string | null | undefined): string | undefi
   return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day ? stated : undefined;
 }
 
-/** "site data published on 2026-12-22 14:00": a time in Berlin, a date alone as that day; nothing where none is stated. */
+/** "address and charge points published on 2026-12-22 14:00", never readable as the status's time: a time in Berlin, a date alone as that day; nothing where none is stated. */
 export function publishedText(value: string | null | undefined, language: Language): string[] {
   const stated = publicationOf(value);
   if (stated === undefined) return [];
@@ -146,7 +150,7 @@ export function publishedText(value: string | null | undefined, language: Langua
   const moment = timed ? stated : `${stated}T12:00:00Z`;
   const day = language === "en" ? berlinDay(new Date(moment)) : localDay(moment, language, true);
   const at = timed ? `${day} ${berlinTime(moment)}` : day;
-  return [pick(language, { de: `Standortdaten veröffentlicht am ${at}`, en: `site data published on ${at}`, ru: `данные о станции опубликованы: ${at}`, bg: `данни за станцията, публикувани: ${at}`, uk: `дані про станцію опубліковано: ${at}`, ro: `datele stației publicate: ${at}`, tr: `istasyon verilerinin yayım tarihi: ${at}` })];
+  return [pick(language, { de: `Standortdaten veröffentlicht am ${at}`, en: `address and charge points published on ${at}`, ru: `адрес и зарядные точки опубликованы: ${at}`, bg: `адрес и зарядни точки, публикувани: ${at}`, uk: `адресу й зарядні точки опубліковано: ${at}`, ro: `adresa și punctele de încărcare publicate: ${at}`, tr: `adres ve şarj noktalarının yayım tarihi: ${at}` })];
 }
 
 /** The place's facts after its distance: plugs, power, price, live status, the register flag, the address-located point. */
@@ -240,7 +244,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
     const facts = s.place === undefined
-      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), statusText(t, language), ...publishedText(s.sourceVersion, language)]
+      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
       : placeFacts(s, s.place, language, now);
     return `${i + 1}. ${label}${operator} — ${[kmText(s.distanceM ?? 0, language), ...facts].join(", ")}`;
   });
