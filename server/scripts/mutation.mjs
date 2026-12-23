@@ -27,7 +27,7 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 39 since the sources by facts (carried weights: 38 dealt ~602 s); 37 since the named gaps (carried
+ * The shards of the release run (mutation.yml's matrix). 38 since the sources by facts (carried weights: 37 dealt ~615 s); 37 since the named gaps (carried
  * weights: 36 deal ~604 s). 36 since the credits and road-gap
  * lines after 2.12.1: their carried weights deal 35 shards ~607 s at most, past the 10 minutes. 35 since the 2.10.3 run (46433565693) re-measured the
  * weights: its shard 26 ran past its 20 minutes twice on 2.7.x weights that no longer held a static mutant's cost,
@@ -46,13 +46,13 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 39 shards exceed GitHub's 20 concurrent jobs: at least 19 shards wait for a runner, 21 beside the npm run's
+ * 38 shards exceed GitHub's 20 concurrent jobs: at least 18 shards wait for a runner, 20 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
  * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
  * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
  * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 39;
+export const SHARDS = 38;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its
@@ -65,12 +65,14 @@ export const SHARDS = 39;
  * measured it (run 45968962929) and the 2.7.13 run again (run 46083856068), after #286 moved 36 into functions.
  * 107 since the count words (nWords) are built per call: the 2.10.3 run (46433565693) counted 157, 50 of them that
  * module-level table, which made shard 26 time out at its 20 minutes twice (35 shards counted, shard 26 by a local run).
+ * 73 since five of its word tables are built per call: the 2.14.1 run (51344813303) counted 109 and published nothing.
+ * static-mutants.mjs counts a file's static mutants without a test run, on every pull request.
  * src/prompts/types.ts: 45 since the seven languages (the 2.10.0 run counted 60 when its enum and language names
  * were module-level tables; the enum now reads LANGUAGES, the names are built in answerIn), by a local Stryker run.
  */
 export const STATIC_MAX = 40;
 export const STATIC_CEILING = Object.freeze({
-  "src/app.ts": 385, "src/tools/handlers.ts": 107, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
+  "src/app.ts": 385, "src/tools/handlers.ts": 73, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
   "src/prompts/types.ts": 45, "src/server-card.ts": 45, "src/tools/nearby.ts": 45, "src/tools/fuel.ts": 41,
 });
 /** A piece holds consecutive top-level statements up to this weight; one heavier statement is a piece alone. */

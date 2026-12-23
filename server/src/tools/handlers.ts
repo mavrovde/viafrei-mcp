@@ -362,7 +362,9 @@ export function roadWideLine(road: string, w: T.RoadWide, language: Language, no
 
 /** Today's plan lines: at most this many, never "+1 more" (today's linesShown). */
 export const PLANS_NOW_LINES = 3;
-const PLAN_LABEL: Record<Language, string> = { de: "Arbeitsstelle kürzerer Dauer (Planung der Autobahn GmbH)", en: "Short-duration roadworks (Autobahn GmbH plan)", ru: `Краткосрочные дорожные работы (план Autobahn GmbH)`, bg: `Краткотрайни ремонтни работи (план на Autobahn GmbH)`, uk: `Короткочасні дорожні роботи (план Autobahn GmbH)`, ro: `Lucrări de scurtă durată (planul Autobahn GmbH)`, tr: `Kısa süreli yol çalışması (Autobahn GmbH planı)` };
+function planLabels(): Record<Language, string> {
+  return { de: "Arbeitsstelle kürzerer Dauer (Planung der Autobahn GmbH)", en: "Short-duration roadworks (Autobahn GmbH plan)", ru: `Краткосрочные дорожные работы (план Autobahn GmbH)`, bg: `Краткотрайни ремонтни работи (план на Autobahn GmbH)`, uk: `Короткочасні дорожні роботи (план Autobahn GmbH)`, ro: `Lucrări de scurtă durată (planul Autobahn GmbH)`, tr: `Kısa süreli yol çalışması (Autobahn GmbH planı)` };
+}
 
 /**
  * The short-duration roadworks planned now on a motorway, as today: the label, the road, the publisher's words,
@@ -374,14 +376,16 @@ export function plannedNowLines(road: string, plans: NonNullable<T.RoadCondition
     const span = from === null ? "" : to === null ? pick(language, { de: `ab ${datedTime(from, language)}`, en: `from ${datedTime(from, language)}`, ru: `с ${datedTime(from, language)}`, bg: `от ${datedTime(from, language)}`, uk: `з ${datedTime(from, language)}`, ro: `de la ${datedTime(from, language)}`, tr: `${datedTime(from, language)} itibarıyla` })
       : `${datedTime(from, language)}–${standTime(to, language, new Date(from))}`;
     const window = span === "" ? "" : ` — ${pick(language, { de: "laut Planung jetzt", en: "per the plan now", ru: `по плану сейчас`, bg: `по план сега`, uk: `за планом зараз`, ro: `conform planului acum`, tr: `plana göre şu anda` })} ${span}`;
-    return `• ${PLAN_LABEL[language]} ${road}${p.where === null ? "" : `: ${p.where}`}${window}`;
+    return `• ${planLabels()[language]} ${road}${p.where === null ? "" : `: ${p.where}`}${window}`;
   });
   const more = plans.length - shown.length;
   return more > 0 ? [...shown, pick(language, { de: `  +${more} weitere im strukturierten Ergebnis.`, en: `  +${more} more in the structured result.`, ru: ` +${more} ещё в структурированном результате.`, bg: ` +${more} още в структурирания резултат.`, uk: ` +${more} ще в структурованому результаті.`, ro: ` +${more} în plus în rezultatul structurat.`, tr: ` +${more} tane daha yapılandırılmış sonuçta.` })] : shown;
 }
 
 /** Today's last line of a page that has a next one. */
-const NEXT_PAGE: Record<Language, string> = { de: "… weitere Einträge auf der nächsten Seite.", en: "… more entries on the next page.", ru: `… ещё записи на следующей странице.`, bg: `… още записи на следващата страница.`, uk: `… ще записи на наступній сторінці.`, ro: `… mai multe intrări pe pagina următoare.`, tr: `… sonraki sayfada daha fazla kayıt.` };
+function nextPageLines(): Record<Language, string> {
+  return { de: "… weitere Einträge auf der nächsten Seite.", en: "… more entries on the next page.", ru: `… ещё записи на следующей странице.`, bg: `… още записи на следващата страница.`, uk: `… ще записи на наступній сторінці.`, ro: `… mai multe intrări pe pagina următoare.`, tr: `… sonraki sayfada daha fazla kayıt.` };
+}
 
 /** The lamp's weather reasons: a DWD warning and the road-weather forecast's slippery road. */
 const WEATHER_REASONS = new Set(["weather_warning", "slippery"]);
@@ -1007,7 +1011,7 @@ function autobahnBody(d: T.RoadConditionsData, language: Language, limit: number
     road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => x !== null).join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
-  return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(nextPage ? [NEXT_PAGE[language]] : [])].join("\n");
+  return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(nextPage ? [nextPageLines()[language]] : [])].join("\n");
 }
 
 /** The kilometres a circle was read over: as the API says it applied them, else as asked. */
@@ -1500,9 +1504,13 @@ async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMot
 export const PARKING_DEFAULT_RADIUS_KM = 10;
 const PARKING_MAX_RADIUS_KM = 25;
 type ParkingWhere = { road: string } | { place: string; radiusKm: number };
-const KEIN_DE: Record<string, string> = { rest_area: "keine Rastanlage", car_park: "kein Parkhaus", park_and_ride: "keine P+R-Anlage", truck: "keinen Lkw-Parkplatz", other: "keinen Parkplatz" };
-const KIND_EN: Record<string, string> = { rest_area: "rest area (Rastanlage)", car_park: "car park (Parkhaus)", park_and_ride: "park and ride (P+R)", truck: "lorry parking (Lkw-Parkplatz)", other: "parking area (Parkplatz)" };
-/** The parking kind in the five further languages, the German term beside it as KIND_EN keeps it; built per call. */
+function keinDe(): Record<string, string> {
+  return { rest_area: "keine Rastanlage", car_park: "kein Parkhaus", park_and_ride: "keine P+R-Anlage", truck: "keinen Lkw-Parkplatz", other: "keinen Parkplatz" };
+}
+function kindEn(): Record<string, string> {
+  return { rest_area: "rest area (Rastanlage)", car_park: "car park (Parkhaus)", park_and_ride: "park and ride (P+R)", truck: "lorry parking (Lkw-Parkplatz)", other: "parking area (Parkplatz)" };
+}
+/** The parking kind in the five further languages, the German term beside it as kindEn keeps it; built per call. */
 function parkKindWord(kind: string, language: Exclude<Language, "de" | "en">): string {
   const words: Record<string, Readonly<Record<Exclude<Language, "de" | "en">, string>>> = {
     rest_area: { ru: "зона отдыха (Rastanlage)", bg: "зона за почивка (Rastanlage)", uk: "зона відпочинку (Rastanlage)", ro: "zonă de odihnă (Rastanlage)", tr: "dinlenme tesisi (Rastanlage)" },
@@ -1534,7 +1542,7 @@ export function parkingEmpty(language: Language, where: ParkingWhere, kind: stri
   if (facilities || ("place" in where && freeOnly)) return null;
   const whereText = parkingWhereText(language, where);
   const wider = "road" in where ? "" : pick(language, { de: ` — ein größerer Radius (bis ${PARKING_MAX_RADIUS_KM} km) hilft oft`, en: ` — a larger radius (up to ${PARKING_MAX_RADIUS_KM} km) often helps`, ru: ` — часто помогает больший радиус (до ${PARKING_MAX_RADIUS_KM} км)`, bg: ` — по-голям радиус (до ${PARKING_MAX_RADIUS_KM} км) често помага`, uk: ` — часто допомагає більший радіус (до ${PARKING_MAX_RADIUS_KM} км)`, ro: ` — o rază mai mare (până la ${PARKING_MAX_RADIUS_KM} km) ajută adesea`, tr: ` — daha büyük bir yarıçap (en fazla ${PARKING_MAX_RADIUS_KM} km) çoğu zaman yardımcı olur` });
-  const text = pick(language, { de: `Ich kenne ${whereText} ${kind === null ? "keine Parkmöglichkeiten" : (KEIN_DE[kind] ?? "keinen Parkplatz")}. Die Abdeckung ist bundesweit, aber nicht lückenlos${wider}.`, en: `I know of no ${kind === null ? "parking" : (KIND_EN[kind] ?? "parking area (Parkplatz)")} ${whereText}. Coverage is nationwide but not complete${wider}.`, ru: `${kind === null ? "Мне не известно ни одного места для парковки" : `Мне не известен ни один объект вида «${parkKindWord(kind, "ru")}»`} ${whereText}. Охват общегерманский, но не полный${wider}.`, bg: `${kind === null ? "Не познавам място за паркиране" : `Не познавам обект от вида „${parkKindWord(kind, "bg")}“`} ${whereText}. Обхватът е за цяла Германия, но не е пълен${wider}.`, uk: `${kind === null ? "Мені не відоме жодне місце для паркування" : `Мені не відомий жоден об'єкт виду «${parkKindWord(kind, "uk")}»`} ${whereText}. Охоплення загальнонімецьке, але не повне${wider}.`, ro: `${kind === null ? "Nu cunosc niciun loc de parcare" : `Nu cunosc niciun obiectiv de tipul „${parkKindWord(kind, "ro")}”`} ${whereText}. Acoperirea este la nivel național, dar nu completă${wider}.`, tr: `${whereText} ${kind === null ? "hiçbir park yeri" : `"${parkKindWord(kind, "tr")}" türünde hiçbir tesis`} bilmiyorum. Kapsam ülke geneli ama eksiksiz değil${wider}.` });
+  const text = pick(language, { de: `Ich kenne ${whereText} ${kind === null ? "keine Parkmöglichkeiten" : (keinDe()[kind] ?? "keinen Parkplatz")}. Die Abdeckung ist bundesweit, aber nicht lückenlos${wider}.`, en: `I know of no ${kind === null ? "parking" : (kindEn()[kind] ?? "parking area (Parkplatz)")} ${whereText}. Coverage is nationwide but not complete${wider}.`, ru: `${kind === null ? "Мне не известно ни одного места для парковки" : `Мне не известен ни один объект вида «${parkKindWord(kind, "ru")}»`} ${whereText}. Охват общегерманский, но не полный${wider}.`, bg: `${kind === null ? "Не познавам място за паркиране" : `Не познавам обект от вида „${parkKindWord(kind, "bg")}“`} ${whereText}. Обхватът е за цяла Германия, но не е пълен${wider}.`, uk: `${kind === null ? "Мені не відоме жодне місце для паркування" : `Мені не відомий жоден об'єкт виду «${parkKindWord(kind, "uk")}»`} ${whereText}. Охоплення загальнонімецьке, але не повне${wider}.`, ro: `${kind === null ? "Nu cunosc niciun loc de parcare" : `Nu cunosc niciun obiectiv de tipul „${parkKindWord(kind, "ro")}”`} ${whereText}. Acoperirea este la nivel național, dar nu completă${wider}.`, tr: `${whereText} ${kind === null ? "hiçbir park yeri" : `"${parkKindWord(kind, "tr")}" türünde hiçbir tesis`} bilmiyorum. Kapsam ülke geneli ama eksiksiz değil${wider}.` });
   const unfiltered = kind === null && !freeOnly;
   // A lorry park asked where none is held says which sources were searched (#295, round Q40 Kassel).
   const searched = (meta: DataMeta, publishers: ReadonlyMap<string, string> | undefined): string => {
@@ -2323,11 +2331,13 @@ const WEATHER_NO_CELL: Record<Language, (label: string) => string> = {
  * resolver (watch_situation.ts stationKey), so the town in the name is found by the same rule (townIn), and the
  * refusal is get_departures' own sentence followed by "no watch was opened".
  */
-const NOT_OPENED: Record<Language, string> = { de: "Es wurde keine Beobachtung geöffnet.", en: "No watch was opened.", ru: `Наблюдение не открыто.`, bg: `Не е отворено наблюдение.`, uk: `Спостереження не відкрито.`, ro: `Nu a fost deschisă nicio urmărire.`, tr: `İzleme açılmadı.` };
+function notOpenedLines(): Record<Language, string> {
+  return { de: "Es wurde keine Beobachtung geöffnet.", en: "No watch was opened.", ru: `Наблюдение не открыто.`, bg: `Не е отворено наблюдение.`, uk: `Спостереження не відкрито.`, ro: `Nu a fost deschisă nicio urmărire.`, tr: `İzleme açılmadı.` };
+}
 
 async function stopNotFound(key: string, ctx: ToolContext): Promise<CallToolResult> {
   const town = await townIn(key, ctx);
-  return toolError(`${town === undefined ? stopUnknown(key, ctx.language) : STOP_IN_TOWN[ctx.language](key, town)} ${NOT_OPENED[ctx.language]}`, "not_found");
+  return toolError(`${town === undefined ? stopUnknown(key, ctx.language) : STOP_IN_TOWN[ctx.language](key, town)} ${notOpenedLines()[ctx.language]}`, "not_found");
 }
 
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */

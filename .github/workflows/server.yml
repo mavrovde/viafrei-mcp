@@ -50,8 +50,9 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm test
-      # The release's mutation shards lose no mutant and count none twice
-      # (Stryker's instrumenter only, no test run; a second or so).
+      # The release's mutation shards lose no mutant and count none twice, and no
+      # file has more static mutants than its bound (Stryker's instrumenter only,
+      # no test run; some seconds).
       - run: npm run test:mutation-pieces
 
   e2e-mock:
