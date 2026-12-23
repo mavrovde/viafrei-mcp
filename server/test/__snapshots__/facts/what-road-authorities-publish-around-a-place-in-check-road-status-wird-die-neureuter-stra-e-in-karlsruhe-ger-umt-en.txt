@@ -3,5 +3,7 @@ None of my sources covers jams on city streets throughout; jams come from the Au
 - A103: Roadworks (Baustelle) · place not given · 500 m
 
 More about the roads nearby (as of 2026-03-29 23:05):
-1 street with winter service within 1 km:
-- Neureuter Straße — priority 1, 111 m
+5 streets with winter service within 1 km:
+- Neureuter Straße — priority 2, 104 m
+- Erste Straße — priority 1, 100 m
+- Zweite Straße — priority 1, 101 m

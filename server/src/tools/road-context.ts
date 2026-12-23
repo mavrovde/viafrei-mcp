@@ -9,14 +9,22 @@ import type { DataMeta, Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localeOf, localDay, standTime, type Language } from "../presentation.js";
 import { atParam, optionalRead, type ToolContext } from "./context.js";
+import { streetKey } from "./asked-street.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
 
 /** How many entries of each kind an answer names; the counts say how many there are. */
 const SHOWN = 3;
+/** The most entries of a kind the API answers: read where a question names a street, so the street is found among them. */
+const MOST = 20;
 /** A detour may be named by every street of its way: an answer names its beginning. */
 const NAME_CHARS = 160;
 /** The radius listParkingOptions states for its on-street bays, in metres. */
 const BAY_RADIUS_M = 300;
+
+/** The kind of the streets the winter service clears. */
+const WINTER = "winter_service";
+/** What was read around a place, and of the street asked where the question names one. */
+export type RoadContextRead = Envelope<T.RoadContextData> & { readonly street?: AskedStreet };
 
 const fill = (s: string, v: Readonly<Record<string, string | number>>): string => s.replace(/\{(\w+)\}/gu, (_, k: string) => String(v[k]));
 const counted = (p: Plural, n: number, language: Language, v: Readonly<Record<string, string | number>> = {}): string =>
@@ -73,35 +81,57 @@ function kindLines(k: T.RoadContextKind, w: RoadContextWords, language: Language
   ];
 }
 
+/** What the streets of the winter service say of the street asked: its own entry, or that it is not among those read. */
+export type AskedStreet = { name: string; entry: T.RoadContextItem | null; read: number; total: number };
+
+function askedLines(s: AskedStreet | undefined, w: RoadContextWords, language: Language): string[] {
+  if (s === undefined || s.entry !== null) return [];
+  return [fill(s.read < s.total ? w.noWinterRead : w.noWinter, { street: s.name, read: number(s.read, language), total: number(s.total, language) })];
+}
+
 /** The block in check_road_status: each kind with its count, its radius and its nearest entries, dated by its own reading. */
-export function roadContextText(r: Envelope<T.RoadContextData>, language: Language): string {
+export function roadContextText(r: RoadContextRead, language: Language): string {
   const w = roadContextWords(language);
   const { kinds, cameras } = r.data;
   return [
     `${w.title}${r.meta.asOf ? ` (${w.asOf} ${standTime(r.meta.asOf, language)})` : ""}:`,
-    ...kinds.flatMap((k) => kindLines(k, w, language)),
+    ...kinds.flatMap((k) => [...kindLines(k, w, language), ...(k.kind === WINTER ? askedLines(r.street, w, language) : [])]),
+    ...(kinds.some((k) => k.kind === WINTER) ? [] : askedLines(r.street, w, language)),
     ...(cameras.total === 0 ? [] : [`${counted(w.near["cameras"] ?? w.near.other, cameras.total, language, { d: distance(cameras.radiusM, language) })}:`,
       ...cameras.items.slice(0, SHOWN).map((x) => line(x.label ?? "–", [distance(x.distanceM, language)]))]),
   ].join("\n");
 }
 
 /** The block's entries as data, for a client that reads the structured answer. */
-export const roadContextStructured = (d: T.RoadContextData): Record<string, unknown> => ({
+export const roadContextStructured = ({ data: d, street }: RoadContextRead): Record<string, unknown> => ({
+  ...(street === undefined ? {} : { askedStreet: { name: street.name, inWinterService: street.entry === null ? null : true, priority: street.entry?.variant ?? null, streetsRead: street.read, streetsHeld: street.total } }),
   kinds: d.kinds.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: x.name ?? x.ref, variant: x.variant, distanceM: x.distanceM, validTo: x.validTo, source: x.sourceFamily })) })),
   cameras: { radiusM: d.cameras.radiusM, total: d.cameras.total, entries: d.cameras.items.slice(0, SHOWN).map((x) => ({ name: x.label, distanceM: x.distanceM, source: x.sourceFamily })) },
 });
 
 /**
  * listRoadContext around a position, where the API offers it; undefined where it holds nothing there or the read failed:
- * the question itself is answered without it. The credits are those of the entries answered.
+ * the question itself is answered without it. The credits are those of the entries answered. A street the question
+ * names comes first among the streets of the winter service, whatever its priority; where it is not among those read,
+ * that is said, also where none is held.
  */
-export async function readRoadContext(at: LatLon, ctx: ToolContext, kinds?: readonly string[]): Promise<Envelope<T.RoadContextData> | undefined> {
-  const r = await optionalRead<T.RoadContextData>(ctx, "listRoadContext", { at: atParam(at), kinds, limit: SHOWN });
+export async function readRoadContext(at: LatLon, ctx: ToolContext, kinds?: readonly string[], street?: string): Promise<RoadContextRead | undefined> {
+  const r = await optionalRead<T.RoadContextData>(ctx, "listRoadContext", { at: atParam(at), kinds, limit: street === undefined ? SHOWN : MOST });
   if (r === undefined) return undefined;
   const cameras = kinds === undefined ? r.data.cameras : { ...r.data.cameras, total: 0, items: [] };
-  if (r.data.kinds.length === 0 && cameras.total === 0) return undefined;
-  const families = new Set([...r.data.kinds.flatMap((k) => k.items), ...cameras.items].map((x) => x.sourceFamily));
-  return { ...r, data: { ...r.data, cameras }, meta: creditedBy(r.meta, families) };
+  const asked = street === undefined ? undefined : ofStreet(street, r.data.kinds);
+  if (r.data.kinds.length === 0 && cameras.total === 0 && asked === undefined) return undefined;
+  const own = asked?.entry ?? null;
+  const listed = r.data.kinds.map((k) => ({ ...k, items: (k.kind === WINTER && own !== null ? [own, ...k.items.filter((x) => x !== own)] : k.items).slice(0, SHOWN) }));
+  const shown = { ...cameras, items: cameras.items.slice(0, SHOWN) };
+  const families = new Set([...listed.flatMap((k) => k.items), ...shown.items].map((x) => x.sourceFamily));
+  return { ...r, data: { ...r.data, kinds: listed, cameras: shown }, meta: creditedBy(r.meta, families), ...(asked === undefined ? {} : { street: asked }) };
+}
+
+function ofStreet(name: string, kinds: readonly T.RoadContextKind[]): AskedStreet {
+  const winter = kinds.find((k) => k.kind === WINTER);
+  const entry = winter?.items.find((x) => x.name !== null && streetKey(x.name) === streetKey(name)) ?? null;
+  return { name: entry?.name ?? name, entry, read: winter?.items.length ?? 0, total: winter?.total ?? 0 };
 }
 
 /** The credits of the families answered; every one where a family has none of its own, so none is ever lost. */

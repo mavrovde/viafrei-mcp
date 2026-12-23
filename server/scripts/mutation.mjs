@@ -27,7 +27,7 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 38 since the sources by facts (carried weights: 37 dealt ~615 s); 37 since the named gaps (carried
+ * The shards of the release run (mutation.yml's matrix). 39 since the sources by facts (carried weights: 38 dealt ~602 s); 37 since the named gaps (carried
  * weights: 36 deal ~604 s). 36 since the credits and road-gap
  * lines after 2.12.1: their carried weights deal 35 shards ~607 s at most, past the 10 minutes. 35 since the 2.10.3 run (46433565693) re-measured the
  * weights: its shard 26 ran past its 20 minutes twice on 2.7.x weights that no longer held a static mutant's cost,
@@ -46,13 +46,13 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 38 shards exceed GitHub's 20 concurrent jobs: at least 18 shards wait for a runner, 20 beside the npm run's
+ * 39 shards exceed GitHub's 20 concurrent jobs: at least 19 shards wait for a runner, 21 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
  * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
  * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
  * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 38;
+export const SHARDS = 39;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its

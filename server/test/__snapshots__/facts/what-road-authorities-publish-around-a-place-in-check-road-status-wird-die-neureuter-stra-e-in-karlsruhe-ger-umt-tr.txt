@@ -3,5 +3,7 @@ Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını t
 - A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
 
 Yakındaki yollar hakkında daha fazlası (veri zamanı 29/03 23:05):
-1 km yarıçapında 1 kış bakımı yapılan cadde:
-- Neureuter Straße — öncelik 1, 111 m
+1 km yarıçapında 5 kış bakımı yapılan cadde:
+- Neureuter Straße — öncelik 2, 104 m
+- Erste Straße — öncelik 1, 100 m
+- Zweite Straße — öncelik 1, 101 m

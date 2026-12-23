@@ -11,6 +11,7 @@ import { LANGUAGES, type Language } from "../src/presentation.js";
 import type * as T from "../src/api/types.js";
 import { forgetDiscovery } from "../src/api/client.js";
 import { coachBlock, coachLine } from "../src/tools/coach-words.js";
+import { askedStreet, streetKey } from "../src/tools/asked-street.js";
 import { roadContextWords } from "../src/tools/road-context-words.js";
 import { noPointLine } from "../src/tools/speed-cameras.js";
 
@@ -253,13 +254,58 @@ describe("what road authorities publish around a place, in check_road_status", (
     expect((a.structured["roadContext"] as { kinds: { kind: string; total: number; entries: unknown[] }[] }).kinds.map((k) => [k.kind, k.total, k.entries.length])).toContainEqual(["winter_service", 5, 3]);
     expect(a.structured["asOf"]).not.toBe("2026-03-29T21:05:00Z");
   });
-  golden("Wird die Neureuter Straße in Karlsruhe geräumt?", "check_road_status", { place: "Neureuter Straße, Karlsruhe" }, () => {
-    arrange({ location: at, kinds: [kind("winter_service", 1, [entry({ variant: "priority_1", name: "Neureuter Straße" })])], cameras: { radiusM: 5000, total: 0, items: [] } });
-  }, (a, language) => {
+  // As the API orders them: the first priority before the second, the nearest first; the street asked is the fifth.
+  const winter = (names: string[], total = names.length) => ({ location: at, kinds: [kind("winter_service", total, names.map((name, i) => entry({ name, variant: i < 4 ? "priority_1" : "priority_2", distanceM: 100 + i })))], cameras: { radiusM: 5000, total: 0, items: [] } });
+  const near = ["Erste Straße", "Zweite Straße", "Dritte Straße", "Teutschneureuter Straße"];
+  const listed = (said: string) => said.split("\n").filter((l) => /^- .* — .*(?:\d) (?:m|м)$/u.test(l)).map((l) => /^- (.*?) — /u.exec(l)![1]);
+  golden("Wird die Neureuter Straße in Karlsruhe geräumt?", "check_road_status", { place: "Neureuter Straße, Karlsruhe" }, () => arrange(winter([...near, "Neureuter Straße"])), (a, language) => {
     const w = roadContextWords(language);
-    expect(query("listRoadContext")).toHaveLength(1);
-    expect(a.said).toContain(`- Neureuter Straße — ${w.winter.priority_1}`);
+    expect(query("listRoadContext")[0]).toMatchObject({ limit: "20" });
+    expect(listed(a.said)).toEqual(["Neureuter Straße", "Erste Straße", "Zweite Straße"]);
+    expect(a.said).toContain(`- Neureuter Straße — ${w.winter.priority_2}, 104 `);
+    expect(a.said).not.toContain(w.noWinter.split("{street}")[1]);
+    expect(a.structured["roadContext"]).toMatchObject({ askedStreet: { name: "Neureuter Straße", inWinterService: true, priority: "priority_2", streetsRead: 5, streetsHeld: 5 }, kinds: [{ entries: [{ name: "Neureuter Straße", variant: "priority_2" }, {}, {}] }] });
     expect(a.text).toContain("Winterdienst: Stadt A");
+  });
+  golden("Wird der Akazienweg in Karlsruhe geräumt?", "check_road_status", { place: "Akazienweg, Karlsruhe" }, () => arrange(winter(near)), (a, language) => {
+    const w = roadContextWords(language);
+    expect(a.said).toContain(w.noWinter.replace("{street}", "Akazienweg"));
+    expect(listed(a.said)).toEqual(near.slice(0, 3));
+    expect(a.structured["roadContext"]).toMatchObject({ askedStreet: { name: "Akazienweg", inWinterService: null, priority: null, streetsRead: 4, streetsHeld: 4 } });
+  });
+  it("a street asked that is not among those read: how many were read of how many; none held at all is said too, and credits none", async () => {
+    const w = roadContextWords("en");
+    const say = async (place: string) => ask("check_road_status", { place, language: "en" });
+    arrange(winter(near, 57));
+    expect((await say("Akazienweg 5, Karlsruhe")).said).toContain('"Akazienweg" is not among the 4 of 57 streets with winter service read here. Whether it is cleared, we do not know.');
+    arrange({ location: at, kinds: [], cameras: { radiusM: 5000, total: 0, items: [] } });
+    const none = await say("Akazienweg, Karlsruhe");
+    expect(none.said).toContain(`${w.title} (as of 2026-03-29 23:05):\n${w.noWinter.replace("{street}", "Akazienweg")}`);
+    expect(none.text).not.toContain("Winterdienst: Stadt A");
+    // A town asks after no street, and a read that failed says nothing of one.
+    expect((await say("Karlsruhe")).said).not.toContain(w.title);
+    mockServer.use(handlerFor("listRoadContext", () => problem(503, "unavailable")));
+    expect((await say("Akazienweg, Karlsruhe")).said).not.toContain(w.title);
+  });
+  it("an entry read only to find the street is neither listed nor credited", async () => {
+    arrange({ location: at, kinds: [kind("winter_service", 5, [...near.map((name) => entry({ name })), entry({ name: "Neureuter Str.", variant: "priority_1" })]), kind("traffic_signal", 4, [1, 2, 3, 4].map((n) => entry({ name: `Ampel ${n}`, sourceFamily: n === 4 ? "zz_new" : "town_loading" })))], cameras: { radiusM: 5000, total: 4, items: [1, 2, 3, 4].map((n) => ({ id: `c${n}`, label: `Kamera ${n}`, distanceM: n, sourceFamily: "town_cameras" })) } });
+    const a = await ask("check_road_status", { place: "Neureuter Straße, Karlsruhe", language: "de" });
+    expect(a.said).toContain("- Neureuter Str. — Priorität 1");
+    for (const x of ["Dritte Straße", "Ampel 4", "Kamera 4"]) expect(a.said).not.toContain(x);
+    expect(a.text).not.toContain("Neues: Amt E");
+    expect(a.text).toContain("Kameras: Stadt D");
+  });
+  it("which street a place names", () => {
+    const named: [string, string | undefined, string | undefined][] = [
+      ["Neureuter Straße, Karlsruhe", undefined, "Neureuter Straße"], ["Neureuter Straße Karlsruhe", undefined, "Neureuter Straße"], ["Karlsruhe, Kaiserstr. 5", undefined, "Kaiserstr."],
+      [`Kaiserstraße 12a, ${String(76_133)} Karlsruhe`, undefined, "Kaiserstraße"], ["Akazienweg in Karlsruhe", undefined, "Akazienweg"], ["Straße des 17. Juni, Berlin", undefined, "Straße des 17. Juni"],
+      ["Am Friedhof 3, Karlsruhe", undefined, "Am Friedhof"], ["Am Friedhof", undefined, undefined], ["Karlsruhe", "Karlsruhe", undefined], ["Potsdam", "Potsdam", undefined], ["Alexanderplatz, Berlin", undefined, undefined],
+      ["Neustadt an der Weinstraße", "Neustadt an der Weinstraße", undefined], ["Hauptstraße, Neustadt an der Weinstraße", "Neustadt an der Weinstraße", "Hauptstraße"],
+    ];
+    for (const [place, town, street] of named) expect(askedStreet(place, town), place).toBe(street);
+    expect(askedStreet(undefined, undefined)).toBeUndefined();
+    expect(new Set(["Kaiserstraße", "Kaiser-Straße", "Kaiserstr.", "KAISERSTRASSE", "Kaiser Str"].map(streetKey)).size).toBe(1);
+    expect(streetKey("Teutschneureuter Straße")).not.toBe(streetKey("Neureuter Straße"));
   });
   it("one road, a lorry's rules, nothing held or a failed read: the answer as before", async () => {
     const before = await ask("check_road_status", { ...at, language: "de" });

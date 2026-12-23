@@ -3,5 +3,7 @@ Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus meld
 - A103: Baustelle · Ort nicht angegeben · 500 m
 
 Weitere Angaben zu den Straßen in der Nähe (Stand 29.03. 23:05):
-1 Straße mit Winterdienst im Umkreis von 1 km:
-- Neureuter Straße — Priorität 1, 111 m
+5 Straßen mit Winterdienst im Umkreis von 1 km:
+- Neureuter Straße — Priorität 2, 104 m
+- Erste Straße — Priorität 1, 100 m
+- Zweite Straße — Priorität 1, 101 m

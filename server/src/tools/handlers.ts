@@ -17,7 +17,8 @@ import { atParam, bool, isResult, looksLikeHouseNumber, num, optionalRead, place
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
-import { parkingContextLines, readRoadContext, roadContextStructured, roadContextText } from "./road-context.js";
+import { askedStreet } from "./asked-street.js";
+import { parkingContextLines, readRoadContext, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
@@ -1302,7 +1303,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   let at: string | undefined;
   let undated = false;
   let lorryAround = false;
-  let context: Envelope<T.RoadContextData> | undefined;
+  let context: RoadContextRead | undefined;
   const asked = road?.replace(/\s/g, "").toUpperCase();
   // A motorway asked by its number alone: its road status; with a place or a point, the place's situations on it
   // (the narrowing the "… more" line offers: road and place together).
@@ -1345,7 +1346,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     // The place itself asked: also what its road authorities publish there. One road or a lorry's rules is another question.
     const [r, beside] = await Promise.all([
       areaRoads("listRoadConditions", { at, radius_m: radiusKm * 1000, horizon_days: horizon }, limit, asked, ctx),
-      asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx) : undefined,
+      asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx, undefined, askedStreet(args["lat"] === undefined ? place : undefined, pos.kind === "municipality" ? pos.name : undefined)) : undefined,
     ]);
     context = beside;
     const readKm = kmRead(r.data, radiusKm);
@@ -1366,7 +1367,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   if (context !== undefined) {
     // Its entries carry their own time: the answer's stays the messages'.
     const asOf = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort()[0] ?? metas[0]?.generatedAt;
-    return toolResult(`${body}\n\n${roadContextText(context, language)}`, [...roadWeatherCredits(metas, null), context.meta], language, { structured: { ...structured, roadContext: roadContextStructured(context.data) }, ...(asOf === undefined ? {} : { asOf }) });
+    return toolResult(`${body}\n\n${roadContextText(context, language)}`, [...roadWeatherCredits(metas, null), context.meta], language, { structured: { ...structured, roadContext: roadContextStructured(context) }, ...(asOf === undefined ? {} : { asOf }) });
   }
   // One road's rows in an area whose sources' time is unknown: no time is said, never the time of the read (rowsMeta).
   return toolResult(body, roadWeatherCredits(metas, null), language, { structured, ...(undated ? { asOf: null } : {}) });

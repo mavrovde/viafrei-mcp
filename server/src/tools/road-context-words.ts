@@ -10,7 +10,7 @@ type Named = Readonly<Record<string, string>> & { readonly other?: string };
 export type RoadContextWords = {
   title: string; near: Readonly<Record<string, Plural>> & { other: Plural }; inRadius: Plural; coachHead: string; bayHead: string;
   coach: Named; coaches: Plural; rule: Named; maxStay: string; times: string; noOccupancy: string; onSite: string;
-  winter: Named; detourFor: Named; longer: string; minutes: string; weight: string; height: string; until: string;
+  winter: Named; noWinter: string; noWinterRead: string; detourFor: Named; longer: string; minutes: string; weight: string; height: string; until: string;
   planned: string; standby: string; ferry: string; acoustic: string; use: Named; sign: Named; asOf: string;
 };
 
@@ -31,6 +31,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "die Stadt veröffentlicht keine Belegung — ob ein Platz frei ist, ist nicht bekannt",
       onSite: "es gilt die Beschilderung vor Ort",
       winter: { priority_1: "Priorität 1", priority_2: "Priorität 2", priority_3: "Priorität 3" },
+      noWinter: "„{street}“ ist nicht unter den Straßen mit Winterdienst, die uns hier vorliegen. Ob dort geräumt wird, wissen wir nicht.",
+      noWinterRead: "„{street}“ ist nicht unter den {read} von {total} Straßen mit Winterdienst, die hier gelesen wurden. Ob dort geräumt wird, wissen wir nicht.",
       detourFor: { motor_vehicles: "für Pkw und Lkw", lorries: "für Lkw", cars: "für Pkw", cycles: "für den Radverkehr", all_traffic: "für Rad-, Pkw- und Lkw-Verkehr", other: "Verkehrsart nicht angegeben" },
       longer: "{km} länger",
       minutes: "etwa {min} min mehr",
@@ -59,6 +61,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "the city publishes no occupancy — whether a bay is free is not known",
       onSite: "the signs on site apply",
       winter: { priority_1: "priority 1", priority_2: "priority 2", priority_3: "priority 3" },
+      noWinter: "\"{street}\" is not among the streets with winter service we hold here. Whether it is cleared, we do not know.",
+      noWinterRead: "\"{street}\" is not among the {read} of {total} streets with winter service read here. Whether it is cleared, we do not know.",
       detourFor: { motor_vehicles: "for cars and lorries", lorries: "for lorries", cars: "for cars", cycles: "for cycling", all_traffic: "for cycling, cars and lorries", other: "traffic not stated" },
       longer: "{km} longer",
       minutes: "about {min} min more",
@@ -87,6 +91,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "город не публикует занятость — свободно ли место, неизвестно",
       onSite: "действуют знаки на месте",
       winter: { priority_1: "приоритет 1", priority_2: "приоритет 2", priority_3: "приоритет 3" },
+      noWinter: "«{street}» нет среди улиц с зимней уборкой, о которых у нас здесь есть данные. Убирают ли её, мы не знаем.",
+      noWinterRead: "«{street}» нет среди прочитанных здесь улиц с зимней уборкой ({read} из {total}). Убирают ли её, мы не знаем.",
       detourFor: { motor_vehicles: "для легковых и грузовых автомобилей", lorries: "для грузовиков", cars: "для легковых автомобилей", cycles: "для велосипедистов", all_traffic: "для велосипедистов, легковых и грузовых автомобилей", other: "вид транспорта не указан" },
       longer: "длиннее на {km}",
       minutes: "примерно на {min} мин дольше",
@@ -115,6 +121,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "градът не публикува заетост — дали има свободно място, не е известно",
       onSite: "важат знаците на място",
       winter: { priority_1: "приоритет 1", priority_2: "приоритет 2", priority_3: "приоритет 3" },
+      noWinter: "„{street}“ не е сред улиците със зимно почистване, за които имаме данни тук. Дали се почиства, не знаем.",
+      noWinterRead: "„{street}“ не е сред прочетените тук улици със зимно почистване ({read} от {total}). Дали се почиства, не знаем.",
       detourFor: { motor_vehicles: "за леки и товарни автомобили", lorries: "за камиони", cars: "за леки автомобили", cycles: "за велосипедисти", all_traffic: "за велосипедисти, леки и товарни автомобили", other: "видът движение не е посочен" },
       longer: "по-дълъг с {km}",
       minutes: "около {min} мин повече",
@@ -143,6 +151,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "місто не публікує зайнятість — чи є вільне місце, невідомо",
       onSite: "діють знаки на місці",
       winter: { priority_1: "пріоритет 1", priority_2: "пріоритет 2", priority_3: "пріоритет 3" },
+      noWinter: "«{street}» немає серед вулиць із зимовим прибиранням, про які ми маємо тут дані. Чи її прибирають, ми не знаємо.",
+      noWinterRead: "«{street}» немає серед прочитаних тут вулиць із зимовим прибиранням ({read} із {total}). Чи її прибирають, ми не знаємо.",
       detourFor: { motor_vehicles: "для легкових і вантажних автомобілів", lorries: "для вантажівок", cars: "для легкових автомобілів", cycles: "для велосипедистів", all_traffic: "для велосипедистів, легкових і вантажних автомобілів", other: "вид транспорту не вказано" },
       longer: "довший на {km}",
       minutes: "приблизно на {min} хв довше",
@@ -171,6 +181,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "orașul nu publică gradul de ocupare — nu se știe dacă un loc este liber",
       onSite: "se aplică indicatoarele de la fața locului",
       winter: { priority_1: "prioritate 1", priority_2: "prioritate 2", priority_3: "prioritate 3" },
+      noWinter: "„{street}” nu se află printre străzile cu deszăpezire de iarnă despre care avem date aici. Nu știm dacă este curățată de zăpadă.",
+      noWinterRead: "„{street}” nu se află printre străzile cu deszăpezire de iarnă citite aici ({read} din {total}). Nu știm dacă este curățată de zăpadă.",
       detourFor: { motor_vehicles: "pentru autoturisme și camioane", lorries: "pentru camioane", cars: "pentru autoturisme", cycles: "pentru bicicliști", all_traffic: "pentru bicicliști, autoturisme și camioane", other: "tipul de trafic nu este precizat" },
       longer: "cu {km} mai lungă",
       minutes: "cu aproximativ {min} min mai mult",
@@ -199,6 +211,8 @@ export function roadContextWords(language: Language): RoadContextWords {
       noOccupancy: "şehir doluluk yayımlamıyor — bir yerin boş olup olmadığı bilinmiyor",
       onSite: "yerindeki levhalar geçerlidir",
       winter: { priority_1: "öncelik 1", priority_2: "öncelik 2", priority_3: "öncelik 3" },
+      noWinter: "“{street}”, burada verisi bulunan kış bakımı yapılan caddeler arasında değil. Temizlenip temizlenmediğini bilmiyoruz.",
+      noWinterRead: "“{street}”, burada okunan kış bakımı yapılan caddeler arasında değil ({read}/{total}). Temizlenip temizlenmediğini bilmiyoruz.",
       detourFor: { motor_vehicles: "otomobil ve kamyonlar için", lorries: "kamyonlar için", cars: "otomobiller için", cycles: "bisikletliler için", all_traffic: "bisikletli, otomobil ve kamyonlar için", other: "trafik türü belirtilmemiş" },
       longer: "{km} daha uzun",
       minutes: "yaklaşık {min} dk daha fazla",
