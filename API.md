@@ -46,6 +46,11 @@ register ids of [SOURCES.md](SOURCES.md)). `check_road_status` for a place
 adds `uncoveredRoadClasses` (`federal`, `state`, `district`, `municipal`): the
 road classes no source of the town or the Land itself reports there. No field
 means that no such gap is recorded, not that every road is covered.
+`find_parking` adds `noLiveOccupancySource` with the name of a town that has no
+usable source of live car-park occupancy: the figures listed are then of other
+sources. `check_transit_disruption` gives `alertsCovered`: `false` where no
+source read had a service alert for the region lately, so an empty list says
+nothing about disruptions there.
 
 Three things are conditions of use rather than presentation, and they are the
 same for every tool here:

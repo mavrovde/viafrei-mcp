@@ -10,7 +10,9 @@ import { localDay, pick } from "../presentation.js";
  * station number is missing or stale.
  */
 import type * as T from "../api/types.js";
+import type { Attribution } from "../api/client.js";
 import type { Language, Words } from "../presentation.js";
+import { levelsLine, operatorsLine, otherOperators } from "./facility-cover.js";
 
 type Facility = StationFacilitiesData["facilities"][number];
 type StationFacilitiesData = T.StationFacilitiesData;
@@ -142,9 +144,10 @@ export function facilityLine(language: Language, f: Facility, withUnit: boolean)
 
 /**
  * The answer's text. `d` is the read the answer is about (filtered when a kind was asked); `others` the unfiltered
- * read when that came back empty, so the sentence can say what DB does list ("nur 6 Fahrtreppen").
+ * read when that came back empty, so the sentence can say what DB does list ("nur 6 Fahrtreppen"); `credits` the
+ * read's attribution, which names an operator beside DB whose units are listed.
  */
-export function facilitiesText(language: Language, d: StationFacilitiesData, kind: string | undefined, limit: number, others: readonly Facility[] = []): string {
+export function facilitiesText(language: Language, d: StationFacilitiesData, kind: string | undefined, limit: number, others: readonly Facility[] = [], credits: readonly Attribution[] = []): string {
   const c = COPY()[language];
   const s = d.station.name;
   const total = d.counts.active + d.counts.inactive + d.counts.unknown;
@@ -155,7 +158,9 @@ export function facilitiesText(language: Language, d: StationFacilitiesData, kin
   const platforms = (d.platforms?.stations ?? []).filter(platformAccessSays);
   const day = d.platforms?.releasedOn ?? null;
   const platformsScope = platforms.length === 0 ? "" : PLATFORM_COPY()[language].scope(day === null ? null : dayIn(language, day));
-  const summary = [head, unknown > 0 ? c.someUnknown(unknown) : "", c.scope, platformsScope, c.noCityOperator].filter((x) => x !== "").join(" ");
+  const operators = otherOperators(d.facilities, credits);
+  const summary = [head, unknown > 0 ? c.someUnknown(unknown) : "", operators.length === 0 ? c.scope : operatorsLine(language, d.facilities, operators, credits), platformsScope,
+    operators.length === 0 ? c.noCityOperator : "", levelsLine(language, d.facilities, d.facilities.length >= total)].filter((x) => x !== "").join(" ");
   const sorted = [...d.facilities].sort((a, b) => (STATE_ORDER[a.state] ?? 1) - (STATE_ORDER[b.state] ?? 1) || (a.position ?? "").localeCompare(b.position ?? ""));
   const key = (f: Facility): string => `${f.kind}\u0000${f.position ?? ""}`;
   const same = new Map<string, number>();

@@ -11,7 +11,7 @@ import { log } from "../log.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
 import { SID_CONDITION_NOTE, type ConsentOutcome } from "../sid-consent.js";
-import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type ToolContext } from "./context.js";
+import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
@@ -35,7 +35,8 @@ import { findSharing } from "./sharing.js";
 import { describeLocation, haversineM } from "./location.js";
 import { roadGapLine, roadGapOf, type RoadGap } from "./road-gaps.js";
 import { findDisabledBays } from "./parking-bays.js";
-import { isStale, NOT_FULL_NOTE, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
+import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking-gaps.js";
+import { isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { addressAnswer, normalizeName } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
@@ -1454,6 +1455,7 @@ const findParking: Handler = async (args, ctx) => {
   const common = { kind, free_min: bool(args["only_with_free_spaces"]) === true ? 1 : undefined, facilities: strs(args["facilities"]), limit: num(args["limit"]) };
   const road = str(args["road"]);
   let where: ParkingWhere;
+  let town: Pick<Position, "code" | "name"> = {};
   let scope: Record<string, unknown>;
   let op: "listParkingOptions" | "listMotorwayParking";
   if (road !== undefined) {
@@ -1468,6 +1470,7 @@ const findParking: Handler = async (args, ctx) => {
     op = "listParkingOptions";
     scope = { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000) };
     where = { place: pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`, radiusKm };
+    town = pos;
   }
   const asked = await parkingRead(ctx, op, { ...scope, ...common });
   // Free lorry spaces asked while their occupancy is withheld: no site can pass the filter, so the sites are read
@@ -1481,36 +1484,41 @@ const findParking: Handler = async (args, ctx) => {
   const osm = around?.osmCarParks ?? [];
   const osmAsOf = around?.osmDataAsOf ?? null;
   const notJudged = common.free_min !== undefined ? "free" : common.facilities !== undefined ? "amenities" : null;
+  // A town with no usable source of live occupancy says so, and whose the listed figures are.
+  const sources = figureSources(r.data, r.meta.attribution ?? [], language);
+  const gap = parkingGapOf(town, kind, sources);
+  const gapLine = gap === undefined ? [] : [parkingGapLine(gap, sources, language)];
+  const gapStructured = gap === undefined ? {} : { noLiveOccupancySource: gap.name };
   const osmText = (held: boolean): string => osmCarParkBlock(language, osm, osmAsOf, parkingWhereText(language, where), held, notJudged);
   const osmLicence = (r.meta.attribution ?? []).find((a) => a.family === "osm")?.licence ?? null;
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
-    return toolResult(osmText(false), [r.meta], language, { structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured } });
+    return toolResult([...gapLine, osmText(false)].join("\n"), [r.meta], language, { structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...gapStructured } });
   }
   if (r.data.length === 0) {
     const facilities = common.facilities !== undefined;
     const freeOnly = common.free_min !== undefined;
     const empty = parkingEmpty(language, where, kind ?? null, facilities, freeOnly);
-    if (empty !== null) return empty(r.meta, await publishersOf(ctx, r.meta, kind));
+    if (empty !== null) return gapFirst(empty(r.meta, await publishersOf(ctx, r.meta, kind)), gap, language);
     // A filter emptied the answer. Where nothing at all is held, today's server says so, as it does without the
     // filter (free spaces around a place: no site publishes an occupancy); where sites are held, its sentence
     // counts them by kind and stated facility, which the API does not carry yet.
     const any = await ctx.api.get<T.ParkingSite[]>(op, { ...scope, limit: 1 } as never);
     if (any.data.length === 0) {
-      if ("place" in where && freeOnly) return toolResult(parkingNoOccupancy(language, where), [], language, { asOf: r.meta.generatedAt });
-      return parkingEmpty(language, where, kind ?? null, false, freeOnly, common.facilities)!(r.meta, await publishersOf(ctx, r.meta, kind));
+      if ("place" in where && freeOnly) return gapFirst(toolResult(parkingNoOccupancy(language, where), [], language, { asOf: r.meta.generatedAt }), gap, language);
+      return gapFirst(parkingEmpty(language, where, kind ?? null, false, freeOnly, common.facilities)!(r.meta, await publishersOf(ctx, r.meta, kind)), gap, language);
     }
-    return none(language, [r.meta], pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }));
+    return gapFirst(none(language, [r.meta], pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` })), gap, language);
   }
   const now = new Date();
   const withheld = read.withheld !== undefined && r.data.some((p) => p.termsRequired || p.kind === "truck") ? [read.withheld] : [];
-  const lines = [parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)])];
+  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)])];
   return toolResult(lines.join("\n"), [r.meta], language, {
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
-    note: NOT_FULL_NOTE[language], ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
+    note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.conditionNote !== undefined || r.data.some((p) => p.termsRequired) ? { registerSources: ["toll_collect_sid"] } : {}),
-    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.withheld !== undefined, now), ...osmStructured },
+    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.withheld !== undefined, now), ...osmStructured, ...gapStructured },
   });
 };
 
@@ -2017,7 +2025,7 @@ const checkStationFacilities: Handler = async (args, ctx) => {
     const own = await ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: stop.id, kind, limit })
       .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
     if (own !== null && own.data.counts.active + own.data.counts.inactive + own.data.counts.unknown > 0) {
-      return toolResult(facilitiesText(language, own.data, kind, limit, []), [own.meta], language);
+      return toolResult(facilitiesText(language, own.data, kind, limit, [], own.meta.attribution), [own.meta], language);
     }
     return toolError(pick(language, { de: `„${asked}“ kenne ich als Haltestelle, aber nicht als Bahnhof der DB, und für diese Haltestelle wird kein Zustand von Aufzügen und Fahrtreppen veröffentlicht. Ihre stufenfreien Steige, wo erhoben: describe_station.`, en: `I know "${asked}" as a stop, but not as a DB station, and no lift or escalator status is published for this stop. Its step-free platforms, where surveyed: describe_station.`, ru: `«${asked}» мне известна как остановка, но не как вокзал DB, и для этой остановки состояние лифтов и эскалаторов не публикуется. Её платформы без ступеней, где обследованы: describe_station.`, bg: `Познавам „${asked}“ като спирка, но не като гара на DB, и за тази спирка не се публикува състояние на асансьори и ескалатори. Пероните ѝ без стъпала, където са проучени: describe_station.`, uk: `«${asked}» мені відома як зупинка, але не як вокзал DB, і для цієї зупинки стан ліфтів та ескалаторів не публікується. Її платформи без сходинок, де обстежено: describe_station.`, ro: `Cunosc „${asked}” ca stație, dar nu ca gară DB, iar pentru această stație nu se publică starea lifturilor și scărilor rulante. Peroanele ei fără trepte, unde au fost inventariate: describe_station.`, tr: `"${asked}" adını durak olarak biliyorum, ama bir DB istasyonu olarak değil; bu durak için asansör ve yürüyen merdiven durumu yayımlanmıyor. Basamaksız peronları, incelendiği yerlerde: describe_station.` }), "out_of_coverage");
   }
@@ -2028,7 +2036,7 @@ const checkStationFacilities: Handler = async (args, ctx) => {
   const others = kind !== undefined && empty ? await ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: station.id, limit: 50 }) : null;
   // Credited as today: the facilities read names its own sources (DB's station data among them); the station
   // lookup only found the id the read is keyed by, and none of its timetable data is said.
-  return toolResult(facilitiesText(language, d, kind, limit, others?.data.facilities ?? []), [r.meta, ...(others === null ? [] : [others.meta])], language);
+  return toolResult(facilitiesText(language, d, kind, limit, others?.data.facilities ?? [], r.meta.attribution), [r.meta, ...(others === null ? [] : [others.meta])], language);
 };
 
 /** Today's DEFAULT_STATION_DEPARTURES (BOARD_MIN_ROWS), the catalogue's default: as many as the station page shows. */
