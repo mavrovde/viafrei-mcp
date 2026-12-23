@@ -1,0 +1,12 @@
+Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice.
+The notice in its original wording (German):
+Hinweis zur Nutzung (§ 23 Abs. 1c StVO): Wer ein Fahrzeug führt, darf während der Fahrt kein technisches Gerät und keine App-Funktion betreiben oder nutzen, die Verkehrsüberwachungsmaßnahmen anzeigt oder stört. Das gilt auch für das Smartphone eines Beifahrers, wenn der Fahrer davon profitiert (OLG Karlsruhe). Verstöße kosten 75 € und einen Punkt in Flensburg. Diese Angaben sind nur zur Planung vor Fahrtantritt oder während eines Halts bestimmt. Die Standorte stammen aus amtlichen und offenen Quellen und können unvollständig oder veraltet sein; mobile Kontrollen sind jederzeit und überall möglich. Halten Sie sich immer an die geltende Höchstgeschwindigkeit. Keine Rechtsberatung.
+
+Speed enforcement — published locations for Musterstadt (radius 5 km), by kind and street:
+Fixed cameras:
+- Ringstraße, Musterstadt — speed · 50 km/h
+Announced mobile checks:
+- Allee, Musterstadt — speed · 50 km/h
+- Uferweg, Musterstadt — speed · 50 km/h
+2 of these entries name only the street, with no point on the map; that covers the whole municipality, beyond the radius too.
+Stand Blitzer (OpenStreetMap): read 2026-03-29, data as of 2026-02-28

@@ -458,6 +458,7 @@ export const OPERATIONS = {
       "at",
       "radius_m",
       "limit",
+      "ags",
       "lang"
     ],
     "required": [
