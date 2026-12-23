@@ -8,11 +8,11 @@
  * one place's records into one item (group=place): its label is its name and address, never a record id, with its
  * plugs, price per kWh, live counts and their time, the register flag and release, and the site id a charger watch
  * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
- * its id.
+ * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { decimalMark, pick, toolResult, type Language } from "../presentation.js";
+import { berlinDay, berlinTime, decimalMark, localDay, pick, toolResult, type Language } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, strs, type Args, type Handler } from "./context.js";
 import { clock, kmText, registerCaveat } from "./nearby.js";
 import { aroundText } from "./weather-words.js";
@@ -126,6 +126,29 @@ export function priceText(price: T.ChargingPlace["price"], language: Language): 
   return `${n.replace(".", decimalMark(language))} €/kWh ${basis}`;
 }
 
+/**
+ * A site's publication as its source states it (sourceVersion): a date alone, or a time with its zone. Undefined for
+ * none and for anything else (no such day, a time without a zone), so an unreadable value is never said or passed on.
+ */
+export function publicationOf(value: string | null | undefined): string | undefined {
+  const [stated, day] = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/u.exec(value ?? "") ?? [];
+  if (stated === undefined || Number.isNaN(new Date(stated).getTime())) return undefined;
+  // A day past its month's end would roll over into the next month.
+  return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day ? stated : undefined;
+}
+
+/** "site data published on 2026-12-22 14:00": a time in Berlin, a date alone as that day; nothing where none is stated. */
+export function publishedText(value: string | null | undefined, language: Language): string[] {
+  const stated = publicationOf(value);
+  if (stated === undefined) return [];
+  const timed = stated.includes("T");
+  // Noon keeps a date alone on its own day in Berlin.
+  const moment = timed ? stated : `${stated}T12:00:00Z`;
+  const day = language === "en" ? berlinDay(new Date(moment)) : localDay(moment, language, true);
+  const at = timed ? `${day} ${berlinTime(moment)}` : day;
+  return [pick(language, { de: `Standortdaten veröffentlicht am ${at}`, en: `site data published on ${at}`, ru: `данные о станции опубликованы: ${at}`, bg: `данни за станцията, публикувани: ${at}`, uk: `дані про станцію опубліковано: ${at}`, ro: `datele stației publicate: ${at}`, tr: `istasyon verilerinin yayım tarihi: ${at}` })];
+}
+
 /** The place's facts after its distance: plugs, power, price, live status, the register flag, the address-located point. */
 function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, now: Date): string[] {
   const plugs = [...new Set(p.connectors.map((c) => c.type.trim()).filter((x) => x !== ""))];
@@ -137,6 +160,8 @@ function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, n
     p.sourceEnded ? (pick(language, { de: "Quelle vom Betreiber eingestellt, ohne Status", en: "source ended by its publisher, no status", ru: `источник прекращён оператором, без статуса`, bg: `източникът е спрян от оператора, без статус`, uk: `джерело припинене оператором, без статусу`, ro: `sursă oprită de operator, fără stare`, tr: `kaynak işletmecisi tarafından sonlandırıldı, durum yok` })) : placeStatusText(p.status, language, now),
     ...(p.fromRegister ? [pick(language, { de: "laut Ladesäulenregister", en: "per charging point register", ru: `по реестру зарядных станций`, bg: `според регистъра на зарядните станции`, uk: `за реєстром зарядних станцій`, ro: `conform registrului punctelor de încărcare`, tr: `şarj noktası siciline göre` })] : []),
     ...(p.reportedLocation === undefined ? [] : [pick(language, { de: "Lage nach Anschrift", en: "located by its address", ru: `расположение по адресу`, bg: `местоположение по адрес`, uk: `розташування за адресою`, ro: `amplasare după adresă`, tr: `konum adrese göre` })]),
+    // A register row's release is said once, under the list.
+    ...(p.fromRegister ? [] : publishedText(s.sourceVersion, language)),
   ];
 }
 
@@ -215,7 +240,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
     const facts = s.place === undefined
-      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), statusText(t, language)]
+      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), statusText(t, language), ...publishedText(s.sourceVersion, language)]
       : placeFacts(s, s.place, language, now);
     return `${i + 1}. ${label}${operator} — ${[kmText(s.distanceM ?? 0, language), ...facts].join(", ")}`;
   });
@@ -228,6 +253,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
         ...(s.place === undefined
           ? { siteId: s.id }
           : { siteId: s.place.siteId, siteIds: s.place.siteIds, address: s.place.address, connectors: s.place.connectors, price: s.place.price, status: s.place.status, fromRegister: s.place.fromRegister }),
+        ...(publicationOf(s.sourceVersion) === undefined ? {} : { dataPublished: publicationOf(s.sourceVersion) }),
       })),
     },
   });

@@ -66,7 +66,8 @@ export function berlinDateTime(iso: string | null | undefined, language: Languag
   return new Intl.DateTimeFormat(localeOf(language), { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
 
-const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+/** `YYYY-MM-DD`, the calendar day in Europe/Berlin. */
+export const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
 /**
  * When the data stood, as today's server says it (presentation/format.ts): "08:05" on the same Berlin

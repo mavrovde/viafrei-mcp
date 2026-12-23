@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as T from "../src/api/types.js";
 import { HANDLERS } from "../src/tools/handlers.js";
-import { placeStatusText, priceText } from "../src/tools/charging.js";
+import { placeStatusText, priceText, publishedText } from "../src/tools/charging.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -164,5 +164,58 @@ describe("N7: the empty answers", () => {
     expect(counted.text).toMatch(/^Within 10 km of 52\.520, 13\.405 I know 12 charging sites, but none \(CCS2\)\./u);
     expect(counted.seen).toHaveLength(1);
     expect((await run([], { inRadius: 0 }, { connector: "ccs2" })).text).toMatch(/^I hold no charging sites/u);
+  });
+});
+
+describe("when the site's own data was published (ChargingSite.sourceVersion)", () => {
+  const AT = "2026-11-22T13:00:43+00:00";
+  const record = async (sourceVersion: unknown, language: "de" | "en" = "en") => {
+    const x = await run([site("A", undefined, { sourceVersion } as Partial<T.ChargingSite>)], {}, { operator: "x" }, language);
+    return { line: x.lines[1], first: (x.r.structuredContent as { sites: Record<string, unknown>[] }).sites[0]! };
+  };
+
+  it("a record and a place say it after their status, which keeps its own time; structuredContent gives it as stated", async () => {
+    const r = await record(AT);
+    expect(r.line).toBe("1. A (Löckbrau Strom) — 0.3 km, up to 150 kW, no status data, site data published on 2026-11-22 14:00");
+    expect(r.first["dataPublished"]).toBe(AT);
+    const p = await run([site("A", place(), { sourceVersion: AT })]);
+    expect(p.lines[1]).toMatch(/2 of 3 free \(as of 18:48\), site data published on 2026-11-22 14:00$/u);
+    expect((p.r.structuredContent as { sites: unknown[] }).sites[0]).toMatchObject({ dataPublished: AT, status: { observedAt: "2026-11-23T17:48:00Z" } });
+  });
+
+  it("a date alone stays a date", async () => {
+    const r = await record("2026-11-08", "de");
+    expect(r.line).toMatch(/, keine Statusdaten, Standortdaten veröffentlicht am 08\.11\.2026$/u);
+    expect(r.first["dataPublished"]).toBe("2026-11-08");
+  });
+
+  it("a time late in the UTC day is the next Berlin day, in summer time too; an offset and nine decimals are read", () => {
+    expect(publishedText("2026-12-21T23:01:09.8406739Z", "en")).toEqual(["site data published on 2026-12-22 00:01"]);
+    expect(publishedText("2026-07-01T22:30:00Z", "de")).toEqual(["Standortdaten veröffentlicht am 02.07.2026 00:30"]);
+    expect(publishedText("2026-12-09T10:12:30.663610491+01:00", "en")).toEqual(["site data published on 2026-12-09 10:12"]);
+  });
+
+  it.each([null, undefined, "", " ", "v7", "2026-13-01", "2026-02-30", "2026-02-30T10:00:00Z", "2026-12-22T13:00:43", "2026-12-22T99:00:00Z", "2026-12-22 13:00", "<b>2026</b>"])("nothing said and no field for %j", async (v) => {
+    const r = await record(v);
+    expect(r.line).toBe("1. A (Löckbrau Strom) — 0.3 km, up to 150 kW, no status data");
+    expect(r.first).not.toHaveProperty("dataPublished");
+  });
+
+  it("a register place's release is said once, under the list, not in its line", async () => {
+    const { text } = await run([site("Reg", place({ fromRegister: true, registerReleasedOn: "2026-11-01", status: null }), { sourceVersion: "2026-11-01" })]);
+    expect(text).not.toContain("site data published");
+    expect(text.split("2026-11-01").length - 1).toBe(1);
+  });
+
+  it("each of the seven languages in its own words", () => {
+    expect((["de", "en", "ru", "bg", "uk", "ro", "tr"] as const).map((l) => publishedText(AT, l)[0])).toEqual([
+      "Standortdaten veröffentlicht am 22.11.2026 14:00",
+      "site data published on 2026-11-22 14:00",
+      "данные о станции опубликованы: 22.11.2026 14:00",
+      "данни за станцията, публикувани: 22.11.2026 г. 14:00",
+      "дані про станцію опубліковано: 22.11.2026 14:00",
+      "datele stației publicate: 22.11.2026 14:00",
+      "istasyon verilerinin yayım tarihi: 22.11.2026 14:00",
+    ]);
   });
 });

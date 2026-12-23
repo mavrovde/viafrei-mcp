@@ -57,6 +57,8 @@ export type ChargingSite = {
   chargePoints?: { id: string; current: string | null; maxPowerKw: number | null; availability: { state: string; observedAt: string } | null }[];
   /** Only with group=place: the place the item stands for (its name is then the place's label: name and address). */
   place?: ChargingPlace;
+  /** When the site's own data (not its live status) was published, as its source states it: a time, or a date alone. */
+  sourceVersion?: string | null;
 };
 export type ChargingAddress = { street: string | null; number: string | null; postcode: string | null; city: string | null };
 /** ChargingPlace: the records of one place folded into one item (listChargingOptions group=place). */
