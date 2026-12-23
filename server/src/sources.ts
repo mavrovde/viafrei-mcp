@@ -1,8 +1,8 @@
 /**
  * What the server knows about the sources behind an answer: only what the API states. The credits of a tool call's own
  * reads come first (creditOf); an answer about sources that credits none reads the API's list of them (sourceList).
- * That list is kept for VIAFREI_SOURCES_REFRESH_S and read again after it; a refresh that fails, or answers an empty
- * list, leaves the last good one in use. No source is listed here or in any other file, so one the API gains is
+ * That list is kept for VIAFREI_SOURCES_REFRESH_S and read again after it; a refresh that fails, or answers no list, an
+ * empty one or one with a malformed row, leaves the last good one in use. No source is listed here or in any other file, so one the API gains is
  * answered at the next read, without a release or a restart.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -32,11 +32,19 @@ export async function sourceList(api: Pick<ApiClient, "get" | "config">): Promis
   return h.rows;
 }
 
+/** The answer as a list of sources, whole or refused: a list with one malformed row is not read in part, since a source would go missing unsaid. */
+function checked(data: unknown): readonly SourceRow[] {
+  if (!Array.isArray(data)) throw new Error("the answer is not a list");
+  if (data.length === 0) throw new Error("the list is empty");
+  const said = (x: unknown): boolean => typeof x === "string" && x.trim() !== "";
+  const bad = data.findIndex((x: Partial<SourceRow> | null) => !said(x?.family) || !said(x?.attribution));
+  if (bad >= 0) throw new Error(`row ${bad + 1} of ${data.length} names no family or no attribution`);
+  return data as SourceRow[];
+}
+
 async function refresh(api: Pick<ApiClient, "get">, h: Held): Promise<void> {
   try {
-    const rows = (await api.get<readonly SourceRow[]>("listSources", {})).data;
-    if (rows.length === 0) throw new Error("the list is empty");
-    h.rows = rows;
+    h.rows = checked((await api.get<unknown>("listSources", {})).data);
     h.readAt = performance.now();
     delete h.failedAt;
   } catch (err) {

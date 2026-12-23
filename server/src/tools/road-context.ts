@@ -5,10 +5,10 @@
  * a route published or signed for a closure, and the answer says so. A kind or a variant not known here is listed by
  * its name and its distance, never dropped.
  */
-import { ApiError, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
+import type { DataMeta, Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localeOf, localDay, standTime, type Language } from "../presentation.js";
-import { atParam, type ToolContext } from "./context.js";
+import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
 
 /** How many entries of each kind an answer names; the counts say how many there are. */
@@ -55,16 +55,21 @@ function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, langua
   }
 }
 
-/** The sentence a kind needs beside its entries: what a detour is, and that the signs on site decide. */
-const caution = (kind: string, w: RoadContextWords): string | null =>
-  (kind === "detour" ? w.planned : kind === "motorway_detour" ? w.standby : kind === "loading_zone" || kind === "pedestrian_zone_access" ? w.onSite : null);
+/**
+ * The sentences a kind needs beside its entries: what a detour is, by the state the API gives each entry, so a kind of
+ * detour not known here is not taken for a closure either; and that the signs on site decide.
+ */
+function cautions({ kind, items }: T.RoadContextKind, w: RoadContextWords): string[] {
+  const byKind = kind === "detour" ? w.planned : kind === "motorway_detour" ? w.standby : kind === "loading_zone" || kind === "pedestrian_zone_access" ? w.onSite : null;
+  const said = items.slice(0, SHOWN).map((x) => (x.detourState === "standby" ? w.standby : x.detourState ? w.planned : byKind));
+  return [...new Set(said)].filter((s) => s !== null);
+}
 
 function kindLines(k: T.RoadContextKind, w: RoadContextWords, language: Language): string[] {
-  const note = caution(k.kind, w);
   return [
     `${counted(w.near[k.kind] ?? w.near.other, k.total, language, { d: distance(k.radiusM, language) })}:`,
     ...k.items.slice(0, SHOWN).map((x) => line(nameOf(x), [...factsOf(k.kind, x, w, language), distance(x.distanceM, language)])),
-    ...(note === null ? [] : [sentence(note, language)]),
+    ...cautions(k, w).map((s) => sentence(s, language)),
   ];
 }
 
@@ -91,16 +96,12 @@ export const roadContextStructured = (d: T.RoadContextData): Record<string, unkn
  * the question itself is answered without it. The credits are those of the entries answered.
  */
 export async function readRoadContext(at: LatLon, ctx: ToolContext, kinds?: readonly string[]): Promise<Envelope<T.RoadContextData> | undefined> {
-  try {
-    const r = await ctx.api.get<T.RoadContextData>("listRoadContext", { at: atParam(at), kinds, limit: SHOWN });
-    const cameras = kinds === undefined ? r.data.cameras : { ...r.data.cameras, total: 0, items: [] };
-    if (r.data.kinds.length === 0 && cameras.total === 0) return undefined;
-    const families = new Set([...r.data.kinds.flatMap((k) => k.items), ...cameras.items].map((x) => x.sourceFamily));
-    return { ...r, data: { ...r.data, cameras }, meta: creditedBy(r.meta, families) };
-  } catch (err) {
-    if (err instanceof ApiError) return undefined;
-    throw err;
-  }
+  const r = await optionalRead<T.RoadContextData>(ctx, "listRoadContext", { at: atParam(at), kinds, limit: SHOWN });
+  if (r === undefined) return undefined;
+  const cameras = kinds === undefined ? r.data.cameras : { ...r.data.cameras, total: 0, items: [] };
+  if (r.data.kinds.length === 0 && cameras.total === 0) return undefined;
+  const families = new Set([...r.data.kinds.flatMap((k) => k.items), ...cameras.items].map((x) => x.sourceFamily));
+  return { ...r, data: { ...r.data, cameras }, meta: creditedBy(r.meta, families) };
 }
 
 /** The credits of the families answered; every one where a family has none of its own, so none is ever lost. */

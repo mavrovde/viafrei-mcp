@@ -345,7 +345,7 @@ describe("a place no source of the town or Land covers names the road classes (#
       if (op === "listRoadContext") throw new ApiError("not_found", "not offered", 404);
       throw new Error(op);
     };
-    const r = await HANDLERS["check_road_status"]!({ language: "de", ...(typeof where === "string" ? { place } : where) }, { tool: "check_road_status", language: "de", api: { get, config: {} } } as never);
+    const r = await HANDLERS["check_road_status"]!({ language: "de", ...(typeof where === "string" ? { place } : where) }, { tool: "check_road_status", language: "de", api: { get, config: {}, within: () => ({ get }) } } as never);
     const structured = r.structuredContent as { uncoveredRoadClasses?: unknown };
     return { lines: textOf(r).split("\n"), classes: structured.uncoveredRoadClasses, has: "uncoveredRoadClasses" in structured };
   };

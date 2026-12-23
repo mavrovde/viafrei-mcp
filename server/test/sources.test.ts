@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer, OPS, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
+import { log } from "../src/log.js";
 import { LANGUAGES } from "../src/presentation.js";
 import { ApiClient, apiConfigFromEnv, type TermsOffer } from "../src/api/client.js";
 import { creditOf, noteCredits, publisherIn, registerIdOf, shortNameOf, SOURCES_REFRESH_S, SOURCES_RETRY_MS, sourceList, unabridgedOnly, withCredits } from "../src/sources.js";
@@ -120,6 +121,43 @@ describe("the API's list of sources", () => {
     await names(a);
     await settled();
     expect(await names(a)).toEqual(["two"]);
+  });
+  const meta = exampleOf("listSources").meta;
+  const MALFORMED: [string, unknown, RegExp][] = [
+    ["{}", {}, /not a list/u], ["null", null, /not a list/u], ["a row without its family", [{ attribution: "Bikesharing: X" }], /row 1 of 1/u],
+    ["a row that is null", [null], /row 1 of 1/u], ["a mixed list", [row("two"), { ...row("three"), attribution: 7 }, row("four")], /row 2 of 3/u], ["an empty family", [row("two"), row(" ")], /row 2 of 2/u],
+  ];
+  it.each(MALFORMED)("a malformed one never replaces the last good one, and is logged: %s", async (_, data, why) => {
+    const warned = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    const pass = clock();
+    const a = api();
+    serve(["one"]);
+    await names(a);
+    mockServer.use(handlerFor("listSources", () => HttpResponse.json({ data, meta })));
+    pass(SOURCES_REFRESH_S * 1000);
+    await names(a);
+    await settled();
+    expect(await names(a)).toEqual(["one"]);
+    expect(warned.mock.calls.map((c) => c[0])).toEqual([{ error: expect.stringMatching(why), held: 1 }]);
+  });
+  it.each(MALFORMED)("nor does it break an answer that names the sources, no bike near or no lorry park: %s", async (_, data) => {
+    mockServer.use(handlerFor("listSources", () => HttpResponse.json({ data, meta })),
+      ...["listSharingOptions", "listParkingOptions"].map((op) => handlerFor(op, () => {
+        const e = exampleOf<{ data: Record<string, unknown>; meta: Meta }>(op);
+        const none = Array.isArray(e.data) ? [] : Object.fromEntries(Object.entries(e.data).map(([k, v]) => [k, Array.isArray(v) ? [] : v]));
+        return HttpResponse.json({ data: none, meta: { ...e.meta, attribution: [], freshness: [{ family: "zz_lorry", asOf: "2026-03-30T00:00:00Z" }] } });
+      })));
+    const { client, close } = await connect();
+    try {
+      for (const [name, args] of [["find_sharing", {}], ["find_parking", { kind: "truck" }]] as const) {
+        const r = await client.callTool({ name, arguments: { lat: 52.52, lon: 13.405, language: "de", ...args } });
+        expect(r.isError ?? false, textOf(r)).toBe(false);
+        expect(textOf(r)).not.toMatch(/undefined|null/u);
+      }
+      expect(calls.some((c) => c.operationId === "listSources")).toBe(true);
+    } finally {
+      await close();
+    }
   });
   it("is undefined while it was never read", async () => {
     mockServer.use(handlerFor("listSources", () => problem(503, "overloaded")));

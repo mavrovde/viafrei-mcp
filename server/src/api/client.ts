@@ -21,6 +21,8 @@ export type ApiConfig = {
   readonly timeoutMs?: number;
   /** The whole time a read of several pages may take; past it the pages read are the answer. */
   readonly pagedReadMs?: number;
+  /** The whole time a read an answer can do without may take; past it the answer is given without it. */
+  readonly optionalReadMs?: number;
   /** How far a road question about a place looks, where it is not the default (tools/reach.ts). */
   readonly roadReachKm?: Partial<RoadReach>;
   /** How long the API's list of sources is used before it is read again, in seconds (sources.ts). */
@@ -47,6 +49,8 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
   const timeout = Number(env["VIAFREI_API_TIMEOUT_MS"] ?? "");
   const paged = env["VIAFREI_API_PAGED_READ_MS"]?.trim() ?? "";
   if (paged !== "" && !(Number.isInteger(Number(paged)) && Number(paged) >= 100 && Number(paged) <= 60_000)) throw new Error("VIAFREI_API_PAGED_READ_MS must be a whole number of milliseconds, from 100 ms to 60 s");
+  const optional = env["VIAFREI_API_OPTIONAL_READ_MS"]?.trim() ?? "";
+  if (optional !== "" && !(/^\d+$/u.test(optional) && Number(optional) >= 100 && Number(optional) <= 15_000)) throw new Error("VIAFREI_API_OPTIONAL_READ_MS must be a whole number of milliseconds, from 100 ms to 15 s");
   const refresh = env["VIAFREI_SOURCES_REFRESH_S"]?.trim() ?? "";
   if (refresh !== "" && !(/^\d+$/u.test(refresh) && Number(refresh) >= 10 && Number(refresh) <= 86_400)) throw new Error("VIAFREI_SOURCES_REFRESH_S must be a whole number of seconds, from 10 to 86400");
   const reach = env["VIAFREI_ROAD_REACH_KM"]?.trim() ?? "";
@@ -55,6 +59,7 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
     key: key === "" ? null : key,
     ...(Number.isFinite(timeout) && timeout > 0 ? { timeoutMs: timeout } : {}),
     ...(paged === "" ? {} : { pagedReadMs: Number(paged) }),
+    ...(optional === "" ? {} : { optionalReadMs: Number(optional) }),
     ...(reach === "" ? {} : { roadReachKm: roadReachFromEnv(reach) }),
     ...(refresh === "" ? {} : { sourcesRefreshS: Number(refresh) }),
   };
@@ -171,20 +176,24 @@ export class ApiClient {
   /**
    * `lang`: the language of the answers' texts (source notes, rules texts, notices), sent as the contract's `lang`
    * query parameter to every operation that takes it; undefined leaves it to the API (German).
+   * `limitMs`: the whole time one read may take (within).
    */
-  constructor(readonly config: ApiConfig, readonly lang?: "de" | "en") {
+  constructor(readonly config: ApiConfig, readonly lang?: "de" | "en", private readonly limitMs?: number) {
     this.doFetch = config.fetch ?? ((input, init) => fetch(input, init));
     this.timeoutMs = config.timeoutMs ?? 15_000;
   }
 
   /** The same client, asking for its answers' texts in `lang` (one tool call's language). */
   withLanguage(lang: "de" | "en"): ApiClient {
-    return new ApiClient(this.config, lang);
+    return new ApiClient(this.config, lang, this.limitMs);
   }
 
-  /** The same client, each request given at most `ms` (and never more than its own time limit). */
+  /**
+   * The same client, each read given at most `ms` in all (and never more than its own time limit), a wait for the API's
+   * list of operations among them. The configuration stays the same object, so what is known of the API is shared.
+   */
   within(ms: number): ApiClient {
-    return new ApiClient({ ...this.config, timeoutMs: Math.max(1, Math.min(this.timeoutMs, Math.floor(ms))) }, this.lang);
+    return new ApiClient(this.config, this.lang, Math.max(1, Math.min(this.limitMs ?? this.timeoutMs, Math.floor(ms))));
   }
 
   /** The request URL of an operation, with its path parameters filled and its query in contract order. */
@@ -272,8 +281,9 @@ export class ApiClient {
     const url = this.url(op, params);
     // A proposed operation the API's document does not list, or while the document cannot be read (that failure is
     // logged where it is read): answered as the API would (not offered), unsent, so the released path answers.
-    if (!(await this.offers(op).catch(() => false))) throw new ApiError("not_found", `${op} is not offered by this API (not in ${OPENAPI_PATH}); no request was made`);
-    const res = await this.fetchJson(url, OPERATIONS[op].method, body, op);
+    const started = performance.now();
+    if (!(await this.inTime(this.offers(op).catch(() => false), op))) throw new ApiError("not_found", `${op} is not offered by this API (not in ${OPENAPI_PATH}); no request was made`);
+    const res = await this.fetchJson(url, OPERATIONS[op].method, body, op, this.limitMs === undefined ? this.timeoutMs : Math.max(1, Math.floor(this.limitMs - (performance.now() - started))));
     const json = res.json;
     if (res.ok) {
       if (json === null || typeof json !== "object" || !("data" in json)) throw new ApiError("unavailable", `${op} answered ${res.status} without a body`, res.status);
@@ -283,22 +293,32 @@ export class ApiClient {
     throw failureOf(op, res.status, json, false);
   }
 
-  private async fetchJson(url: string, method: string, body: unknown, what: string): Promise<{ ok: boolean; status: number; json: unknown }> {
+  /** A wait inside this client's own limit; the wait itself goes on for the reads that share it. */
+  private async inTime<R>(wait: Promise<R>, op: OperationId): Promise<R> {
+    if (this.limitMs === undefined) return wait;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new ApiError("unavailable", `${op} was not asked in time`)), this.limitMs); });
+    return Promise.race([wait, late]).finally(() => clearTimeout(timer));
+  }
+
+  private async fetchJson(url: string, method: string, body: unknown, what: string, timeoutMs = this.timeoutMs): Promise<{ ok: boolean; status: number; json: unknown }> {
     const headers: Record<string, string> = { accept: "application/json" };
     if (this.config.key !== null) headers["x-api-key"] = this.config.key;
     if (body !== undefined) headers["content-type"] = "application/json";
     let res: Response;
+    let text: string;
     try {
       res = await this.doFetch(url, {
         method,
         headers,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
+      // The body is under the same limit: one that stops half-way is no answer either.
+      text = await res.text();
     } catch (err) {
       throw new ApiError("unavailable", `the ViaFrei API did not answer ${what}: ${err instanceof Error ? err.name : "error"}`);
     }
-    const text = await res.text();
     let json: unknown = null;
     try {
       json = text === "" ? null : JSON.parse(text);

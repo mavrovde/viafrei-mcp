@@ -13,7 +13,7 @@ import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
 import { conditionNoteOf, isSidOffer, offerName, type ConsentOutcome } from "../sid-consent.js";
-import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
+import { atParam, bool, isResult, looksLikeHouseNumber, num, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
@@ -2043,13 +2043,8 @@ async function coachesNear(at: LatLon, ctx: ToolContext, stop?: Args): Promise<E
   const modes = stop === undefined ? undefined : strs(stop["modes"]);
   const asked = (vehicle: string): boolean => modes === undefined || modes.includes(vehicle === "train" ? "rail" : "bus");
   if (stop !== undefined && (str(stop["when"]) !== undefined || (!asked("coach") && !asked("train")))) return undefined;
-  try {
-    const r = await ctx.api.get<T.CoachesData>("listCoachDepartures", { at: atParam(at), radius_m: stop === undefined ? COACH_RADIUS_M : COACH_STOP_RADIUS_M, limit: COACH_LIMIT });
-    return { ...r, data: { ...r.data, departures: r.data.departures.filter((d) => asked(d.vehicle)) } };
-  } catch (err) {
-    if (err instanceof ApiError) return undefined;
-    throw err;
-  }
+  const r = await optionalRead<T.CoachesData>(ctx, "listCoachDepartures", { at: atParam(at), radius_m: stop === undefined ? COACH_RADIUS_M : COACH_STOP_RADIUS_M, limit: COACH_LIMIT });
+  return r === undefined ? undefined : { ...r, data: { ...r.data, departures: r.data.departures.filter((d) => asked(d.vehicle)) } };
 }
 
 /** The coaches' block and its credit; a train the boards above already list (its line and planned time) is not said twice, and no row is no credit. */

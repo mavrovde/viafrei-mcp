@@ -1,7 +1,8 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RefreshBudget } from "../refresh-budget.js";
-import type { ApiClient, Attribution, DataMeta, LatLon, TermsOffer } from "../api/client.js";
+import type { ApiClient, Attribution, DataMeta, Envelope, LatLon, Params, TermsOffer } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
+import type { OperationId } from "../api/operations.js";
 import type { LocationData, PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
 import type { ConsentOutcome } from "../sid-consent.js";
@@ -56,6 +57,19 @@ export type ToolContext = {
 
 export type Args = Readonly<Record<string, unknown>>;
 export type Handler = (args: Args, ctx: ToolContext) => Promise<CallToolResult>;
+
+/** How long a read an answer can do without may take, where the setting is not given. */
+export const OPTIONAL_READ_MS = 2_500;
+
+/** A read the answer can do without: undefined where the API does not offer it, refuses it or is not done in time. */
+export async function optionalRead<D>(ctx: ToolContext, op: OperationId, params: Params): Promise<Envelope<D> | undefined> {
+  try {
+    return await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).get<D>(op, params);
+  } catch (err) {
+    if (err instanceof ApiError) return undefined;
+    throw err;
+  }
+}
 
 export const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
 export const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);

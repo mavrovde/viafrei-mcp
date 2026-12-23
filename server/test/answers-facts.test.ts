@@ -9,6 +9,7 @@ import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import type * as T from "../src/api/types.js";
+import { forgetDiscovery } from "../src/api/client.js";
 import { coachBlock, coachLine } from "../src/tools/coach-words.js";
 import { roadContextWords } from "../src/tools/road-context-words.js";
 import { noPointLine } from "../src/tools/speed-cameras.js";
@@ -225,8 +226,8 @@ describe("what road authorities publish around a place, in check_road_status", (
   const entry = (o: Record<string, unknown>) => ({ id: "e", sourceFamily: "town_winter", variant: null, name: "Hauptstraße", ref: null, detail: null, detourState: null, validFrom: null, validTo: null, facts: null, distanceM: 111, ...o });
   const kind = (k: string, total: number, items: unknown[], radiusM = 1000) => ({ kind: k, radiusM, total, variants: null, items });
   const kinds = [
-    kind("detour", 1, [entry({ sourceFamily: "land_detours", variant: "motor_vehicles", name: "B 5, Ortsdurchfahrt", facts: { extra_km: 9.1, extra_min: 9, max_height_m: 3.8, max_weight_t: 7.5 }, validTo: "2026-04-30" })], 1500),
-    kind("motorway_detour", 2, [entry({ sourceFamily: "land_detours", ref: "U 61", name: null, variant: "signed" })]),
+    kind("detour", 1, [entry({ sourceFamily: "land_detours", variant: "motor_vehicles", name: "B 5, Ortsdurchfahrt", detourState: "dated", facts: { extra_km: 9.1, extra_min: 9, max_height_m: 3.8, max_weight_t: 7.5 }, validTo: "2026-04-30" })], 1500),
+    kind("motorway_detour", 2, [entry({ sourceFamily: "land_detours", ref: "U 61", name: null, variant: "signed", detourState: "standby" })]),
     kind("winter_service", 5, [entry({ variant: "priority_1" }), entry({ variant: "priority_2", name: "Brückenweg" }), entry({ name: "Dritter Weg" }), entry({ name: "Vierter Weg" })]),
     kind("loading_zone", 1, [entry({ sourceFamily: "town_loading", variant: "load_deliver_work", name: "Ladezone Markt" })]),
     kind("pedestrian_zone_access", 1, [entry({ sourceFamily: "town_loading", variant: "no_entry", name: "Krämerstraße" })]),
@@ -262,6 +263,44 @@ describe("what road authorities publish around a place, in check_road_status", (
     expect((await ask("check_road_status", { ...at, language: "de" })).text).toBe(before.text);
     mockServer.use(handlerFor("listRoadContext", () => problem(503, "unavailable")));
     expect((await ask("check_road_status", { ...at, language: "de" })).text).toBe(before.text);
+  });
+  it("a detour is said to be a plan by its state, so a kind not known here is too; a known kind without a state as well", async () => {
+    const w = roadContextWords("de");
+    const said = async (k: string, ...states: (string | null)[]) => {
+      arrange({ location: at, kinds: [kind(k, states.length, states.map((detourState) => entry({ detourState })))], cameras: { radiusM: 5000, total: 0, items: [] } });
+      const a = await ask("check_road_status", { ...at, language: "de" });
+      return [w.planned, w.standby].map((x) => count(a.said, x));
+    };
+    expect(await said("cycle_detour", "dated", "dated")).toEqual([1, 0]);
+    expect(await said("cycle_detour", "standby")).toEqual([0, 1]);
+    expect(await said("cycle_detour", "dated", "standby")).toEqual([1, 1]);
+    expect(await said("cycle_detour", "a_state_added_later")).toEqual([1, 0]);
+    expect(await said("cycle_detour", null)).toEqual([0, 0]);
+    expect(await said("detour", null)).toEqual([1, 0]);
+    expect(await said("motorway_detour", null)).toEqual([0, 1]);
+  });
+  it("a read that is not done in time leaves the answer as it is without it: road context and coaches", async () => {
+    const asked = async (tool: string) => {
+      const { client, close } = await connect({ optionalReadMs: 150 });
+      try {
+        const from = performance.now();
+        const text = textOf(await client.callTool({ name: tool, arguments: { ...at, language: "de" } }));
+        return { text, ms: performance.now() - from };
+      } finally {
+        await close();
+      }
+    };
+    for (const [tool, op] of [["check_road_status", "listRoadContext"], ["find_parking", "listRoadContext"], ["get_departures", "listCoachDepartures"]] as const) {
+      mockServer.resetHandlers();
+      const plain = await asked(tool);
+      calls.length = 0;
+      forgetDiscovery();
+      mockServer.use(offering([op]), handlerFor(op, () => new Promise<never>(() => {})));
+      const late = await asked(tool);
+      expect(query(op), tool).toHaveLength(1);
+      expect(late.text, tool).toBe(plain.text);
+      expect(late.ms, tool).toBeLessThan(2_000);
+    }
   });
   it("only what is said is credited, yet no credit is lost where a family has none of its own; a long name is cut at a word", async () => {
     arrange({ location: at, kinds: [], cameras });

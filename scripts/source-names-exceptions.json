@@ -101,6 +101,34 @@
       "reason": "An example of what a person says when they look for a bike, not a list of what is held."
     },
     {
+      "name": "KVB",
+      "files": [
+        "catalogue.json"
+      ],
+      "reason": "An example of what a person says when they look for a bike, not a list of what is held."
+    },
+    {
+      "name": "MyRadl",
+      "files": [
+        "catalogue.json"
+      ],
+      "reason": "An example of what a person says when they look for a bike, not a list of what is held."
+    },
+    {
+      "name": "VAG_Rad",
+      "files": [
+        "catalogue.json"
+      ],
+      "reason": "An example of what a person says when they look for a bike, not a list of what is held."
+    },
+    {
+      "name": "Donkey Republic",
+      "files": [
+        "catalogue.json"
+      ],
+      "reason": "An example of what a person says when they look for a bike, not a list of what is held."
+    },
+    {
       "name": "Autobahn GmbH des Bundes",
       "files": [
         "server/src/content/home-page.ts"

@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ApiClient, ApiError, apiConfigFromEnv, DEFAULT_API_URL, problemCode } from "../src/api/client.js";
 import { HttpResponse } from "msw";
 import { OPERATIONS } from "../src/api/operations.js";
-import { API_BASE, calls, handlerFor, mockServer, problem } from "./api-mock.js";
+import { API_BASE, calls, handlerFor, mockServer, offering, problem } from "./api-mock.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -22,7 +22,28 @@ describe("ApiClient", () => {
     for (const bad of ["0", "99", String(60_000 + 1), "2.5", "soon"]) expect(() => apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: bad }), bad).toThrow(/VIAFREI_API_PAGED_READ_MS/u);
     expect(apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: " " })).not.toHaveProperty("pagedReadMs");
     expect(["100", String(60_000)].map((v) => apiConfigFromEnv({ VIAFREI_API_PAGED_READ_MS: v }).pagedReadMs)).toEqual([100, 60_000]);
+    for (const bad of ["0", "99", String(15_000 + 1), "2.5", "soon", "-200"]) expect(() => apiConfigFromEnv({ VIAFREI_API_OPTIONAL_READ_MS: bad }), bad).toThrow(/VIAFREI_API_OPTIONAL_READ_MS/u);
+    expect(apiConfigFromEnv({ VIAFREI_API_OPTIONAL_READ_MS: " " })).not.toHaveProperty("optionalReadMs");
+    expect(["100", String(15_000)].map((v) => apiConfigFromEnv({ VIAFREI_API_OPTIONAL_READ_MS: v }).optionalReadMs)).toEqual([100, 15_000]);
     expect(apiConfigFromEnv({ VIAFREI_API_URL: "http://127.0.0.1/", VIAFREI_API_KEY: " k " })).toEqual({ baseUrl: "http://127.0.0.1", key: "k" });
+  });
+
+  it("within: one limit for the whole read, its body and the wait for the list of operations too; what is known of the API is shared", async () => {
+    const never = () => new Promise<never>(() => {});
+    const failed = async (p: Promise<unknown>) => { const from = performance.now(); const e = await p.then(() => null, (x: unknown) => x); return { kind: e instanceof ApiError ? e.kind : e, ms: performance.now() - from }; };
+    const slow = (fetch: typeof globalThis.fetch) => new ApiClient({ baseUrl: "http://127.0.0.1", key: "k", fetch });
+    const stalled = new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"data":')) });
+    const half = slow(async (_, init) => { init!.signal!.addEventListener("abort", () => void 0); return new Response(stalled.pipeThrough(new TransformStream(), { signal: init!.signal! })); });
+    for (const p of [() => half.within(60).get("listSources"), () => slow(never).within(60).withLanguage("en").get("listCoachDepartures", { at: "1,1" })]) {
+      const r = await failed(p());
+      expect(r.kind).toBe("unavailable");
+      expect(r.ms).toBeLessThan(1_000);
+    }
+    mockServer.use(offering(["listCoachDepartures"]));
+    const asked: string[] = [];
+    const a = new ApiClient({ baseUrl: API_BASE, key: "k", fetch: (u, init) => { asked.push(new URL(String(u)).pathname); return fetch(u, init); } });
+    for (let i = 0; i < 3; i++) await a.within(5_000).offers("listCoachDepartures");
+    expect(asked).toEqual(["/v1/openapi.json"]);
   });
 
   it("sends listStations railway, the contract's own parameter, and never to an operation without it", () => {

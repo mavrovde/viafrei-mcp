@@ -2045,7 +2045,7 @@ describe("parity of four answers with today's server", () => {
         }
         throw new Error(`unexpected ${op}`);
       });
-      const ctx = { tool: "get_departures", language: "en", api: { get } } as unknown as Parameters<(typeof HANDLERS)[string]>[1];
+      const ctx = { tool: "get_departures", language: "en", api: { get, config: {}, within: () => ({ get }) } } as unknown as Parameters<(typeof HANDLERS)[string]>[1];
       await expect(HANDLERS["get_departures"]!({ lat: 52.52, lon: 13.41 }, ctx)).rejects.toBe(fault);
     });
     it("one board that fails is said for its stop; an empty board says until when; the others still answer", async () => {

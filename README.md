@@ -2710,6 +2710,7 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 | `VIAFREI_API_KEY` | none | the API key (none is issued during the API's private preview); without it a tool call is refused and no request is made |
 | `VIAFREI_API_TIMEOUT_MS` | `15000` | one API request |
 | `VIAFREI_API_PAGED_READ_MS` | `8000` | a read of several API pages as a whole (100 ms to 60 s); past it the answer is what was read, said as not all |
+| `VIAFREI_API_OPTIONAL_READ_MS` | `2500` | a read an answer can do without: the long-distance coaches beside a stop, what road authorities publish around a place (100 ms to 15 s); past it the answer is given without it |
 | `VIAFREI_ROAD_REACH_KM` | `point=2,town=5,city=8,area=25` | how many kilometres around a place `check_road_status` and `find_roadworks_ahead` look: a stop, an address or a junction; a town; a city; a Kreis or a region. Each from 1 to 50; a part left out keeps its default. Every answer says the radius it read |
 | `VIAFREI_SOURCES_REFRESH_S` | `600` | how long the API's list of sources is used before it is read again (10 to 86400 s); a read that fails leaves the last good one in use |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8787` | the bind (`HOST`, `PORT` are read when these are unset) |
