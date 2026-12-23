@@ -1,0 +1,9 @@
+Trafik sıkışıklığı bildirilmedi. Aranan alan: Matfienland çevresinde 25 km.
+Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
+- A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
+
+Yakındaki yollar hakkında daha fazlası (veri zamanı 29/03 23:05):
+1 km yarıçapında 5 kış bakımı yapılan cadde:
+- Neureuter Straße — öncelik 2, 104 m
+- Erste Straße — öncelik 1, 100 m
+- Zweite Straße — öncelik 1, 101 m

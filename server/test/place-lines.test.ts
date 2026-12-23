@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
-import { situationLine, streetOf } from "../src/tools/handlers.js";
+import { situationLine as situationLineOf, streetOf as streetOfOf } from "../src/tools/handlers.js";
+import { credited } from "./credited.js";
+
+// The lines as a tool call says them, with the credits of what it read.
+const situationLine = credited(situationLineOf);
+const streetOf = credited(streetOfOf);
 
 const closure = (o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({
   id: "k1", kind: "closure", severity: "road_closed", road: null, direction: null, directionText: null,

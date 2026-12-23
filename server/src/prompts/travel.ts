@@ -52,7 +52,7 @@ export const planDeparture = definePrompt({
 export const compareTravelOptions = definePrompt({
     name: "compare_travel_options",
     title: "Drive or take the train? — Auto oder Bahn?",
-    description: "Weighs one trip by car against the same trip by rail: closures and live jams on the motorway side, the next departures and the region's punctuality on the rail side, as two paragraphs the traveller can compare. Use when the traveller has not decided how to travel. Do NOT use once the decision is made — brief the drive with plan_departure, the rail leg with plan_commute. The punctuality figures keep their own attribution (share-alike unless VBB answered); show every attribution line.",
+    description: "Weighs one trip by car against the same trip by rail: closures and live jams on the motorway side, the next departures and the region's punctuality on the rail side, as two paragraphs the traveller can compare. Use when the traveller has not decided how to travel. Do NOT use once the decision is made — brief the drive with plan_departure, the rail leg with plan_commute. The punctuality figures keep their own attribution (share-alike where the attribution says so); show every attribution line.",
     shape: {
         origin: z.string().describe("Where the trip starts, as the traveller wrote it. Example: \"Köln\"."),
         destination: z.string().describe("Where the trip ends, as the traveller wrote it. Example: \"Frankfurt\"."),
@@ -183,7 +183,7 @@ export const planFuelStop = definePrompt({
 export const planCommute = definePrompt({
     name: "plan_commute",
     title: "Plan today's commute by train — Pendelfahrt für heute planen",
-    description: "Plans one public-transport leg on the day itself: the next departures from the station with delays, platforms and cancellations, and whether the region's buses and trains are running normally at this hour. Use when the train is already the decision — a daily commute, or any leg where they need the next departures and nothing else. Do NOT use to weigh rail against driving — that is compare_travel_options — and not for motorway traffic, which is plan_departure. The punctuality figures (share-alike unless VBB answered) stay in their own paragraph; show every attribution line.",
+    description: "Plans one public-transport leg on the day itself: the next departures from the station with delays, platforms and cancellations, and whether the region's buses and trains are running normally at this hour. Use when the train is already the decision — a daily commute, or any leg where they need the next departures and nothing else. Do NOT use to weigh rail against driving — that is compare_travel_options — and not for motorway traffic, which is plan_departure. The punctuality figures (share-alike where the attribution says so) stay in their own paragraph; show every attribution line.",
     shape: {
         from_station: z.string().describe("The station they leave from, as they say it. Example: \"Köln Hbf\", \"Munich Central\"."),
         to_station: z

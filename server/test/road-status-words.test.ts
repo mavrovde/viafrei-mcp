@@ -7,7 +7,11 @@ import { readFileSync } from "node:fs";
 import type { DataMeta } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { HANDLERS } from "../src/tools/handlers.js";
-import { dayText, guidanceLine, roadStatusHead, roadStatusItem, roadStatusMore, publisherOf, roadStatusOf, roadStatusText, sourceName } from "../src/tools/road-status-words.js";
+import { dayText, guidanceLine, roadStatusHead, roadStatusItem, roadStatusMore, publisherOf, roadStatusOf as roadStatusOfOf, roadStatusText, sourceName } from "../src/tools/road-status-words.js";
+import { credited } from "./credited.js";
+
+// The lines as a tool call says them, with the credits of what it read.
+const roadStatusOf = credited(roadStatusOfOf);
 
 const now = new Date("2026-11-25T00:10:00Z");
 const item = (o: Partial<T.RoadStatusItem> = {}): T.RoadStatusItem => ({

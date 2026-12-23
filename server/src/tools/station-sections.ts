@@ -4,8 +4,10 @@
  * board, the alerts, parking) and said them in these words (describe_station). Here the API returns
  * those sections and the MCP only says them; the rules stay in one place, the API's, so the page and the tool agree.
  */
+import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
+import { liveShareAlikeSubject, namesList } from "./departure-words.js";
 import { facilityNameIn } from "./facilities.js";
 
 /** Today's LIST_SHOWN: lines a list shows before it counts the rest. */
@@ -129,12 +131,9 @@ function W() {
 } as const;
 }
 
-/** Today's share-alike subjects (get_train_departures'), and the alerts' (describe_station's). */
+/** The alerts' share-alike subject (describe_station's), after the board's and alone. */
 function SUBJECT() {
   return {
-  siri: { de: "Die Echtzeitangaben aus DELFI SIRI ET", en: "The DELFI SIRI ET realtime entries", ru: `Данные реального времени из DELFI SIRI ET`, bg: `Данните в реално време от DELFI SIRI ET`, uk: `Дані реального часу з DELFI SIRI ET`, ro: `Datele în timp real din DELFI SIRI ET`, tr: `DELFI SIRI ET anlık verileri` },
-  both: { de: "Die Echtzeitangaben aus DELFI SIRI ET und DELFI GTFS-RT", en: "The DELFI SIRI ET and DELFI GTFS-RT realtime entries", ru: `Данные реального времени из DELFI SIRI ET и DELFI GTFS-RT`, bg: `Данните в реално време от DELFI SIRI ET и DELFI GTFS-RT`, uk: `Дані реального часу з DELFI SIRI ET і DELFI GTFS-RT`, ro: `Datele în timp real din DELFI SIRI ET și DELFI GTFS-RT`, tr: `DELFI SIRI ET ve DELFI GTFS-RT anlık verileri` },
-  tu: { de: "Die Echtzeitangaben aus DELFI GTFS-RT", en: "The DELFI GTFS-RT realtime entries", ru: `Данные реального времени из DELFI GTFS-RT`, bg: `Данните в реално време от DELFI GTFS-RT`, uk: `Дані реального часу з DELFI GTFS-RT`, ro: `Datele în timp real din DELFI GTFS-RT`, tr: `DELFI GTFS-RT anlık verileri` },
   alerts: { de: "die DELFI-Störungsmeldungen", en: "the DELFI service alerts", ru: `сообщения DELFI о сбоях`, bg: `съобщенията за смущения на DELFI`, uk: `повідомлення DELFI про збої`, ro: `avertizările de serviciu DELFI`, tr: `DELFI aksaklık bildirimleri` },
   alertsAlone: { de: "Die DELFI-Störungsmeldungen", en: "The DELFI service alerts", ru: `Сообщения DELFI о сбоях`, bg: `Съобщенията за смущения на DELFI`, uk: `Повідомлення DELFI про збої`, ro: `Avertizările de serviciu DELFI`, tr: `DELFI aksaklık bildirimleri` },
 } as const;
@@ -189,15 +188,13 @@ function listed<X>(items: readonly X[], line: (x: X) => string, language: Langua
   return items.length > LIST_SHOWN ? [...shown, W()[language].more(items.length - LIST_SHOWN)] : shown;
 }
 
-/** Today's shareAlikeSubjectOf: exactly the share-alike sections shown, the board's live figures, the alerts, or both. */
-export function shareAlikeSubjectOf(page: NonNullable<T.StationPage>, language: Language): string | undefined {
-  const board = page.sections.find((s) => s.id === "departures");
-  const siri = board?.sources.includes("delfi_siri_et") === true;
-  const tu = board?.sources.includes("delfi_rt_tu") === true;
+/** Exactly the share-alike sections shown: the board's live figures (the realtime sources credited so), the alerts, or both. */
+export function shareAlikeSubjectOf(page: NonNullable<T.StationPage>, language: Language, credits: readonly Attribution[]): string | undefined {
+  const board = new Set(page.sections.find((s) => s.id === "departures")?.sources ?? []);
   const alerts = page.sections.some((s) => s.id === "service_alerts" && (s.alerts ?? []).length > 0);
-  const b = siri && tu ? SUBJECT().both : siri ? SUBJECT().siri : tu ? SUBJECT().tu : null;
-  if (b === null) return alerts ? SUBJECT().alertsAlone[language] : undefined;
-  return alerts ? `${b[language]} ${pick(language, { de: "und", en: "and", ru: `и`, bg: `и`, uk: `і`, ro: `și`, tr: `ve` })} ${SUBJECT().alerts[language]}` : b[language];
+  const live = liveShareAlikeSubject(language, credits, board);
+  if (live === undefined) return alerts ? SUBJECT().alertsAlone[language] : undefined;
+  return alerts ? namesList([live, SUBJECT().alerts[language]], language) : live;
 }
 
 /**

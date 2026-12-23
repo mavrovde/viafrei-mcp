@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { HttpResponse } from "msw";
 import { ApiClient, ApiError, apiConfigFromEnv, atParam } from "../src/api/client.js";
 import { apiFailure, berlinDateTime, berlinTime, eur, km, languageOf, notAvailable, toolResult, TOOL_RESULT_CHARS, withPlaceCredits } from "../src/presentation.js";
-import { outcomeOf, SID_CONDITION_NOTE, SID_CONSENT_TIMEOUT_MS, SID_TERMS_URL, SidConsent, sidElicitation } from "../src/sid-consent.js";
+import { outcomeOf, SID_CONDITION_NOTE, SID_CONSENT_TIMEOUT_MS, SID_TERMS_URL, Consents, sidElicitation } from "../src/sid-consent.js";
 import { pickPlace, SessionWatches } from "../src/tools/context.js";
 import { API_BASE, calls, handlerFor, mockServer } from "./api-mock.js";
 
@@ -17,6 +17,8 @@ afterEach(() => {
   calls.length = 0;
 });
 afterAll(() => mockServer.close());
+
+const SID = { parameter: "accept_terms", accept: "sid-terms-1", id: "sid-terms", version: "1", inForceFrom: "2026-04-10", providerTerms: SID_TERMS_URL.de, texts: [] } as const;
 
 describe("ApiClient", () => {
   it("configuration: a positive timeout is kept, anything else left to the default", () => {
@@ -231,37 +233,37 @@ describe("the truck-parking consent", () => {
   it("a client without elicitation is never asked", async () => {
     for (const e of [undefined, null, true]) {
       const send = vi.fn();
-      const c = new SidConsent(caps(e));
+      const c = new Consents(caps(e));
       expect(c.supported()).toBe(false);
-      expect(await c.ask("de", send)).toBe("unsupported");
+      expect(await c.ask("de", send, SID)).toBe("unsupported");
       expect(send).not.toHaveBeenCalled();
     }
-    expect(await new SidConsent(caps({})).ask("de", undefined)).toBe("unsupported");
+    expect(await new Consents(caps({})).ask("de", undefined, SID)).toBe("unsupported");
   });
 
   it("asked once: the answer is remembered; two calls at once share one question", async () => {
     let answer!: (r: { action: "accept"; content: { accept: boolean } }) => void;
     const send = vi.fn(() => new Promise<never>((resolve) => (answer = resolve as never)));
-    const c = new SidConsent(caps({}));
-    expect(c.known()).toBeUndefined();
-    const first = c.ask("en", send);
-    const second = c.ask("en", send);
+    const c = new Consents(caps({}));
+    expect(c.known(SID)).toBeUndefined();
+    const first = c.ask("en", send, SID);
+    const second = c.ask("en", send, SID);
     answer({ action: "accept", content: { accept: true } });
     expect([await first, await second]).toEqual(["accepted", "accepted"]);
-    expect(await c.ask("en", send)).toBe("accepted");
+    expect(await c.ask("en", send, SID)).toBe("accepted");
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]).toEqual([sidElicitation("en")]);
   });
 
   it("a decline is remembered; a question not answered or failed is asked again", async () => {
-    const c = new SidConsent(caps({}));
+    const c = new Consents(caps({}));
     const send = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce({ action: "cancel" }).mockResolvedValueOnce({ action: "decline" });
-    expect(await c.ask("de", send)).toBe("not_answered");
-    expect(await c.ask("de", send)).toBe("not_answered");
-    expect(await c.ask("de", send)).toBe("declined");
-    expect(await c.ask("de", send)).toBe("declined");
+    expect(await c.ask("de", send, SID)).toBe("not_answered");
+    expect(await c.ask("de", send, SID)).toBe("not_answered");
+    expect(await c.ask("de", send, SID)).toBe("declined");
+    expect(await c.ask("de", send, SID)).toBe("declined");
     expect(send).toHaveBeenCalledTimes(3);
-    expect(c.known()).toBe("declined");
+    expect(c.known(SID)).toBe("declined");
   });
 });
 
@@ -297,13 +299,13 @@ describe("the credit line in today's shape", () => {
 });
 
 describe("the place a name resolves to", () => {
-  const row = (name: string, kind: string, sourceFamily: string) => ({ id: `${sourceFamily}:${name}`, name, kind, sourceFamily, location: { lat: 52, lon: 9 } }) as never;
+  const row = (name: string, kind: string, sourceFamily: string, ags?: string) => ({ id: `${sourceFamily}:${name}`, name, kind, sourceFamily, ...(ags === undefined ? {} : { ags }), location: { lat: 52, lon: 9 } }) as never;
   it("prefers the official BKG Gemeinde of that very name over the search's first row, as today's place resolution does", () => {
-    const found = { data: [row("Hannover", "city", "geonames"), row("Hannoversch Münden", "municipality", "bkg_gvisys"), row("Hannover", "municipality", "bkg_gvisys")], meta: {} };
+    const found = { data: [row("Hannover", "city", "geonames"), row("Hannoversch Münden", "municipality", "bkg_gvisys", "03159017"), row("Hannover", "municipality", "bkg_gvisys", "03241001")], meta: {} };
     expect(pickPlace(" hannover ", found)).toBe(found.data[2]);
   });
-  it("keeps the first row when no Gemeinde has the name, or the one named is not the BKG's", () => {
-    const found = { data: [row("Berlin Alexanderplatz", "locality", "geonames"), row("Berlin", "municipality", "bkg_gvisys"), row("Berlin Alexanderplatz", "municipality", "osm")], meta: {} };
+  it("keeps the first row when no Gemeinde has the name, or the one named has no official key", () => {
+    const found = { data: [row("Berlin Alexanderplatz", "locality", "geonames"), row("Berlin", "municipality", "bkg_gvisys", "11000000"), row("Berlin Alexanderplatz", "municipality", "osm")], meta: {} };
     expect(pickPlace("Berlin Alexanderplatz", found)).toBe(found.data[0]);
     expect(pickPlace("x", { data: [], meta: {} })).toBeUndefined();
   });

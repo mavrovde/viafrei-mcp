@@ -306,7 +306,7 @@ FlixBus block. An answer that lists one carries the line
 Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet
 ```
 
-and names `flix_transit` in its sources; an answer without a FlixBus or FlixTrain
+and names the feeds it read in its sources; an answer without a FlixBus or FlixTrain
 departure carries neither. Our side of the offer is the same as for the other eight:
 the complete contents of that database as CSV, with our alterations, under ODbL 1.0,
 free of charge on request to the contact address in the Impressum on viafrei.de.
@@ -1133,12 +1133,16 @@ An **amtliche Wetterwarnung** is official text. Where an answer reproduces the
 warning as issued, it carries `Quelle: Deutscher Wetterdienst`. Where it shows our
 summary instead, the DWD requires the Quellenvermerk to be **removed** and a
 changed-data note put in its place — an altered warning must not look official.
+Every answer of the server about warnings is such a summary: it counts them, names the
+highest level and words the level, the hazard and the drive itself, also where it quotes
+the official text below. So `check_weather_warnings`, the motorway traffic light and a
+weather watch's report carry this second line in all seven languages, and never both.
 If you rewrite a warning further, the same rule applies to you.
 
 **New in server 2.3.17: the DWD's own English, and a labelled translation.** The DWD
 publishes an English text of its warnings in its own CAP feed. With `language: "en"`,
-`check_weather_warnings` shows that text unaltered, so it keeps
-`Quelle: Deutscher Wetterdienst`. On viafrei.de, where the DWD has no English text for
+`check_weather_warnings` quotes that text unaltered under its own summary, credited as
+above. On viafrei.de, where the DWD has no English text for
 a warning and on the other twenty languages, the card shows the official German text
 verbatim, labelled as the binding original, beside our translation, labelled as ours,
 under a third line:
@@ -1747,7 +1751,7 @@ survey states what is built, not whether a lift is working now.
 - **FlixBus and FlixTrain** (Flixbus France via transport.data.gouv.fr, ODbL 1.0),
   since server 2.6.16, in a block of their own on the boards of `get_departures` and
   the transit card: the long-distance coaches and trains within 1.5 km of the stop or
-  place, with their realtime delay where Flix publishes one, and a plain note where
+  5 km of the place, with their realtime delay where Flix publishes one, and a plain note where
   none stands behind a departure. A `modes` filter of `bus` keeps the FlixBus
   coaches and one of `rail` the FlixTrain trains; a tram, U-Bahn or ferry filter
   leaves the block out. It is a share-alike database of its own

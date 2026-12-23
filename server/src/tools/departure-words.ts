@@ -4,7 +4,9 @@
  * lineShown, shownDestination). One line per departure, read aloud:
  * "14:24 Bus 2 → Fulda Galerie, Steig C, +3 Min. (voraussichtlich 14:27)".
  */
+import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
+import { shortNameOf } from "../sources.js";
 import { berlinTime, datedTime, localDay, sameBerlinDay, type Language, pick } from "../presentation.js";
 
 type Mode = "rail" | "subway" | "tram" | "bus" | "ferry" | "other";
@@ -189,8 +191,22 @@ export function boardNote(window: { timetableUntil?: string | null; timetableLoa
   return `${live ? w.live : w.plan} ${w.reach}`;
 }
 
-/** The share-alike sentence's subject on a board with a live figure (today's LIVE_SHARE_ALIKE_SUBJECT). */
-export const LIVE_SHARE_ALIKE_SUBJECT: Record<Language, string> = {
-  de: "Die Echtzeitangaben aus DELFI GTFS-RT und DELFI SIRI ET",
-  en: "The realtime figures from DELFI GTFS-RT and DELFI SIRI ET", ru: `Данные реального времени из DELFI GTFS-RT и DELFI SIRI ET`, bg: `Данните в реално време от DELFI GTFS-RT и DELFI SIRI ET`, uk: `Дані реального часу з DELFI GTFS-RT і DELFI SIRI ET`, ro: `Datele în timp real din DELFI GTFS-RT și DELFI SIRI ET`, tr: `DELFI GTFS-RT ve DELFI SIRI ET'den gelen anlık veriler`,
-};
+/** Several names in a sentence: "A und B". */
+export function namesList(names: readonly string[], language: Language): string {
+  const and = pick(language, { de: " und ", en: " and ", ru: " и ", bg: " и ", uk: " і ", ro: " și ", tr: " ve " });
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")}${and}${names.at(-1)!}`;
+}
+
+/**
+ * The share-alike sentence's subject on a board with a live figure: the realtime sources credited as share-alike, as
+ * the API names them. Undefined where none is.
+ */
+export function liveShareAlikeSubject(language: Language, credits: readonly Attribution[], families: ReadonlySet<string>): string | undefined {
+  const names = credits.filter((a) => a.shareAlike === true && families.has(a.family)).map((a) => shortNameOf(a.family, a));
+  if (names.length === 0) return undefined;
+  const from = namesList([...new Set(names)], language);
+  return pick(language, {
+    de: `Die Echtzeitangaben aus ${from}`, en: `The realtime figures from ${from}`, ru: `Данные реального времени из ${from}`, bg: `Данните в реално време от ${from}`,
+    uk: `Дані реального часу з ${from}`, ro: `Datele în timp real din ${from}`, tr: `${from} kaynağından gelen anlık veriler`,
+  });
+}

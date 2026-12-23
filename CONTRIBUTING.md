@@ -116,6 +116,7 @@ npm run test:tools      # every spawned program comes from scripts/tools.mjs, no
 npm run check:docs      # API.md matches catalogue.json
 npm run check:readme    # the README's catalogue section matches catalogue.json
 npm run check:sources   # the counts SOURCES.md states agree with catalogue.json
+npm run check:source-names  # no source is named in the code (scripts/source-names-exceptions.json says what may)
 ```
 
 Each `check:*` above that renders or reads a document has a `test:*` self-test

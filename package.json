@@ -100,6 +100,8 @@
     "test:release-state": "node scripts/release-state.test.mjs",
     "test:snyk": "node scripts/snyk-workflow.test.mjs",
     "test:mutation-wiring": "node scripts/mutation-workflow.test.mjs",
+    "check:source-names": "node scripts/check-source-names.mjs",
+    "test:source-names": "node scripts/check-source-names.test.mjs",
     "check:timeouts": "node scripts/check-timeouts.mjs",
     "test:timeouts": "node scripts/check-timeouts.test.mjs",
     "test:image": "node scripts/image-workflow.test.mjs",

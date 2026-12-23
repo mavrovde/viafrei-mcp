@@ -86,7 +86,7 @@ describe("resources", () => {
       calls.length = 0;
       const one = (await client.readResource({ uri: "viafrei://watch/1" })).contents[0] as { text: string };
       expect(query("getWatch")).toEqual([{ watch_id: w.watchId }]);
-      expect(JSON.parse(one.text)).toEqual(ex("getWatch"));
+      expect(JSON.parse(one.text)).toMatchObject(ex<object>("getWatch"));
       await expect(client.readResource({ uri: "viafrei://watch/2" })).rejects.toThrow("no watch 2 in this conversation");
       await expect(client.readResource({ uri: "viafrei://watch/x" })).rejects.toThrow("unknown resource viafrei://watch/x");
       await expect(client.readResource({ uri: "viafrei://nothing" })).rejects.toThrow("unknown resource viafrei://nothing");

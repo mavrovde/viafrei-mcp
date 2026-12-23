@@ -5,7 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
-import { autobahnLine, factWords, HANDLERS, jamWords, lampText, phaseEndWords, plannedNowLines, roadWideLine, stampText } from "../src/tools/handlers.js";
+import { autobahnLine as autobahnLineOf, factWords, HANDLERS, jamWords, lampText, phaseEndWords, plannedNowLines, roadWideLine, stampText } from "../src/tools/handlers.js";
+import { credited } from "./credited.js";
+
+// The lines as a tool call says them, with the credits of what it read.
+const autobahnLine = credited(autobahnLineOf);
 
 const now = new Date("2026-03-30T10:00:00Z");
 const wide = (o: Partial<T.RoadWide> = {}): T.RoadWide => ({

@@ -1,7 +1,8 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RefreshBudget } from "../refresh-budget.js";
-import type { ApiClient, Attribution, DataMeta, LatLon } from "../api/client.js";
+import type { ApiClient, Attribution, DataMeta, Envelope, LatLon, Params, TermsOffer } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
+import type { OperationId } from "../api/operations.js";
 import type { LocationData, PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
 import type { ConsentOutcome } from "../sid-consent.js";
@@ -50,12 +51,25 @@ export type ToolContext = {
   readonly watches: SessionWatches;
   /** At most one fuel refresh ask per place per 30 min (stale fuel prices); none = never ask. */
   readonly fuelAsks?: RefreshBudget;
-  /** Asks the person to accept the truck-parking terms (MCP elicitation); undefined when the client cannot be asked. */
-  readonly askSidConsent?: (language: Language) => Promise<ConsentOutcome>;
+  /** Asks the person to accept the terms a source is offered under (MCP elicitation); undefined when the client cannot be asked. */
+  readonly askConsent?: (language: Language, offer: TermsOffer) => Promise<ConsentOutcome>;
 };
 
 export type Args = Readonly<Record<string, unknown>>;
 export type Handler = (args: Args, ctx: ToolContext) => Promise<CallToolResult>;
+
+/** How long a read an answer can do without may take, where the setting is not given. */
+export const OPTIONAL_READ_MS = 2_500;
+
+/** A read the answer can do without: undefined where the API does not offer it, refuses it or is not done in time. */
+export async function optionalRead<D>(ctx: ToolContext, op: OperationId, params: Params): Promise<Envelope<D> | undefined> {
+  try {
+    return await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).get<D>(op, params);
+  } catch (err) {
+    if (err instanceof ApiError) return undefined;
+    throw err;
+  }
+}
 
 export const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
 export const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -107,12 +121,12 @@ const fold = (x: string): string => x.normalize("NFC").toLocaleLowerCase("de");
 
 /**
  * The place a name resolves to, as today's resolver (a Gemeinde of its official key first): of the
- * search's candidates the municipality of exactly that name from the BKG register, else the search's first. Its
+ * search's candidates the municipality of exactly that name that has an official key of its own, else the search's first. Its
  * credit is that row's source only; where the answer's credits name no source of that row's family, every credit
  * of the answer is kept (a credit is never dropped because the families disagree).
  */
 export function pickPlace(q: string, found: { data: readonly PlaceItem[]; meta: { attribution?: readonly Attribution[] } }): PlaceItem | undefined {
-  const official = found.data.find((p) => p.kind === "municipality" && p.sourceFamily === "bkg_gvisys" && fold(p.name) === fold(q.trim()));
+  const official = found.data.find((p) => p.kind === "municipality" && /^\d{8}$/u.test(p.ags ?? "") && fold(p.name) === fold(q.trim()));
   const pick = official ?? found.data[0];
   if (pick !== undefined) {
     const all = found.meta.attribution ?? [];

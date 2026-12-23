@@ -2,7 +2,685 @@
   "x-source": {
     "comment": "Proposed operations, not in a released API: the paths this branch asks the API for, each marked x-proposed. They are merged into the contract fixture (api-openapi.json, the API's own document) by scripts/gen-operations.mjs and test/api-mock.ts; the MCP sends a request to one only once the API's own OpenAPI document lists it. components.schemas holds the members a released schema gains, copied from the API's document of the change; they leave with the pin of the release that carries them."
   },
-  "paths": {},
+  "paths": {
+    "/v1/coach-departures": {
+      "get": {
+        "x-proposed": true,
+        "description": "The next departures of the long-distance coaches, and of the private trains their timetable holds, from the stops around the position, with the operator's prediction where it makes one. It is an answer of its own beside listStopBoards, whose timetable holds no long-distance coach of these operators and some of these trains: the coach timetable is a share-alike database (ODbL), which is never joined to another. Needs the scope transit.",
+        "operationId": "listCoachDepartures",
+        "parameters": [
+          {
+            "description": "The position: lat,lon in decimal degrees (WGS 84).",
+            "explode": false,
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "description": "The position: lat,lon in decimal degrees (WGS 84).",
+              "examples": [
+                "52.52,13.405"
+              ],
+              "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How far from the position, in metres, the stops may lie (100 to 20000). Default transit.coach_radius_m, 5000.",
+            "explode": false,
+            "in": "query",
+            "name": "radius_m",
+            "schema": {
+              "description": "How far from the position, in metres, the stops may lie (100 to 20000). Default transit.coach_radius_m, 5000.",
+              "format": "int64",
+              "maximum": 20000,
+              "minimum": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Most departures to list, the earliest planned first (1 to 20). Default transit.coach_limit, 5.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most departures to list, the earliest planned first (1 to 20). Default transit.coach_limit, 5.",
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "Coach departures around a position",
+                    "value": {
+                      "data": {
+                        "location": {
+                          "lat": 48.388,
+                          "lon": 7.521
+                        },
+                        "radiusM": 5000,
+                        "window": {
+                          "from": "2026-03-30T00:00:00Z",
+                          "until": "2026-03-30T06:00:00Z"
+                        },
+                        "departures": [
+                          {
+                            "line": "N05",
+                            "vehicle": "coach",
+                            "operator": "Reisebus Beispiel",
+                            "destination": "Fernhafen",
+                            "planned": "2026-03-30T00:20:00Z",
+                            "plannedLocal": "2026-03-30T02:20:00+02:00",
+                            "expected": "2026-03-30T00:25:00Z",
+                            "delayMinutes": 5,
+                            "predictedAt": "2026-03-29T23:59:00Z",
+                            "cancelled": false,
+                            "stop": {
+                              "id": "ex-zob",
+                              "name": "Sausneskamp ZOB",
+                              "location": {
+                                "lat": 48.387,
+                                "lon": 7.524
+                              },
+                              "distanceM": 248
+                            },
+                            "sourceFamily": "flix-stops"
+                          },
+                          {
+                            "line": "N05",
+                            "vehicle": "coach",
+                            "operator": "Reisebus Beispiel",
+                            "destination": "Fernhafen",
+                            "planned": "2026-03-30T00:50:00Z",
+                            "plannedLocal": "2026-03-30T02:50:00+02:00",
+                            "expected": null,
+                            "delayMinutes": null,
+                            "predictedAt": "2026-03-29T23:30:00Z",
+                            "cancelled": true,
+                            "stop": {
+                              "id": "ex-zob",
+                              "name": "Sausneskamp ZOB",
+                              "location": {
+                                "lat": 48.387,
+                                "lon": 7.524
+                              },
+                              "distanceM": 248
+                            },
+                            "sourceFamily": "flix-stops"
+                          },
+                          {
+                            "line": "X10",
+                            "vehicle": "train",
+                            "operator": "Reisebus Beispiel",
+                            "destination": "Fernhafen",
+                            "planned": "2026-03-30T01:20:00Z",
+                            "plannedLocal": "2026-03-30T03:20:00+02:00",
+                            "expected": null,
+                            "delayMinutes": null,
+                            "predictedAt": null,
+                            "cancelled": false,
+                            "stop": {
+                              "id": "ex-zob",
+                              "name": "Sausneskamp ZOB",
+                              "location": {
+                                "lat": 48.387,
+                                "lon": 7.524
+                              },
+                              "distanceM": 248
+                            },
+                            "sourceFamily": "flix-stops"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "flix-agencies",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-routes",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-service-dates",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-stops",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-stop-times",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-trips",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-trip-updates",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "flix-agencies",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Betreiber",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          },
+                          {
+                            "family": "flix-routes",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Linien",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          },
+                          {
+                            "family": "flix-service-dates",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Betriebstage",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          },
+                          {
+                            "family": "flix-stops",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Halte",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          },
+                          {
+                            "family": "flix-stop-times",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Zeiten",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          },
+                          {
+                            "family": "flix-trips",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Fahrten",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          },
+                          {
+                            "family": "flix-trip-updates",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Prognosen",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://alpha.example/terms/coaches",
+                            "sourceUrl": "https://alpha.example/terms/coaches"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/coach-departures"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CoachesEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Long-distance coach and private train departures around a position",
+        "tags": [
+          "transit"
+        ],
+        "x-attribution": "The timetable and the predictions come from the source families of the transit domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. A share-alike family (shareAlike) carries its offer in shareAlikeOffer, to be shown with the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/coach-departures?at=48.388,7.521&limit=3\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/coach-departures?at=48.388,7.521&limit=3",
+        "x-required-scope": "transit"
+      }
+    },
+    "/v1/road-context": {
+      "get": {
+        "x-proposed": true,
+        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
+        "operationId": "listRoadContext",
+        "parameters": [
+          {
+            "description": "The position: lat,lon in decimal degrees (WGS 84).",
+            "explode": false,
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "description": "The position: lat,lon in decimal degrees (WGS 84).",
+              "examples": [
+                "52.52,13.405"
+              ],
+              "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The kinds to answer, comma-separated; every one when absent. The cameras are answered either way.",
+            "explode": false,
+            "in": "query",
+            "name": "kinds",
+            "schema": {
+              "description": "The kinds to answer, comma-separated; every one when absent. The cameras are answered either way.",
+              "items": {
+                "enum": [
+                  "detour",
+                  "motorway_detour",
+                  "winter_service",
+                  "loading_zone",
+                  "pedestrian_zone_access",
+                  "traffic_signal",
+                  "signal_installation",
+                  "border_crossing"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one.",
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "Winter service, detours and cameras around a position",
+                    "value": {
+                      "data": {
+                        "location": {
+                          "lat": 48.388,
+                          "lon": 7.521
+                        },
+                        "kinds": [
+                          {
+                            "kind": "detour",
+                            "radiusM": 1500,
+                            "total": 1,
+                            "variants": {
+                              "motor_vehicles": 1
+                            },
+                            "items": [
+                              {
+                                "id": "ex-d1",
+                                "sourceFamily": "karlsruhe_winterdienst",
+                                "variant": "motor_vehicles",
+                                "name": "B 5, Ortsdurchfahrt",
+                                "ref": null,
+                                "detail": null,
+                                "detourState": "dated",
+                                "validFrom": "2026-03-01",
+                                "validTo": "2026-04-30",
+                                "facts": {
+                                  "extra_km": 9.1,
+                                  "extra_min": 9,
+                                  "valid_from": "2026-03-01",
+                                  "valid_to": "2026-04-30"
+                                },
+                                "location": {
+                                  "lat": 48.391,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 334,
+                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                              }
+                            ]
+                          },
+                          {
+                            "kind": "winter_service",
+                            "radiusM": 1000,
+                            "total": 2,
+                            "variants": {
+                              "priority_1": 1,
+                              "priority_2": 1
+                            },
+                            "items": [
+                              {
+                                "id": "ex-w1",
+                                "sourceFamily": "karlsruhe_winterdienst",
+                                "variant": "priority_1",
+                                "name": "Hauptstraße",
+                                "ref": null,
+                                "detail": null,
+                                "detourState": null,
+                                "validFrom": null,
+                                "validTo": null,
+                                "facts": {},
+                                "location": {
+                                  "lat": 48.389,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 111,
+                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                              },
+                              {
+                                "id": "ex-w2",
+                                "sourceFamily": "karlsruhe_winterdienst",
+                                "variant": "priority_2",
+                                "name": "Brückenweg",
+                                "ref": null,
+                                "detail": null,
+                                "detourState": null,
+                                "validFrom": null,
+                                "validTo": null,
+                                "facts": {},
+                                "location": {
+                                  "lat": 48.39,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 222,
+                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                              }
+                            ]
+                          }
+                        ],
+                        "cameras": {
+                          "radiusM": 5000,
+                          "total": 1,
+                          "items": [
+                            {
+                              "id": "ex-1",
+                              "label": "Hauptstraße / Brückenweg",
+                              "location": {
+                                "lat": 48.39,
+                                "lon": 7.521
+                              },
+                              "distanceM": 222,
+                              "publishedSeenAt": "2026-03-29T23:00:00Z",
+                              "sourceFamily": "hh_verkehrskameras"
+                            }
+                          ]
+                        }
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "hh_verkehrskameras",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 10800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "karlsruhe_winterdienst",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "hh_verkehrskameras",
+                            "domain": "roads",
+                            "publisher": "Verkehrskameras",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "karlsruhe_winterdienst",
+                            "domain": "roads",
+                            "publisher": "karlsruhe_winterdienst",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/road-context"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RoadContextEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "What stands on the roads around a position",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "The entries come from the source families of the roads and parking domains the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/road-context?at=48.388,7.521&kinds=detour,winter_service&limit=2\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/road-context?at=48.388,7.521&kinds=detour,winter_service&limit=2",
+        "x-required-scope": "roads"
+      }
+    }
+  },
   "components": {
     "schemas": {
       "RoadSituation": {
@@ -46,6 +724,482 @@
         "required": [
           "language",
           "text"
+        ],
+        "type": "object"
+      },
+      "CoachDeparture": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "cancelled": {
+            "description": "True when the operator cancelled the trip or skips the stop.",
+            "type": "boolean"
+          },
+          "delayMinutes": {
+            "description": "The predicted delay in whole minutes, negative when early; null without a prediction.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "destination": {
+            "description": "The trip's last stop, as the coach timetable writes it; null when it names none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected": {
+            "description": "The predicted departure (UTC); null without a prediction (planned is then a timetable time) and when cancelled.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "description": "The line number, without the brand in front of it; empty when none is published. A private train the departure boards list too has the same line and planned time there.",
+            "examples": [
+              "N1335"
+            ],
+            "type": "string"
+          },
+          "operator": {
+            "description": "The operator's name, as published; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planned": {
+            "description": "The planned departure (UTC).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "plannedLocal": {
+            "description": "planned in Europe/Berlin.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "predictedAt": {
+            "description": "When the operator made the prediction, or said the departure is cancelled (UTC); null without one.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "description": "The source family of the departure; its credit, with its share-alike offer, is in meta.attribution.",
+            "type": "string"
+          },
+          "stop": {
+            "$ref": "#/components/schemas/CoachStop"
+          },
+          "vehicle": {
+            "description": "Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "coach",
+              "train"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "vehicle",
+          "operator",
+          "destination",
+          "planned",
+          "plannedLocal",
+          "expected",
+          "delayMinutes",
+          "predictedAt",
+          "cancelled",
+          "stop",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "CoachStop": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The stop's id in the coach timetable; no other operation takes it.",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "description": "The stop's name, as the coach timetable writes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "location",
+          "distanceM"
+        ],
+        "type": "object"
+      },
+      "CoachesData": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "departures": {
+            "description": "The departures, the earliest planned first; empty when none leaves a stop in the radius within the window.",
+            "items": {
+              "$ref": "#/components/schemas/CoachDeparture"
+            },
+            "type": "array"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The position asked."
+          },
+          "radiusM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "window": {
+            "$ref": "#/components/schemas/CoachesWindow"
+          }
+        },
+        "required": [
+          "location",
+          "radiusM",
+          "window",
+          "departures"
+        ],
+        "type": "object"
+      },
+      "CoachesEnvelope": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoachesData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "CoachesWindow": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "until": {
+            "description": "End of the window (excluded): transit.coach_window after from.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until"
+        ],
+        "type": "object"
+      },
+      "RoadCamera": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "Where it stands, as the publisher names it; null when unnamed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "publishedSeenAt": {
+            "description": "When the source last published the entry.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceFamily": {
+            "description": "The source family; its attribution is in meta.attribution.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "location",
+          "distanceM",
+          "publishedSeenAt",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "RoadCameras": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The nearest of them, at most the limit: where a public camera stands. No picture is stored or served.",
+            "items": {
+              "$ref": "#/components/schemas/RoadCamera"
+            },
+            "type": "array"
+          },
+          "radiusM": {
+            "description": "roads.context_camera_radius_m.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every camera in the radius.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "radiusM",
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "RoadContextData": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "cameras": {
+            "$ref": "#/components/schemas/RoadCameras"
+          },
+          "kinds": {
+            "description": "One entry per kind with an entry in its radius, in the order of the parameter kinds' values; a kind not named has none there from any source held, which is no statement that there is none.",
+            "items": {
+              "$ref": "#/components/schemas/RoadContextKind"
+            },
+            "type": "array"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The position asked."
+          }
+        },
+        "required": [
+          "location",
+          "kinds",
+          "cameras"
+        ],
+        "type": "object"
+      },
+      "RoadContextEnvelope": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoadContextData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "RoadContextItem": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "description": "What else the publisher states in words, verbatim in German; null when nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detourState": {
+            "description": "What a detour is. standby (motorway_detour): a route signed for the case that the motorway is closed. dated (detour): a route published for works, between validFrom and validTo. Neither says that traffic is sent along it now: whether a road is closed is listRoadConditions' answer. null for a kind that is no detour. Open enumeration.",
+            "enum": [
+              "standby",
+              "dated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "facts": {
+            "additionalProperties": {},
+            "description": "The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The point of the entry nearest the asked position."
+          },
+          "name": {
+            "description": "The street, crossing or route as published; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedSeenAt": {
+            "description": "When the source last published the entry.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "ref": {
+            "description": "The road or route number (U 21, B 113); null when none is published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "description": "The source family of the entry; its attribution is in meta.attribution.",
+            "type": "string"
+          },
+          "validFrom": {
+            "description": "The first day the publisher states; null when none.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validTo": {
+            "description": "The last day the publisher states; null when none. An entry is listed on the Berlin days between the two alone.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variant": {
+            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing. Open; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sourceFamily",
+          "variant",
+          "name",
+          "ref",
+          "detail",
+          "detourState",
+          "validFrom",
+          "validTo",
+          "facts",
+          "location",
+          "distanceM",
+          "publishedSeenAt"
+        ],
+        "type": "object"
+      },
+      "RoadContextKind": {
+        "x-proposed": true,
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once.",
+            "items": {
+              "$ref": "#/components/schemas/RoadContextItem"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "detour",
+              "motorway_detour",
+              "winter_service",
+              "loading_zone",
+              "pedestrian_zone_access",
+              "traffic_signal",
+              "signal_installation",
+              "border_crossing"
+            ],
+            "type": "string"
+          },
+          "radiusM": {
+            "description": "The kind's radius around the position (roads.context_*_radius_m).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many there are in that radius, before the limit. detour, motorway_detour and winter_service: the routes or streets by name, each once in however many parts it is published. Every other kind: each entry, so two loading bays of one street are two.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variants": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "total by variant, a route or street under the variant of its item; null when the kind has none.",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "radiusM",
+          "total",
+          "variants",
+          "items"
         ],
         "type": "object"
       }

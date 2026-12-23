@@ -1,0 +1,9 @@
+Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice.
+Hız denetimi — Musterstadt için yayımlanmış yerler (yarıçap 5 km), türe ve sokağa göre:
+Sabit radarlar:
+- Ringstraße, Musterstadt — hız · 50 km/h
+Duyurulan mobil denetimler:
+- Allee, Musterstadt — hız · 50 km/h
+- Uferweg, Musterstadt — hız · 50 km/h
+Yalnızca sokak adı veren, haritada noktası olmayan kayıt sayısı: 2. Bunlar yarıçapın dışı da dahil tüm belediye için geçerlidir.
+Stand Blitzer (OpenStreetMap): okundu 29.03.2026, veri tarihi 28.02.2026

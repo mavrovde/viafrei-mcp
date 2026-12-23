@@ -53,8 +53,8 @@ describe("tools answer from the API contract's examples", () => {
           const road = c.tool === "check_autobahn_traffic" || c.tool === "check_road_status";
           for (const a of credited as { text: string; domain?: string }[]) {
             if (road && a.domain === "weather") {
-              expect(meta.attribution).not.toContain(a.text);
-              if (weatherShown) expect(meta.attribution).toContain("Datenbasis: Deutscher Wetterdienst, zusammengefasst");
+              if (weatherShown) expect(meta.attribution).toContain(`Datenbasis: ${a.text}, zusammengefasst`);
+              else expect(meta.attribution).not.toContain(a.text);
               continue;
             }
             expect(meta.attribution).toContain(a.text);

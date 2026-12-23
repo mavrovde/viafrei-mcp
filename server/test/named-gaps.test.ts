@@ -212,7 +212,7 @@ describe("a station's lift answer names its operators and levels (Leipzig Hbf)",
     expect(levelsNamed(recorded.map((x) => unit(x)))).toEqual({ levels: [], words: ["City-Tunnel", "Verteilerebene", "Querbahnsteig"], platforms: ["1/2", "10/11"] });
     expect(levelsNamed([unit("Aufzug Neumarkt Zwischenebene")]).words).toEqual(["Zwischenebene"]);
     expect(levelsNamed([unit("City-Tunnel, Verteilerebene abwärts")]).words).toEqual(["City-Tunnel", "Verteilerebene"]);
-    serve("listStationFacilities", data(recorded.map((x, i) => unit(x, { id: `r${i}` }))));
+    serve("listStationFacilities", data(recorded.map((x, i) => unit(x, { id: `r${i}` }))), { attribution: [credit("openstation_siri_fm", "Aufzüge und Fahrtreppen (Status): Deutsche Bahn AG / DB InfraGO AG (OpenStation) via Mobilithek, CC0 1.0")] });
     const r = await call("check_station_facilities", { station: "Leipzig Hbf" });
     expect(r.lines[0]).toContain("Aufzüge an Haltestellen städtischer Verkehrsbetriebe (Straßenbahn, Stadtbahn, U-Bahn) sind darin nicht enthalten");
     expect(r.lines[0]).toMatch(/Ebenen und Gleise laut diesen Einträgen: City-Tunnel, Verteilerebene, Querbahnsteig, Gleis 1\/2, 10\/11\. Ob eine Ebene, die diese Einträge nicht nennen, Anlagen hat, geht daraus nicht hervor\.$/u);
@@ -244,7 +244,7 @@ describe("a station's lift answer names its operators and levels (Leipzig Hbf)",
     expect(facilitiesText("de", data(leipzig, 9), undefined, 4)).not.toContain("S-Bahn-Tunnel");
   });
   it("another operator's units are counted as that operator's, and nothing is said to be left out", async () => {
-    const credits = [credit("city_lifts", "Aufzugsdaten: Verkehrsbetriebe A", "Verkehrsbetriebe A"), credit("bare", " Betrieb B "), credit("openstation_siri_fm", "Bahn")];
+    const credits = [credit("city_lifts", "Aufzugsdaten: Verkehrsbetriebe A", "Verkehrsbetriebe A"), credit("bare", " Betrieb B "), credit("openstation_siri_fm", "Aufzüge: Deutsche Bahn AG / DB InfraGO AG"), credit("db_fasta", "Aufzüge: Deutsche Bahn AG")];
     const city = unit("Gleis 1", { id: "c1", sourceFamily: "city_lifts" });
     expect(otherOperators([city, city, unit("a", { sourceFamily: "bare" }), unit("b"), unit("c", { sourceFamily: "db_fasta" }), unit("d", { sourceFamily: "fasta" }), unit("e", { sourceFamily: "unnamed" })], credits)).toEqual(["Verkehrsbetriebe A", "Betrieb B"]);
     const { sourceFamily: _, ...plain } = unit("f");

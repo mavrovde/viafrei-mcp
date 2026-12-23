@@ -8,6 +8,8 @@
  * behind the counts and the trips cancelled here.
  */
 import type * as T from "../api/types.js";
+import { totalsOnlyException } from "../source-exceptions.js";
+import { creditOf } from "../sources.js";
 import { localDay, standTime, type Language, pick } from "../presentation.js";
 import { TRANSIT_WORDS } from "./transit.js";
 
@@ -21,9 +23,9 @@ export function skippedNote(language: Language, skipping: number): string {
   return pick(language, { de: `; außerdem ${count(language, skipping)} ${skipping === 1 ? "Fahrt lässt" : "Fahrten lassen"} mindestens einen Halt aus (Umleitung, gesperrte Haltestelle oder vorzeitiges Ende)`, en: `; in addition, ${count(language, skipping)} ${skipping === 1 ? "trip skips" : "trips skip"} at least one stop (a detour, a closed stop or a trip ending early)`, ru: `; кроме того, поездок, пропускающих хотя бы одну остановку (объезд, закрытая остановка или досрочное окончание): ${count(language, skipping)}`, bg: `; освен това ${count(language, skipping)} ${skipping === 1 ? "пътуване пропуска" : "пътувания пропускат"} поне една спирка (обход, затворена спирка или по-ранен край)`, uk: `; крім того, поїздок, що пропускають хоча б одну зупинку (об'їзд, закрита зупинка або дострокове завершення): ${count(language, skipping)}`, ro: `; în plus, ${count(language, skipping)} ${skipping === 1 ? "cursă sare" : "curse sar"} peste cel puțin o stație (ocolire, stație închisă sau cursă încheiată mai devreme)`, tr: `; ayrıca ${count(language, skipping)} sefer en az bir durağı atlıyor (güzergâh değişikliği, kapalı durak veya erken biten sefer)` });
 }
 
-/** The licence half is DELFI's alone; any other realtime source counts trips over the region. */
+/** The licence half only where the source's licence says so; any other realtime source counts trips over the region. */
 export function perLineNote(language: Language, source: string): string {
-  if (source === "delfi_rt_tu" || source === "tripupdates") return TRANSIT_WORDS.perLine[language];
+  if (creditOf(source)?.totalsOnly ?? totalsOnlyException(source)) return TRANSIT_WORDS.perLine[language];
   return pick(language, { de: "Einzelne Linien, Fahrten oder Haltestellen beurteile ich mit diesen Verspätungszahlen nicht — sie werden nur als Summe über die Region ausgewertet.", en: "Individual lines, trips or stops are not judged from these delay figures — they are evaluated as a region-wide total only.", ru: `Отдельные линии, поездки или остановки я по этим данным о задержках не оцениваю — они обрабатываются только как сумма по региону.`, bg: `Отделни линии, пътувания или спирки не оценявам по тези данни за закъснения — те се обработват само като сума за региона.`, uk: `Окремі лінії, поїздки чи зупинки я за цими даними про затримки не оцінюю — вони обробляються лише як сума по регіону.`, ro: `Liniile, cursele sau stațiile individuale nu sunt evaluate din aceste cifre de întârziere — sunt evaluate doar ca total pe regiune.`, tr: `Tek tek hatlar, seferler veya duraklar bu gecikme verilerinden değerlendirilmez — yalnızca bölge geneli toplam olarak değerlendirilir.` });
 }
 

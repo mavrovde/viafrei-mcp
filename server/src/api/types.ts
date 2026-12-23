@@ -21,14 +21,13 @@ export type ResolvedPlace = { name: string; label: string; kind: string; locatio
 export type StopBoards = {
   location: LatLon; window: { from: string; until: string };
   stops: { id: string; name: string; stopId: string; distanceM: number; departures: Departure[] }[];
-  /** Today's FlixBus/FlixTrain block near the point (its own feed, not DELFI's twins); null where none is near. Not in StopBoardsData of API 2.0.4. */
-  longDistance?: LongDistance | null;
 } | null;
-export type LongDistanceDeparture = {
-  at: string; line: string; mode: "coach" | "train"; destination: string | null; operator: string | null;
-  stop: { id: string; name: string; distanceM: number }; cancelled: boolean; delayMin: number | null; expectedAt: string | null;
+/** CoachesData (listCoachDepartures): the long-distance coaches near a point, and the trains of their timetable. */
+export type CoachDeparture = {
+  line: string; vehicle: string; operator: string | null; destination: string | null; planned: string; expected: string | null; delayMinutes: number | null; predictedAt: string | null;
+  cancelled: boolean; stop: { id: string; name: string; location: LatLon; distanceM: number }; sourceFamily: string;
 };
-export type LongDistance = { operator: string; realtime: boolean; radiusM: number; departures: LongDistanceDeparture[] };
+export type CoachesData = { radiusM: number; window: { from: string; until: string }; departures: CoachDeparture[] };
 /** Address */
 export type Address = {
   street: string | null; number: string | null; postcode: string | null; place: string | null; land: string | null; location: LatLon; dataAsOf?: string | null;
@@ -86,7 +85,15 @@ export type OsmCarPark = {
   location: LatLon; distanceM: number;
 };
 /** ParkingMeta.around: null fields where not read (a lorry or rest-area question, a key without OpenStreetMap). */
-export type ParkingAround = { osmCarParks: OsmCarPark[] | null; osmDataAsOf: string | null; roadContext: unknown[] | null } | null;
+export type ParkingAround = { osmCarParks: OsmCarPark[] | null; osmDataAsOf: string | null; roadContext: ParkingContextItem[] | null } | null;
+/** The publisher's facts of an entry, as published. */
+export type ContextFacts = Readonly<Record<string, unknown>> | null;
+/** ParkingContextItem: a town's coach place or on-street bay beside the parking sites; kindTotal and kindVariants count its kind around the point. */
+export type ParkingContextItem = { id: string; kind: string; variant: string | null; name: string | null; ref: string | null; detail: string | null; facts: ContextFacts; distanceM: number; kindTotal: number; kindVariants: Readonly<Record<string, number>> | null; sourceFamily: string };
+/** RoadContextData (listRoadContext): what road authorities publish around a point beside their messages. */
+export type RoadContextItem = { id: string; variant: string | null; name: string | null; ref: string | null; detail: string | null; detourState: string | null; validTo: string | null; facts: ContextFacts; distanceM: number; sourceFamily: string };
+export type RoadContextKind = { kind: string; radiusM: number; total: number; items: RoadContextItem[] };
+export type RoadContextData = { kinds: RoadContextKind[]; cameras: { radiusM: number; total: number; items: { id: string; label: string | null; distanceM: number; sourceFamily: string }[] } };
 /** MotorwayParkingMeta.scope (ParkingScope): what listMotorwayParking keeps over every page, whatever limit asks. `sites` still counts the sites of a family that needs terms (a page of only such sites is answered empty, they are counted here); a report the terms hold back counts as none, so such a site is one of `withoutOccupancy`. */
 export type ParkingScope = { sites: number; withoutOccupancy: number };
 export type ParkingSite = {
@@ -138,6 +145,8 @@ export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
   validity: { from: string | null; until: string | null }; headline: string; description: string | null; delayMin: number | null; lengthM: number | null; distanceM?: number;
   subtitle?: string | null; sourceFamily?: string; /** The other families that state this same situation, each to be credited; absent when one does. */ alsoFrom?: readonly string[];
+  /** For an entry of the road operator, the list it published it in; null for any other source's. */
+  autobahnList?: string | null;
   /** The next API release: who worded headline; null when headline is empty. Absent before it. */
   headlineBy?: string | null;
   /** The next API release: a headline ViaFrei worded, in the language asked; absent for German and for a publisher's. */
@@ -188,6 +197,8 @@ export type ApiRoadStatus = {
 export type ApiRoadStatusItem = {
   status: string; term: string; sourceFamily: string; road: string; kind: string | null;
   title: string | null; subtitle: string | null; description: string[]; place: string | null; detail: string | null;
+  /** The sections the road operator publishes the site as; 0 for another source's entry. */
+  segments: number;
   from: string | null; to: string | null; measureTo: string | null;
 };
 /** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (withheld: too long and not to be cut), the facts, the span. */
@@ -269,6 +280,8 @@ export type DisruptionData = {
 export type WarningText = { headline: string | null; description: string | null; instruction: string | null; sourceFamily: string; unaltered?: boolean };
 export type WeatherWarning = {
   headline: string; levelName: string; level: number; hazard: string; validity: { from: string | null; until: string | null }; inForce?: boolean;
+  /** The service that issued it. */
+  issuer?: string;
   event?: string | null; area?: { name: string | null; cellId: string | null } | null; sourceFamily?: string; published?: string | null;
   /** The next API release's official text and CAP fields; undefined while the API does not send them. */
   description?: string | null; instruction?: string | null; urgency?: string | null; certainty?: string | null; english?: WarningText | null;
@@ -311,9 +324,11 @@ export type Station = { id: string; name: string; location: LatLon; stopCode: st
 export type Departure = {
   line: string | null; category: string | null; destination: string | null; plannedAt: string; expectedAt: string | null; delayMin: number | null;
   platform: string | null; plannedPlatform: string | null; platformChanged: boolean; cancelled: boolean; mode: string;
+  /** The live source family of the figure; null without one. */
+  realtimeSource?: string | null;
   realtime?: boolean; noForecast?: boolean; routeType?: number | null; trainNumber?: string | null;
 };
-export type Board = { station: { id: string; name: string; stopCode?: string | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
+export type Board = { station: { id: string; name: string; stopCode?: string | null; location?: LatLon | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
 /** TrainBoardData, TrainBoardDeparture */
 export type TrainBoardDeparture = {
   line: string | null; category: string | null; number: string | null; destination: string | null; plannedAt: string; expectedAt: string; delayMin: number;

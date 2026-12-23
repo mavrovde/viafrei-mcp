@@ -151,6 +151,19 @@ export function noMobileLine(language: Language): string {
   return pick(language, { de: "Angekündigte mobile Kontrollen: Für dieses Gebiet kündigt keine unserer Quellen eine an. Mobile Kontrollen sind trotzdem jederzeit und überall möglich.", en: "Announced mobile checks: none of our sources announces one for this area. Mobile checks are still possible anywhere at any time.", ru: `Объявленные мобильные проверки: ни один из наших источников не объявляет их для этого района. Мобильные проверки тем не менее возможны везде и в любое время.`, bg: `Обявени мобилни проверки: никой от нашите източници не обявява такава за този район. Мобилни проверки въпреки това са възможни навсякъде и по всяко време.`, uk: `Оголошені мобільні перевірки: жодне з наших джерел не оголошує їх для цього району. Мобільні перевірки однаково можливі будь-де й будь-коли.`, ro: `Controale mobile anunțate: niciuna dintre sursele noastre nu anunță vreunul pentru această zonă. Controalele mobile sunt totuși posibile oriunde și oricând.`, tr: `Duyurulan mobil denetimler: kaynaklarımızın hiçbiri bu bölge için denetim duyurmuyor. Mobil denetimler yine de her yerde ve her zaman mümkündür.` });
 }
 
+/** What a town's list gives by street alone: such an entry is the town's, wherever in it the street lies. */
+export function noPointLine(language: Language, n: number): string {
+  return pick(language, {
+    de: `${n} dieser Einträge ${n === 1 ? "nennt" : "nennen"} nur die Straße, ohne Punkt auf der Karte; das gilt für die ganze Gemeinde, auch außerhalb des Umkreises.`,
+    en: `${n} of these entries ${n === 1 ? "names" : "name"} only the street, with no point on the map; that covers the whole municipality, beyond the radius too.`,
+    ru: `Записей только с названием улицы, без точки на карте: ${n}. Они относятся ко всему муниципалитету, в том числе за пределами радиуса.`,
+    bg: `Записи само с името на улицата, без точка на картата: ${n}. Те се отнасят за цялата община, включително извън радиуса.`,
+    uk: `Записів лише з назвою вулиці, без точки на мапі: ${n}. Вони стосуються всього муніципалітету, зокрема поза радіусом.`,
+    ro: `Înregistrări doar cu numele străzii, fără punct pe hartă: ${n}. Ele sunt valabile pentru întreaga comună, și în afara razei.`,
+    tr: `Yalnızca sokak adı veren, haritada noktası olmayan kayıt sayısı: ${n}. Bunlar yarıçapın dışı da dahil tüm belediye için geçerlidir.`,
+  });
+}
+
 /** The notice in English, as the API's English condition note and place-words' unknown-place sentence say it. */
 export function speedNoticeEn(): string {
   return "Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice.";
@@ -183,7 +196,9 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   const pos = await position(args, ctx);
   if (isResult(pos)) return withSpeedNotice(pos, language);
   const radiusKm = num(args["radius_km"]) ?? DEFAULT_RADIUS_KM;
-  const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]) });
+  // A town's official key also reads the streets of its own list that state no point; without one only what lies in the radius.
+  const ags = /^\d{8}$/u.test(pos.code ?? "") ? (pos.code ?? undefined) : undefined;
+  const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags });
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const km = radiusText(radiusKm, language);
   const line = (x: T.SpeedCamera): string => {
@@ -209,6 +224,8 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
       if (x.kind !== group) { group = x.kind; text.push(`${KIND_WORDS()[language][x.kind] ?? x.kind}:`); }
       text.push(line(x));
     }
+    const unplaced = official.filter((x) => x.location === null).length;
+    if (unplaced > 0) text.push(noPointLine(language, unplaced));
     if (r.data.officialTotal > official.length) text.push(c.more(r.data.officialTotal - official.length));
     if (osm.length > 0) {
       text.push(`${KIND_WORDS()[language]["fixed"]} (OpenStreetMap):`);

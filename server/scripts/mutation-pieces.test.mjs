@@ -10,7 +10,8 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
-import { SHARDS, inScope, parsePiece, planOf } from "./mutation.mjs";
+import { SHARDS, STATIC_CEILING, STATIC_MAX, inScope, parsePiece, planOf } from "./mutation.mjs";
+import { overStaticBound, staticMutants } from "./static-mutants.mjs";
 
 const SERVER = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const quiet = { isDebugEnabled: () => false, isTraceEnabled: () => false, isInfoEnabled: () => false, debug() {}, trace() {}, info() {}, warn() {}, error() {}, fatal() {} };
@@ -35,6 +36,13 @@ async function mutantsOf(files) {
 const tableMutants = async (content) => (await new Instrumenter(quiet).instrument([{ name: "src/x.ts", mutate: true, content }], options)).mutants.length;
 check("a `{ k: () => 1 } as const` table yields no mutant (the static-tables exemption)", (await tableMutants("export const T = { k: () => 1 } as const;\n")) === 0);
 check("the same table without `as const` yields mutants", (await tableMutants("export const T = { k: () => 1 };\n")) > 0);
+
+// The bound of static mutants, which the gather of the release run refuses only at its end: counted here by loading
+// the instrumented sources. A run that reaches none has counted nothing, so that fails too.
+const statics = new Map([...(await staticMutants(SERVER))].map(([f, ms]) => [f, ms.length]));
+check("the sources' module-level tables have static mutants, and they are counted", (statics.get("src/tools/handlers.ts") ?? 0) > 0, `${statics.size} files`);
+check("no file has more static mutants than its bound", overStaticBound(statics).length === 0, overStaticBound(statics).join("; "));
+check("a file one over the bound, or over its own ceiling, is named", overStaticBound(new Map([["src/x.ts", STATIC_MAX + 1], ["src/y.ts", STATIC_MAX], ["src/app.ts", STATIC_CEILING["src/app.ts"] + 1]])).join() === `src/x.ts ${STATIC_MAX + 1} > ${STATIC_MAX},src/app.ts ${STATIC_CEILING["src/app.ts"] + 1} > ${STATIC_CEILING["src/app.ts"]}`);
 
 const scope = inScope();
 const whole = await mutantsOf(Object.fromEntries(scope.map((f) => [f, true])));

@@ -127,6 +127,13 @@ jobs:
       - name: Sources-consistency self-test
         run: npm run test:sources
 
+      # The server lists no source: which there are and how each is credited comes from the API at run time, so a new
+      # one appears in the answers without a release. A source's id or name written into the code would undo that.
+      - name: No source is named in the code
+        run: npm run check:source-names
+      - name: Source-names self-test
+        run: npm run test:source-names
+
       # The cut-time probe compares the snapshot with the RUNNING server, so it is the
       # one script here that makes a network call and it is deliberately NOT a CI step
       # (#33) - this repository's whole test posture is that CI reaches nothing.

@@ -45,20 +45,28 @@ export function warningsHead(language: Language, around: string, shown: readonly
   return pick(language, { de: `${n === 1 ? "Eine amtliche Meldung" : `${n} amtliche Meldungen`} für ${around}${worst === 0 ? ", nur eine Vorabinformation" : `, höchste Stufe ${worst} von 4`}:`, en: `${n === 1 ? "One official notice" : `${n} official notices`} for ${around}${worst === 0 ? ", an advance notice only" : `, highest level ${worst} of 4`}:`, ru: `Официальных сообщений для ${around}: ${n}${worst === 0 ? ", только предварительная информация" : `, высший уровень ${worst} из 4`}:`, bg: `${n === 1 ? "Едно официално съобщение" : `${n} официални съобщения`} за ${around}${worst === 0 ? ", само предварителна информация" : `, най-висока степен ${worst} от 4`}:`, uk: `Офіційних повідомлень для ${around}: ${n}${worst === 0 ? ", лише попередня інформація" : `, найвищий рівень ${worst} з 4`}:`, ro: `${n === 1 ? "O notificare oficială" : `${n} notificări oficiale`} pentru ${around}${worst === 0 ? ", doar o informare prealabilă" : `, nivelul maxim ${worst} din 4`}:`, tr: `${around} için ${n} resmî bildirim${worst === 0 ? ", yalnızca ön bilgilendirme" : `, en yüksek seviye ${worst} / 4`}:` });
 }
 
-/** The families of the amtliche Wetterwarnungen (German original and the DWD's English). */
-const DWD_WARNING_FAMILIES = new Set(["dwd_warnings", "dwd_warnings_en"]);
 /**
- * The DWD's terms (dwd.de/copyright, § 7 DWD-Gesetz): a warning shown altered loses its Quellvermerk,
- * and the answer says "Datenbasis: Deutscher Wetterdienst, zusammengefasst" instead, never both. This
- * answer states the level, headline and window in our words and never the official text, so it is always
- * the summary form (today's server: presentation/dwd.ts, the register row `dwd.altered`).
+ * A weather source's credit where the answer says its data in our words. The DWD's terms (dwd.de/copyright, § 7
+ * DWD-Gesetz): a warning shown altered loses its Quellvermerk, and the answer says "Datenbasis: Deutscher Wetterdienst,
+ * zusammengefasst" instead, never both. So a "Quelle: …" line becomes that form, whoever it names, with what follows
+ * the name kept ("Datenquelle: BMVBS …"); any other credit stands whole between the same two words.
  */
-export const DWD_SUMMARY_CREDIT = "Datenbasis: Deutscher Wetterdienst, zusammengefasst";
+export function summaryCredit(text: string): string {
+  const m = /^Quelle: (?<name>.*?)(?<rest>\. Datenquelle: .*)?$/su.exec(text);
+  return m === null ? `Datenbasis: ${text}, zusammengefasst` : `Datenbasis: ${m.groups!["name"]!}, zusammengefasst${m.groups!["rest"] ?? ""}`;
+}
 
-/** The metas with every DWD warnings credit in its summary form, under one family, so the footer says it once. */
-export function asSummary(metas: readonly DataMeta[]): DataMeta[] {
-  return metas.map((m) => ({
-    ...m,
-    attribution: (m.attribution ?? []).map((a) => (DWD_WARNING_FAMILIES.has(a.family) ? { ...a, family: "dwd_warnings", text: DWD_SUMMARY_CREDIT } : a)),
-  }));
+/** The metas with the credits of the warnings (`warned`) in their summary form, each line once: one issuer's feeds are said once. */
+export function asSummary(metas: readonly DataMeta[], warned: ReadonlySet<string>): DataMeta[] {
+  return metas.map((m) => {
+    const said = new Set<string>();
+    return {
+      ...m,
+      attribution: (m.attribution ?? []).flatMap((a) => {
+        if (!warned.has(a.family)) return [a];
+        const text = summaryCredit(a.text);
+        return said.has(text) ? [] : (said.add(text), [{ ...a, text }]);
+      }),
+    };
+  });
 }

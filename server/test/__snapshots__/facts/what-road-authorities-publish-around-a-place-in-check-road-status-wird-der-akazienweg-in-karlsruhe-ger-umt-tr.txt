@@ -1,0 +1,10 @@
+Trafik sıkışıklığı bildirilmedi. Aranan alan: Matfienland çevresinde 25 km.
+Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
+- A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
+
+Yakındaki yollar hakkında daha fazlası (veri zamanı 29/03 23:05):
+1 km yarıçapında 4 kış bakımı yapılan cadde:
+- Erste Straße — öncelik 1, 100 m
+- Zweite Straße — öncelik 1, 101 m
+- Dritte Straße — öncelik 1, 102 m
+“Akazienweg”, burada verisi bulunan kış bakımı yapılan caddeler arasında değil. Temizlenip temizlenmediğini bilmiyoruz.
