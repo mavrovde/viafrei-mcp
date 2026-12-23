@@ -103,7 +103,7 @@ describe("the answer: the window's count, the listed, nearest first for a place"
   });
   it("a place: nearest first, the same distance in the API's order", async () => {
     world([site({ id: "a", distanceM: 2_400, subtitle: "far" }), site({ id: "b", distanceM: 300, subtitle: "near" }), site({ id: "c", distanceM: 300, subtitle: "near too" })], {}, "listRoadConditions");
-    const t = body(await call({ place: "Hamburg-Altona", language: "en" })).split("\n").slice(2);
+    const t = body(await call({ place: "Hamburg-Altona", language: "en" })).split("\n").slice(3);
     expect(t.map((l) => l.split(" · ")[1])).toEqual(["near", "near too", "far"]);
   });
 });

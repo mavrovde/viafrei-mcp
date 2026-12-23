@@ -107,7 +107,7 @@ describe("find_parking in a town without a usable source of live occupancy", () 
     expect((await call("find_parking", { place: "Mainz", facilities: ["shower"] })).lines.slice(0, 2)).toEqual([MAINZ, expect.stringMatching(/^Ich kenne um Mainz/u)]);
     mockServer.use(handlerFor("listParkingOptions", (u) => HttpResponse.json({ data: u.searchParams.has("free_min") ? [] : [site()], meta: { ...exampleOf<Body>("listParkingOptions").meta, around: null } })));
     const full = await call("find_parking", { place: "Mainz", only_with_free_spaces: true });
-    expect(full.lines.slice(0, 2)).toEqual([MAINZ, "Keine Parkplätze gefunden."]);
+    expect(full.lines.slice(0, 2)).toEqual([MAINZ, "Keine Parkplätze gefunden. Gesucht im Umkreis von 10 km um Mainz."]);
     expect(full.structured).toEqual({ noLiveOccupancySource: "Mainz" });
   });
   it("nothing of it for another town, a point, a road, or another kind of parking", async () => {

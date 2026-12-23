@@ -1,4 +1,4 @@
-Trafik sıkışıklığı bildirilmedi.
+Trafik sıkışıklığı bildirilmedi. Aranan alan: 52.520, 13.405 çevresinde 25 km.
 Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
 - A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
 

@@ -63,8 +63,8 @@ export const bool = (v: unknown): boolean | undefined => (typeof v === "boolean"
 export const strs = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : undefined);
 export const radiusM = (km: unknown): number | undefined => (num(km) === undefined ? undefined : Math.round(num(km)! * 1000));
 
-/** Where a tool asks about, what the answer calls it, and the place's own name and official key where the search names them. */
-export type Position = { at: LatLon; label: string | null; name?: string; code?: string | null | undefined };
+/** Where a tool asks about, what the answer calls it, and the place's own name, official key and kind where the search names them. */
+export type Position = { at: LatLon; label: string | null; name?: string; code?: string | null | undefined; kind?: string };
 
 const NEED_PLACE: Record<Language, string> = {
   de: "Bitte einen Ort (place) oder Koordinaten (lat und lon) angeben.",
@@ -132,7 +132,7 @@ export async function resolvePlace(q: string, ctx: ToolContext): Promise<Positio
     const r = await ctx.api.get<ResolvedPlace>("resolvePlace", { q });
     if (r.data === null) return undefined;
     creditPlace(r.meta.attribution ?? []);
-    return { at: r.data.location, label: r.data.label, name: r.data.name, code: r.data.districtCode };
+    return { at: r.data.location, label: r.data.label, name: r.data.name, code: r.data.districtCode, kind: r.data.kind };
   } catch (err) {
     if (err instanceof ApiError && err.kind === "not_found") return undefined;
     throw err;
@@ -166,7 +166,7 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
     if (there.length > 1) return namesakeAnswer(q, await keyed(there, ctx), base.meta, ctx.language);
     if (there.length === 1) {
       pickPlace(qualified.base, { data: there, meta: base.meta });
-      return { at: there[0]!.location, label: there[0]!.name, name: there[0]!.name, code: there[0]!.districtCode };
+      return { at: there[0]!.location, label: there[0]!.name, name: there[0]!.name, code: there[0]!.ags ?? there[0]!.districtCode, kind: there[0]!.kind };
     }
   }
   const found = await ctx.api.get<PlaceItem[]>("listPlaces", { q, limit: PLACE_CANDIDATES });
@@ -187,7 +187,7 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   }
   const first = pickPlace(q, found);
   if (first === undefined) return (await townCentre(q, ctx)) ?? (unknown === undefined ? placeUnknown(ctx, q) : unknown(q));
-  return { at: first.location, label: first.name, name: first.name, code: first.districtCode };
+  return { at: first.location, label: first.name, name: first.name, code: first.ags ?? first.districtCode, kind: first.kind };
 }
 
 /** Several towns of a name: the one far larger is meant (dominantTown), else the person is asked which (namesakeAnswer). */
@@ -195,7 +195,7 @@ async function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ct
   const big = dominantTown(towns);
   if (big === undefined) return namesakeAnswer(q, await keyed(towns, ctx), meta, ctx.language);
   pickPlace(q, { data: [big], meta });
-  return { at: big.location, label: big.name, name: big.name, code: big.districtCode };
+  return { at: big.location, label: big.name, name: big.name, code: big.ags ?? big.districtCode, kind: big.kind };
 }
 
 /**
@@ -258,7 +258,7 @@ export async function townCentre(q: string, ctx: ToolContext): Promise<Position 
     const thing = words.slice(n).join(" ");
     const first = pickPlace(town, await ctx.api.get<PlaceItem[]>("listPlaces", { q: town, limit: PLACE_CANDIDATES }));
     if (first === undefined) continue;
-    return { at: first.location, label: CENTRE_WORDS.test(thing) ? first.name : `${first.name}${CENTRE_NOTE[ctx.language](thing)}` };
+    return { at: first.location, label: CENTRE_WORDS.test(thing) ? first.name : `${first.name}${CENTRE_NOTE[ctx.language](thing)}`, kind: first.kind };
   }
   return undefined;
 }
