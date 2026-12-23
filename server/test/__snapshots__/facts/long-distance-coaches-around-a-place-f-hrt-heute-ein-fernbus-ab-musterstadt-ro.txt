@@ -1,0 +1,9 @@
+Cele mai apropiate stații din jurul 52.520, 13.405 (rază 5 km), cu următoarele plecări până la 03:00:
+Markt (5 m) — stop_id a:
+ nicio plecare până la 03:00
+Mai multe plecări ale unei stații: get_departures cu stop_id-ul ei.
+Autocare și trenuri de lungă distanță pe o rază de 5 km (3):
+- 02:20 autocar N05 (Reisebus Beispiel) spre Fernhafen, din Musterstadt ZOB (248 m) — +5 min (așteptat 02:25)
+- 02:50 autocar N05 (Reisebus Beispiel) spre Fernhafen, din Musterstadt ZOB (248 m) — anulat
+- 03:20 tren X10 (Reisebus Beispiel) spre Fernhafen, din Musterstadt ZOB (248 m) — oră din orar
+Rezervări și tarife doar la operator; datele în timp real sunt prognoza proprie a acestuia.

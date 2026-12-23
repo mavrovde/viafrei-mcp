@@ -306,7 +306,7 @@ FlixBus block. An answer that lists one carries the line
 Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet
 ```
 
-and names `flix_transit` in its sources; an answer without a FlixBus or FlixTrain
+and names the feeds it read in its sources; an answer without a FlixBus or FlixTrain
 departure carries neither. Our side of the offer is the same as for the other eight:
 the complete contents of that database as CSV, with our alterations, under ODbL 1.0,
 free of charge on request to the contact address in the Impressum on viafrei.de.
@@ -1747,7 +1747,7 @@ survey states what is built, not whether a lift is working now.
 - **FlixBus and FlixTrain** (Flixbus France via transport.data.gouv.fr, ODbL 1.0),
   since server 2.6.16, in a block of their own on the boards of `get_departures` and
   the transit card: the long-distance coaches and trains within 1.5 km of the stop or
-  place, with their realtime delay where Flix publishes one, and a plain note where
+  5 km of the place, with their realtime delay where Flix publishes one, and a plain note where
   none stands behind a departure. A `modes` filter of `bus` keeps the FlixBus
   coaches and one of `rail` the FlixTrain trains; a tram, U-Bahn or ferry filter
   leaves the block out. It is a share-alike database of its own

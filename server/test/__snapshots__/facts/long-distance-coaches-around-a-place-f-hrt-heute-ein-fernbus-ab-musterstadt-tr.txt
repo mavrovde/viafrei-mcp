@@ -1,0 +1,9 @@
+52.520, 13.405 çevresindeki en yakın duraklar (yarıçap 5 km) ve 03:00 saatine kadarki sonraki kalkışları:
+Markt (5 m) — stop_id a:
+ 03:00 saatine kadar kalkış yok
+Bir durağın daha fazla kalkışı: durağın stop_id değeriyle get_departures.
+5 km yarıçapta şehirlerarası otobüs ve trenler (3):
+- 02:20 şehirlerarası otobüs N05 (Reisebus Beispiel) varış Fernhafen, kalkış Musterstadt ZOB (248 m) — +5 dk (beklenen 02:25)
+- 02:50 şehirlerarası otobüs N05 (Reisebus Beispiel) varış Fernhafen, kalkış Musterstadt ZOB (248 m) — iptal
+- 03:20 tren X10 (Reisebus Beispiel) varış Fernhafen, kalkış Musterstadt ZOB (248 m) — tarife saati
+Rezervasyon ve fiyatlar yalnızca işletmecide; anlık veriler işletmecinin kendi tahminidir.

@@ -2037,7 +2037,7 @@ describe("parity of four answers with today's server", () => {
       const get = vi.fn(async (op: string, params: Record<string, unknown>) => {
         const meta = { attribution: [], freshness: [] };
         // An API without the proposed one-read board around a place (listStopBoards).
-        if (op === "listStopBoards") throw new ApiError("not_found", "not offered", 404);
+        if (op === "listStopBoards" || op === "listCoachDepartures") throw new ApiError("not_found", "not offered", 404);
         if (op === "listStations") return { data: [station("1:a", 21), station("1:b", 400)], meta };
         if (op === "listStationDepartures") {
           if (params["stationId"] === "1:b") throw fault;

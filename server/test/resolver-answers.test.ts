@@ -15,7 +15,6 @@ import { creditWithLinks } from "../src/presentation.js";
 import { kreisWord } from "../src/tools/find-place.js";
 import { poiLine } from "../src/tools/handlers.js";
 import { gemeindeLines, junctionLines, plaqueSource } from "../src/tools/location.js";
-import { flixBlock, flixLine } from "../src/tools/flix-words.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -209,39 +208,5 @@ describe("listStopBoards: the stops around a place in one read", () => {
     const r = await call("get_departures", { place: "Köln", language: "en" });
     expect(r.isError).toBe(true);
     expect(ops()).toEqual(["listPlaces", "listStopBoards"]);
-  });
-  it("with the FlixBus/FlixTrain block after the stops", async () => {
-    const flix: T.LongDistance = { operator: "FlixBus/FlixTrain", realtime: true, radiusM: 5000, departures: [{ at: soon, line: "FlixBus N86", mode: "coach", destination: null, operator: "x", stop: { id: "s", name: "Leipzig central", distanceM: 191 }, cancelled: false, delayMin: 0, expectedAt: soon }] };
-    boards({ location, window: { from: soon, until: soon }, stops: [{ id: "1:a", name: "A", stopId: "a", distanceM: 5, departures: [] }], longDistance: flix });
-    const lines = textOf(await call("get_departures", { place: "Leipzig", language: "de" })).split("\n");
-    const i = lines.indexOf("Mehr Abfahrten einer Haltestelle: get_departures mit ihrer stop_id.");
-    expect(lines[i + 1]).toBe("FlixBus/FlixTrain im Umkreis von 5 km (1):");
-    expect(lines[i + 2]).toMatch(/^- \d\d:\d\d Fernbus FlixBus N86, ab Leipzig central \(191 m\) — pünktlich$/u);
-    expect(lines[i + 3]).toBe("Buchung und Preise nur bei FlixBus selbst; die Echtzeit ist FlixBus' eigene Prognose.");
-  });
-});
-
-describe("flixLine and flixBlock (today's FlixBus/FlixTrain block)", () => {
-  const now = new Date("2026-03-30T10:00:00Z");
-  const d: T.LongDistanceDeparture = { at: "2026-03-30T11:05:00Z", line: "FlixBus N86", mode: "coach", destination: "Berlin", operator: null, stop: { id: "s", name: "ZOB", distanceM: 191 }, cancelled: false, delayMin: 3, expectedAt: "2026-03-30T11:08:00Z" };
-  it("delay with the expected time, early, on time, cancelled, timetable time, a train, no line", () => {
-    expect(flixLine(d, true, now, "en")).toBe("- 13:05 coach FlixBus N86 to Berlin, from ZOB (191 m) — +3 min (expected 13:08)");
-    expect(flixLine({ ...d, delayMin: -2 }, true, now, "en")).toBe("- 13:05 coach FlixBus N86 to Berlin, from ZOB (191 m) — -2 min (expected 13:08)");
-    expect(flixLine({ ...d, delayMin: -2 }, true, now, "de")).toBe("- 13:05 Fernbus FlixBus N86 nach Berlin, ab ZOB (191 m) — -2 min (erwartet 13:08)");
-    expect(flixLine({ ...d, delayMin: 0 }, true, now, "en")).toBe("- 13:05 coach FlixBus N86 to Berlin, from ZOB (191 m) — on time");
-    expect(flixLine({ ...d, cancelled: true }, true, now, "de")).toBe("- 13:05 Fernbus FlixBus N86 nach Berlin, ab ZOB (191 m) — fällt aus");
-    expect(flixLine({ ...d, delayMin: null }, true, now, "en")).toBe("- 13:05 coach FlixBus N86 to Berlin, from ZOB (191 m) — timetable time");
-    expect(flixLine({ ...d, delayMin: null }, false, now, "en")).toBe("- 13:05 coach FlixBus N86 to Berlin, from ZOB (191 m)");
-    expect(flixLine({ ...d, expectedAt: null }, false, now, "en")).toBe("- 13:05 coach FlixBus N86 to Berlin, from ZOB (191 m)");
-    expect(flixLine({ ...d, mode: "train", destination: null }, true, now, "en")).toContain("- 13:05 FlixTrain, from ZOB");
-    expect(flixLine({ ...d, line: "" }, true, now, "en")).toContain("- 13:05 coach to Berlin");
-  });
-  it("the block: head with count and radius, the note by realtime; nothing where none is near", () => {
-    const b: T.LongDistance = { operator: "FlixBus/FlixTrain", realtime: false, radiusM: 2500, departures: [d] };
-    expect(flixBlock(b, now, "en")).toEqual(["FlixBus/FlixTrain within 2.5 km (1):", flixLine(d, false, now, "en"), "No current realtime from FlixBus: timetable times. Booking and fares only with FlixBus itself; the realtime is FlixBus' own prediction."]);
-    expect(flixBlock({ ...b, radiusM: 2500 }, now, "de")[0]).toBe("FlixBus/FlixTrain im Umkreis von 2,5 km (1):");
-    expect(flixBlock({ ...b, departures: [] }, now, "en")).toEqual([]);
-    expect(flixBlock(null, now, "en")).toEqual([]);
-    expect(flixBlock(undefined, now, "en")).toEqual([]);
   });
 });

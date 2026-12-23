@@ -21,14 +21,13 @@ export type ResolvedPlace = { name: string; label: string; kind: string; locatio
 export type StopBoards = {
   location: LatLon; window: { from: string; until: string };
   stops: { id: string; name: string; stopId: string; distanceM: number; departures: Departure[] }[];
-  /** Today's FlixBus/FlixTrain block near the point (its own feed, not DELFI's twins); null where none is near. Not in StopBoardsData of API 2.0.4. */
-  longDistance?: LongDistance | null;
 } | null;
-export type LongDistanceDeparture = {
-  at: string; line: string; mode: "coach" | "train"; destination: string | null; operator: string | null;
-  stop: { id: string; name: string; distanceM: number }; cancelled: boolean; delayMin: number | null; expectedAt: string | null;
+/** CoachesData (listCoachDepartures): the long-distance coaches near a point, and the trains of their timetable. */
+export type CoachDeparture = {
+  line: string; vehicle: string; operator: string | null; destination: string | null; planned: string; expected: string | null; delayMinutes: number | null; predictedAt: string | null;
+  cancelled: boolean; stop: { id: string; name: string; location: LatLon; distanceM: number }; sourceFamily: string;
 };
-export type LongDistance = { operator: string; realtime: boolean; radiusM: number; departures: LongDistanceDeparture[] };
+export type CoachesData = { radiusM: number; window: { from: string; until: string }; departures: CoachDeparture[] };
 /** Address */
 export type Address = {
   street: string | null; number: string | null; postcode: string | null; place: string | null; land: string | null; location: LatLon; dataAsOf?: string | null;
@@ -321,7 +320,7 @@ export type Departure = {
   realtimeSource?: string | null;
   realtime?: boolean; noForecast?: boolean; routeType?: number | null; trainNumber?: string | null;
 };
-export type Board = { station: { id: string; name: string; stopCode?: string | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
+export type Board = { station: { id: string; name: string; stopCode?: string | null; location?: LatLon | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
 /** TrainBoardData, TrainBoardDeparture */
 export type TrainBoardDeparture = {
   line: string | null; category: string | null; number: string | null; destination: string | null; plannedAt: string; expectedAt: string; delayMin: number;

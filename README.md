@@ -2367,7 +2367,7 @@ Restart the client and ask one of the questions above.
 | tool | what it answers |
 |---|---|
 | [`get_train_departures`](API.md#get_train_departures--train-departures) — Train departures | Next trains at a German railway station: platform, delay, cancellations. |
-| [`get_departures`](API.md#get_departures--scheduled-departures-bus-tram-train) — Scheduled departures (bus, tram, train) | Scheduled departures from any German stop — bus, tram, U-/S-Bahn, train, ferry — or the nearest stops around a place ("Abfahrten in der Nähe"). |
+| [`get_departures`](API.md#get_departures--scheduled-departures-bus-tram-train) — Scheduled departures (bus, tram, train) | Scheduled departures from any German stop — bus, tram, U-/S-Bahn, train, ferry — or the nearest stops around a place, Fernbus too ("Abfahrten in der Nähe"). |
 | [`check_transit_disruption`](API.md#check_transit_disruption--public-transport-disruption-in-a-region) — Public-transport disruption in a region | Public-transport punctuality now in a German region: share of trips >5 min late, skipped stops, cancellations, trend, alerts in force. |
 | [`check_station_facilities`](API.md#check_station_facilities--station-lifts-and-escalators) — Station lifts and escalators | Whether the lifts and escalators of a railway station or Köln Stadtbahn stop work now: each with place, state, reason. |
 | [`describe_station`](API.md#describe_station--describe-a-railway-station) — Describe a railway station | One German railway station as its viafrei.de page shows it: address, step-free platforms now, lifts and escalators (out of service first), platforms, the next departures with live delays, service alerts, parking and charging. |

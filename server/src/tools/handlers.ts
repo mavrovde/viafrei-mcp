@@ -19,7 +19,7 @@ import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
-import { flixBlock } from "./flix-words.js";
+import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
 import { findChargingStation } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
@@ -1976,7 +1976,7 @@ async function stopBoards(at: LatLon, args: Args, ctx: ToolContext): Promise<Env
 }
 
 /** Today's answer around a place: the head with the window's end, each stop with its stop_id and departures, the hint. */
-function nearAnswer(label: string, stops: readonly { name: string; stopId: string; distanceM: number | null | undefined; departures: readonly T.Departure[] | null }[], metas: DataMeta[], language: Language, longDistance?: T.LongDistance | null): CallToolResult {
+function nearAnswer(label: string, stops: readonly { name: string; stopId: string; distanceM: number | null | undefined; departures: readonly T.Departure[] | null }[], read: DataMeta[], language: Language, coaches?: Envelope<T.CoachesData>): CallToolResult {
   const now = new Date();
   // Today's window around a place: the next 60 minutes from now, one end for the head and every empty stop.
   const to = timeBeside(new Date(now.getTime() + NEAR_WINDOW_MIN * 60_000).toISOString(), now, language);
@@ -1991,7 +1991,9 @@ function nearAnswer(label: string, stops: readonly { name: string; stopId: strin
     else for (const d of s.departures) lines.push(`  ${boardLine(d, live, now, language)}`);
   }
   lines.push(pick(language, { de: "Mehr Abfahrten einer Haltestelle: get_departures mit ihrer stop_id.", en: "More departures of one stop: get_departures with its stop_id.", ru: `Больше отправлений одной остановки: get_departures с её stop_id.`, bg: `Още заминавания от една спирка: get_departures с нейния stop_id.`, uk: `Більше відправлень однієї зупинки: get_departures з її stop_id.`, ro: `Mai multe plecări ale unei stații: get_departures cu stop_id-ul ei.`, tr: `Bir durağın daha fazla kalkışı: durağın stop_id değeriyle get_departures.` }));
-  lines.push(...flixBlock(longDistance, now, language));
+  const beside = besideBoards(coaches, stops.flatMap((s) => s.departures ?? []), now, language);
+  lines.push(...beside.lines);
+  const metas = [...read, ...beside.metas];
   return toolResult(lines.join("\n"), metas, language, { asOf: now.toISOString(), note: c.nearNote(live), ...shareAlikeOf(stops.flatMap((s) => s.departures ?? []), metas, language) });
 }
 
@@ -2002,20 +2004,54 @@ function shareAlikeOf(departures: readonly T.Departure[], metas: readonly DataMe
   return subject === undefined ? {} : { shareAlikeSubject: subject };
 }
 
+/**
+ * The next long-distance coaches around a position, where the API offers them. Undefined where none is near or the
+ * read failed: the stops' own boards answer the question without it. Beside one named stop (`stop`) the radius is a
+ * walk, only the kinds asked are listed (a coach is a bus, its timetable's train rail), and a later time asked reads
+ * none, because the API answers from now on.
+ */
+async function coachesNear(at: LatLon, ctx: ToolContext, stop?: Args): Promise<Envelope<T.CoachesData> | undefined> {
+  const modes = stop === undefined ? undefined : strs(stop["modes"]);
+  const asked = (vehicle: string): boolean => modes === undefined || modes.includes(vehicle === "train" ? "rail" : "bus");
+  if (stop !== undefined && (str(stop["when"]) !== undefined || (!asked("coach") && !asked("train")))) return undefined;
+  try {
+    const r = await ctx.api.get<T.CoachesData>("listCoachDepartures", { at: atParam(at), radius_m: stop === undefined ? COACH_RADIUS_M : COACH_STOP_RADIUS_M, limit: COACH_LIMIT });
+    return { ...r, data: { ...r.data, departures: r.data.departures.filter((d) => asked(d.vehicle)) } };
+  } catch (err) {
+    if (err instanceof ApiError) return undefined;
+    throw err;
+  }
+}
+
+/** The coaches' block and its credit; a train the boards above already list (its line and planned time) is not said twice, and no row is no credit. */
+function besideBoards(coaches: Envelope<T.CoachesData> | undefined, boards: readonly T.Departure[], now: Date, language: Language): { lines: string[]; metas: DataMeta[] } {
+  if (coaches === undefined) return { lines: [], metas: [] };
+  const listed = new Set(boards.map((d) => `${d.line ?? ""} ${String(Date.parse(d.plannedAt))}`));
+  const departures = coaches.data.departures.filter((d) => d.vehicle !== "train" || !listed.has(`${d.line} ${String(Date.parse(d.planned))}`));
+  return { lines: coachBlock({ ...coaches.data, departures }, now, language), metas: departures.length === 0 ? [] : [coaches.meta] };
+}
+
+/** No stop near: said as ever, and the coaches that leave within their wider radius after it. */
+function noStops(pt: { label: string; metas: DataMeta[] }, read: DataMeta, coaches: Envelope<T.CoachesData> | undefined, language: Language): CallToolResult {
+  const beside = besideBoards(coaches, [], new Date(), language);
+  const searched = [searchedLine(NEAR_RADIUS_M / 1000, pt.label, language), ...beside.lines].join("\n");
+  return none(language, [...pt.metas, read, ...beside.metas], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }), undefined, searched);
+}
+
 /** With a place or a position: the nearest stops (one per stop code) with their next departures, as today's answer. */
 async function departuresNear(args: Args, ctx: ToolContext): Promise<CallToolResult> {
   const { language } = ctx;
   const pt = await nearPoint(args, ctx);
   if (isResult(pt)) return pt;
-  const one = await stopBoards(pt.at, args, ctx);
+  const [one, coaches] = await Promise.all([stopBoards(pt.at, args, ctx), coachesNear(pt.at, ctx)]);
   if (one !== undefined) {
-    if (one.data.stops.length === 0) return none(language, [...pt.metas, one.meta], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }), undefined, searchedLine(NEAR_RADIUS_M / 1000, pt.label, language));
-    return nearAnswer(pt.label, one.data.stops, [...pt.metas, one.meta], language, one.data.longDistance);
+    if (one.data.stops.length === 0) return noStops(pt, one.meta, coaches, language);
+    return nearAnswer(pt.label, one.data.stops, [...pt.metas, one.meta], language, coaches);
   }
   const near = await ctx.api.get<T.Station[]>("listStations", { at: atParam(pt.at), radius_m: NEAR_RADIUS_M, limit: 40 });
   const seen = new Set<string>();
   const stops = near.data.filter((s) => { const k = s.stopCode ?? s.id; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, NEAR_STOPS);
-  if (stops.length === 0) return none(language, [...pt.metas, near.meta], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }), undefined, searchedLine(NEAR_RADIUS_M / 1000, pt.label, language));
+  if (stops.length === 0) return noStops(pt, near.meta, coaches, language);
   // One stop's board that fails is said for that stop; the others still answer.
   const boards = await Promise.allSettled(stops.map((s) => ctx.api.get<T.Board>("listStationDepartures", {
     stationId: s.id, from: str(args["when"]), duration_min: num(args["duration_min"]) ?? NEAR_WINDOW_MIN, modes: strs(args["modes"]), limit: NEAR_PER_STOP,
@@ -2025,7 +2061,7 @@ async function departuresNear(args: Args, ctx: ToolContext): Promise<CallToolRes
   if (boards.every((b) => b.status === "rejected")) return apiFailure((boards[0] as PromiseRejectedResult).reason, language);
   const rows = stops.map((s, i) => { const b = boards[i]!; return { name: s.name, stopId: s.id, distanceM: s.distanceM, departures: b.status === "fulfilled" ? b.value.data.departures : null }; });
   const metas = [...pt.metas, near.meta, ...boards.flatMap((b) => (b.status === "fulfilled" ? [b.value.meta] : []))];
-  return nearAnswer(pt.label, rows, metas, language);
+  return nearAnswer(pt.label, rows, metas, language, coaches);
 }
 
 /** The API's own station id ("1:de:11000:900100003"), as the answer around a place prints it as stop_id. */
@@ -2045,7 +2081,7 @@ const getDepartures: Handler = async (args, ctx) => {
     const r = await ctx.api.get<T.Board>("listStationDepartures", { stationId: id, from: str(args["when"]), duration_min: num(args["duration_min"]), modes: strs(args["modes"]), limit: num(args["limit"]) })
       .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
     if (r === null) return NOT_KNOWN.stop(id, language);
-    return boardAnswer(r, [r.meta], language);
+    return boardAnswer(r, [r.meta], language, r.data.station.location ? await coachesNear(r.data.station.location, ctx, args) : undefined);
   }
   // One way in (departuresRefusal): without a stop or stop_id, a place or a position was given.
   if (!given("stop") && !given("stop_id")) return departuresNear(args, ctx);
@@ -2058,9 +2094,12 @@ const getDepartures: Handler = async (args, ctx) => {
     const town = str(args["stop"]) === undefined ? undefined : await townIn(asked, ctx);
     return town === undefined ? NOT_KNOWN.stop(asked, language) : toolError(STOP_IN_TOWN[language](asked, town), "not_found");
   }
+  const beside = coachesNear(station.location, ctx, args);
+  // Awaited with the board; a fault in it is thrown then, not while the board is still read.
+  beside.catch(() => undefined);
   const r = await ctx.api.get<T.Board>("listStationDepartures", { stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), modes: strs(args["modes"]), limit: num(args["limit"]) });
   const other = r.data.departures.length === 0 ? await modesElsewhere(args, ctx, station) : null;
-  return other === null ? boardAnswer(r, [stations.meta, r.meta], language) : boardAnswer(other, [stations.meta, other.meta], language);
+  return boardAnswer(other ?? r, [stations.meta, (other ?? r).meta], language, await beside);
 };
 
 /**
@@ -2086,7 +2125,7 @@ async function modesElsewhere(args: Args, ctx: ToolContext, first: T.Station): P
   return null;
 }
 
-function boardAnswer(r: Envelope<T.Board>, metas: DataMeta[], language: Language): CallToolResult {
+function boardAnswer(r: Envelope<T.Board>, read: DataMeta[], language: Language, coaches?: Envelope<T.CoachesData>): CallToolResult {
   const now = new Date();
   const { station, window, departures } = r.data;
   const from = timeBeside(window.from, now, language), to = timeBeside(window.until, now, language);
@@ -2096,14 +2135,17 @@ function boardAnswer(r: Envelope<T.Board>, metas: DataMeta[], language: Language
   // Today's note on what the times are and how far the timetable reaches, when the API says its reach.
   const note = boardNote(window, live, language);
   const noted = note === undefined ? {} : { note };
+  const beside = besideBoards(coaches, departures, now, language);
+  const metas = [...read, ...beside.metas];
   if (departures.length === 0) {
-    return toolResult(pick(language, { de: `Ab ${station.name} fährt zwischen ${from} und ${to} planmäßig nichts ab.`, en: `Nothing is scheduled to leave ${station.name} between ${from} and ${to}.`, ru: `С ${station.name} между ${from} и ${to} по расписанию ничего не отправляется.`, bg: `От ${station.name} между ${from} и ${to} по разписание не заминава нищо.`, uk: `З ${station.name} між ${from} і ${to} за розкладом нічого не відправляється.`, ro: `Nu este programată nicio plecare din ${station.name} între ${from} și ${to}.`, tr: `${station.name} istasyonundan ${from} ile ${to} arasında tarifeli kalkış yok.` }), metas, language, { asOf, ...noted });
+    return toolResult([pick(language, { de: `Ab ${station.name} fährt zwischen ${from} und ${to} planmäßig nichts ab.`, en: `Nothing is scheduled to leave ${station.name} between ${from} and ${to}.`, ru: `С ${station.name} между ${from} и ${to} по расписанию ничего не отправляется.`, bg: `От ${station.name} между ${from} и ${to} по разписание не заминава нищо.`, uk: `З ${station.name} між ${from} і ${to} за розкладом нічого не відправляється.`, ro: `Nu este programată nicio plecare din ${station.name} între ${from} și ${to}.`, tr: `${station.name} istasyonundan ${from} ile ${to} arasında tarifeli kalkış yok.` }), ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
   }
   const c = BOARD[language];
   const lines = [c.head(station.name, from, to, live), ...departures.map((d) => boardLine(d, live, now, language))];
   const more = (window.matched ?? departures.length) - departures.length;
   if (more > 0) lines.push(c.more(more));
   if (station.stopCode) lines.push(c.stopId(station.stopCode));
+  lines.push(...beside.lines);
   return toolResult(lines.join("\n"), metas, language, { asOf, ...noted, ...shareAlikeOf(departures, metas, language) });
 }
 

@@ -5,7 +5,7 @@
  * it is asked, 2 km when it is asked none, as the real one does.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiConfigFromEnv } from "../src/api/client.js";
+import { ApiError, apiConfigFromEnv } from "../src/api/client.js";
 import { HANDLERS } from "../src/tools/handlers.js";
 import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "../src/tools/reach.js";
 
@@ -43,6 +43,7 @@ async function run(tool: string, args: Q, language: Lang = "en", config: Q = {})
     if (op === "getPlacesCoverage") return { data: { kinds: [{ kind: "municipality" }], addresses: [{ land: "08" }] }, meta };
     if (op === "listStopBoards") return { data: { location: { lat: 0, lon: 0 }, window: { from: "", until: "" }, stops: [] }, meta };
     if (["listLorryRules", "listPois", "listPlaces", "listParkingOptions"].includes(op)) return { data: [], meta };
+    if (op === "listCoachDepartures") throw new ApiError("not_found", "not offered", 404);
     throw new Error(op);
   };
   const r = await HANDLERS[tool]!({ ...args, language }, { tool, language, api: { get, config, within: () => ({ get }) } } as never);

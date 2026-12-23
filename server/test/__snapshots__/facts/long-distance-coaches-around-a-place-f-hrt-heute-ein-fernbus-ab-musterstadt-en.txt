@@ -1,0 +1,9 @@
+The nearest stops around 52.520, 13.405 (within 5 km) with their next departures until 03:00:
+Markt (5 m) — stop_id a:
+  no departure until 03:00
+More departures of one stop: get_departures with its stop_id.
+Long-distance coaches and trains within 5 km (3):
+- 02:20 coach N05 (Reisebus Beispiel) to Fernhafen, from Musterstadt ZOB (248 m) — +5 min (expected 02:25)
+- 02:50 coach N05 (Reisebus Beispiel) to Fernhafen, from Musterstadt ZOB (248 m) — cancelled
+- 03:20 train X10 (Reisebus Beispiel) to Fernhafen, from Musterstadt ZOB (248 m) — timetable time
+Booking and fares only with the operator; the realtime is its own prediction.

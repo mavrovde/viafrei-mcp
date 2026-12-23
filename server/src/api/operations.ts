@@ -653,6 +653,36 @@ export const OPERATIONS = {
     "required": [
       "at"
     ]
+  },
+  "listCoachDepartures": {
+    "method": "GET",
+    "path": "/v1/coach-departures",
+    "pathParams": [],
+    "query": [
+      "at",
+      "radius_m",
+      "limit",
+      "lang"
+    ],
+    "required": [
+      "at"
+    ],
+    "proposed": true
+  },
+  "listRoadContext": {
+    "method": "GET",
+    "path": "/v1/road-context",
+    "pathParams": [],
+    "query": [
+      "at",
+      "kinds",
+      "limit",
+      "lang"
+    ],
+    "required": [
+      "at"
+    ],
+    "proposed": true
   }
 } as const;
 export type OperationId = keyof typeof OPERATIONS;

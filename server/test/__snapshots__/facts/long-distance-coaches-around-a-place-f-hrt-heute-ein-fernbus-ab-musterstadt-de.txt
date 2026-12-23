@@ -1,0 +1,9 @@
+Die nächsten Haltestellen um 52.520, 13.405 (Umkreis 5 km) mit ihren nächsten Abfahrten bis 03:00:
+Markt (5 m) — stop_id a:
+  keine Abfahrt bis 03:00
+Mehr Abfahrten einer Haltestelle: get_departures mit ihrer stop_id.
+Fernbusse und Fernzüge im Umkreis von 5 km (3):
+- 02:20 Fernbus N05 (Reisebus Beispiel) nach Fernhafen, ab Musterstadt ZOB (248 m) — +5 min (erwartet 02:25)
+- 02:50 Fernbus N05 (Reisebus Beispiel) nach Fernhafen, ab Musterstadt ZOB (248 m) — fällt aus
+- 03:20 Zug X10 (Reisebus Beispiel) nach Fernhafen, ab Musterstadt ZOB (248 m) — Fahrplanzeit
+Buchung und Preise nur beim Betreiber; die Echtzeit ist dessen eigene Prognose.
