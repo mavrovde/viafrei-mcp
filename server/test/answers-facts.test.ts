@@ -253,6 +253,14 @@ describe("what road authorities publish around a place, in check_road_status", (
     expect((a.structured["roadContext"] as { kinds: { kind: string; total: number; entries: unknown[] }[] }).kinds.map((k) => [k.kind, k.total, k.entries.length])).toContainEqual(["winter_service", 5, 3]);
     expect(a.structured["asOf"]).not.toBe("2026-03-29T21:05:00Z");
   });
+  golden("Wird die Neureuter Straße in Karlsruhe geräumt?", "check_road_status", { place: "Neureuter Straße, Karlsruhe" }, () => {
+    arrange({ location: at, kinds: [kind("winter_service", 1, [entry({ variant: "priority_1", name: "Neureuter Straße" })])], cameras: { radiusM: 5000, total: 0, items: [] } });
+  }, (a, language) => {
+    const w = roadContextWords(language);
+    expect(query("listRoadContext")).toHaveLength(1);
+    expect(a.said).toContain(`- Neureuter Straße — ${w.winter.priority_1}`);
+    expect(a.text).toContain("Winterdienst: Stadt A");
+  });
   it("one road, a lorry's rules, nothing held or a failed read: the answer as before", async () => {
     const before = await ask("check_road_status", { ...at, language: "de" });
     expect(query("listRoadContext")).toEqual([]);
