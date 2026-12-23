@@ -7,6 +7,15 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.14.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.14.0...v2.14.1) (2026-12-23)
+
+
+### Fixed
+
+* **roads:** an answer about a place reads a radius that fits it, and says it ([177ba0d](https://github.com/mavrovde/viafrei-mcp/commit/177ba0d72c4b44f5d6c15f90deb93d1f93317d6c))
+* **roads:** around a place every page is read, so the nearest work is never cut away ([4e26169](https://github.com/mavrovde/viafrei-mcp/commit/4e2616927e7603f45f66502f0ef972b5cb13cb41))
+* **roads:** search a reach that fits the place, and say how far every answer looked ([8df7020](https://github.com/mavrovde/viafrei-mcp/commit/8df70208599b3b9341a0e6ebed3849a62ab6a48b))
+
 ## [2.14.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.13.0...v2.14.0) (2026-12-23)
 
 
