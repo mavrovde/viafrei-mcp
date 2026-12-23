@@ -486,7 +486,7 @@ describe("find_roadworks_ahead", () => {
       expect(ops()).toEqual(["resolvePlace", "listRoadConditions"]);
       expect(query("resolvePlace")).toEqual([{ q: "Köln", lang: "en" }]);
       const w = roadworksWindow(undefined, undefined, new Date());
-      expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", radius_m: "50000", kinds: "roadworks", from: w.from, to: w.to, limit: "20", lang: "en" }]);
+      expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", radius_m: "50000", kinds: "roadworks", from: w.from, to: w.to, limit: "100", lang: "en" }]);
       expect(body(r).split("\n").slice(0, 3)).toEqual(["traffic light yellow: roadworks narrowing the carriageway.", "Searched within 25 km of Matfienland.", `One roadworks site for ${w.from}–${w.to}:`]);
       expect(body(r).split("\n")[3]).toMatch(/^- A103: Roadworks \(Baustelle\) · .+ · .+ · 500 m$/u);
     });

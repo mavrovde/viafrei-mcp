@@ -147,3 +147,92 @@ describe("the reach fits the place", () => {
     }
   });
 });
+
+/**
+ * The API as it cuts: the entries within the radius and of the kinds asked, by severity, then distance, `limit` a page
+ * (20 when none is asked, 100 at most) and a cursor while more are left.
+ */
+const RANK: Record<string, number> = { severe: 0, moderate: 1, minor: 2 };
+type Entry = Omit<ReturnType<typeof work>, "severity"> & { severity: string };
+async function cut(tool: string, args: Q, all: Entry[], language: Lang = "en", failFrom = Infinity, config: Q = {}) {
+  const pages: Q[] = [];
+  const meta = (family: string) => ({ requestId: "r", generatedAt: "2026-12-23T12:13:00Z", language, asOf: "2026-12-23T12:00:00Z", freshness: [], attribution: [{ family, text: `Credit ${family}`, licence: "CC0-1.0", licenceUrl: null }], notes: { condition: [], purpose: [] }, warnings: [] });
+  const get = async (op: string, q: Q) => {
+    if (op === "resolvePlace") { const p = PLACES[String(q["q"])]!; return { data: { ...p, label: p.name, alternatives: [] }, meta: meta("places") }; }
+    if (op === "getPlacesCoverage") return { data: { kinds: [{ kind: "municipality" }], addresses: [] }, meta: meta("places") };
+    if (op !== "listRoadConditions") throw new Error(op);
+    pages.push(q);
+    if (pages.length >= failFrom) throw new Error("a later page fails");
+    const kinds = q["kinds"] as string[] | undefined;
+    const found = all.filter((s) => s.distanceM <= Number(q["radius_m"] ?? 2_000) && (kinds === undefined || kinds.includes(s.kind)))
+      .sort((a, b) => RANK[a.severity]! - RANK[b.severity]! || a.distanceM - b.distanceM);
+    const from = Number(q["cursor"] ?? 0), size = Math.min(Number(q["limit"] ?? 20), 100);
+    const hasMore = from + size < found.length;
+    const situations = found.slice(from, from + size);
+    return { data: { lamp: "amber", lampReason: null, situations }, meta: { ...meta(`page_${pages.length}`), page: { limit: size, hasMore, nextCursor: hasMore ? String(from + size) : null } } };
+  };
+  const r = await HANDLERS[tool]!({ ...args, language }, { tool, language, api: { get, config, within: () => ({ get }) } } as never);
+  const text = (r.content[0] as { text: string }).text;
+  return { text, lines: text.split("\n"), pages, s: r.structuredContent as Record<string, unknown> & { nearest: { id: string }[]; events: { id: string }[] } };
+}
+const severe = (n: number, fromM = 6_000): Entry[] => Array.from({ length: n }, (_, i) => ({ ...work(`far${i}`, fromM + i), severity: "severe" }));
+const minor = (id: string, distanceM: number, kind = "roadworks"): Entry => work(id, distanceM, undefined, kind);
+const listed = (lines: string[]) => lines.filter((l) => l.startsWith("- "));
+const nameOf = (line: string) => /Work \w+/u.exec(line)?.[0];
+
+describe("what is nearest is named, however slight it is", () => {
+  // 30: on the API's first page of 100 but behind a list of 20. 150: on its second page.
+  it.each([[30, 1], [150, 2]])("roadworks: one minor work at 300 m behind %i severe ones leads the list (%i reads)", async (far, reads) => {
+    const { text, lines, pages } = await cut("find_roadworks_ahead", { place: "Stuttgart" }, [...severe(far), minor("near", 300)]);
+    expect(pages.map((q) => [q["limit"], q["radius_m"]])).toEqual(Array(reads).fill([100, 8_000]));
+    expect(listed(lines)).toHaveLength(20);
+    expect(listed(lines).slice(0, 2).map(nameOf)).toEqual(["Work near", "Work far0"]);
+    expect(text).toContain(`${far + 1} roadworks sites for`);
+    expect(text).not.toContain("were read");
+    for (let i = 1; i <= reads; i++) expect(text).toContain(`Credit page_${i}`);
+  });
+
+  it.each([[30, 1], [150, 2]])("road status: %i severe far reports lead, and the minor work at 300 m is named beside them (%i reads)", async (far, reads) => {
+    const { text, lines, pages, s } = await cut("check_road_status", { place: "Stuttgart" }, [...severe(far), minor("near", 300)]);
+    expect(pages).toHaveLength(reads);
+    const head = lines.indexOf("Not listed above, but nearest:");
+    expect(listed(lines.slice(0, head)).map(nameOf)).toEqual(Array.from({ length: 20 }, (_, i) => `Work far${i}`));
+    expect(lines.slice(head + 1, head + 4).map(nameOf)).toEqual(["Work near", "Work far20", "Work far21"]);
+    expect(lines[head + 4]).toBe(`… ${far + 1 - 23} more reports within the radius, not listed here.`);
+    expect(text).not.toContain("were read");
+    expect(s).toMatchObject({ more: false, notListed: far + 1 - 20, counts: { entries: far + 1 } });
+    expect([s.events.length, s.nearest.map((x) => x.id)]).toEqual([20, ["near", "far20", "far21"]]);
+  });
+
+  it("road status: every entry within 500 m is named, ten at the most", async () => {
+    const at = async (n: number, distanceM: number) => (await cut("check_road_status", { place: "Stuttgart" }, [...severe(25), ...Array.from({ length: n }, (_, i) => minor(`near${i}`, distanceM, i % 2 === 0 ? "closure" : "roadworks"))])).s.nearest.length;
+    expect([await at(6, 500), await at(12, 500), await at(6, 501)]).toEqual([6, 10, 3]);
+  });
+
+  it("road status: a list that holds everything says nothing of a rest", async () => {
+    const { text, s } = await cut("check_road_status", { place: "Stuttgart" }, [...severe(19), minor("near", 300)]);
+    expect(text).toContain("Work near");
+    expect(text).not.toMatch(/nearest|not listed/u);
+    expect(s).toMatchObject({ nearest: [], notListed: 0 });
+  });
+
+  it.each(LANGS)("more than five pages: five are read, and both answers say that not all was (%s)", async (language) => {
+    const all = [...severe(520), minor("near", 300)];
+    const works = await cut("find_roadworks_ahead", { place: "Stuttgart" }, all, language);
+    const status = await cut("check_road_status", { place: "Stuttgart" }, all, language);
+    expect([works.pages.length, status.pages.length]).toEqual([5, 5]);
+    for (const { text } of [works, status]) expect(text).toMatch(/^[^-…].*\b500\b.*(?:nähere|nearer|близк|ближч|mai apropiate|daha yakın)/mu);
+    expect(works.text).toMatch(/\b501\b/u);
+    expect(status.s).toMatchObject({ more: true, notListed: null, counts: null });
+  });
+
+  it("a later page that fails, or comes after the deadline: what was read is answered, and said to be a part", async () => {
+    const all = [...severe(150), minor("near", 300)];
+    for (const tool of ["find_roadworks_ahead", "check_road_status"]) {
+      const failed = await cut(tool, { place: "Stuttgart" }, all, "en", 2);
+      expect(failed.text).toContain("Only the first 100 were read, the most severe first");
+      const late = await cut(tool, { place: "Stuttgart" }, all, "en", Infinity, { pagedReadMs: 0 });
+      expect([late.pages.length, late.text.includes("Only the first 100 were read")]).toEqual([1, true]);
+    }
+  });
+});
