@@ -125,13 +125,13 @@ const quoted = (name: string, language: Language): string => (pick(language, { d
 export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Language): T.RoadStatus {
   const item = (i: T.ApiRoadStatusItem): T.RoadStatusItem => {
     // The road operator's entry: its title, the junction, its description; another publisher's: its message as published.
-    const words = i.sourceFamily === "autobahn"
+    const words = i.segments > 0
       ? [[i.title, i.subtitle].filter((x): x is string => x !== null && x.trim() !== "").join(" · "), i.description.join(" ")].filter((x) => x.trim() !== "").join(" — ")
       : i.detail ?? i.place ?? i.title ?? "";
-    const shown = cutOrWhole(words, i.sourceFamily);
+    const shown = cutOrWhole(words, i.sourceFamily, undefined, meta.attribution?.find((a) => a.family === i.sourceFamily));
     return {
       label: BUCKET[language][i.status] ?? KIND()[language][i.term] ?? i.term,
-      road: i.road, namedRoad: i.sourceFamily !== "autobahn", shown: shown ?? "",
+      road: i.road, namedRoad: i.segments === 0, shown: shown ?? "",
       // A message that may not be cut and is too long for an entry: nothing of it, not its place either.
       ...(shown === undefined ? { withheld: true } : {}),
       facts: null, from: i.from, to: i.to, measureTo: i.measureTo,

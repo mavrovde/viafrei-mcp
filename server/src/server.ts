@@ -24,7 +24,8 @@ import type { Catalogue } from "./catalogue.js";
 import { log } from "./log.js";
 import { apiFailure, apiLanguageOf, languageOf, pick, toolError, withPlaceCredits } from "./presentation.js";
 import { readPromptArgumentsFirst, registerPrompts } from "./prompts/index.js";
-import { ElicitResultSchema, SID_CONSENT_TIMEOUT_MS, SidConsent } from "./sid-consent.js";
+import { withCredits } from "./sources.js";
+import { ElicitResultSchema, SID_CONSENT_TIMEOUT_MS, Consents } from "./sid-consent.js";
 import { SessionWatches, type ToolContext } from "./tools/context.js";
 import { HANDLERS } from "./tools/handlers.js";
 import { inputCheck } from "./validate.js";
@@ -92,7 +93,7 @@ export function createServer(deps: ServerDeps): McpServer {
   readPromptArgumentsFirst(server);
 
   const watches = new SessionWatches();
-  const consent = new SidConsent(() => server.server.getClientCapabilities());
+  const consent = new Consents(() => server.server.getClientCapabilities());
   const toolNames = new Set(catalogue.tools.map((t) => t.name));
   const checkInput = inputCheck(catalogue.tools);
 
@@ -113,16 +114,16 @@ export function createServer(deps: ServerDeps): McpServer {
       watches,
       // The process's one budget (depsFromEnv); deps without one never ask for a fuel refresh.
       ...(deps.fuelAsks === undefined ? {} : { fuelAsks: deps.fuelAsks }),
-      askSidConsent: (lang) => {
+      askConsent: (lang, offer) => {
         // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer): no send.
         const send = (deps.askPath?.() ?? "request") === "none" ? undefined
           : (params: Parameters<typeof server.server.elicitInput>[0]) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS });
-        return consent.ask(lang, send);
+        return consent.ask(lang, send, offer);
       },
     };
     const started = Date.now();
     try {
-      const result = await withPlaceCredits(() => handler(args, ctx));
+      const result = await withPlaceCredits(() => withCredits(() => handler(args, ctx)));
       log.info({ tool: name, ms: Date.now() - started, isError: result.isError === true }, "tool call");
       return result;
     } catch (err) {

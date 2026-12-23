@@ -2395,7 +2395,7 @@ Restart the client and ask one of the questions above.
 
 | tool | what it answers |
 |---|---|
-| [`find_sharing`](API.md#find_sharing--shared-bikes-nearby) — Shared bikes nearby | Returns rentable shared bikes near a place or coordinate: bike-sharing stations with bikes and free docks now, and free-floating bikes around, with distance and data age (nextbike incl. KVB Rad, MyRadl, VAG_Rad; Donkey Republic). |
+| [`find_sharing`](API.md#find_sharing--shared-bikes-nearby) — Shared bikes nearby | Returns rentable shared bikes near a place or coordinate: bike-sharing stations with bikes and free docks now, and free-floating bikes around, with distance and data age; each station names its system. |
 
 #### 🌦️ Weather and rules
 
@@ -2711,6 +2711,7 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 | `VIAFREI_API_TIMEOUT_MS` | `15000` | one API request |
 | `VIAFREI_API_PAGED_READ_MS` | `8000` | a read of several API pages as a whole (100 ms to 60 s); past it the answer is what was read, said as not all |
 | `VIAFREI_ROAD_REACH_KM` | `point=2,town=5,city=8,area=25` | how many kilometres around a place `check_road_status` and `find_roadworks_ahead` look: a stop, an address or a junction; a town; a city; a Kreis or a region. Each from 1 to 50; a part left out keeps its default. Every answer says the radius it read |
+| `VIAFREI_SOURCES_REFRESH_S` | `600` | how long the API's list of sources is used before it is read again (10 to 86400 s); a read that fails leaves the last good one in use |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8787` | the bind (`HOST`, `PORT` are read when these are unset) |
 | `MCP_ALLOW_PUBLIC` | `0` | `1` allows a bind beyond loopback; without it the process refuses to start |
 | `MCP_LOG_LEVEL` | `info` | the log level, on stderr (`LOG_LEVEL` is read when this is unset) |

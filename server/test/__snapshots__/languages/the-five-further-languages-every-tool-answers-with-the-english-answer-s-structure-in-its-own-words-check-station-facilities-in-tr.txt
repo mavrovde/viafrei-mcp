@@ -1,4 +1,4 @@
-Pienköckheim Nord konumunda bildirilen 2 donanımın çalışıp çalışmadığını söyleyemem — bu, çalışmadıkları anlamına gelmez. DB 2 donanım için durum bildirmiyor. DB'nin bu istasyon için bildirdiği donanımlar sayıldı. Şehir ulaşım işletmesinin duraklarındaki (tramvay, hafif raylı, metro) asansörler dahil değildir — bu istasyon için onlara ait anlık veriye sahip değilim. Bu kayıtlara göre katlar ve peronlar: peron (Gleis) 1, 2. Bu kayıtların belirtmediği bir katta, örneğin bir S-Bahn tünelinde, donanım olup olmadığı bunlardan anlaşılmıyor.
+Pienköckheim Nord konumunda bildirilen 2 donanımın çalışıp çalışmadığını söyleyemem — bu, çalışmadıkları anlamına gelmez. Bengdün Datenwerk 2 donanım için durum bildirmiyor. Bu istasyon için şu işletmecilerin bildirdiği donanımlar sayıldı: Bengdün Datenwerk. Bu kayıtlara göre katlar ve peronlar: peron (Gleis) 1, 2. Bu kayıtların belirtmediği bir katta, örneğin bir S-Bahn tünelinde, donanım olup olmadığı bunlardan anlaşılmıyor.
 Yürüyen merdiven ("zu Gleis 1", Almanca): durum bilinmiyor
 Yürüyen merdiven ("zu Gleis 2", Almanca): durum bilinmiyor
 

@@ -10,7 +10,7 @@ import { parkingGapTowns } from "../content/parking-gap-towns.js";
 import { localDay, pick, type Language } from "../presentation.js";
 import type { Position } from "./context.js";
 import { LANDS } from "./region.js";
-import { gapTown } from "./road-gaps.js";
+import { gapTown, namesTown } from "./road-gaps.js";
 
 export type ParkingGap = { readonly name: string; readonly offered: boolean; readonly checked: string };
 
@@ -23,15 +23,6 @@ export function parkingGapOf(place: Pick<Position, "code" | "name">, kind: strin
   if (kind !== undefined && kind !== "car_park") return undefined;
   const gap = gapTown(parkingGapTowns(), place.code ?? "", place.name);
   return gap === undefined || sources.some((s) => namesTown(s.name, gap.name)) ? undefined : gap;
-}
-
-/**
- * The town's name as words of their own, in full or without its addition ("Stadt Frankfurt" for Frankfurt am Main,
- * "Stadt Halle" for Halle (Saale)): "Hamm" is not in "Hammer Straße", Mainz not in "Mainz-Kastel" (Wiesbaden's).
- */
-function namesTown(source: string, town: string): boolean {
-  const short = town.replace(/ (?:\(|am |an der ).*$/u, "");
-  return new RegExp(`(?<![\\p{L}-])${short}(?!-?\\p{L})`, "u").test(source);
 }
 
 /** An answer that lists nothing, the gap said before it; the answer as it is where there is none. */

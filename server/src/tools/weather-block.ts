@@ -229,7 +229,13 @@ export function warningBlock(language: Language, w: T.WeatherWarning, index: num
     if (mode === "verbatim") lines.push(...officialLines(language, w));
   }
   lines.push(`   ${pick(language, { de: "Für die Fahrt", en: "For the drive", ru: `Для поездки`, bg: `За пътуването`, uk: `Для поїздки`, ro: `Pentru drum`, tr: `Yolculuk için` })}: ${drivingNote(language, w.level, w.event, forecastSlippery)}`);
-  return lines.join("\n");
+  return ofIssuer(lines, w.issuer).join("\n");
+}
+
+/** Our lines name the DWD, whose warnings they were written for; another issuer's warning is said to be that issuer's. A quoted line stays as published. */
+function ofIssuer(lines: readonly string[], issuer: string | undefined): readonly string[] {
+  if (issuer === undefined || issuer.trim() === "" || /wetterdienst|dwd/iu.test(issuer)) return lines;
+  return lines.map((l) => (l.startsWith("   „") ? l : l.replace(/DWD/gu, () => issuer.trim())));
 }
 
 /** Today's sentence a summary carries in place of the quotation. */

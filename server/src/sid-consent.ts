@@ -1,9 +1,11 @@
 /**
- * The truck-parking (SID) consent, asked by MCP elicitation, once per session. The API gates the
- * occupancy behind `accept_terms` and states the terms in `meta.terms`; the server passes the
- * acceptance only after the person accepted here, never on their behalf.
+ * The consent to a source's terms, asked by MCP elicitation, once per session and terms. The API gates the data
+ * behind `accept_terms` and states the terms in `meta.terms`; the server passes the acceptance only after the person
+ * accepted here, never on their behalf. Terms published as section 2 of ViaFrei's own (the truck-parking occupancy,
+ * SID) are asked in that section's words; any other offer in the words the API sends with it.
  */
 import { ElicitResultSchema, type ClientCapabilities, type ElicitRequestFormParams, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
+import type { TermsBody, TermsOffer } from "./api/client.js";
 import { pick, type Language, type Words } from "./presentation.js";
 
 export type ConsentOutcome = "accepted" | "declined" | "unsupported" | "not_answered";
@@ -47,6 +49,38 @@ export function sidElicitation(language: Language): ElicitRequestFormParams {
   };
 }
 
+/** Whether an offer is section 2 of ViaFrei's own terms, by the page it is published on. */
+export const isSidOffer = (o: TermsOffer): boolean => [o.providerTerms, ...o.texts.map((t) => t.url)].some((u) => Object.values(SID_TERMS_URL).includes(u));
+
+/** An offer's text for the reader: the one in their language where the API holds it, else the binding one. */
+function textOf(o: TermsOffer, language: Language): TermsBody | undefined {
+  return o.texts.find((t) => t.lang === language) ?? o.texts.find((t) => t.binding) ?? o.texts[0];
+}
+
+/** What an offer is called: its text's heading, else its id. */
+export const offerName = (o: TermsOffer, language: Language): string => textOf(o, language)?.heading.trim().replace(/\.$/u, "") || o.id;
+
+/** The legal line beside the data of an accepted offer: its text as published, never shortened or translated here. */
+export function conditionNoteOf(o: TermsOffer, language: Language): string {
+  if (isSidOffer(o)) return SID_CONDITION_NOTE[language];
+  const t = textOf(o, language);
+  return [...(t === undefined ? [o.id] : [t.heading, t.body, t.url]), ...(t?.url === o.providerTerms ? [] : [o.providerTerms])].map((x) => x.trim()).filter((x) => x !== "").join("\n");
+}
+
+/** The question for an offer: section 2's own, or the offer's text and whether it is accepted. */
+export function consentElicitation(o: TermsOffer, language: Language): ElicitRequestFormParams {
+  if (isSidOffer(o)) return sidElicitation(language);
+  const name = offerName(o, language);
+  return {
+    message: `${conditionNoteOf(o, language)}\n\n${pick(language, { de: `Diese Angaben werden nur angezeigt, wenn Sie diesen Bedingungen zustimmen: ${name}. Stimmen Sie zu?`, en: `This data is shown only if you accept these terms: ${name}. Do you accept them?`, ru: `Эти данные показываются, только если вы принимаете эти условия: ${name}. Вы согласны?`, bg: `Тези данни се показват само ако приемете тези условия: ${name}. Приемате ли?`, uk: `Ці дані показуються, лише якщо ви приймаєте ці умови: ${name}. Ви погоджуєтеся?`, ro: `Aceste date sunt afișate numai dacă acceptați aceste condiții: ${name}. Acceptați?`, tr: `Bu veriler yalnızca şu koşulları kabul ederseniz gösterilir: ${name}. Kabul ediyor musunuz?` })}`,
+    requestedSchema: {
+      type: "object",
+      properties: { accept: { type: "boolean", title: pick(language, { de: "Ich stimme diesen Bedingungen zu", en: "I accept these terms", ru: "Я принимаю эти условия", bg: "Приемам тези условия", uk: "Я приймаю ці умови", ro: "Accept aceste condiții", tr: "Bu koşulları kabul ediyorum" }) } },
+      required: ["accept"],
+    },
+  };
+}
+
 export function outcomeOf(r: ElicitResult): "accepted" | "declined" | "not_answered" {
   if (r.action === "accept") {
     const box = r.content?.["accept"];
@@ -59,10 +93,10 @@ export function outcomeOf(r: ElicitResult): "accepted" | "declined" | "not_answe
 
 export type ElicitSender = (params: ElicitRequestFormParams) => Promise<ElicitResult>;
 
-/** One session's answer, remembered for the session; a missed or timed-out question is asked again next time. */
-export class SidConsent {
-  private state: "accepted" | "declined" | undefined;
-  private inFlight: Promise<ConsentOutcome> | undefined;
+/** One session's answers, one per offer, remembered for the session; a missed or timed-out question is asked again next time. */
+export class Consents {
+  private readonly answers = new Map<string, "accepted" | "declined">();
+  private readonly inFlight = new Map<string, Promise<ConsentOutcome>>();
 
   constructor(private readonly capabilities: () => ClientCapabilities | undefined) {}
 
@@ -71,28 +105,39 @@ export class SidConsent {
     return caps !== undefined && typeof caps.elicitation === "object" && caps.elicitation !== null;
   }
 
-  known(): ConsentOutcome | undefined {
-    if (this.state !== undefined) return this.state;
+  /** Section 2 of our terms is one question whatever its offers; another offer is one per version. */
+  private keyOf(o: TermsOffer): string {
+    return isSidOffer(o) ? "" : o.accept;
+  }
+
+  known(o: TermsOffer): ConsentOutcome | undefined {
+    return this.answers.get(this.keyOf(o)) ?? this.unaskable();
+  }
+
+  private unaskable(): "unsupported" | undefined {
     return this.supported() ? undefined : "unsupported";
   }
 
-  async ask(language: Language, send: ElicitSender | undefined): Promise<ConsentOutcome> {
-    const known = this.known();
+  async ask(language: Language, send: ElicitSender | undefined, o: TermsOffer): Promise<ConsentOutcome> {
+    const key = this.keyOf(o);
+    const known = this.known(o);
     if (known !== undefined) return known;
     if (send === undefined) return "unsupported";
-    if (this.inFlight !== undefined) return this.inFlight;
-    this.inFlight = (async (): Promise<ConsentOutcome> => {
+    const asked = this.inFlight.get(key);
+    if (asked !== undefined) return asked;
+    const question = (async (): Promise<ConsentOutcome> => {
       try {
-        const out = outcomeOf(await send(sidElicitation(language)));
-        if (out !== "not_answered") this.state = out;
+        const out = outcomeOf(await send(consentElicitation(o, language)));
+        if (out !== "not_answered") this.answers.set(key, out);
         return out;
       } catch {
         return "not_answered";
       } finally {
-        this.inFlight = undefined;
+        this.inFlight.delete(key);
       }
     })();
-    return this.inFlight;
+    this.inFlight.set(key, question);
+    return question;
   }
 }
 

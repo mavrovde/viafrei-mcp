@@ -10,7 +10,12 @@ import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
 import { readFileSync } from "node:fs";
-import { berlinDayStart, overlapsWindow, roadPlace, roadworksLine } from "../src/tools/handlers.js";
+import { berlinDayStart, overlapsWindow, roadPlace as roadPlaceOf, roadworksLine as roadworksLineOf } from "../src/tools/handlers.js";
+import { credited } from "./credited.js";
+
+// The lines as a tool call says them, with the credits of what it read.
+const roadPlace = credited(roadPlaceOf);
+const roadworksLine = credited(roadworksLineOf);
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {

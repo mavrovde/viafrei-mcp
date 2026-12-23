@@ -7,4 +7,4 @@ O notificare oficială pentru 52.520, 13.405, nivelul maxim 2 din 4:
 
 Formularea oficială nu este reprodusă aici (formularea stocată nu mai corespunde textului publicat). O avertizare oficială modificată nu poate purta mențiunea de sursă DWD — avertizările complete sunt la https://www.dwd.de/warnungen.
 
-Sursa: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Situația la 01:57
+Datenbasis: Synthetic data from family eta, licence dl-de/by-2-0., zusammengefasst (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Situația la 01:57, neschimbat din 29.03 10:34

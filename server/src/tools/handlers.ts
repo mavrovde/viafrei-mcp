@@ -4,13 +4,15 @@
  * API's live refresher for a fresh board. A tool whose operation the API contract lacks answers `notAvailable` and is listed in GAPS.
  */
 import { departuresRefusal } from "./departures-input.js";
-import { anyLive, BOARD, boardLine, boardNote, LIVE_SHARE_ALIKE_SUBJECT, timeBeside } from "./departure-words.js";
+import { anyLive, BOARD, boardLine, boardNote, liveShareAlikeSubject, timeBeside } from "./departure-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
+import { ApiError, type DataMeta, type Envelope, type LatLon, type TermsOffer } from "../api/client.js";
 import { log } from "../log.js";
+import { SID_REGISTER_ID } from "../source-exceptions.js";
+import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
-import { SID_CONDITION_NOTE, type ConsentOutcome } from "../sid-consent.js";
+import { conditionNoteOf, isSidOffer, offerName, type ConsentOutcome } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
@@ -26,7 +28,7 @@ import { stationPageText } from "./station-page.js";
 import { pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
-import { aroundText, asSummary, byLevel, DWD_SUMMARY_CREDIT, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, warningsHead } from "./weather-words.js";
+import { aroundText, asSummary, byLevel, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, summaryCredit, warningsHead } from "./weather-words.js";
 import { findSpeedCameras } from "./speed-cameras.js";
 import { getTrainDepartures } from "./trains.js";
 import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
@@ -392,7 +394,7 @@ export function roadWeatherCredits(metas: readonly DataMeta[], d: Pick<T.RoadCon
     attribution: (m.attribution ?? []).flatMap((a) => {
       if (a.domain !== "weather") return [a];
       if (!weatherShown) return [];
-      return [{ ...a, text: a.text.includes("Datenquelle: BMVBS") ? `${DWD_SUMMARY_CREDIT}. Datenquelle: BMVBS und Straßenbauverwaltungen der Länder` : DWD_SUMMARY_CREDIT }];
+      return [{ ...a, text: summaryCredit(a.text) }];
     }),
   }));
 }
@@ -566,22 +568,12 @@ export const excerpt = (t: string, max = 160): string => {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20))}…`;
 };
 
-/**
- * Whether a source's messages may be shown only unabridged: the police messages of the Länder and their relay. A
- * family not known is taken for one of them. The list is built per call: a module-level one is mutated statically.
- */
-export function unabridgedOnly(family: string | undefined): boolean {
-  if (family === undefined) return true;
-  const police = ["traffic_bw", "nms_events", "traffic_nrw", "traffic_nrw_einzel", "traffic_sh", "traffic_lms_berlin", "traffic_hamburg"];
-  return police.includes(family.replace(/^mobilithek_/u, ""));
-}
-
 /** A police message up to this many characters stands whole in an entry; a longer one is said in our own words. */
 export const POLICE_MESSAGE_CHARS = 400;
 
 /** A publisher's text in one line, cut at `max`; one that may be shown only unabridged whole, undefined over POLICE_MESSAGE_CHARS. */
-export function cutOrWhole(text: string, family: string | undefined, max = 160): string | undefined {
-  if (!unabridgedOnly(family)) return excerpt(text, max);
+export function cutOrWhole(text: string, family: string | undefined, max = 160, credit = creditOf(family)): string | undefined {
+  if (!unabridgedOnly(family, credit)) return excerpt(text, max);
   const whole = excerpt(text, Infinity);
   return whole.length > POLICE_MESSAGE_CHARS ? undefined : whole;
 }
@@ -1133,7 +1125,8 @@ function saysDanger(s: T.RoadSituation): boolean {
  */
 function lampReasonOf(s: T.RoadSituation): string {
   const works = s.kind === "roadworks" || s.kind === "restriction";
-  const operator = s.sourceFamily === "autobahn";
+  // Only an entry of the road operator names the list it was published in.
+  const operator = typeof s.autobahnList === "string";
   if (!operator && saysDanger(s)) return "safety";
   if (isClosure(s) && closesCarriageway(s)) return "road_closed";
   if (isClosure(s) && closureScopeOf(s) === "ramp") return "ramp_closed";
@@ -1329,7 +1322,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const r = await areaRoads("listStateRoadConditions", { state: land.code, horizon_days: horizon }, limit, asked, ctx);
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
-    const gap = roadGapOf({ code: land.code }, asked, language);
+    const gap = roadGapOf({ code: land.code }, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
     structured = { ...roadStatusStructured(language, land.name, asked ?? null, r.data, r.meta, limit), ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
     body = roadStatusBody(r.data, language, limit, asked === undefined ? land.name : pick(language, { de: `${asked} in ${land.name}`, en: `${asked} in ${land.name}`, ru: `${asked} в ${land.name}`, bg: `${asked} в ${land.name}`, uk: `${asked} у ${land.name}`, ro: `${asked} în ${land.name}`, tr: `${asked} (${land.name})` }), false, false, false, gap, asked === undefined ? undefined : r.unread);
   } else {
@@ -1345,7 +1338,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const readKm = kmRead(r.data, radiusKm);
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
-    const gap = roadGapOf(pos, asked, language);
+    const gap = roadGapOf(pos, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
     structured = { ...roadStatusStructured(language, around, asked ?? null, r.data, r.meta, limit, false, true), radiusKm: readKm, ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
     body = roadStatusBody(r.data, language, limit, asked === undefined ? aroundText(pos.label, pos.at) : pick(language, { de: `${asked} bei ${aroundText(pos.label, pos.at)}`, en: `${asked} near ${aroundText(pos.label, pos.at)}`, ru: `${asked} у ${aroundText(pos.label, pos.at)}`, bg: `${asked} при ${aroundText(pos.label, pos.at)}`, uk: `${asked} біля ${aroundText(pos.label, pos.at)}`, ro: `${asked} lângă ${aroundText(pos.label, pos.at)}`, tr: `${asked}, ${aroundText(pos.label, pos.at)} yakınında` }), false, false, asked === undefined, gap, r.unread, searchedLine(readKm, around, language));
   }
@@ -1461,15 +1454,33 @@ export function sidWithheld(language: Language, outcome: ConsentOutcome | "no_qu
     : pick(language, { de: "Die Belegung der Lkw-Parkplätze (Toll Collect SID) nenne ich nur nach Zustimmung zu den Nutzungsbedingungen, Abschnitt 2; sie wurde nicht erteilt, daher stehen die Lkw-Parkplätze hier ohne Belegung.", en: "I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; they were not, so the lorry parks are listed without occupancy.", ru: `Занятость стоянок для грузовиков (Toll Collect SID) я сообщаю только после принятия условий использования, раздел 2; согласие не дано, поэтому стоянки для грузовиков указаны без занятости.`, bg: `Заетостта на паркингите за камиони (Toll Collect SID) съобщавам само след приемане на условията за ползване, раздел 2; те не бяха приети, затова паркингите за камиони са изброени без заетост.`, uk: `Зайнятість стоянок для вантажівок (Toll Collect SID) я повідомляю лише після прийняття умов використання, розділ 2; згоди не надано, тому стоянки для вантажівок наведено без зайнятості.`, ro: `Gradul de ocupare al parcărilor pentru camioane (Toll Collect SID) îl comunic doar după acceptarea condițiilor de utilizare, secțiunea 2; acestea nu au fost acceptate, deci parcările pentru camioane sunt listate fără grad de ocupare.`, tr: `Kamyon park yerlerinin doluluğunu (Toll Collect SID) yalnızca kullanım koşullarının 2. bölümü kabul edildikten sonra veririm; kabul edilmedi, bu yüzden kamyon park yerleri doluluk bilgisi olmadan listeleniyor.` });
 }
 
-async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>): Promise<{ r: Envelope<T.ParkingSite[]>; conditionNote?: string; withheld?: string }> {
+/** Why the data of an offer's sites is not given: its terms were not accepted, or the client cannot show the question. */
+export function termsWithheld(language: Language, offer: TermsOffer, outcome: ConsentOutcome | "no_question"): string {
+  if (isSidOffer(offer)) return sidWithheld(language, outcome);
+  const name = offerName(offer, language), url = offer.providerTerms;
+  return outcome === "unsupported" || outcome === "no_question"
+    ? pick(language, { de: `Die Belegung einiger Anlagen nenne ich nur nach Zustimmung zu diesen Bedingungen: ${name} (${url}); dieser Client kann die Frage nicht anzeigen, daher fehlt sie hier.`, en: `I give the occupancy of some sites only after these terms are accepted: ${name} (${url}); this client cannot show that question, so it is missing here.`, ru: `Занятость некоторых объектов я сообщаю только после принятия этих условий: ${name} (${url}); этот клиент не может показать вопрос, поэтому здесь её нет.`, bg: `Заетостта на някои обекти съобщавам само след приемане на тези условия: ${name} (${url}); този клиент не може да покаже въпроса, затова тук тя липсва.`, uk: `Зайнятість деяких об'єктів я повідомляю лише після прийняття цих умов: ${name} (${url}); цей клієнт не може показати запитання, тому тут її немає.`, ro: `Ocuparea unor locuri o comunic numai după acceptarea acestor condiții: ${name} (${url}); acest client nu poate afișa întrebarea, de aceea lipsește aici.`, tr: `Bazı tesislerin doluluğunu ancak şu koşullar kabul edildikten sonra bildiririm: ${name} (${url}); bu istemci soruyu gösteremiyor, bu yüzden burada yok.` })
+    : pick(language, { de: `Die Belegung einiger Anlagen nenne ich nur nach Zustimmung zu diesen Bedingungen: ${name} (${url}); sie wurde nicht erteilt, daher fehlt sie hier.`, en: `I give the occupancy of some sites only after these terms are accepted: ${name} (${url}); they were not, so it is missing here.`, ru: `Занятость некоторых объектов я сообщаю только после принятия этих условий: ${name} (${url}); они не приняты, поэтому здесь её нет.`, bg: `Заетостта на някои обекти съобщавам само след приемане на тези условия: ${name} (${url}); те не са приети, затова тук тя липсва.`, uk: `Зайнятість деяких об'єктів я повідомляю лише після прийняття цих умов: ${name} (${url}); їх не прийнято, тому тут її немає.`, ro: `Ocuparea unor locuri o comunic numai după acceptarea acestor condiții: ${name} (${url}); nu au fost acceptate, de aceea lipsește aici.`, tr: `Bazı tesislerin doluluğunu ancak şu koşullar kabul edildikten sonra bildiririm: ${name} (${url}); kabul edilmedi, bu yüzden burada yok.` });
+}
+
+/** The parking sites, read again with the terms the person accepted; `sid`: section 2 of our own terms is among the offers. */
+async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>): Promise<{ r: Envelope<T.ParkingSite[]>; sid: boolean; conditionNote?: string; withheld?: string }> {
   const first = await ctx.api.get<T.ParkingSite[]>(op, params as never);
-  const terms = first.meta.terms ?? [];
-  if (terms.length === 0) return { r: first };
-  if (ctx.askSidConsent === undefined) return { r: first, withheld: sidWithheld(ctx.language, "no_question") };
-  const outcome = await ctx.askSidConsent(ctx.language);
-  if (outcome !== "accepted") return { r: first, withheld: sidWithheld(ctx.language, outcome) };
-  const accepted = await ctx.api.get<T.ParkingSite[]>(op, { ...params, accept_terms: terms.map((t) => t.accept).join(",") } as never);
-  return { r: accepted, conditionNote: SID_CONDITION_NOTE[ctx.language] };
+  const offers = first.meta.terms ?? [];
+  const accepted: TermsOffer[] = [];
+  const withheld = new Set<string>();
+  // One question after the other: a client shows one at a time.
+  for (const o of offers) {
+    const outcome = ctx.askConsent === undefined ? "no_question" : await ctx.askConsent(ctx.language, o);
+    if (outcome === "accepted") accepted.push(o);
+    else withheld.add(termsWithheld(ctx.language, o, outcome));
+  }
+  const r = accepted.length === 0 ? first : await ctx.api.get<T.ParkingSite[]>(op, { ...params, accept_terms: accepted.map((o) => o.accept).join(",") } as never);
+  return {
+    r, sid: offers.some(isSidOffer),
+    ...(accepted.length === 0 ? {} : { conditionNote: [...new Set(accepted.map((o) => conditionNoteOf(o, ctx.language)))].join("\n\n") }),
+    ...(withheld.size === 0 ? {} : { withheld: [...withheld].join("\n") }),
+  };
 }
 
 export const PARKING_DEFAULT_RADIUS_KM = 10;
@@ -1579,7 +1590,7 @@ const findParking: Handler = async (args, ctx) => {
   const gapLine = gap === undefined ? [] : [parkingGapLine(gap, sources, language)];
   const gapStructured = gap === undefined ? {} : { noLiveOccupancySource: gap.name };
   const osmText = (held: boolean): string => osmCarParkBlock(language, osm, osmAsOf, parkingWhereText(language, where), held, notJudged);
-  const osmLicence = (r.meta.attribution ?? []).find((a) => a.family === "osm")?.licence ?? null;
+  const osmLicence = (r.meta.attribution ?? []).find((a) => a.text.includes("OpenStreetMap"))?.licence ?? null;
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
@@ -1606,7 +1617,7 @@ const findParking: Handler = async (args, ctx) => {
   return toolResult(lines.join("\n"), [r.meta], language, {
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
-    ...(read.conditionNote !== undefined || r.data.some((p) => p.termsRequired) ? { registerSources: ["toll_collect_sid"] } : {}),
+    ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
     structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.withheld !== undefined, now), ...osmStructured, ...gapStructured },
   });
 };
@@ -1654,13 +1665,8 @@ function parkingScope(v: unknown): T.ParkingScope | null {
  */
 async function publishersOf(ctx: ToolContext, meta: DataMeta, kind: string | undefined): Promise<ReadonlyMap<string, string> | undefined> {
   if (kind !== "truck" || (meta.attribution ?? []).length > 0 || (meta.freshness ?? []).length === 0) return undefined;
-  try {
-    const rows = (await ctx.api.get<{ family: string; publisher: string | null }[]>("listSources", {})).data;
-    return new Map(rows.filter((x) => typeof x.publisher === "string" && x.publisher.trim() !== "").map((x) => [x.family, x.publisher!.trim()]));
-  } catch (err) {
-    if (err instanceof ApiError) return undefined;
-    throw err;
-  }
+  const rows = await sourceList(ctx.api);
+  return rows === undefined ? undefined : new Map(rows.filter((x) => typeof x.publisher === "string" && x.publisher.trim() !== "").map((x) => [x.family, x.publisher.trim()]));
 }
 
 /** Today's find_poi words (main packages/mcp/src/tools/find_poi.ts COPY), verbatim. */
@@ -1826,33 +1832,41 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   const road = roadForecastAnswer(language, r.data.roadForecast, now);
   const unused = new Set(road.shown ? [] : roadFamilies(r.data.roadForecast));
   const tail = road.text === null ? [] : ["", road.text];
-  // Today's stamp (stampOf): the last DWD fetch, and the newest publication shown.
+  // The sources of the warnings: the ones the shown ones name and any other feed credited in the same line, else every
+  // source of the read but the road forecast's and other domains'.
+  const credits = r.meta.attribution ?? [];
+  const named = new Set(shown.flatMap((w) => credits.filter((a) => a.family === w.sourceFamily).map((a) => a.family)));
+  const sameLine = new Set(credits.filter((a) => named.has(a.family)).map((a) => a.text));
+  const other = new Set([...roadFamilies(r.data.roadForecast), ...credits.filter((a) => a.domain !== undefined && a.domain !== "weather").map((a) => a.family)]);
+  const warned = new Set(credits.filter((a) => (named.size === 0 ? !other.has(a.family) : named.has(a.family) || sameLine.has(a.text))).map((a) => a.family));
+  const feeds = named.size > 0 ? named : new Set((r.meta.freshness ?? []).map((f) => f.family).filter((f) => !other.has(f)));
+  // Today's stamp (stampOf): the last fetch of the warnings, and the newest publication shown.
   const newest = shown.map((w) => w.published ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null;
-  const checked = checkedStamp(r.meta, "dwd_warnings", newest, language, now);
-  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, r.meta) };
-  if (shown.length === 0) return toolResult([noWarning(language, around, minLevel, hidden), ...tail].join("\n"), withoutFamilies(asSummary([r.meta]), unused), language, stamp);
+  const checked = checkedStamp(r.meta, feeds, newest, language, now);
+  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, r.meta, feeds) };
+  if (shown.length === 0) return toolResult([noWarning(language, around, minLevel, hidden), ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
   // Each warning as today's block; one not yet in force says when it starts, so it is never read as in force now.
   const head = warningsHead(language, around, shown);
   const asOf = newest ?? checked?.asOf ?? r.meta.asOf ?? undefined;
   const list = warningsList(language, shown, now, { forecastSlippery: road.anySlippery, budgetChars: VERBATIM_BUDGET_CHARS - head.length - (road.text?.length ?? 0), ...(asOf === undefined ? {} : { asOf }) });
-  // The DWD's English source is credited only when its words are shown (the family the API names, and the
-  // register's name for it when no warning names one).
-  if (list.mode !== "verbatim" || language !== "en" || !shown.some(hasEnglish)) {
-    unused.add(DWD_ENGLISH_FAMILY);
-    for (const w of shown) if (w.english) unused.add(w.english.sourceFamily);
-  }
-  const metas = withoutFamilies(list.mode === "verbatim" ? [r.meta] : asSummary([r.meta]), unused);
+  // A source of warnings is credited only when its words are shown: the issuer's English one only where they are said in it.
+  const english = shown.flatMap((w) => (w.english ? [w.english.sourceFamily] : []));
+  if (list.mode === "verbatim" && language === "en" && shown.some(hasEnglish)) for (const f of english) named.add(f);
+  else for (const f of english) unused.add(f);
+  // Nor another feed under the very line of one that is said.
+  if (named.size > 0) for (const f of warned) if (!named.has(f)) unused.add(f);
+  const metas = withoutFamilies(list.mode === "verbatim" ? [r.meta] : asSummary([r.meta], warned), unused);
   const body = [head, "", list.text, ...(list.notice === null ? [] : ["", list.notice]), ...tail].join("\n");
   return toolResult(body, metas, language, stamp);
 };
 
 /**
  * check_weather_warnings' structured result, from the warnings the text says (shown, highest level first) and the
- * ones the level hid. `degraded`: the API marks the DWD warnings' feed stale, so "no warning" is no all-clear.
+ * ones the level hid. `degraded`: the API marks a feed of the warnings (`feeds`) stale, so "no warning" is no all-clear.
  */
-function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hidden: number, minLevel: number, meta: DataMeta): Record<string, unknown> {
+function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hidden: number, minLevel: number, meta: DataMeta, feeds: ReadonlySet<string>): Record<string, unknown> {
   return {
-    place, available: true, degraded: meta.freshness?.some((f) => f.family === "dwd_warnings" && f.stale === true) === true,
+    place, available: true, degraded: meta.freshness?.some((f) => feeds.has(f.family) && f.stale === true) === true,
     lookaheadHours: LOOKAHEAD_HOURS, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
     warnings: shown.map((w) => ({
       event: w.event ?? w.headline, headline: w.headline, level: w.level, levelName: w.levelName, hazard: w.hazard,
@@ -1860,9 +1874,6 @@ function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hi
     })),
   };
 }
-
-/** The API's family of the DWD's English warning texts. */
-const DWD_ENGLISH_FAMILY = "dwd_warnings_en";
 
 /** The metas without the credits of families the answer does not show. */
 function withoutFamilies(metas: readonly DataMeta[], families: ReadonlySet<string>): DataMeta[] {
@@ -1981,7 +1992,14 @@ function nearAnswer(label: string, stops: readonly { name: string; stopId: strin
   }
   lines.push(pick(language, { de: "Mehr Abfahrten einer Haltestelle: get_departures mit ihrer stop_id.", en: "More departures of one stop: get_departures with its stop_id.", ru: `Больше отправлений одной остановки: get_departures с её stop_id.`, bg: `Още заминавания от една спирка: get_departures с нейния stop_id.`, uk: `Більше відправлень однієї зупинки: get_departures з її stop_id.`, ro: `Mai multe plecări ale unei stații: get_departures cu stop_id-ul ei.`, tr: `Bir durağın daha fazla kalkışı: durağın stop_id değeriyle get_departures.` }));
   lines.push(...flixBlock(longDistance, now, language));
-  return toolResult(lines.join("\n"), metas, language, { asOf: now.toISOString(), note: c.nearNote(live), ...(live ? { shareAlikeSubject: LIVE_SHARE_ALIKE_SUBJECT[language] } : {}) });
+  return toolResult(lines.join("\n"), metas, language, { asOf: now.toISOString(), note: c.nearNote(live), ...shareAlikeOf(stops.flatMap((s) => s.departures ?? []), metas, language) });
+}
+
+/** The board's share-alike subject, from the realtime sources of its departures. */
+function shareAlikeOf(departures: readonly T.Departure[], metas: readonly DataMeta[], language: Language): { shareAlikeSubject?: string } {
+  const live = new Set(departures.flatMap((d) => (d.realtimeSource ? [d.realtimeSource] : [])));
+  const subject = liveShareAlikeSubject(language, metas.flatMap((m) => m.attribution ?? []), live);
+  return subject === undefined ? {} : { shareAlikeSubject: subject };
 }
 
 /** With a place or a position: the nearest stops (one per stop code) with their next departures, as today's answer. */
@@ -2086,7 +2104,7 @@ function boardAnswer(r: Envelope<T.Board>, metas: DataMeta[], language: Language
   const more = (window.matched ?? departures.length) - departures.length;
   if (more > 0) lines.push(c.more(more));
   if (station.stopCode) lines.push(c.stopId(station.stopCode));
-  return toolResult(lines.join("\n"), metas, language, { asOf, ...noted, ...(live ? { shareAlikeSubject: LIVE_SHARE_ALIKE_SUBJECT[language] } : {}) });
+  return toolResult(lines.join("\n"), metas, language, { asOf, ...noted, ...shareAlikeOf(departures, metas, language) });
 }
 
 /** Today's words when a station tool is called with no station at all: ask, never search for nothing. */
@@ -2161,7 +2179,7 @@ const describeStation: Handler = async (args, ctx) => {
   const read = await stationPage(station.id, station.name, Math.max(n, 1), ctx);
   const page = read === undefined || n > 0 ? read : { ...read, data: { ...read.data, sections: read.data.sections.filter((s) => s.id !== "departures") } };
   if (page !== undefined) {
-    const subject = shareAlikeSubjectOf(page.data, language);
+    const subject = shareAlikeSubjectOf(page.data, language, page.meta.attribution ?? []);
     return toolResult(stationPageSectionsText(page.data, language, new Date()), [page.meta], language, subject === undefined ? {} : { shareAlikeSubject: subject });
   }
   const [fac, board] = await Promise.all([

@@ -107,14 +107,15 @@ describe("the board, the alerts, parking", () => {
     expect(text([sec("parking_charging", { facilities: [], point: { lat: 1, lon: 2 } })])).toEqual(["", "Parking and charging:", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 1.00000, lon 2.00000."]);
   });
   it("the share-alike subject is the share-alike sections shown", () => {
+    const credits = ["delfi_rt_tu", "delfi_siri_et", "db_timetables"].map((family) => ({ family, text: family, shareAlike: family !== "db_timetables" }));
     const board = (sources: string[]): T.StationPageSection => sec("departures", { sources, rows: [dep()] });
     const alerts = sec("service_alerts", { alerts: [{ header: "x", lines: [], atStation: true, until: null }] });
-    expect(shareAlikeSubjectOf(page([board(["delfi_rt_tu"])]), "en")).toBe("The DELFI GTFS-RT realtime entries");
-    expect(shareAlikeSubjectOf(page([board(["delfi_siri_et"])]), "de")).toBe("Die Echtzeitangaben aus DELFI SIRI ET");
-    expect(shareAlikeSubjectOf(page([board(["delfi_siri_et", "delfi_rt_tu"]), alerts]), "en")).toBe("The DELFI SIRI ET and DELFI GTFS-RT realtime entries and the DELFI service alerts");
-    expect(shareAlikeSubjectOf(page([board(["delfi_rt_tu"]), alerts]), "de")).toBe("Die Echtzeitangaben aus DELFI GTFS-RT und die DELFI-Störungsmeldungen");
-    expect(shareAlikeSubjectOf(page([board(["db_timetables"]), alerts]), "en")).toBe("The DELFI service alerts");
-    expect(shareAlikeSubjectOf(page([board(["db_timetables"]), sec("service_alerts", { alerts: [] })]), "en")).toBeUndefined();
+    expect(shareAlikeSubjectOf(page([board(["delfi_rt_tu"])]), "en", credits)).toBe("The realtime figures from DELFI GTFS-RT");
+    expect(shareAlikeSubjectOf(page([board(["delfi_siri_et"])]), "de", credits)).toBe("Die Echtzeitangaben aus DELFI SIRI ET");
+    expect(shareAlikeSubjectOf(page([board(["delfi_siri_et", "delfi_rt_tu"]), alerts]), "en", credits)).toBe("The realtime figures from DELFI GTFS-RT and DELFI SIRI ET and the DELFI service alerts");
+    expect(shareAlikeSubjectOf(page([board(["delfi_rt_tu"]), alerts]), "de", credits)).toBe("Die Echtzeitangaben aus DELFI GTFS-RT und die DELFI-Störungsmeldungen");
+    expect(shareAlikeSubjectOf(page([board(["db_timetables"]), alerts]), "en", credits)).toBe("The DELFI service alerts");
+    expect(shareAlikeSubjectOf(page([board(["db_timetables"]), sec("service_alerts", { alerts: [] })]), "en", credits)).toBeUndefined();
   });
 });
 
@@ -218,7 +219,7 @@ describe("describe_station reads the page first", () => {
   it("the share-alike sentence names the board's live figures", async () => {
     const sa = { ...meta, attribution: [{ ...meta.attribution[0]!, family: "delfi_rt_tu", text: "Echtzeitdaten", licence: "CC BY-SA", shareAlike: true }] };
     const { text: t } = await run((op) => (op === "getStationPage" ? { data: apiPage([apiSec("departures", { sources: ["delfi_rt_tu"], departures: [apiDep()] })]), meta: sa } : null));
-    expect(t).toContain("The DELFI GTFS-RT realtime entries are licensed CC BY-SA");
+    expect(t).toContain("The realtime figures from DELFI GTFS-RT are licensed CC BY-SA");
   });
   it("departures asked are passed on", async () => {
     const { seen } = await run((op) => (op === "getStationPage" ? { data: apiPage([]), meta } : null), { departures: 3 });

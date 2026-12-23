@@ -11,8 +11,8 @@ type Facility = T.StationFacilitiesData["facilities"][number];
 
 /** The operators beside DB whose units are listed, by their credit's publisher; empty where every unit is DB's. */
 export function otherOperators(facilities: readonly Facility[], credits: readonly Attribution[]): string[] {
-  const own = facilities.map((f) => f.sourceFamily).filter((x): x is string => x !== undefined && !/^(?:db_|openstation|fasta)/u.test(x));
-  const named = own.map((family) => credits.find((a) => a.family === family)).map((a) => a?.publisher?.trim() || a?.text.trim());
+  const own = facilities.map((f) => credits.find((a) => a.family === f.sourceFamily)).filter((a) => a !== undefined && !`${a.publisher ?? ""} ${a.text}`.includes("Deutsche Bahn"));
+  const named = own.map((a) => a?.publisher?.trim() || a?.text.trim());
   return [...new Set(named.filter((x): x is string => x !== undefined && x !== ""))];
 }
 

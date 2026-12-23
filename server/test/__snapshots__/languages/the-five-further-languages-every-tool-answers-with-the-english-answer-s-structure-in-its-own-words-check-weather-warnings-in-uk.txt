@@ -7,4 +7,4 @@
 
 Офіційне формулювання тут не відтворюється (збережене формулювання більше не збігається з опублікованим текстом). Змінене офіційне попередження не може мати посилання на джерело DWD — повні тексти попереджень розміщено на https://www.dwd.de/warnungen.
 
-Джерело: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Станом на 01:57
+Datenbasis: Synthetic data from family eta, licence dl-de/by-2-0., zusammengefasst (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Станом на 01:57, без змін з 29.03 10:34

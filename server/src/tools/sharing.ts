@@ -8,7 +8,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { decimalMark, localeOf, standTime, toolResult, type Language } from "../presentation.js";
-import { atParam, bool, isResult, num, position, type Handler } from "./context.js";
+import { publisherIn, sourceList } from "../sources.js";
+import { atParam, bool, isResult, num, position, type Handler, type ToolContext } from "./context.js";
+import { namesList } from "./departure-words.js";
 import { kmText } from "./nearby.js";
 
 /** Today's default radius and its ceiling, in kilometres (find_sharing.schema.ts). */
@@ -24,7 +26,7 @@ const plural = (n: number, one: string, many: string): string => (n === 1 ? one 
 export const SHARING_WORDS = {
   de: {
     head: (where: string, km: number) => `Leihräder nahe ${where} (Umkreis ${kmWord(km, "de")} km):`,
-    none: (where: string, km: number) => `Keine Leihräder im Umkreis von ${kmWord(km, "de")} km um ${where} gefunden — weder an einer Station noch frei abgestellt. Radius bis ${MAX_RADIUS_KM} km möglich. Abgedeckt sind nextbike und Donkey Republic; E-Scooter und Anbieter ohne offene Lizenz nicht.`,
+    none: (where: string, km: number, systems: string) => `Keine Leihräder im Umkreis von ${kmWord(km, "de")} km um ${where} gefunden — weder an einer Station noch frei abgestellt. Radius bis ${MAX_RADIUS_KM} km möglich. Abgedeckt sind ${systems || "Verleihsysteme mit offener Lizenz"}; E-Scooter und Anbieter ohne offene Lizenz nicht.`,
     nearest: (km: string, name: string) => `Die nächste Leihrad-Station in unseren Daten ist ${km} entfernt: ${name}.`,
     noneAvailable: (n: number) => `${n} ${plural(n, "Station", "Stationen")} im Umkreis, aber ${plural(n, "ohne ausleihbares Rad", "keine mit einem ausleihbaren Rad")} laut aktueller Zählung; ohne die Einschränkung auf ausleihbare Räder gefragt, nenne ich ${plural(n, "sie", "sie alle")}.`,
     bikes: (n: number, e: number | null) => `${n} ${plural(n, "Rad", "Räder")} frei${e !== null && e > 0 ? `, davon ${e} E-${plural(e, "Rad", "Räder")}` : ""}`,
@@ -38,7 +40,7 @@ export const SHARING_WORDS = {
   },
   en: {
     head: (where: string, km: number) => `Shared bikes near ${where} (within ${km} km):`,
-    none: (where: string, km: number) => `No shared bikes found within ${km} km of ${where} — neither at a station nor free-floating. Radius up to ${MAX_RADIUS_KM} km possible. Covered are nextbike and Donkey Republic; e-scooters and operators without an open licence are not.`,
+    none: (where: string, km: number, systems: string) => `No shared bikes found within ${km} km of ${where} — neither at a station nor free-floating. Radius up to ${MAX_RADIUS_KM} km possible. Covered are ${systems || "sharing systems with an open licence"}; e-scooters and operators without an open licence are not.`,
     nearest: (km: string, name: string) => `The nearest shared-bike station in our data is ${km} away: ${name}.`,
     noneAvailable: (n: number) => `${n} ${plural(n, "station", "stations")} within the radius, but ${plural(n, "it has no", "none with a")} bike to rent by the current count; asked without the available-only filter, I list ${plural(n, "it", "them")}.`,
     bikes: (n: number, e: number | null) => `${n} ${plural(n, "bike", "bikes")} available${e !== null && e > 0 ? `, ${e} of them e-bikes` : ""}`,
@@ -52,7 +54,7 @@ export const SHARING_WORDS = {
   },
   ru: {
     head: (where: string, km: number) => `Прокатные велосипеды рядом с ${where} (радиус ${kmWord(km, "ru")} км):`,
-    none: (where: string, km: number) => `В радиусе ${kmWord(km, "ru")} км от ${where} прокатных велосипедов не найдено — ни на станции, ни свободно припаркованных. Радиус возможен до ${MAX_RADIUS_KM} км. Охвачены nextbike и Donkey Republic; электросамокаты и операторы без открытой лицензии — нет.`,
+    none: (where: string, km: number, systems: string) => `В радиусе ${kmWord(km, "ru")} км от ${where} прокатных велосипедов не найдено — ни на станции, ни свободно припаркованных. Радиус возможен до ${MAX_RADIUS_KM} км. Охвачены ${systems || "системы проката с открытой лицензией"}; электросамокаты и операторы без открытой лицензии — нет.`,
     nearest: (km: string, name: string) => `Ближайшая станция проката велосипедов в наших данных — в ${km}: ${name}.`,
     noneAvailable: (n: number) => `${n} ${pl("ru", n, { one: "станция", few: "станции", many: "станций", other: "станции" })} в радиусе, но по текущему подсчёту ${n === 1 ? "на ней нет" : "ни на одной нет"} велосипеда для проката; если спросить без ограничения на доступные велосипеды, я ${n === 1 ? "назову её" : "назову их все"}.`,
     bikes: (n: number, e: number | null) => `свободно ${n} ${pl("ru", n, { one: "велосипед", few: "велосипеда", many: "велосипедов", other: "велосипеда" })}${e !== null && e > 0 ? `, из них электровелосипедов: ${e}` : ""}`,
@@ -66,7 +68,7 @@ export const SHARING_WORDS = {
   },
   bg: {
     head: (where: string, km: number) => `Велосипеди под наем близо до ${where} (радиус ${kmWord(km, "bg")} км):`,
-    none: (where: string, km: number) => `В радиус от ${kmWord(km, "bg")} км около ${where} не са намерени велосипеди под наем — нито на станция, нито свободно паркирани. Възможен е радиус до ${MAX_RADIUS_KM} км. Обхванати са nextbike и Donkey Republic; електрическите тротинетки и операторите без отворен лиценз — не.`,
+    none: (where: string, km: number, systems: string) => `В радиус от ${kmWord(km, "bg")} км около ${where} не са намерени велосипеди под наем — нито на станция, нито свободно паркирани. Възможен е радиус до ${MAX_RADIUS_KM} км. Обхванати са ${systems || "системите с отворен лиценз"}; електрическите тротинетки и операторите без отворен лиценз — не.`,
     nearest: (km: string, name: string) => `Най-близката станция за велосипеди под наем в нашите данни е на ${km}: ${name}.`,
     noneAvailable: (n: number) => `${n} ${n === 1 ? "станция" : "станции"} в радиуса, но ${n === 1 ? "без велосипед" : "нито една с велосипед"} за наемане според текущото преброяване; ако питате без ограничението за свободни велосипеди, ще ${n === 1 ? "я посоча" : "ги посоча всички"}.`,
     bikes: (n: number, e: number | null) => `${n} ${n === 1 ? "свободен велосипед" : "свободни велосипеда"}${e !== null && e > 0 ? `, от тях ${e} електрически` : ""}`,
@@ -80,7 +82,7 @@ export const SHARING_WORDS = {
   },
   uk: {
     head: (where: string, km: number) => `Прокатні велосипеди поблизу ${where} (радіус ${kmWord(km, "uk")} км):`,
-    none: (where: string, km: number) => `У радіусі ${kmWord(km, "uk")} км від ${where} прокатних велосипедів не знайдено — ні на станції, ні вільно припаркованих. Радіус можливий до ${MAX_RADIUS_KM} км. Охоплено nextbike і Donkey Republic; електросамокати й операторів без відкритої ліцензії — ні.`,
+    none: (where: string, km: number, systems: string) => `У радіусі ${kmWord(km, "uk")} км від ${where} прокатних велосипедів не знайдено — ні на станції, ні вільно припаркованих. Радіус можливий до ${MAX_RADIUS_KM} км. Охоплено ${systems || "системи прокату з відкритою ліцензією"}; електросамокати й операторів без відкритої ліцензії — ні.`,
     nearest: (km: string, name: string) => `Найближча станція прокату велосипедів у наших даних — за ${km}: ${name}.`,
     noneAvailable: (n: number) => `${n} ${pl("uk", n, { one: "станція", few: "станції", many: "станцій", other: "станції" })} в радіусі, але за поточним підрахунком ${n === 1 ? "на ній немає" : "на жодній немає"} велосипеда для прокату; якщо запитати без обмеження на доступні велосипеди, я ${n === 1 ? "назву її" : "назву їх усі"}.`,
     bikes: (n: number, e: number | null) => `вільно ${n} ${pl("uk", n, { one: "велосипед", few: "велосипеди", many: "велосипедів", other: "велосипеда" })}${e !== null && e > 0 ? `, з них електровелосипедів: ${e}` : ""}`,
@@ -94,7 +96,7 @@ export const SHARING_WORDS = {
   },
   ro: {
     head: (where: string, km: number) => `Biciclete de închiriat lângă ${where} (pe o rază de ${kmWord(km, "ro")} km):`,
-    none: (where: string, km: number) => `Nu s-au găsit biciclete de închiriat pe o rază de ${kmWord(km, "ro")} km de ${where} — nici la o stație, nici parcate liber. Raza poate fi de până la ${MAX_RADIUS_KM} km. Sunt acoperite nextbike și Donkey Republic; trotinetele electrice și operatorii fără licență deschisă nu.`,
+    none: (where: string, km: number, systems: string) => `Nu s-au găsit biciclete de închiriat pe o rază de ${kmWord(km, "ro")} km de ${where} — nici la o stație, nici parcate liber. Raza poate fi de până la ${MAX_RADIUS_KM} km. Sunt acoperite ${systems || "sistemele cu licență deschisă"}; trotinetele electrice și operatorii fără licență deschisă nu.`,
     nearest: (km: string, name: string) => `Cea mai apropiată stație de biciclete de închiriat din datele noastre este la ${km}: ${name}.`,
     noneAvailable: (n: number) => `${n} ${n === 1 ? "stație" : "stații"} pe rază, dar ${n === 1 ? "fără nicio" : "niciuna cu vreo"} bicicletă de închiriat după numărarea curentă; întrebat fără filtrul doar-disponibile, ${n === 1 ? "o enumăr" : "le enumăr pe toate"}.`,
     bikes: (n: number, e: number | null) => `${n} ${n === 1 ? "bicicletă disponibilă" : "biciclete disponibile"}${e !== null && e > 0 ? `, dintre care ${e} electrice` : ""}`,
@@ -108,7 +110,7 @@ export const SHARING_WORDS = {
   },
   tr: {
     head: (where: string, km: number) => `${where} yakınında kiralık bisikletler (${kmWord(km, "tr")} km yarıçap):`,
-    none: (where: string, km: number) => `${where} çevresinde ${kmWord(km, "tr")} km içinde kiralık bisiklet bulunamadı — ne bir istasyonda ne de serbest park edilmiş. Yarıçap en fazla ${MAX_RADIUS_KM} km olabilir. Kapsananlar nextbike ve Donkey Republic; elektrikli scooterlar ve açık lisansı olmayan işletmeciler kapsanmaz.`,
+    none: (where: string, km: number, systems: string) => `${where} çevresinde ${kmWord(km, "tr")} km içinde kiralık bisiklet bulunamadı — ne bir istasyonda ne de serbest park edilmiş. Yarıçap en fazla ${MAX_RADIUS_KM} km olabilir. Kapsananlar ${systems || "açık lisanslı paylaşım sistemleri"}; elektrikli scooterlar ve açık lisansı olmayan işletmeciler kapsanmaz.`,
     nearest: (km: string, name: string) => `Verilerimizdeki en yakın kiralık bisiklet istasyonu ${km} uzaklıkta: ${name}.`,
     noneAvailable: (n: number) => `Yarıçap içinde ${n} istasyon var, ancak güncel sayıma göre ${n === 1 ? "orada" : "hiçbirinde"} kiralanabilir bisiklet yok; yalnızca-müsait filtresi olmadan sorulursa ${n === 1 ? "onu" : "hepsini"} listelerim.`,
     bikes: (n: number, e: number | null) => `${n} bisiklet müsait${e !== null && e > 0 ? `, bunların ${e} tanesi elektrikli` : ""}`,
@@ -137,6 +139,16 @@ function stationLine(s: T.SharingStation, language: Language): string {
   return `- ${label(s)} — ${parts.join(" · ")}`;
 }
 
+/**
+ * The sharing systems held, as the API's list of sources credits them ("Bikesharing: nextbike GmbH (GBFS), …" is
+ * nextbike), in reverse order of name. Empty while that list was never read: then no system is claimed.
+ */
+async function coveredSystems(ctx: ToolContext): Promise<string[]> {
+  const rows = (await sourceList(ctx.api)) ?? [];
+  const names = rows.filter((x) => /^[\p{L}-]*sharing: /iu.test(x.attribution)).map((x) => publisherIn(x.attribution).replace(/ (?:GmbH|AG|SE|UG|e\. ?V\.)$/u, ""));
+  return [...new Set(names)].sort((a, b) => b.localeCompare(a, "de"));
+}
+
 export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
   const c = SHARING_WORDS[language];
@@ -158,7 +170,7 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
   const availableOnly = only !== false;
   const text: string[] = [];
   if (stations.length === 0 && vehicles.count === 0) {
-    text.push(c.none(where, radiusKm));
+    text.push(c.none(where, radiusKm, namesList(await coveredSystems(ctx), language)));
     if (availableOnly && stationsInRadius > 0) text.push(c.noneAvailable(stationsInRadius));
     if (stationsInRadius === 0 && radiusKm < MAX_RADIUS_KM) {
       // The nearest station past the radius, as far as the API reads (5 km): the nearest there is the nearest.

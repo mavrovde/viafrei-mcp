@@ -1267,6 +1267,9 @@ describe("describe_location", () => {
 });
 
 describe("find_nearby and find_sharing", () => {
+  const SHARING_SOURCES = [["gbfs_donkey", "Donkey Republic"], ["gbfs_nextbike", "nextbike GmbH"]].map(([family, name]) => ({
+    family, domain: "transit", publisher: `Bikesharing: ${name} (GBFS), CC0 1.0`, attribution: `Bikesharing: ${name} (GBFS), CC0 1.0`, licence: "CC0 1.0", licenceUrl: "https://licences.example/cc0", status: "green",
+  }));
   const nbFuel = (name: string | null, brand: string | null, distanceM: number, reportedAt: string, current = true) => ({ id: "f", name, brand, location: at, distanceM, prices: [{ fuel: "e5", priceEur: 1.789, reportedAt, reportedAtLocal: reportedAt, current }], sourceFamily: "tk" });
   const nbStation = { id: "s", name: "Musterstadt Hbf", location: at, stopCode: null, eva: null, evaNumbers: [], districtCode: null, modes: [], distanceM: 2500, sourceFamily: "s" };
   const nbJunction = (name: string, road: string | null, distanceM = 3000) => ({ id: "j", name, road, number: null, location: at, distanceM, sourceFamily: "r" });
@@ -1407,6 +1410,7 @@ describe("find_nearby and find_sharing", () => {
       });
     });
     it(`find_sharing (${language}): nothing in the radius, the nearest station within 5 km named`, async () => {
+      serve("listSources", SHARING_SOURCES);
       mockServer.use(handlerFor("listSharingOptions", (url) => Response.json({ ...exampleOf("listSharingOptions"), data: url.searchParams.get("radius_m") === "5000"
         ? { stations: [bike({ distanceM: 3_400 })], stationsInRadius: 1, vehicles: fleet() }
         : { stations: [], stationsInRadius: 0, vehicles: fleet() } })));
@@ -1415,15 +1419,24 @@ describe("find_nearby and find_sharing", () => {
       await pinned("handlers", body(r));
     });
   }
+  it("find_sharing names the systems the API's list of sources holds: a new one appears, a list that cannot be read claims none", async () => {
+    serve("listSharingOptions", { stations: [], stationsInRadius: 1, vehicles: fleet() });
+    serve("listSources", [...SHARING_SOURCES, { ...SHARING_SOURCES[0]!, family: "gbfs_new", attribution: "E-Bikesharing: Musterrad AG (GBFS), CC0 1.0" }, { ...SHARING_SOURCES[0]!, family: "park", attribution: "Parkhäuser: Stadt Muster" }]);
+    expect(body(await call("find_sharing", { ...at, language: "de" }))).toContain("Abgedeckt sind nextbike, Musterrad und Donkey Republic; E-Scooter");
+    mockServer.use(handlerFor("listSources", () => problem(503, "overloaded")));
+    expect(body(await call("find_sharing", { ...at, language: "en" }))).toContain("Covered are sharing systems with an open licence; e-scooters");
+  });
   it("find_sharing: stations in the radius but none to rent, and no wider read; nothing within 5 km says nothing more", async () => {
+    serve("listSources", SHARING_SOURCES);
     serve("listSharingOptions", { stations: [], stationsInRadius: 2, vehicles: fleet() });
     const two = body(await call("find_sharing", { ...at, language: "de" }));
     expect(two).toContain("2 Stationen im Umkreis, aber keine mit einem ausleihbaren Rad laut aktueller Zählung; ohne die Einschränkung auf ausleihbare Räder gefragt, nenne ich sie alle.");
-    expect(ops()).toEqual(["listSharingOptions"]);
+    // The systems covered are the API's list of sources, read once and kept.
+    expect(ops()).toEqual(["listSharingOptions", "listSources"]);
     serve("listSharingOptions", { stations: [], stationsInRadius: 0, vehicles: fleet() });
     const none = body(await call("find_sharing", { ...at, radius_km: 5, only_available: false, language: "en" }));
     expect(none).toBe("No shared bikes found within 5 km of 52.520, 13.405 — neither at a station nor free-floating. Radius up to 5 km possible. Covered are nextbike and Donkey Republic; e-scooters and operators without an open licence are not.");
-    expect(ops()).toEqual(["listSharingOptions", "listSharingOptions"]);
+    expect(ops()).toEqual(["listSharingOptions", "listSources", "listSharingOptions", "listSources"]);
   });
   it("find_sharing: nothing listed credits nothing; the nearest station past the radius credits its own publisher alone", async () => {
     const ex = exampleOf<{ meta: { attribution: Record<string, unknown>[] } }>("listSharingOptions");
@@ -2122,7 +2135,7 @@ describe("check_weather_warnings", () => {
     const dwd = (family: string) => ({ family, domain: "weather", text: "Quelle: Deutscher Wetterdienst", licence: "CC BY 4.0" });
     const other = { family: "dwd_road_forecast", domain: "weather", text: "Quelle: Deutscher Wetterdienst. Datenquelle: BMVBS und Straßenbauverwaltungen der Länder", licence: "CC BY 4.0" };
     for (const warnings of [[w()], []]) {
-      serve("getWeatherRisk", { warnings }, { attribution: [dwd("dwd_warnings"), dwd("dwd_warnings_en"), other] });
+      serve("getWeatherRisk", { warnings, roadForecast: [{ sourceFamily: "dwd_road_forecast", forecastFamily: "dwd_road_forecast", id: "s", name: "S", distanceM: 1, segmentType: null, positionSource: null, location: at, hours: [{ validAt: new Date(Date.now() + 3_600_000).toISOString(), runAt: new Date().toISOString(), roadCondition: 1, surfaceTempC: 3 }] }] }, { attribution: [dwd("dwd_warnings"), dwd("dwd_warnings_en"), other] });
       const r = await call("check_weather_warnings", { ...at, language: "de" });
       expect((r._meta as { attribution: string }).attribution).toBe("Datenbasis: Deutscher Wetterdienst, zusammengefasst · Quelle: Deutscher Wetterdienst. Datenquelle: BMVBS und Straßenbauverwaltungen der Länder");
       expect(textOf(r).match(/Deutscher Wetterdienst, zusammengefasst/gu)).toHaveLength(1);
@@ -2227,7 +2240,7 @@ describe("check_weather_warnings with the next API release's text, English and r
   });
 
   it("English without the DWD's English: the German original under an English label, the English source not credited", async () => {
-    serve("getWeatherRisk", { lamp: "amber", warnings: [{ ...frost, english: null }], truncated: false, roadWeather: [], roadForecast: [] }, { attribution: credits });
+    serve("getWeatherRisk", { lamp: "amber", warnings: [{ ...frost, english: null }], truncated: false, roadWeather: [], roadForecast: [] }, { attribution: credits.filter((a) => a.family !== "dwd_warnings_en") });
     const r = await call("check_weather_warnings", { ...at, language: "en" });
     expect(body(r).split("\n").slice(6, 9)).toEqual(["   Official text of the DWD (German original, binding), reproduced unaltered:", "   „Amtliche WARNUNG vor FROST“", "   „Es tritt leichter Frost um -3 °C auf.“"]);
     expect(sources(r)).toEqual(["dwd_warnings", "dwd_road", "dwd_road_forecast"]);
@@ -2265,7 +2278,7 @@ describe("check_weather_warnings with the next API release's text, English and r
 
   it("a forecast run older than 24 h: one sentence, no value, and the road sources not credited; older than 4 h: the caution first", async () => {
     const old = station({ hours: [hour("2026-11-24T22:00:00Z", 1, 3.5, "2026-11-23T20:00:00Z")] });
-    serve("getWeatherRisk", { lamp: "green", warnings: [], truncated: false, roadWeather: [], roadForecast: [old] }, { attribution: credits });
+    serve("getWeatherRisk", { lamp: "green", warnings: [], truncated: false, roadWeather: [], roadForecast: [old] }, { attribution: credits.filter((a) => a.family !== "dwd_warnings_en") });
     const r = await call("check_weather_warnings", { ...at, language: "en" });
     expect(body(r).split("\n").at(-1)).toBe("DWD road-surface forecast currently unavailable: the latest forecast run held is more than 24 hours old.");
     // No warning shown: one summary credit for the DWD's warnings, none for the road forecast.

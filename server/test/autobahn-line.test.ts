@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
-import { autobahnLine } from "../src/tools/handlers.js";
+import { autobahnLine as autobahnLineOf } from "../src/tools/handlers.js";
+import { credited } from "./credited.js";
+
+// The lines as a tool call says them, with the credits of what it read.
+const autobahnLine = credited(autobahnLineOf);
 
 const now = new Date("2026-11-24T21:13:00Z");
 const sit = (o: Partial<T.RoadSituation>): T.RoadSituation => ({

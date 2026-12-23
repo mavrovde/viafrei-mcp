@@ -119,6 +119,14 @@ export function explanationIn(language: Language, raw: string): string | null {
   return pick(language, { de: `Meldung der Bahn: „${raw}“`, en: `DB's report: "${raw}"`, ru: `Сообщение DB: «${raw}»`, bg: `Съобщение на DB: „${raw}“`, uk: `Повідомлення DB: «${raw}»`, ro: `Raportul DB: „${raw}”`, tr: `DB bildirimi: "${raw}"` });
 }
 
+/** Our sentences name DB, whose units they were written for; about another operator's they name that operator. */
+function ofOperator(text: string, facilities: readonly Facility[], credits: readonly Attribution[]): string {
+  const others = otherOperators(facilities, credits);
+  if (others.length === 0) return text;
+  const all = [...(facilities.some((f) => otherOperators([f], credits).length === 0) ? ["DB"] : []), ...others].join(", ");
+  return text.replace("die Bahn", () => all).replace("der Bahn", () => `(${all})`).replace("DB", () => all);
+}
+
 const STATE_ORDER: Readonly<Record<string, number>> = { inactive: 0, unknown: 1, active: 2 };
 
 function kindCounts(language: Language, facilities: readonly Facility[]): string {
@@ -131,7 +139,7 @@ function kindCounts(language: Language, facilities: readonly Facility[]): string
 /** The unit's number as today prints it: the operator's equipment number, without the API's id prefix. */
 export const unitNumber = (id: string): string => id.replace(/^(?:fasta|equipment):/u, "");
 
-export function facilityLine(language: Language, f: Facility, withUnit: boolean): string {
+export function facilityLine(language: Language, f: Facility, withUnit: boolean, credits: readonly Attribution[] = []): string {
   const c = COPY()[language];
   const kind = f.kind === "elevator" ? c.elevator : f.kind === "escalator" ? c.escalator : c.other;
   const unit = withUnit ? ` (${c.unit(unitNumber(f.id))})` : "";
@@ -139,7 +147,7 @@ export function facilityLine(language: Language, f: Facility, withUnit: boolean)
   const state = f.state === "active" ? c.active : f.state === "inactive" ? c.inactive : c.unknownState;
   const raw = f.stateExplanation ?? null;
   const said = raw !== null && f.state !== "active" ? explanationIn(language, raw) : null;
-  return `${kind}${where}: ${state}${said === null ? "" : ` — ${said}`}`;
+  return `${kind}${where}: ${state}${said === null ? "" : ` — ${ofOperator(said, [f], credits)}`}`;
 }
 
 /**
@@ -159,14 +167,14 @@ export function facilitiesText(language: Language, d: StationFacilitiesData, kin
   const day = d.platforms?.releasedOn ?? null;
   const platformsScope = platforms.length === 0 ? "" : PLATFORM_COPY()[language].scope(day === null ? null : dayIn(language, day));
   const operators = otherOperators(d.facilities, credits);
-  const summary = [head, unknown > 0 ? c.someUnknown(unknown) : "", operators.length === 0 ? c.scope : operatorsLine(language, d.facilities, operators, credits), platformsScope,
+  const summary = [head, unknown > 0 ? ofOperator(c.someUnknown(unknown), d.facilities.filter((f) => f.state !== "active" && f.state !== "inactive"), credits) : "", operators.length === 0 ? c.scope : operatorsLine(language, d.facilities, operators, credits), platformsScope,
     operators.length === 0 ? c.noCityOperator : "", levelsLine(language, d.facilities, d.facilities.length >= total)].filter((x) => x !== "").join(" ");
   const sorted = [...d.facilities].sort((a, b) => (STATE_ORDER[a.state] ?? 1) - (STATE_ORDER[b.state] ?? 1) || (a.position ?? "").localeCompare(b.position ?? ""));
   const key = (f: Facility): string => `${f.kind}\u0000${f.position ?? ""}`;
   const same = new Map<string, number>();
   for (const f of sorted) same.set(key(f), (same.get(key(f)) ?? 0) + 1);
   const shown = sorted.slice(0, limit);
-  const lines = [summary, ...shown.map((f) => facilityLine(language, f, f.nameShared === true || (same.get(key(f)) ?? 0) > 1))];
+  const lines = [summary, ...shown.map((f) => facilityLine(language, f, f.nameShared === true || (same.get(key(f)) ?? 0) > 1, credits))];
   if (total > shown.length) lines.push(c.more(total - shown.length));
   return [lines.join("\n"), ...platforms.map((p) => platformText(language, p, s))].join("\n\n");
 }

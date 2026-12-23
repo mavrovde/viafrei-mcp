@@ -9,7 +9,8 @@ import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect } from "./harness.js";
-import { registerIdOf, toolResult } from "../src/presentation.js";
+import { toolResult } from "../src/presentation.js";
+import { registerIdOf } from "../src/sources.js";
 import type * as T from "../src/api/types.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -314,8 +315,10 @@ describe("the review round's structured figures", () => {
 
 describe("_meta.registerSources: the register's ids beside the API's families", () => {
   it("maps the families the register names otherwise, and keeps every other family's id", () => {
-    expect(["dwd_warnings", "dwd_warnings_en", "dwd_road_catalogue", "dwd_road_forecast", "tankerkoenig", "tankerkoenig_gamma", "tankerkoenig_hist", "toll_collect_sid_dyn", "bkg_gvisys", "osm", "dwd_eta"].map(registerIdOf))
+    expect(["dwd_warnings", "dwd_warnings_en", "dwd_road_catalogue", "dwd_road_forecast", "tankerkoenig", "tankerkoenig_gamma", "tankerkoenig_hist", "toll_collect_sid_dyn", "bkg_gvisys", "osm", "dwd_eta"].map((family) => registerIdOf({ family })))
       .toEqual(["dwd", "dwd", "dwd_road", "dwd_road", "tankerkoenig", "tankerkoenig", "tankerkoenig_hist", "toll_collect_sid", "bkg_gvisys", "osm", "dwd_eta"]);
+    // What the API states of itself wins.
+    expect(registerIdOf({ family: "dwd_warnings", registerId: "dwd_warnungen_gemeinden" })).toBe("dwd_warnungen_gemeinden");
   });
 
   it("one id per register source, in credit order, with what the handler adds", () => {

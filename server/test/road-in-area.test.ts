@@ -194,10 +194,10 @@ describe("the lamp of one road's rows", () => {
     ["the same with its umlaut", [hazard({ headline: "Fußgänger auf der Fahrbahn" })], "red", "safety"],
     ["a danger on a message typed as works", [row({ headline: "Hindernis auf der Fahrbahn" })], "red", "safety"],
     ["a danger on a message typed as a restriction", [row({ kind: "restriction", headline: "Verlorene Ladung" })], "red", "safety"],
-    ["the operator's works are works, whatever they say", [row({ sourceFamily: "autobahn", headline: "Hindernis auf der Fahrbahn" })], "amber", "narrowing"],
-    ["the operator's hazard by its words", [hazard({ sourceFamily: "autobahn", headline: "Tiere auf der Autobahn" })], "red", "safety"],
+    ["the operator's works are works, whatever they say", [row({ sourceFamily: "autobahn", autobahnList: "warning", headline: "Hindernis auf der Fahrbahn" })], "amber", "narrowing"],
+    ["the operator's hazard by its words", [hazard({ sourceFamily: "autobahn", autobahnList: "warning", headline: "Tiere auf der Autobahn" })], "red", "safety"],
     ["a message's jam with an object on the road", [row({ kind: "jam", severity: "minor", delayMin: 5, headline: "Stau, Gegenstände auf der Fahrbahn" })], "red", "safety"],
-    ["the operator's jam is a jam", [row({ kind: "jam", sourceFamily: "autobahn", delayMin: 5, headline: "Gegenstände auf der Fahrbahn" })], "amber", "jam"],
+    ["the operator's jam is a jam", [row({ kind: "jam", sourceFamily: "autobahn", autobahnList: "warning", delayMin: 5, headline: "Gegenstände auf der Fahrbahn" })], "amber", "jam"],
     ["a hazard over works", [row({}), hazard({ headline: "Gefahr" })], "amber", "warning"],
     ["a restriction", [row({ kind: "restriction" })], "amber", "narrowing"],
   ])("%s", (_n, rows, lamp, lampReason) => {

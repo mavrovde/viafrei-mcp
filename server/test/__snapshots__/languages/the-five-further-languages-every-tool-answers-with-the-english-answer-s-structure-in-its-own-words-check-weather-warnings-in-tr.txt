@@ -7,4 +7,4 @@
 
 Resmî metin burada aktarılmıyor (saklanan metin artık yayımlanan metinle eşleşmiyor). Değiştirilmiş bir resmî uyarı DWD kaynak notunu taşıyamaz — uyarıların tam metinleri https://www.dwd.de/warnungen adresindedir.
 
-Kaynak: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Veri zamanı 01:57
+Datenbasis: Synthetic data from family eta, licence dl-de/by-2-0., zusammengefasst (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Veri zamanı 01:57, son değişiklik 29/03 10:34

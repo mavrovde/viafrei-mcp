@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { RefreshBudget } from "../refresh-budget.js";
-import type { ApiClient, Attribution, DataMeta, LatLon } from "../api/client.js";
+import type { ApiClient, Attribution, DataMeta, LatLon, TermsOffer } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
 import type { LocationData, PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
@@ -50,8 +50,8 @@ export type ToolContext = {
   readonly watches: SessionWatches;
   /** At most one fuel refresh ask per place per 30 min (stale fuel prices); none = never ask. */
   readonly fuelAsks?: RefreshBudget;
-  /** Asks the person to accept the truck-parking terms (MCP elicitation); undefined when the client cannot be asked. */
-  readonly askSidConsent?: (language: Language) => Promise<ConsentOutcome>;
+  /** Asks the person to accept the terms a source is offered under (MCP elicitation); undefined when the client cannot be asked. */
+  readonly askConsent?: (language: Language, offer: TermsOffer) => Promise<ConsentOutcome>;
 };
 
 export type Args = Readonly<Record<string, unknown>>;
@@ -107,12 +107,12 @@ const fold = (x: string): string => x.normalize("NFC").toLocaleLowerCase("de");
 
 /**
  * The place a name resolves to, as today's resolver (a Gemeinde of its official key first): of the
- * search's candidates the municipality of exactly that name from the BKG register, else the search's first. Its
+ * search's candidates the municipality of exactly that name that has an official key of its own, else the search's first. Its
  * credit is that row's source only; where the answer's credits name no source of that row's family, every credit
  * of the answer is kept (a credit is never dropped because the families disagree).
  */
 export function pickPlace(q: string, found: { data: readonly PlaceItem[]; meta: { attribution?: readonly Attribution[] } }): PlaceItem | undefined {
-  const official = found.data.find((p) => p.kind === "municipality" && p.sourceFamily === "bkg_gvisys" && fold(p.name) === fold(q.trim()));
+  const official = found.data.find((p) => p.kind === "municipality" && /^\d{8}$/u.test(p.ags ?? "") && fold(p.name) === fold(q.trim()));
   const pick = official ?? found.data[0];
   if (pick !== undefined) {
     const all = found.meta.attribution ?? [];

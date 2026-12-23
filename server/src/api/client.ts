@@ -9,6 +9,7 @@
  * the released operations, as the server did before the proposals; the failed read is logged at warn, once per read.
  */
 import { log } from "../log.js";
+import { noteCredits } from "../sources.js";
 import { OPERATIONS, type OperationId } from "./operations.js";
 
 export const DEFAULT_API_URL = "https://api.viafrei.de";
@@ -22,6 +23,8 @@ export type ApiConfig = {
   readonly pagedReadMs?: number;
   /** How far a road question about a place looks, where it is not the default (tools/reach.ts). */
   readonly roadReachKm?: Partial<RoadReach>;
+  /** How long the API's list of sources is used before it is read again, in seconds (sources.ts). */
+  readonly sourcesRefreshS?: number;
 };
 /** Kilometres around a place, by what it is. */
 export type RoadReach = { readonly point: number; readonly town: number; readonly city: number; readonly area: number };
@@ -44,6 +47,8 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
   const timeout = Number(env["VIAFREI_API_TIMEOUT_MS"] ?? "");
   const paged = env["VIAFREI_API_PAGED_READ_MS"]?.trim() ?? "";
   if (paged !== "" && !(Number.isInteger(Number(paged)) && Number(paged) >= 100 && Number(paged) <= 60_000)) throw new Error("VIAFREI_API_PAGED_READ_MS must be a whole number of milliseconds, from 100 ms to 60 s");
+  const refresh = env["VIAFREI_SOURCES_REFRESH_S"]?.trim() ?? "";
+  if (refresh !== "" && !(/^\d+$/u.test(refresh) && Number(refresh) >= 10 && Number(refresh) <= 86_400)) throw new Error("VIAFREI_SOURCES_REFRESH_S must be a whole number of seconds, from 10 to 86400");
   const reach = env["VIAFREI_ROAD_REACH_KM"]?.trim() ?? "";
   return {
     baseUrl: (env["VIAFREI_API_URL"]?.trim() || DEFAULT_API_URL).replace(/\/+$/, ""),
@@ -51,6 +56,7 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
     ...(Number.isFinite(timeout) && timeout > 0 ? { timeoutMs: timeout } : {}),
     ...(paged === "" ? {} : { pagedReadMs: Number(paged) }),
     ...(reach === "" ? {} : { roadReachKm: roadReachFromEnv(reach) }),
+    ...(refresh === "" ? {} : { sourcesRefreshS: Number(refresh) }),
   };
 }
 
@@ -66,6 +72,14 @@ export type Attribution = {
   readonly shareAlike?: boolean;
   readonly shareAlikeOffer?: string | null;
   readonly termsUrl?: string | null;
+  /** Asked of the API, not stated yet: the source register's id of the family. */
+  readonly registerId?: string;
+  /** Asked of the API, not stated yet: how a sentence names the source. */
+  readonly shortName?: string;
+  /** Asked of the API, not stated yet: its messages may be shown only whole. */
+  readonly unabridged?: boolean;
+  /** Asked of the API, not stated yet: its licence allows totals over a region only. */
+  readonly totalsOnly?: boolean;
 };
 export type Notes = { readonly condition: readonly string[]; readonly purpose: readonly string[] };
 export type DataWarning = { readonly code: string; readonly detail?: string };
@@ -263,6 +277,7 @@ export class ApiClient {
     const json = res.json;
     if (res.ok) {
       if (json === null || typeof json !== "object" || !("data" in json)) throw new ApiError("unavailable", `${op} answered ${res.status} without a body`, res.status);
+      noteCredits((json as Envelope<D>).meta);
       return json as Envelope<D>;
     }
     throw failureOf(op, res.status, json, false);

@@ -12,13 +12,23 @@ import type { Attribution, DataMeta } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { createMcpApp, holdHeaders } from "../src/app.js";
 import { compactCredits, LANGUAGES, toolResult, TOOL_RESULT_CHARS, type Language } from "../src/presentation.js";
-import { autobahnLine, closedWord, cutOrWhole, HANDLERS, inTheMessage, roadEventLine, roadworksLine, situationLine, streetOf, unabridgedOnly } from "../src/tools/handlers.js";
-import { roadStatusItem, roadStatusOf } from "../src/tools/road-status-words.js";
+import { autobahnLine as autobahnLineOf, closedWord, cutOrWhole as cutOrWholeOf, HANDLERS, inTheMessage, roadEventLine as roadEventLineOf, roadworksLine as roadworksLineOf, situationLine as situationLineOf, streetOf as streetOfOf } from "../src/tools/handlers.js";
+import { roadStatusItem, roadStatusOf as roadStatusOfOf } from "../src/tools/road-status-words.js";
 import { roadGapTowns } from "../src/content/road-gap-towns.js";
 import { roadGapLine, roadGapOf } from "../src/tools/road-gaps.js";
 // @ts-expect-error a plain script, no types
 import { keysOf, townsOf } from "../scripts/gen-road-gaps.mjs";
 import { apiStub } from "./transport/deps.js";
+import { credited } from "./credited.js";
+
+// The lines as a tool call says them, with the credits of what it read.
+const roadStatusOf = credited(roadStatusOfOf);
+const autobahnLine = credited(autobahnLineOf);
+const cutOrWhole = credited(cutOrWholeOf);
+const roadEventLine = credited(roadEventLineOf);
+const roadworksLine = credited(roadworksLineOf);
+const situationLine = credited(situationLineOf);
+const streetOf = credited(streetOfOf);
 
 const ZERO = { licence: "dl-de/zero-2-0", licenceUrl: "https://licences.example/zero" };
 const credit = (family: string, text: string, o: Partial<Attribution> = {}): Attribution => ({ family, text, ...ZERO, termsUrl: `https://gamma.example/${family}`, ...o });
@@ -199,12 +209,16 @@ describe("a police message is shown whole or not at all", () => {
     for (let i = 0; i + 3 <= words.length; i++) expect(line).not.toContain(words.slice(i, i + 3).join(" "));
     expect(line).not.toContain("…");
   };
-  it("its sources, with and without the platform's prefix; a family not known counts as one, any other is cut as before", () => {
+  it("whose message it is, by what the API states of the source or by its credit; a source no read credits counts as one, any other is cut", () => {
     expect(long.length).toBeGreaterThan(400);
     expect(short.length).toBeGreaterThan(160);
-    for (const f of FAMILIES) for (const family of [f, `mobilithek_${f}`]) { expect(unabridgedOnly(family)).toBe(true); expect(cutOrWhole(long, family)).toBeUndefined(); }
+    for (const f of FAMILIES) for (const family of [f, `mobilithek_${f}`]) expect(cutOrWhole(long, family), family).toBeUndefined();
     expect(cutOrWhole(long, undefined)).toBeUndefined();
-    for (const f of ["autobahn", "roadworks_bast", "traffic_berlin", "x_mobilithek_traffic_bw", "traffic_mobilithek_bw"]) { expect(unabridgedOnly(f)).toBe(false); expect(cutOrWhole(long, f)).toMatch(/^Landesstraße .*…$/u); }
+    for (const f of ["autobahn", "roadworks_bast", "traffic_berlin"]) expect(cutOrWhole(long, f), f).toMatch(/^Landesstraße .*…$/u);
+    expect(cutOrWhole(long, "never_credited")).toBeUndefined();
+    const stated = credited(cutOrWholeOf, [{ family: "new_police", text: "Meldungen: Musterland", unabridged: true }, { family: "traffic_bw", text: "Landesmeldestelle", unabridged: false }]);
+    expect(stated(long, "new_police")).toBeUndefined();
+    expect(stated(long, "traffic_bw")).toMatch(/…$/u);
     expect(cutOrWhole("m".repeat(400), "traffic_sh", 100)).toBe("m".repeat(400));
     expect(cutOrWhole("m".repeat(401), "traffic_sh")).toBeUndefined();
     expect(cutOrWhole("a\n b ", "traffic_sh")).toBe("a b");
@@ -246,7 +260,7 @@ describe("a police message is shown whole or not at all", () => {
     expect(roadEventLine(police({ ...o, sourceFamily: "autobahn", description: `${o.description} \n` }), "de")).toContain('Meldungstext: "Unfall — L99 gesperrt nach"');
   });
   it("check_road_status by road number: never the API's place for a message left out", () => {
-    const item = { status: "closed", term: "closure", sourceFamily: "mobilithek_nms_events", road: "A7", kind: null, title: null, subtitle: null, description: [], place: "A7 Musterdorf", detail: long, from: null, to: null, measureTo: null };
+    const item = { status: "closed", term: "closure", sourceFamily: "mobilithek_nms_events", road: "A7", kind: null, title: null, subtitle: null, description: [], segments: 0, place: "A7 Musterdorf", detail: long, from: null, to: null, measureTo: null };
     const line = (o: Partial<T.ApiRoadStatusItem>, l: Language): string => {
       const s = { windowEnd: "", counts: { currentFamilies: [] }, items: [{ ...item, ...o }], sourcesAnswered: [], guidance: [] } as unknown as T.ApiRoadStatus;
       return roadStatusItem(roadStatusOf(s, meta([]), l).items[0]!, l);
@@ -257,7 +271,7 @@ describe("a police message is shown whole or not at all", () => {
       expect(line({ detail: short }, l)).toContain(`${first} ${second}`);
       expect(line({ sourceFamily: "roadworks_bast" }, l)).toContain("…");
     }
-    expect(line({ sourceFamily: "autobahn", title: long }, "de")).toContain("…");
+    expect(line({ sourceFamily: "autobahn", segments: 1, title: long }, "de")).toContain("…");
     expect(line({ detail: null, place: null }, "de")).toBe("• Sperrung A7");
   });
   it("fifty entries of a recorded police message: the answer stays within its limit, every message in it whole", () => {

@@ -5,6 +5,8 @@
  * release: content/road-gap-towns.ts, written by scripts/gen-road-gaps.mjs, which refuses a town whose key the
  * gazetteer does not hold. The Länder with no source below the motorway are the register's too.
  */
+import type { Attribution } from "../api/client.js";
+import type { RoadSituation } from "../api/types.js";
 import { roadGapTowns } from "../content/road-gap-towns.js";
 import { pick, type Language } from "../presentation.js";
 import type { Position } from "./context.js";
@@ -31,10 +33,28 @@ function classOf(road: string): RoadClass | undefined {
  * gap is recorded or no key is known (a question by coordinates), and then nothing is said about one: it is not
  * known that nothing is missing.
  */
-export function roadGapOf(place: Pick<Position, "code" | "name">, road: string | undefined, language: Language): RoadGap | undefined {
+export function roadGapOf(place: Pick<Position, "code" | "name">, road: string | undefined, language: Language, listed: Listed = { situations: [], credits: [] }): RoadGap | undefined {
   const code = place.code ?? "";
   const gap = gapAt(code, place.name, language);
-  return gap === undefined || (road !== undefined && !gap.classes.some((c) => c === classOf(road))) ? undefined : gap;
+  return gap === undefined || overtaken(gap, listed) || (road !== undefined && !gap.classes.some((c) => c === classOf(road))) ? undefined : gap;
+}
+
+/**
+ * The town's name as words of their own, in full or without its addition ("Stadt Frankfurt" for Frankfurt am Main,
+ * "Stadt Halle" for Halle (Saale)): "Hamm" is not in "Hammer Straße", Mainz not in "Mainz-Kastel" (Wiesbaden's).
+ */
+export function namesTown(source: string, town: string): boolean {
+  const short = town.replace(/ (?:\(|am |an der ).*$/u, "");
+  return new RegExp(`(?<![\\p{L}-])${short}(?!-?\\p{L})`, "u").test(source);
+}
+
+/** What an answer lists, and its credits: what a gap is checked against. */
+type Listed = { readonly situations: readonly Pick<RoadSituation, "kind" | "sourceFamily">[]; readonly credits: readonly Attribution[] };
+
+/** A roadwork or closure listed from a source whose credit names the place: it has a source now, whatever the register of gaps still says. */
+function overtaken(gap: RoadGap, { situations, credits }: Listed): boolean {
+  const families = new Set(situations.filter((s) => s.kind === "roadworks" || s.kind === "closure").map((s) => s.sourceFamily));
+  return credits.some((a) => families.has(a.family) && namesTown(a.text, gap.name));
 }
 
 /** A listed town by its key; by its name in the same Land only where the place has no full municipality key: a full key that is not listed is another town, or one the register must be regenerated for. */

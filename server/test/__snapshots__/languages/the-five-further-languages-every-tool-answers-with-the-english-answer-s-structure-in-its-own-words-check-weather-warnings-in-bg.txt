@@ -7,4 +7,4 @@
 
 Официалният текст не се възпроизвежда тук (съхраненият текст вече не съвпада с публикувания). Променено официално предупреждение не може да носи бележката за източник на DWD — пълните текстове на предупрежденията са на https://www.dwd.de/warnungen.
 
-Източник: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Към 01:57
+Datenbasis: Synthetic data from family eta, licence dl-de/by-2-0., zusammengefasst (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Към 01:57, без промяна от 29.03 10:34

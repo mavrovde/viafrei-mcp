@@ -138,6 +138,8 @@ export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
   validity: { from: string | null; until: string | null }; headline: string; description: string | null; delayMin: number | null; lengthM: number | null; distanceM?: number;
   subtitle?: string | null; sourceFamily?: string; /** The other families that state this same situation, each to be credited; absent when one does. */ alsoFrom?: readonly string[];
+  /** For an entry of the road operator, the list it published it in; null for any other source's. */
+  autobahnList?: string | null;
   /** The next API release: who worded headline; null when headline is empty. Absent before it. */
   headlineBy?: string | null;
   /** The next API release: a headline ViaFrei worded, in the language asked; absent for German and for a publisher's. */
@@ -188,6 +190,8 @@ export type ApiRoadStatus = {
 export type ApiRoadStatusItem = {
   status: string; term: string; sourceFamily: string; road: string; kind: string | null;
   title: string | null; subtitle: string | null; description: string[]; place: string | null; detail: string | null;
+  /** The sections the road operator publishes the site as; 0 for another source's entry. */
+  segments: number;
   from: string | null; to: string | null; measureTo: string | null;
 };
 /** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (withheld: too long and not to be cut), the facts, the span. */
@@ -269,6 +273,8 @@ export type DisruptionData = {
 export type WarningText = { headline: string | null; description: string | null; instruction: string | null; sourceFamily: string; unaltered?: boolean };
 export type WeatherWarning = {
   headline: string; levelName: string; level: number; hazard: string; validity: { from: string | null; until: string | null }; inForce?: boolean;
+  /** The service that issued it. */
+  issuer?: string;
   event?: string | null; area?: { name: string | null; cellId: string | null } | null; sourceFamily?: string; published?: string | null;
   /** The next API release's official text and CAP fields; undefined while the API does not send them. */
   description?: string | null; instruction?: string | null; urgency?: string | null; certainty?: string | null; english?: WarningText | null;
@@ -311,6 +317,8 @@ export type Station = { id: string; name: string; location: LatLon; stopCode: st
 export type Departure = {
   line: string | null; category: string | null; destination: string | null; plannedAt: string; expectedAt: string | null; delayMin: number | null;
   platform: string | null; plannedPlatform: string | null; platformChanged: boolean; cancelled: boolean; mode: string;
+  /** The live source family of the figure; null without one. */
+  realtimeSource?: string | null;
   realtime?: boolean; noForecast?: boolean; routeType?: number | null; trainNumber?: string | null;
 };
 export type Board = { station: { id: string; name: string; stopCode?: string | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };

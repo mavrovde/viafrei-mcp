@@ -8,6 +8,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution, DataMeta } from "./api/client.js";
 import { ApiError, problemCode } from "./api/client.js";
+import { registerIdOf } from "./sources.js";
 import type { ToolErrorCode, ToolErrorReason } from "./usage-names.js";
 
 /**
@@ -95,8 +96,8 @@ export function datedTime(iso: string, language: Language): string {
  * and ", unchanged since <t>" when the data shown last changed a minute or more before that check. Undefined
  * while the API does not say when the family was last checked.
  */
-export function checkedStamp(meta: DataMeta, family: string, changedAt: string | null, language: Language, now: Date = new Date()): { asOf: string; asOfLabel: string } | undefined {
-  const checked = meta.freshness?.find((f) => f.family === family)?.lastCheckedAt;
+export function checkedStamp(meta: DataMeta, families: ReadonlySet<string>, changedAt: string | null, language: Language, now: Date = new Date()): { asOf: string; asOfLabel: string } | undefined {
+  const checked = meta.freshness?.find((f) => families.has(f.family))?.lastCheckedAt;
   if (checked === null || checked === undefined) return undefined;
   const head = `${AS_OF_LABEL[language]} ${standTime(checked, language, now)}`;
   if (changedAt === null || new Date(checked).getTime() - new Date(changedAt).getTime() < 60_000) return { asOf: checked, asOfLabel: head };
@@ -243,21 +244,6 @@ function namesLicence(line: string, licence: string): boolean {
   return line.includes(licence) || (words[licence] !== undefined && line.includes(words[licence]));
 }
 
-/**
- * The register id of an API family. The API names the DWD's warnings and its road forecast by their feeds
- * (`dwd_warnings`, `dwd_warnings_en`, `dwd_road_catalogue`, `dwd_road_forecast`) where the register names one
- * source each (`dwd`, `dwd_road`), and may name a Tankerkönig or Toll Collect feed by more than the register's
- * id; every other family the register knows by the same id.
- */
-export function registerIdOf(family: string): string {
-  if (family === "dwd_warnings" || family === "dwd_warnings_en") return "dwd";
-  if (family.startsWith("dwd_road_")) return "dwd_road";
-  if (family.startsWith("toll_collect")) return "toll_collect_sid";
-  // Every Tankerkönig feed is Tankerkönig's data under its MTS-K terms; only its history keeps its own id.
-  if (family.startsWith("tankerkoenig")) return family === "tankerkoenig_hist" ? family : "tankerkoenig";
-  return family;
-}
-
 function uniqueAttributions(list: readonly Attribution[]): Attribution[] {
   const seen = new Set<string>();
   return list.filter((a) => (seen.has(a.family) ? false : (seen.add(a.family), true)));
@@ -287,7 +273,8 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
   const asOfs = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort();
   const undated = extra.asOf === null;
   const asOf = extra.asOf ?? asOfs[0] ?? metas[0]?.generatedAt ?? new Date().toISOString();
-  const credits = attributions.map(creditWithLinks);
+  // One database published as several feeds credits each with the same line: said once.
+  const credits = [...new Set(attributions.map(creditWithLinks))];
   const attributionText = credits.join(" · ");
   const shareAlike = shareAlikeNote(attributions, language, extra.shareAlikeSubject);
   const stand = extra.asOfLabel ?? (undated ? "" : `${AS_OF_LABEL[language]} ${standTime(asOf, language)}`);
@@ -303,7 +290,7 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
     licenses,
     ...(undated ? {} : { asOf, asOfLocal: berlinDateTime(asOf, language) }),
     sources: attributions.map((a) => a.family),
-    registerSources: [...new Set([...attributions.map((a) => registerIdOf(a.family)), ...(extra.registerSources ?? [])])],
+    registerSources: [...new Set([...attributions.map(registerIdOf), ...(extra.registerSources ?? [])])],
   };
   if (purpose.length > 0) meta.purposeNote = purpose.join(" ");
   if (condition.length > 0) meta.conditionNote = condition.join(" ");
