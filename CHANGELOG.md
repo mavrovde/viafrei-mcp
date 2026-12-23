@@ -7,6 +7,13 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.13.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.4...v2.13.0) (2026-12-23)
+
+
+### Added
+
+* name what a town, a station or a Land does not publish ([1e38b2c](https://github.com/mavrovde/viafrei-mcp/commit/1e38b2caa905f386d7364d73b1af3994c934390e))
+
 ## [2.12.4](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.3...v2.12.4) (2026-12-22)
 
 
