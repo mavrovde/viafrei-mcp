@@ -1,0 +1,125 @@
+{
+  "_about": "What check-source-names.mjs lets stand: a name, the files (or a directory ending in /) it may stand in, and why. Shorter is better: an entry nothing needs is reported.",
+  "exceptions": [
+    {
+      "name": "*",
+      "files": [
+        "server/src/source-exceptions.ts"
+      ],
+      "reason": "The one file that may hold source ids: facts the API does not state yet (registerId, shortName, totalsOnly), each named there and asked only while the API leaves it out."
+    },
+    {
+      "name": "viafrei_watch",
+      "files": [
+        "server/src/tools/stop-watch.ts"
+      ],
+      "reason": "Our own service's credit, no source of the API: a new watch shows no provider's data and says so."
+    },
+    {
+      "name": "OpenStreetMap",
+      "files": [
+        "server/src/",
+        "catalogue.json"
+      ],
+      "reason": "The map itself: a kind of answer the person asks for by this name (what is mapped there), and ODbL asks that it be named. Its data comes with its own block in the API, never decided by an id."
+    },
+    {
+      "name": "DWD",
+      "files": [
+        "server/src/",
+        "catalogue.json"
+      ],
+      "reason": "The authority the law gives the official warnings and their levels; the texts say whose level a figure is. A warning of another issuer is said in that issuer's name (weather-block.ts)."
+    },
+    {
+      "name": "Autobahn GmbH",
+      "files": [
+        "server/src/",
+        "catalogue.json"
+      ],
+      "reason": "The operator of every motorway by law, named as the one that closes, plans and signs a motorway; its messages are told apart by the API's fields, never by this name."
+    },
+    {
+      "name": "DELFI",
+      "files": [
+        "server/src/tools/departure-words.ts",
+        "server/src/tools/station-sections.ts"
+      ],
+      "reason": "The national timetable's name in the sentences on what its times are; no name may leave an answer, and the API does not state a short name yet (shortName)."
+    },
+    {
+      "name": "Deutsche Bahn",
+      "files": [
+        "server/src/tools/facility-cover.ts",
+        "server/src/content/home-page.ts"
+      ],
+      "reason": "Our lift sentences are written about DB's stations; whose a unit is, the API states only in its credit line (missing: StationFacility.operator)."
+    },
+    {
+      "name": "Toll Collect",
+      "files": [
+        "server/src/tools/handlers.ts",
+        "catalogue.json",
+        "server/src/content/home-page.ts"
+      ],
+      "reason": "The legal text of ViaFrei's terms of use, section 2, names its provider; which offer it is, the API says by the address of the terms."
+    },
+    {
+      "name": "Toll Collect GmbH",
+      "files": [
+        "server/src/sid-consent.ts"
+      ],
+      "reason": "The condition of ViaFrei's terms of use, section 2, as published: shown word for word."
+    },
+    {
+      "name": "Mobilithek",
+      "files": [
+        "server/src/sid-consent.ts"
+      ],
+      "reason": "The condition of ViaFrei's terms of use, section 2, as published: shown word for word."
+    },
+    {
+      "name": "Bundesnetzagentur",
+      "files": [
+        "server/src/tools/nearby.ts",
+        "catalogue.json"
+      ],
+      "reason": "The authority that keeps the charging register by law; the sentence carries its disclaimer."
+    },
+    {
+      "name": "MTS-K",
+      "files": [
+        "catalogue.json"
+      ],
+      "reason": "The name of the fuel price note the law asks to be shown with every price."
+    },
+    {
+      "name": "nextbike",
+      "files": [
+        "catalogue.json"
+      ],
+      "reason": "An example of what a person says when they look for a bike, not a list of what is held."
+    },
+    {
+      "name": "Autobahn GmbH des Bundes",
+      "files": [
+        "server/src/content/home-page.ts"
+      ],
+      "reason": "The server's own web page tells a visitor where data comes from in one sentence of examples; no answer reads it."
+    },
+    {
+      "name": "Tankerkönig",
+      "files": [
+        "server/src/content/home-page.ts"
+      ],
+      "reason": "The server's own web page tells a visitor where data comes from in one sentence of examples; no answer reads it."
+    },
+    {
+      "name": "Deutscher Wetterdienst",
+      "files": [
+        "server/src/content/home-page.ts"
+      ],
+      "reason": "The server's own web page tells a visitor where data comes from in one sentence of examples; no answer reads it."
+    }
+  ]
+}
