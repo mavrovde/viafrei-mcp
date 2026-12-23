@@ -17,6 +17,7 @@ import { atParam, bool, isResult, looksLikeHouseNumber, num, placeMissing, place
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
+import { parkingContextLines, readRoadContext, roadContextStructured, roadContextText } from "./road-context.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
@@ -46,8 +47,10 @@ import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
 
 
+const noneText = (language: Language, what: string, searched?: string): string =>
+  `${pick(language, { de: `Keine ${what} gefunden.`, en: `No ${what} found.`, ru: `Не найдено: ${what}.`, bg: `Не са намерени: ${what}.`, uk: `Не знайдено: ${what}.`, ro: `Nu s-au găsit: ${what}.`, tr: `Bulunamadı: ${what}.` })}${searched === undefined ? "" : ` ${searched}`}`;
 function none(language: Language, metas: readonly DataMeta[], what: string, structured?: Record<string, unknown>, searched?: string): CallToolResult {
-  return toolResult(`${pick(language, { de: `Keine ${what} gefunden.`, en: `No ${what} found.`, ru: `Не найдено: ${what}.`, bg: `Не са намерени: ${what}.`, uk: `Не знайдено: ${what}.`, ro: `Nu s-au găsit: ${what}.`, tr: `Bulunamadı: ${what}.` })}${searched === undefined ? "" : ` ${searched}`}`, metas, language, structured === undefined ? {} : { structured });
+  return toolResult(noneText(language, what, searched), metas, language, structured === undefined ? {} : { structured });
 }
 
 /** Today's server's refusals of a station, stop or region it cannot find (#120 A1, 3.3): errors, verbatim. */
@@ -1295,6 +1298,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   let at: string | undefined;
   let undated = false;
   let lorryAround = false;
+  let context: Envelope<T.RoadContextData> | undefined;
   const asked = road?.replace(/\s/g, "").toUpperCase();
   // A motorway asked by its number alone: its road status; with a place or a point, the place's situations on it
   // (the narrowing the "… more" line offers: road and place together).
@@ -1334,7 +1338,12 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     lorryAround = true;
     const around = aroundText(pos.label, pos.at);
     const radiusKm = roadReachKm(pos, ctx.api.config.roadReachKm);
-    const r = await areaRoads("listRoadConditions", { at, radius_m: radiusKm * 1000, horizon_days: horizon }, limit, asked, ctx);
+    // The place itself asked: also what its road authorities publish there. One road or a lorry's rules is another question.
+    const [r, beside] = await Promise.all([
+      areaRoads("listRoadConditions", { at, radius_m: radiusKm * 1000, horizon_days: horizon }, limit, asked, ctx),
+      asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx) : undefined,
+    ]);
+    context = beside;
     const readKm = kmRead(r.data, radiusKm);
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
@@ -1349,6 +1358,11 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const lines = [...new Set(rules.data.map((x) => lorryLine(x, language)))];
     if (lines.length === 0 && lorryAround) body += `\n\n${noLorryRule(lorryReachKm(vehicle), language)}`;
     if (lines.length > 0) body += `\n\n${pick(language, { de: "Lkw-Regeln:", en: "Lorry rules:", ru: `Правила для грузовиков:`, bg: `Правила за камиони:`, uk: `Правила для вантажівок:`, ro: `Reguli pentru camioane:`, tr: `Kamyon kuralları:` })}\n${lines.slice(0, 10).join("\n")}`;
+  }
+  if (context !== undefined) {
+    // Its entries carry their own time: the answer's stays the messages'.
+    const asOf = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort()[0] ?? metas[0]?.generatedAt;
+    return toolResult(`${body}\n\n${roadContextText(context, language)}`, [...roadWeatherCredits(metas, null), context.meta], language, { structured: { ...structured, roadContext: roadContextStructured(context.data) }, ...(asOf === undefined ? {} : { asOf }) });
   }
   // One road's rows in an area whose sources' time is unknown: no time is said, never the time of the read (rowsMeta).
   return toolResult(body, roadWeatherCredits(metas, null), language, { structured, ...(undated ? { asOf: null } : {}) });
@@ -1558,6 +1572,7 @@ const findParking: Handler = async (args, ctx) => {
   let town: Pick<Position, "code" | "name"> = {};
   let scope: Record<string, unknown>;
   let op: "listParkingOptions" | "listMotorwayParking";
+  let loadingAt: LatLon | undefined;
   if (road !== undefined) {
     const code = road.replace(/\s/g, "").toUpperCase();
     op = "listMotorwayParking";
@@ -1571,8 +1586,10 @@ const findParking: Handler = async (args, ctx) => {
     scope = { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000) };
     where = { place: pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`, radiusKm };
     town = pos;
+    // A question with a filter is about sites that pass it: no bay does.
+    if (kind === undefined && common.free_min === undefined && common.facilities === undefined) loadingAt = pos.at;
   }
-  const asked = await parkingRead(ctx, op, { ...scope, ...common });
+  const [asked, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common }), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
   // Free lorry spaces asked while their occupancy is withheld: no site can pass the filter, so the sites are read
   // without it and listed without occupancy, with why (#295 A3).
   const read = asked.withheld !== undefined && asked.r.data.length === 0 && common.free_min !== undefined
@@ -1582,6 +1599,11 @@ const findParking: Handler = async (args, ctx) => {
   // read; listMotorwayParking carries none).
   const around = (r.meta["around"] as T.ParkingAround | undefined) ?? null;
   const osm = around?.osmCarParks ?? [];
+  // The town's coach places and on-street bays, and its loading bays: listed after the sites, or alone where there is none.
+  const bays = parkingContextLines(around?.roadContext ?? [], loading?.data, language);
+  const bayLines = bays.length === 0 ? [] : ["", ...bays];
+  const metas = loading === undefined ? [r.meta] : [r.meta, loading.meta];
+  const dated = loading === undefined ? {} : { asOf: r.meta.asOf ?? r.meta.generatedAt };
   const osmAsOf = around?.osmDataAsOf ?? null;
   const notJudged = common.free_min !== undefined ? "free" : common.facilities !== undefined ? "amenities" : null;
   // A town with no usable source of live occupancy says so, and whose the listed figures are.
@@ -1594,7 +1616,11 @@ const findParking: Handler = async (args, ctx) => {
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
-    return toolResult([...gapLine, osmText(false)].join("\n"), [r.meta], language, { structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...gapStructured } });
+    return toolResult([...gapLine, osmText(false), ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...gapStructured } });
+  }
+  if (r.data.length === 0 && bays.length > 0) {
+    const noSite = noneText(language, pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined);
+    return toolResult([...gapLine, noSite, ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: "any", facilities: [], ...gapStructured } });
   }
   if (r.data.length === 0) {
     const facilities = common.facilities !== undefined;
@@ -1613,8 +1639,9 @@ const findParking: Handler = async (args, ctx) => {
   }
   const now = new Date();
   const withheld = read.withheld !== undefined && r.data.some((p) => p.termsRequired || p.kind === "truck") ? [read.withheld] : [];
-  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)])];
-  return toolResult(lines.join("\n"), [r.meta], language, {
+  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...bayLines];
+  return toolResult(lines.join("\n"), metas, language, {
+    ...dated,
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),

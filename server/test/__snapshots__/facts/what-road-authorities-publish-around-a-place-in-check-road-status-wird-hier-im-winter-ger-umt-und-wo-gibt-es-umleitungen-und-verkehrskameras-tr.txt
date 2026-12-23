@@ -1,0 +1,29 @@
+Trafik sıkışıklığı bildirilmedi. Aranan alan: 52.520, 13.405 çevresinde 25 km.
+Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
+- A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
+
+Yakındaki yollar hakkında daha fazlası (veri zamanı 29/03 23:05):
+1,5 km yarıçapında 1 alternatif güzergâh:
+- B 5, Ortsdurchfahrt — otomobil ve kamyonlar için, 9,1 km daha uzun, yaklaşık 9 dk daha fazla, geçiş yüksekliği 3,8 m, en fazla 7,5 t, 30.04.2026 tarihine kadar, 111 m
+Planlanmış bir güzergâhtır, bir yolun kapalı olduğu anlamına gelmez.
+1 km yarıçapında 2 işaretli otoyol alternatif güzergâhı (460/455 levhaları):
+- U 61 — 111 m
+Yalnızca otoyolun kapanması durumu için işaretlenmiştir.
+1 km yarıçapında 5 kış bakımı yapılan cadde:
+- Hauptstraße — öncelik 1, 111 m
+- Brückenweg — öncelik 2, 111 m
+- Dritter Weg — 111 m
+1 km yarıçapında 1 yükleme ve teslimat alanı:
+- Ladezone Markt — yükleme, teslimat ve zanaatkâr araçları, 111 m
+Yerindeki levhalar geçerlidir.
+1 km yarıçapında 1 yaya bölgesi girişi:
+- Krämerstraße — 267 numaralı levha (giriş yasak), 111 m
+Yerindeki levhalar geçerlidir.
+1 km yarıçapında 1 trafik ışığı:
+- Alte Brücke — sesli sinyalli, 111 m
+1 km yarıçapında 1 sınır kapısı:
+- Güstebieser Loose — feribot, → Gozdowice, 111 m
+1 km içinde diğer kayıtlar (1):
+- Neues Ding — 111 m
+5 km yarıçapında 1 trafik kamerası:
+- Hauptstraße / Brückenweg — 222 m

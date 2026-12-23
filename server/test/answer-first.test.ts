@@ -3,6 +3,7 @@
  * credits, no answer; a closed road was listed without the word closed; a town whose streets no source covers got
  * a sentence about jams only (#253); and one answer of six was cut on its way as an open, still empty stream.
  */
+import { ApiError } from "../src/api/client.js";
 import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
 import { readFileSync } from "node:fs";
@@ -341,6 +342,7 @@ describe("a place no source of the town or Land covers names the road classes (#
     const get = async (op: string) => {
       if (op === "resolvePlace") return { data: { name: place, label: place, kind: "municipality", location: { lat: 51, lon: 7 }, districtCode }, meta: meta([], { purpose: [], condition: [] }) };
       if (op === "listRoadConditions" || op === "listStateRoadConditions") return { data: { lamp: "amber", lampReason: "limited_sight", situations }, meta: meta([], { purpose: [], condition: [] }) };
+      if (op === "listRoadContext") throw new ApiError("not_found", "not offered", 404);
       throw new Error(op);
     };
     const r = await HANDLERS["check_road_status"]!({ language: "de", ...(typeof where === "string" ? { place } : where) }, { tool: "check_road_status", language: "de", api: { get, config: {} } } as never);

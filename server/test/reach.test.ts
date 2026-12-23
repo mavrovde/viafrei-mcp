@@ -43,7 +43,7 @@ async function run(tool: string, args: Q, language: Lang = "en", config: Q = {})
     if (op === "getPlacesCoverage") return { data: { kinds: [{ kind: "municipality" }], addresses: [{ land: "08" }] }, meta };
     if (op === "listStopBoards") return { data: { location: { lat: 0, lon: 0 }, window: { from: "", until: "" }, stops: [] }, meta };
     if (["listLorryRules", "listPois", "listPlaces", "listParkingOptions"].includes(op)) return { data: [], meta };
-    if (op === "listCoachDepartures") throw new ApiError("not_found", "not offered", 404);
+    if (op === "listCoachDepartures" || op === "listRoadContext") throw new ApiError("not_found", "not offered", 404);
     throw new Error(op);
   };
   const r = await HANDLERS[tool]!({ ...args, language }, { tool, language, api: { get, config, within: () => ({ get }) } } as never);
@@ -161,6 +161,7 @@ async function cut(tool: string, args: Q, all: Entry[], language: Lang = "en", f
   const get = async (op: string, q: Q) => {
     if (op === "resolvePlace") { const p = PLACES[String(q["q"])]!; return { data: { ...p, label: p.name, alternatives: [] }, meta: meta("places") }; }
     if (op === "getPlacesCoverage") return { data: { kinds: [{ kind: "municipality" }], addresses: [] }, meta: meta("places") };
+    if (op === "listRoadContext") throw new ApiError("not_found", "not offered", 404);
     if (op !== "listRoadConditions") throw new Error(op);
     pages.push(q);
     if (pages.length >= failFrom) throw new Error("a later page fails");

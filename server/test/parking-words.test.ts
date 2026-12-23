@@ -1,3 +1,4 @@
+import { ApiError } from "../src/api/client.js";
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { occupiedPct, parkingHead, parkingKindText, parkingLine, parkingOccupancyText } from "../src/tools/parking-words.js";
@@ -78,7 +79,7 @@ describe("find_parking lists OpenStreetMap's car parks the API gives in meta.aro
     const seen: string[] = [];
     const meta = { generatedAt: "2026-11-26T10:00:00Z", language, asOf: "2026-11-26T09:58:00Z", freshness: [], attribution: parks === null || parks.length === 0 ? [] : [credit],
       around: { osmCarParks: parks, osmDataAsOf: parks === null ? null : "2026-11-20", roadContext: [] } };
-    const get = async (op: string) => { seen.push(op); return { data: op === "listParkingOptions" ? data : [], meta }; };
+    const get = async (op: string) => { if (op === "listRoadContext") throw new ApiError("not_found", "not offered", 404); seen.push(op); return { data: op === "listParkingOptions" ? data : [], meta }; };
     const r = await HANDLERS["find_parking"]!({ lat: 52.52, lon: 13.405, language, ...args }, { tool: "find_parking", language, api: { get } } as never);
     return { r, text: (r.content[0] as { text: string }).text, seen };
   };

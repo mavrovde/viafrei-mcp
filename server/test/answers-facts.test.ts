@@ -10,6 +10,7 @@ import { pinned } from "./pinned.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import type * as T from "../src/api/types.js";
 import { coachBlock, coachLine } from "../src/tools/coach-words.js";
+import { roadContextWords } from "../src/tools/road-context-words.js";
 import { noPointLine } from "../src/tools/speed-cameras.js";
 
 beforeAll(() => {
@@ -169,5 +170,122 @@ describe("long-distance coaches around a place", () => {
     expect(coachBlock({ radiusM: 2500, departures: [coach({ predictedAt: null, expected: null, delayMinutes: null })] }, now, "de")).toEqual([
       "Fernbusse und Fernzüge im Umkreis von 2,5 km (1):", "- 02:20 Fernbus N05 (Reisebus Beispiel) nach Fernhafen, ab Musterstadt ZOB (248 m)", "Ohne aktuelle Echtzeit des Betreibers: Fahrplanzeiten. Buchung und Preise nur beim Betreiber."]);
     expect(coachBlock(undefined, now, "de")).toEqual([]);
+  });
+});
+
+const credit = (family: string, text: string) => ({ family, domain: "roads", publisher: text, text, licence: "dl-de/by-2-0", shareAlike: false });
+const count = (text: string, part: string) => text.split(part).length - 1;
+
+describe("coach places, on-street bays and loading bays in find_parking", () => {
+  const item = (o: Partial<T.ParkingContextItem>): T.ParkingContextItem => ({ id: "x", kind: "coach_parking", variant: "parking", name: "Zirkusweg, Ecke Reeperbahn", ref: null, detail: null, facts: { coaches: 4 }, distanceM: 420, kindTotal: 2, kindVariants: { parking: 1, stop_only: 1 }, sourceFamily: "town_coaches", ...o });
+  const bay = (o: Partial<T.ParkingContextItem>) => item({ kind: "street_parking", variant: "ticket", name: "Rehhoffstraße", facts: null, distanceM: 90, kindTotal: 23, kindVariants: { ticket: 20, loading: 3 }, sourceFamily: "town_bays", ...o });
+  const items = [item({}), item({ id: "y", variant: "stop_only", name: "Brooktorkai", facts: { coaches: 1 }, distanceM: 1_300 }), bay({}), bay({ id: "b", variant: "disc", name: "Akazienallee", facts: { max_minutes: 180, when_1: "17:9_20" }, distanceM: 120 })];
+  const zone = { id: "z", variant: "load_deliver", name: "Ladezone Marktstraße", ref: null, detail: null, detourState: null, validFrom: null, validTo: null, facts: {}, distanceM: 240, sourceFamily: "town_loading" };
+  const sites = exampleOf<{ data: T.ParkingSite[] }>("listParkingOptions").data;
+  const park = (data: unknown[], roadContext: T.ParkingContextItem[] | null) => serve("listParkingOptions", data, {
+    around: { osmCarParks: null, osmDataAsOf: null, roadContext }, attribution: [credit("park_alpha", "Parken: Stadt A"), credit("town_coaches", "Reisebusse: Stadt A"), credit("town_bays", "Parkraum: Stadt A")],
+  });
+  const zones = () => {
+    mockServer.use(offering(["listRoadContext"]));
+    serve("listRoadContext", { location: at, kinds: [{ kind: "loading_zone", radiusM: 500, total: 7, variants: { load_deliver: 7 }, items: [zone] }], cameras: { radiusM: 5000, total: 1, items: [{ id: "c", label: "Kamera am Tor", distanceM: 9, sourceFamily: "town_cameras" }] } },
+      { attribution: [credit("town_loading", "Lieferzonen: Stadt B"), credit("town_cameras", "Kameras: Stadt C")] });
+  };
+  golden("Wo kann mein Reisebus parken, und gibt es Ladezonen?", "find_parking", at, () => { zones(); park(sites, items); }, (a) => {
+    expect(query("listRoadContext")[0]).toMatchObject({ kinds: "loading_zone" });
+    for (const x of ["Zirkusweg, Ecke Reeperbahn", "Brooktorkai", "Rehhoffstraße", "Akazienallee", "180 ", "Ladezone Marktstraße", "240 "]) expect(a.said).toContain(x);
+    // Every source whose entry is said is credited; the cameras, not asked, are neither said nor credited.
+    for (const x of ["Reisebusse: Stadt A", "Parkraum: Stadt A", "Lieferzonen: Stadt B"]) expect(a.text).toContain(x);
+    expect(a.text).not.toContain("Kamera");
+  });
+  it("where no site is held, they are the answer after that sentence", async () => {
+    park([], items);
+    const a = await ask("find_parking", { ...at, language: "de" });
+    expect(a.said).toMatch(/^Keine Parkplätze gefunden\. Gesucht im Umkreis von 10 km/u);
+    expect(a.said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe:\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km");
+    expect(a.said).toContain("23 Stellplätze im Umkreis von 300 m (Ladezone: 3, mit Parkschein: 20)\n- Rehhoffstraße — mit Parkschein, 90 m\n- Akazienallee — mit Parkscheibe, zu bestimmten Zeiten, höchstens 180 min, 120 m");
+  });
+  it("a filter, a kind or a motorway asks for sites alone; nothing published says nothing; an unknown rule or kind is listed", async () => {
+    zones();
+    park(sites, null);
+    for (const args of [{ kind: "car_park" }, { only_with_free_spaces: true }, { facilities: ["toilet"] }]) await ask("find_parking", { ...at, language: "de", ...args });
+    await ask("find_parking", { road: "A7", language: "de" });
+    expect(query("listRoadContext")).toEqual([]);
+    mockServer.use(offering([]));
+    park(sites, []);
+    const plain = await ask("find_parking", { ...at, language: "de" });
+    expect(plain.said).not.toContain("Reisebusse");
+    park(sites, [bay({ kind: "new_kind", variant: "new_rule", name: null, ref: "P 7", kindVariants: null }), item({ variant: "new", facts: null, name: null, detail: "am Markt" })]);
+    const a = await ask("find_parking", { ...at, language: "de" });
+    expect(a.said).toContain("- P 7 — Regel nicht angegeben, 90 m");
+    expect(a.said).toContain("- am Markt — 420 m");
+  });
+});
+
+describe("what road authorities publish around a place, in check_road_status", () => {
+  const entry = (o: Record<string, unknown>) => ({ id: "e", sourceFamily: "town_winter", variant: null, name: "Hauptstraße", ref: null, detail: null, detourState: null, validFrom: null, validTo: null, facts: null, distanceM: 111, ...o });
+  const kind = (k: string, total: number, items: unknown[], radiusM = 1000) => ({ kind: k, radiusM, total, variants: null, items });
+  const kinds = [
+    kind("detour", 1, [entry({ sourceFamily: "land_detours", variant: "motor_vehicles", name: "B 5, Ortsdurchfahrt", facts: { extra_km: 9.1, extra_min: 9, max_height_m: 3.8, max_weight_t: 7.5 }, validTo: "2026-04-30" })], 1500),
+    kind("motorway_detour", 2, [entry({ sourceFamily: "land_detours", ref: "U 61", name: null, variant: "signed" })]),
+    kind("winter_service", 5, [entry({ variant: "priority_1" }), entry({ variant: "priority_2", name: "Brückenweg" }), entry({ name: "Dritter Weg" }), entry({ name: "Vierter Weg" })]),
+    kind("loading_zone", 1, [entry({ sourceFamily: "town_loading", variant: "load_deliver_work", name: "Ladezone Markt" })]),
+    kind("pedestrian_zone_access", 1, [entry({ sourceFamily: "town_loading", variant: "no_entry", name: "Krämerstraße" })]),
+    kind("traffic_signal", 1, [entry({ sourceFamily: "town_loading", variant: "acoustic", name: "Alte Brücke" })]),
+    kind("border_crossing", 1, [entry({ sourceFamily: "town_loading", variant: "ferry", name: "Güstebieser Loose", facts: { far_side: "Gozdowice" } })]),
+    kind("new_kind", 1, [entry({ sourceFamily: "zz_new", variant: "x", name: "Neues Ding" })]),
+  ];
+  const cameras = { radiusM: 5000, total: 1, items: [{ id: "c", label: "Hauptstraße / Brückenweg", distanceM: 222, sourceFamily: "town_cameras" }] };
+  const attribution = [credit("town_winter", "Winterdienst: Stadt A"), credit("land_detours", "Umleitungen: Land B"), credit("town_loading", "Straßen: Stadt C"), credit("town_cameras", "Kameras: Stadt D"), credit("zz_new", "Neues: Amt E")];
+  const arrange = (data: unknown = { location: at, kinds, cameras }, meta: Record<string, unknown> = { attribution, asOf: "2026-03-29T21:05:00Z" }) => {
+    mockServer.use(offering(["listRoadContext"]));
+    serve("listRoadContext", data, meta);
+  };
+  golden("Wird hier im Winter geräumt, und wo gibt es Umleitungen und Verkehrskameras?", "check_road_status", at, () => arrange(), (a, language) => {
+    const w = roadContextWords(language);
+    expect(query("listRoadContext")[0]).toEqual({ at: "52.52,13.405", limit: "3", lang: language === "en" ? "en" : "de" });
+    for (const x of ["B 5, Ortsdurchfahrt", "U 61", "Hauptstraße — ", "Brückenweg", "Dritter Weg", "Ladezone Markt", "Krämerstraße", "Alte Brücke", "Güstebieser Loose", "Gozdowice", "Neues Ding", "Hauptstraße / Brückenweg"]) expect(a.said).toContain(x);
+    expect(a.said).not.toContain("Vierter Weg");
+    // A detour is a plan, never a closure; the block has the time of its own reading.
+    for (const x of [w.planned, w.standby, w.title, "23:05"]) expect(count(a.said, x), x).toBe(1);
+    expect(a.said).not.toMatch(/\{\w+\}|undefined|null|new_kind|priority_/u);
+    for (const c of attribution) expect(a.text).toContain(c.text);
+    expect((a.structured["roadContext"] as { kinds: { kind: string; total: number; entries: unknown[] }[] }).kinds.map((k) => [k.kind, k.total, k.entries.length])).toContainEqual(["winter_service", 5, 3]);
+    expect(a.structured["asOf"]).not.toBe("2026-03-29T21:05:00Z");
+  });
+  it("one road, a lorry's rules, nothing held or a failed read: the answer as before", async () => {
+    const before = await ask("check_road_status", { ...at, language: "de" });
+    expect(query("listRoadContext")).toEqual([]);
+    arrange();
+    for (const args of [{ road: "B5" }, { vehicle: "lorry" }]) await ask("check_road_status", { ...at, language: "de", ...args });
+    expect(query("listRoadContext")).toEqual([]);
+    arrange({ location: at, kinds: [], cameras: { radiusM: 5000, total: 0, items: [] } });
+    expect((await ask("check_road_status", { ...at, language: "de" })).text).toBe(before.text);
+    mockServer.use(handlerFor("listRoadContext", () => problem(503, "unavailable")));
+    expect((await ask("check_road_status", { ...at, language: "de" })).text).toBe(before.text);
+  });
+  it("only what is said is credited, yet no credit is lost where a family has none of its own; a long name is cut at a word", async () => {
+    arrange({ location: at, kinds: [], cameras });
+    const own = await ask("check_road_status", { ...at, language: "de" });
+    expect(own.text).toContain("Kameras: Stadt D");
+    expect(own.text).not.toContain("Winterdienst: Stadt A");
+    arrange({ location: at, kinds: [kind("detour", 1, [entry({ sourceFamily: "uncredited", name: "Lange Straße - ".repeat(20) })])], cameras: { radiusM: 5000, total: 0, items: [] } });
+    const all = await ask("check_road_status", { ...at, language: "de" });
+    for (const c of attribution) expect(all.text).toContain(c.text);
+    expect(all.said).toMatch(/- (Lange Straße - )+(Lange |Lange Straße )?… — Verkehrsart nicht angegeben, 111 m/u);
+  });
+  it("every language has every phrase, in its own words", () => {
+    const flat = (x: unknown, p = ""): [string, string][] => (typeof x === "string" ? [[p, x]] : Object.entries(x as object).flatMap(([k, v]) => flat(v, `${p}.${k}`)));
+    const keys = (l: Language) => [...new Set(flat(roadContextWords(l)).map(([k]) => k.replace(/\.(?:zero|one|two|few|many|other)$/u, "")))].sort();
+    const figures = (s: string) => [...s.matchAll(/\{\w+\}/gu)].map((m) => m[0]).sort().join();
+    for (const l of LANGUAGES) {
+      expect(keys(l), l).toEqual(keys("de"));
+      const of = new Map(flat(roadContextWords(l)));
+      for (const [k, v] of flat(roadContextWords("de"))) {
+        const mine = of.get(k) ?? of.get(k.replace(/\.one$/u, ".other"))!;
+        expect(mine.length, `${l} ${k}`).toBeGreaterThan(0);
+        expect(figures(mine), `${l} ${k}`).toBe(figures(v));
+      }
+    }
+    expect(new Set(LANGUAGES.map((l) => roadContextWords(l).planned)).size).toBe(LANGUAGES.length);
   });
 });
