@@ -289,3 +289,56 @@ describe("what road authorities publish around a place, in check_road_status", (
     expect(new Set(LANGUAGES.map((l) => roadContextWords(l).planned)).size).toBe(LANGUAGES.length);
   });
 });
+
+describe("a DWD warning in our words is credited as our summary", () => {
+  const SUMMARY = "Datenbasis: Deutscher Wetterdienst, zusammengefasst";
+  const dwd = (family: string) => ({ family, domain: "weather", publisher: "DWD", text: "Quelle: Deutscher Wetterdienst", licence: "CC BY 4.0", shareAlike: false });
+  const attribution = [dwd("dwd_warnings"), dwd("dwd_warnings_en")];
+  const warning = {
+    ...exampleOf<{ data: { warnings: Record<string, unknown>[] } }>("getWeatherRisk").data.warnings[0]!, sourceFamily: "dwd_warnings", issuer: "Deutscher Wetterdienst", unaltered: true,
+    headline: "Amtliche WARNUNG vor FROST", description: "Es tritt leichter Frost um -3 °C auf.", instruction: null, english: { headline: "Official WARNING of FROST", description: "There is a risk of frost.", instruction: null, sourceFamily: "dwd_warnings_en", unaltered: true },
+  };
+  /** The summary line once, the source note never, in the text and in the structured answer. */
+  const summarised = (a: { text: string; attribution: unknown }, note = "Quelle: Deutscher Wetterdienst") => {
+    expect(count(a.text, SUMMARY)).toBe(1);
+    expect(a.text).not.toContain(note);
+    expect(String(a.attribution).split(" (")[0]).toBe(SUMMARY);
+  };
+  for (const language of LANGUAGES) {
+    it(`check_weather_warnings (${language}): quoted, summarised, two of them, hidden below the level, or none`, async () => {
+      for (const [warnings, args] of [[[warning], {}], [[warning, { ...warning, id: "2", level: 3 }], {}], [[{ ...warning, unaltered: false, english: null }], {}], [[{ ...warning, level: 1 }], { min_level: 4 }], [[], {}]] as const) {
+        serve("getWeatherRisk", { lamp: "amber", warnings, truncated: false, roadWeather: [], roadForecast: [] }, { attribution });
+        const a = await ask("check_weather_warnings", { ...at, language, ...args });
+        summarised({ text: a.text, attribution: a.structured["attribution"] });
+      }
+    });
+    it(`check_autobahn_traffic (${language}): a warning in the traffic light`, async () => {
+      const road = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+      serve("getMotorwayConditions", { ...road.data, lamp: "amber", lampReason: "weather_warning", lampReasons: [{ reason: "weather_warning", count: 1, sourceFamily: "dwd_warnings" }] }, { attribution: [dwd("dwd_warnings")] });
+      const a = await ask("check_autobahn_traffic", { roads: ["A1"], language });
+      summarised({ text: a.text, attribution: SUMMARY });
+    });
+  }
+  it("a weather watch: opening it gives no warning and credits none; its report is credited as a summary, another kind's by its own source", async () => {
+    const { client, close } = await connect();
+    try {
+      const open = async (args: Record<string, unknown>, data: Record<string, unknown>, credits: unknown[]) => {
+        const watch = exampleOf<Body>("getWatch");
+        serve("getWatch", { ...(watch.data as object), ...data }, { attribution: credits, notes: { condition: ["Nur unverändert."], purpose: [] } });
+        const r = await client.callTool({ name: "watch_situation", arguments: { language: "en", ...args } });
+        expect(r.isError ?? false, textOf(r)).toBe(false);
+        expect(textOf(r)).not.toContain("Deutscher Wetterdienst");
+        const { text } = (await client.readResource({ uri: (r.structuredContent as { uri: string }).uri })).contents[0] as { text: string };
+        return { text, report: JSON.parse(text) as Record<string, unknown> };
+      };
+      const weather = await open({ kind: "weather", key: "803241001" }, { kind: "weather", key: "803241001", warnings: [warning] }, attribution);
+      summarised({ text: weather.text, attribution: weather.report["attribution"] });
+      expect(weather.report).toMatchObject({ conditionNote: "Nur unverändert.", license: "CC BY 4.0" });
+      const road = await open({ kind: "road", key: "A1" }, {}, [credit("roads_x", "Verkehr: Amt X")]);
+      expect(road.report["attribution"]).toContain("Verkehr: Amt X");
+      expect(road.text).not.toContain("zusammengefasst");
+    } finally {
+      await close();
+    }
+  });
+});

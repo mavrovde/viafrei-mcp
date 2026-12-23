@@ -2218,8 +2218,9 @@ describe("check_weather_warnings with the next API release's text, English and r
     ]);
     expect(sources(r)).toEqual(["dwd_warnings", "dwd_warnings_en", "dwd_road", "dwd_road_forecast"]);
     expect(meta(r)["conditionNote"]).toBe("Die Daten der Glättemeldeanlagen stellen ungeprüfte Punktmessungen dar.");
-    // The official credit, not the summary one: the text is shown unaltered.
-    expect(footer(r)).toMatch(/^Quelle: Deutscher Wetterdienst \(Lizenz: GeoNutzV, [^)]+\) · Source: Deutscher Wetterdienst \(English\) /u);
+    // The count, the level and the hazard are our words: the summary credit, although the official text is quoted below.
+    expect(footer(r)).toMatch(/Datenbasis: Deutscher Wetterdienst, zusammengefasst \(Lizenz: GeoNutzV, /u);
+    expect(footer(r)).not.toContain("Quelle: Deutscher Wetterdienst");
   });
 
   it("German: the official German text, the English source not credited; without a slippery forecast a FROST warning gets no winter-tyre line", async () => {

@@ -16,18 +16,19 @@ import {
   type CallToolResult,
   type ReadResourceResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ApiClient } from "./api/client.js";
+import type { ApiClient, DataMeta } from "./api/client.js";
 import { ApiError, type ApiFailure } from "./api/client.js";
 import { toolErrorCodeOf, type ToolErrorCode } from "./usage-names.js";
 import type * as T from "./api/types.js";
 import type { Catalogue } from "./catalogue.js";
 import { log } from "./log.js";
-import { apiFailure, apiLanguageOf, languageOf, pick, toolError, withPlaceCredits } from "./presentation.js";
+import { apiFailure, apiLanguageOf, languageOf, pick, toolError, toolResult, withPlaceCredits } from "./presentation.js";
 import { readPromptArgumentsFirst, registerPrompts } from "./prompts/index.js";
 import { withCredits } from "./sources.js";
 import { ElicitResultSchema, SID_CONSENT_TIMEOUT_MS, Consents } from "./sid-consent.js";
 import { SessionWatches, type ToolContext } from "./tools/context.js";
 import { HANDLERS } from "./tools/handlers.js";
+import { asSummary } from "./tools/weather-words.js";
 import { inputCheck } from "./validate.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
@@ -143,6 +144,19 @@ export function createServer(deps: ServerDeps): McpServer {
 
 const json = (uri: string, value: unknown): ReadResourceResult => ({ contents: [{ uri, mimeType: "application/json", text: JSON.stringify(value, null, 2) }] });
 
+/**
+ * What a watch's report says of its sources: the credits, licences and notes of what it holds. A weather watch gives
+ * the warnings from a level up, with a hazard class beside the official words: a summary, credited as one.
+ */
+function watchCredits(meta: DataMeta): Record<string, unknown> {
+  const weather = new Set((meta.attribution ?? []).filter((a) => a.domain === "weather").map((a) => a.family));
+  const m = toolResult("", asSummary([meta], weather), meta.language === "en" ? "en" : "de")._meta as { attribution: string; license: string; asOf?: string; purposeNote?: string; conditionNote?: string };
+  return {
+    attribution: m.attribution, license: m.license, ...(m.asOf === undefined ? {} : { asOf: m.asOf }),
+    ...(m.purposeNote === undefined ? {} : { purposeNote: m.purposeNote }), ...(m.conditionNote === undefined ? {} : { conditionNote: m.conditionNote }),
+  };
+}
+
 export async function readResource(uri: string, api: ApiClient, watches: SessionWatches): Promise<ReadResourceResult> {
   if (uri === "viafrei://attribution") {
     const r = await api.get<T.SourceRow[]>("listSources", {});
@@ -169,7 +183,8 @@ export async function readResource(uri: string, api: ApiClient, watches: Session
   if (watch !== null) {
     const w = watches.get(Number(watch[1]));
     if (w === undefined) throw new Error(`no watch ${watch[1]} in this conversation`);
-    return json(uri, (await api.get<T.WatchData>("getWatch", { watch_id: w.watchId })).data);
+    const r = await api.get<T.WatchData>("getWatch", { watch_id: w.watchId });
+    return json(uri, { ...r.data, ...watchCredits(r.meta) });
   }
   const place = /^viafrei:\/\/place\/(.+)$/.exec(uri);
   if (place !== null) return json(uri, (await api.get<T.PlaceItem[]>("listPlaces", { q: decodeURIComponent(place[1]!), limit: 5 })).data);

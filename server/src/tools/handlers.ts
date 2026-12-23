@@ -1882,7 +1882,9 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   else for (const f of english) unused.add(f);
   // Nor another feed under the very line of one that is said.
   if (named.size > 0) for (const f of warned) if (!named.has(f)) unused.add(f);
-  const metas = withoutFamilies(list.mode === "verbatim" ? [r.meta] : asSummary([r.meta], warned), unused);
+  // The head counts the warnings and names the highest level, and each block words the level, the hazard and the drive:
+  // our words, so the summary credit stands in place of the source note, also where the official text is quoted below.
+  const metas = withoutFamilies(asSummary([r.meta], warned), unused);
   const body = [head, "", list.text, ...(list.notice === null ? [] : ["", list.notice]), ...tail].join("\n");
   return toolResult(body, metas, language, stamp);
 };

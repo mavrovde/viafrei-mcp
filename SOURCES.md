@@ -1133,12 +1133,16 @@ An **amtliche Wetterwarnung** is official text. Where an answer reproduces the
 warning as issued, it carries `Quelle: Deutscher Wetterdienst`. Where it shows our
 summary instead, the DWD requires the Quellenvermerk to be **removed** and a
 changed-data note put in its place — an altered warning must not look official.
+Every answer of the server about warnings is such a summary: it counts them, names the
+highest level and words the level, the hazard and the drive itself, also where it quotes
+the official text below. So `check_weather_warnings`, the motorway traffic light and a
+weather watch's report carry this second line in all seven languages, and never both.
 If you rewrite a warning further, the same rule applies to you.
 
 **New in server 2.3.17: the DWD's own English, and a labelled translation.** The DWD
 publishes an English text of its warnings in its own CAP feed. With `language: "en"`,
-`check_weather_warnings` shows that text unaltered, so it keeps
-`Quelle: Deutscher Wetterdienst`. On viafrei.de, where the DWD has no English text for
+`check_weather_warnings` quotes that text unaltered under its own summary, credited as
+above. On viafrei.de, where the DWD has no English text for
 a warning and on the other twenty languages, the card shows the official German text
 verbatim, labelled as the binding original, beside our translation, labelled as ours,
 under a third line:
