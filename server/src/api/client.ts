@@ -20,18 +20,37 @@ export type ApiConfig = {
   readonly timeoutMs?: number;
   /** The whole time a read of several pages may take; past it the pages read are the answer. */
   readonly pagedReadMs?: number;
+  /** How far a road question about a place looks, where it is not the default (tools/reach.ts). */
+  readonly roadReachKm?: Partial<RoadReach>;
 };
+/** Kilometres around a place, by what it is. */
+export type RoadReach = { readonly point: number; readonly town: number; readonly city: number; readonly area: number };
+
+/** VIAFREI_ROAD_REACH_KM ("town=5,city=8"): each part once, 1 to 50 km (the API's bound); anything else is refused at boot. */
+function roadReachFromEnv(setting: string): Partial<RoadReach> {
+  const out: Partial<Record<keyof RoadReach, number>> = {};
+  for (const part of setting.split(",")) {
+    const [, name, km] = /^\s*(point|town|city|area)=(\d{1,2})\s*$/u.exec(part) ?? [];
+    if (name === undefined || Number(km) < 1 || Number(km) > 50 || out[name as keyof RoadReach] !== undefined) {
+      throw new Error("VIAFREI_ROAD_REACH_KM must be point, town, city or area, each at most once, as name=kilometres from 1 to 50, comma-separated");
+    }
+    out[name as keyof RoadReach] = Number(km);
+  }
+  return out;
+}
 
 export function apiConfigFromEnv(env: Record<string, string | undefined> = process.env): ApiConfig {
   const key = env["VIAFREI_API_KEY"]?.trim() ?? "";
   const timeout = Number(env["VIAFREI_API_TIMEOUT_MS"] ?? "");
   const paged = env["VIAFREI_API_PAGED_READ_MS"]?.trim() ?? "";
   if (paged !== "" && !(Number.isInteger(Number(paged)) && Number(paged) >= 100 && Number(paged) <= 60_000)) throw new Error("VIAFREI_API_PAGED_READ_MS must be a whole number of milliseconds, from 100 ms to 60 s");
+  const reach = env["VIAFREI_ROAD_REACH_KM"]?.trim() ?? "";
   return {
     baseUrl: (env["VIAFREI_API_URL"]?.trim() || DEFAULT_API_URL).replace(/\/+$/, ""),
     key: key === "" ? null : key,
     ...(Number.isFinite(timeout) && timeout > 0 ? { timeoutMs: timeout } : {}),
     ...(paged === "" ? {} : { pagedReadMs: Number(paged) }),
+    ...(reach === "" ? {} : { roadReachKm: roadReachFromEnv(reach) }),
   };
 }
 

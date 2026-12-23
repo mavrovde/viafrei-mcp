@@ -13,6 +13,8 @@ import type * as T from "../api/types.js";
 import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, radiusM, str, type Handler } from "./context.js";
 import { haversineM } from "./location.js";
+import { searchedLine } from "./reach.js";
+import { aroundText } from "./weather-words.js";
 
 const COPY = {
   de: {
@@ -234,16 +236,19 @@ export const findPlace: Handler = async (args, ctx) => {
   const query = str(args["query"]) ?? "";
   const kindArg = str(args["kind"]);
   let at: string | undefined;
+  let around = "";
   if (str(args["near"]) !== undefined || num(args["lat"]) !== undefined) {
     const pos = await position(args, ctx, "near");
     if (isResult(pos)) return pos;
     at = atParam(pos.at);
+    around = aroundText(pos.label, pos.at);
   }
+  const radiusKm = num(args["radius_km"]);
   const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
   if (r.data.length === 0) {
     // Today's server tells "this name is not in the index" from "no index is loaded" (placeGazetteerLoaded).
     const cov = await ctx.api.get<T.PlacesCoverageData>("getPlacesCoverage", {});
-    return toolResult(cov.data.kinds.length === 0 ? c.empty : c.none(query), [r.meta], language, { structured: { found: 0, query } });
+    return toolResult(cov.data.kinds.length === 0 ? c.empty : `${c.none(query)}${at === undefined || radiusKm === undefined ? "" : ` ${searchedLine(radiusKm, around, language)}`}`, [r.meta], language, { structured: { found: 0, query } });
   }
   // A place held twice is said once; with near, nearest first (round Q61 listed 1, 234, 49, 96, 105 km).
   const once = onePerPlace(r.data);

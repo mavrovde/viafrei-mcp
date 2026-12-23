@@ -329,7 +329,7 @@ describe("a place no source of the town or Land covers names the road classes (#
       if (op === "listRoadConditions" || op === "listStateRoadConditions") return { data: { lamp: "amber", lampReason: "limited_sight", situations }, meta: meta([], { purpose: [], condition: [] }) };
       throw new Error(op);
     };
-    const r = await HANDLERS["check_road_status"]!({ language: "de", ...(typeof where === "string" ? { place } : where) }, { tool: "check_road_status", language: "de", api: { get } } as never);
+    const r = await HANDLERS["check_road_status"]!({ language: "de", ...(typeof where === "string" ? { place } : where) }, { tool: "check_road_status", language: "de", api: { get, config: {} } } as never);
     const structured = r.structuredContent as { uncoveredRoadClasses?: unknown };
     return { lines: textOf(r).split("\n"), classes: structured.uncoveredRoadClasses, has: "uncoveredRoadClasses" in structured };
   };

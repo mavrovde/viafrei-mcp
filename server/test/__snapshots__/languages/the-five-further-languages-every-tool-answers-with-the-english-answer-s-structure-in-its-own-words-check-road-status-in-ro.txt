@@ -1,4 +1,4 @@
-Niciun ambuteiaj raportat.
+Niciun ambuteiaj raportat. Căutare pe o rază de 25 km în jurul: 52.520, 13.405.
 Niciuna dintre sursele mele nu acoperă complet ambuteiajele de pe străzile orașelor; ambuteiajele provin de la Autobahn GmbH și, unde sunt conectate, din mesajele de trafic ale landului sau orașului.
 - A103: Lucrări (Baustelle) · loc neindicat · 500 m
 

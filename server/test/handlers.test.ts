@@ -124,7 +124,7 @@ describe("check_autobahn_traffic", () => {
   it("a position: the motorway conditions around it, the radius in metres", async () => {
     const r = await call("check_autobahn_traffic", { ...at, radius_km: 3, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "3000", road_class: "motorway", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported.\ntraffic light yellow: roadworks narrowing the carriageway.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
+    expect(body(r)).toBe("No jam reported. Searched within 25 km of 52.520, 13.405.\ntraffic light yellow: roadworks narrowing the carriageway.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
   });
 
   for (const language of LANGS) {
@@ -188,9 +188,9 @@ describe("check_road_status", () => {
   it("another road at a position keeps only that road's situations", async () => {
     serve("listRoadConditions", roads(rich, "narrowing"));
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
-    expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", horizon_days: "2", limit: "100", road_class: "federal", lang: "en" }]);
+    expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "5000", horizon_days: "2", limit: "100", road_class: "federal", lang: "en" }]);
     // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
-    expect(body(r)).toBe("No jam among the listed reports.\n- B 27: Baustelle · place not given");
+    expect(body(r)).toBe("No jam among the listed reports. Searched within 5 km of 52.520, 13.405.\n- B 27: Baustelle · place not given");
   });
 
   it("no road at a position keeps every situation", async () => {
@@ -249,7 +249,7 @@ describe("check_road_status", () => {
     const lines = body(await call("check_road_status", { place: "Köln", language: "de" })).split("\n");
     // Whether a jam is reported leads: a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
     // And which sources report jams at all: city streets have none throughout, so "no jam" is not "no jam in town".
-    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · Ort nicht angegeben · 400 m", "- A46: Baustelle · Ort nicht angegeben · 1,5 km"]);
+    expect(lines.slice(0, 4)).toEqual(["Kein Stau gemeldet. Gesucht im Umkreis von 25 km um Matfienland.", "Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.", "- Straßensperrung · Ort nicht angegeben · 400 m", "- A46: Baustelle · Ort nicht angegeben · 1,5 km"]);
     // A road asked at the place, or a Land, says no city-street note.
     expect(body(await call("check_road_status", { place: "Köln", road: "A46", language: "de" }))).not.toContain("Stadtstraßen");
   });
@@ -258,14 +258,14 @@ describe("check_road_status", () => {
     serve("listRoadConditions", { ...ex<Record<string, unknown>>("listRoadConditions"), lampReasons: [{ reason: "jam", lamp: "amber", count: 1 }], situations: [
       situation({ road: "A3", kind: "jam", headline: "Stau", subtitle: "AS Köln-Mülheim", delayMin: 9, validity: { from: null, until: null }, distanceM: 2_000 }),
     ] });
-    expect(body(await call("check_road_status", { place: "Köln", language: "en" })).split("\n")[0]).toBe("1 jam: A3 AS Köln-Mülheim +9 min.");
+    expect(body(await call("check_road_status", { place: "Köln", language: "en" })).split("\n")[0]).toBe("1 jam: A3 AS Köln-Mülheim +9 min. Searched within 25 km of Matfienland.");
   });
 
-  it("a long lorry at a position passes the position to the lorry rules; none found adds nothing", async () => {
+  it("a long lorry at a position passes the position and its reach to the lorry rules; none found is said with it", async () => {
     serve("listLorryRules", []);
     const r = await call("check_road_status", { ...at, vehicle: "long_lorry", language: "en" });
-    expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", lang: "en" }]);
-    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · place not given · 500 m`);
+    expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", radius_m: "25000", lang: "en" }]);
+    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported. Searched within 25 km of 52.520, 13.405.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · place not given · 500 m\n\nLorry rules: none in my sources within 25 km. That does not mean none applies there; the signs decide.`);
     expect(meta(r)["sources"]).toEqual(["roads_alpha", "lorry_bast_langlkw"]);
   });
 
@@ -298,8 +298,8 @@ describe("check_road_status", () => {
         : "B27: there is no report — which explicitly does not mean the road is clear.");
       serve("listRoadConditions", roads([]));
       expect(body(await call("check_road_status", { ...at, road: "s 177", language }))).toBe(language === "de"
-        ? "S177 bei 52.520, 13.405: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist."
-        : "S177 near 52.520, 13.405: there is no report — which explicitly does not mean the road is clear.");
+        ? "S177 bei 52.520, 13.405: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist. Gesucht im Umkreis von 5 km um 52.520, 13.405."
+        : "S177 near 52.520, 13.405: there is no report — which explicitly does not mean the road is clear. Searched within 5 km of 52.520, 13.405.");
     });
   }
 
@@ -486,9 +486,9 @@ describe("find_roadworks_ahead", () => {
       expect(ops()).toEqual(["resolvePlace", "listRoadConditions"]);
       expect(query("resolvePlace")).toEqual([{ q: "Köln", lang: "en" }]);
       const w = roadworksWindow(undefined, undefined, new Date());
-      expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", kinds: "roadworks", from: w.from, to: w.to, limit: "20", lang: "en" }]);
-      expect(body(r).split("\n").slice(0, 2)).toEqual(["traffic light yellow: roadworks narrowing the carriageway.", `One roadworks site for ${w.from}–${w.to}:`]);
-      expect(body(r).split("\n")[2]).toMatch(/^- A103: Roadworks \(Baustelle\) · .+ · .+ · 500 m$/u);
+      expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", radius_m: "50000", kinds: "roadworks", from: w.from, to: w.to, limit: "100", lang: "en" }]);
+      expect(body(r).split("\n").slice(0, 3)).toEqual(["traffic light yellow: roadworks narrowing the carriageway.", "Searched within 25 km of Matfienland.", `One roadworks site for ${w.from}–${w.to}:`]);
+      expect(body(r).split("\n")[3]).toMatch(/^- A103: Roadworks \(Baustelle\) · .+ · .+ · 500 m$/u);
     });
   }
 
@@ -747,9 +747,9 @@ describe("find_parking", () => {
     });
     it(`a filter that emptied the answer where sites are held keeps the short answer: its sentence counts them (${language})`, async () => {
       mockServer.use(handlerFor("listParkingOptions", (url) => Response.json({ ...exampleOf("listParkingOptions"), data: url.searchParams.get("limit") === "1" ? exampleOf<{ data: unknown[] }>("listParkingOptions").data : [] })));
-      expect(body(await call("find_parking", { ...at, facilities: ["shower"], language }))).toBe(language === "de" ? "Keine Parkplätze gefunden." : "No car parks found.");
+      expect(body(await call("find_parking", { ...at, facilities: ["shower"], language }))).toBe(language === "de" ? "Keine Parkplätze gefunden. Gesucht im Umkreis von 10 km um 52.520, 13.405." : "No car parks found. Searched within 10 km of 52.520, 13.405.");
       expect(query("listParkingOptions")[1]).toEqual({ at: "52.52,13.405", radius_m: "10000", limit: "1", lang: language });
-      expect(body(await call("find_parking", { ...at, only_with_free_spaces: true, language }))).toBe(language === "de" ? "Keine Parkplätze gefunden." : "No car parks found.");
+      expect(body(await call("find_parking", { ...at, only_with_free_spaces: true, language }))).toBe(language === "de" ? "Keine Parkplätze gefunden. Gesucht im Umkreis von 10 km um 52.520, 13.405." : "No car parks found. Searched within 10 km of 52.520, 13.405.");
     });
     it(`a filter that emptied the answer where nothing is held at all: today's sentences (${language})`, async () => {
       serve("listParkingOptions", []);
