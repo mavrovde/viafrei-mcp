@@ -7,6 +7,31 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.15.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.14.1...v2.15.0) (2026-12-23)
+
+
+### Added
+
+* answers name every source from the API, and say more about coaches, parking and streets ([dd54eee](https://github.com/mavrovde/viafrei-mcp/commit/dd54eee23b825de6962cd8bf2b5b5a3b2ff0a307))
+* **departures:** long-distance coaches beside the stops, their operators as the API names them ([837d169](https://github.com/mavrovde/viafrei-mcp/commit/837d169c7fc9de30ba76d4367176c26b2267c5d1))
+* **parking:** coach places, on-street bays and loading bays in the answer ([d80175a](https://github.com/mavrovde/viafrei-mcp/commit/d80175aa6338facc6bf3fd17d1207870e501e342))
+* **roads:** a street asked after is named first among the streets with winter service, or said not to be among them ([846ddb8](https://github.com/mavrovde/viafrei-mcp/commit/846ddb8ca6538e46845768d6ae892d6c5b9026ac))
+* **sources:** the server lists no source; it knows them from the API's answers ([93b9ff0](https://github.com/mavrovde/viafrei-mcp/commit/93b9ff010d5b811ba6432057acff4769dc7992c8))
+* **speed:** a town's street list without points is in the answer ([cb72a2a](https://github.com/mavrovde/viafrei-mcp/commit/cb72a2a8caa69869a57b6c6d3011bc4193853ef3))
+
+
+### Fixed
+
+* **catalogue:** a weather forecast is asked of no tool, a street's clearing of check_road_status ([3ba6416](https://github.com/mavrovde/viafrei-mcp/commit/3ba6416028b1733118cd50ec90ce90e4fdfeb7d9))
+* **mutation:** five word tables of handlers.ts are built per call; static mutants are counted on every pull request ([7d9e875](https://github.com/mavrovde/viafrei-mcp/commit/7d9e875c7e9462e30dfa9bfb6bf3d92102c9bdbc))
+* **sources:** a malformed list of sources never replaces the last good one; optional reads are capped ([86b6377](https://github.com/mavrovde/viafrei-mcp/commit/86b63774dbbdb0e7e00fa7adcd3eac98bdf5e2f6))
+* **weather:** a DWD warning in our words is credited as our summary, everywhere ([5816ad5](https://github.com/mavrovde/viafrei-mcp/commit/5816ad568d6c37326d3455636de3317fd10e3974))
+
+
+### Build and CI
+
+* **sources:** a source's id or name in the code fails the build ([924ceda](https://github.com/mavrovde/viafrei-mcp/commit/924ceda398517c98a082046c9a6fe3d252ddfe53))
+
 ## [2.14.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.14.0...v2.14.1) (2026-12-23)
 
 
