@@ -8,11 +8,11 @@
  * one place's records into one item (group=place): its label is its name and address, never a record id, with its
  * plugs, price per kWh, live counts and their time, the register flag and release, and the site id a charger watch
  * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
- * its id.
+ * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { decimalMark, pick, toolResult, type Language } from "../presentation.js";
+import { berlinDay, berlinTime, decimalMark, localDay, pick, toolResult, type Language } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, strs, type Args, type Handler } from "./context.js";
 import { clock, kmText, registerCaveat } from "./nearby.js";
 import { aroundText } from "./weather-words.js";
@@ -65,13 +65,17 @@ function tally(s: T.ChargingSite): Tally {
   return t;
 }
 
-/** A site's status (main availabilityText, its live cases): "1 von 3 frei, 2 ohne Status", "belegt", "keine Statusdaten". */
-function statusText(t: Tally, language: Language): string {
-  const unknownTail = t.unknown === 0 ? "" : pick(language, { de: `, ${t.unknown} ohne Status`, en: `, ${t.unknown} without status`, ru: `, ${t.unknown} без статуса`, bg: `, ${t.unknown} без статус`, uk: `, ${t.unknown} без статусу`, ro: `, ${t.unknown} fără stare`, tr: `, ${t.unknown} durumu bilinmiyor` });
-  if (t.available > 0) return `${pick(language, { de: `${t.available} von ${t.available + t.occupied + t.outOfOrder} frei`, en: `${t.available} of ${t.available + t.occupied + t.outOfOrder} free`, ru: `свободно ${t.available} из ${t.available + t.occupied + t.outOfOrder}`, bg: `свободни ${t.available} от ${t.available + t.occupied + t.outOfOrder}`, uk: `вільно ${t.available} з ${t.available + t.occupied + t.outOfOrder}`, ro: `${t.available} din ${t.available + t.occupied + t.outOfOrder} libere`, tr: `${t.available + t.occupied + t.outOfOrder} noktadan ${t.available} boş` })}${unknownTail}`;
-  if (t.occupied > 0) return `${pick(language, { de: "belegt", en: "occupied", ru: `занято`, bg: `заето`, uk: `зайнято`, ro: `ocupat`, tr: `dolu` })}${unknownTail}`;
-  if (t.outOfOrder > 0) return `${pick(language, { de: "außer Betrieb", en: "out of order", ru: `не работает`, bg: `не работи`, uk: `не працює`, ro: `defect`, tr: `arızalı` })}${unknownTail}`;
-  return pick(language, { de: "keine Statusdaten", en: "no status data", ru: `нет данных о статусе`, bg: `няма данни за статуса`, uk: `немає даних про статус`, ro: `fără date de stare`, tr: `durum verisi yok` });
+/**
+ * A record's status as a place's is counted (ChargingPlace.status): the current reports with the newest one's time; with
+ * none, stale reports by their newest time alone (their counts are not published). Null when no point has a report.
+ */
+function recordStatus(s: T.ChargingSite, t: Tally): PlaceStatus | null {
+  const known = t.available + t.occupied + t.outOfOrder;
+  if (known + t.stale === 0) return null;
+  const counted = known > 0 ? ["available", "occupied", "reserved", "out_of_order"] : ["stale"];
+  const observedAt = (s.chargePoints ?? []).flatMap((p) => (p.availability !== null && counted.includes(p.availability.state) ? [p.availability.observedAt] : []))
+    .reduce((x, y) => (new Date(y).getTime() > new Date(x).getTime() ? y : x));
+  return { free: t.available, occupied: t.occupied, outOfOrder: t.outOfOrder, total: known === 0 ? t.unknown : known + t.unknown + t.stale, observedAt, stale: known === 0 };
 }
 
 const wholeOutOfOrder = (t: Tally): boolean => t.outOfOrder > 0 && t.available + t.occupied + t.unknown + t.stale === 0;
@@ -87,7 +91,7 @@ function ageText(ms: number, language: Language): string {
 
 type PlaceStatus = NonNullable<T.ChargingPlace["status"]>;
 /**
- * A place's live counts (ChargingPlace.status): "2 of 3 free, 1 without status (as of 09:36)"; a status no point
+ * A place's live counts (ChargingPlace.status), or a record's (recordStatus): "2 of 3 free, 1 without status (as of 09:36)"; a status no point
  * confirms now (stale) leads with its last counts and says how old it is: "7 free, 1 occupied, status from 09:36
  * (8 h 17 min ago) — possibly out of date". null: no point has a status, "no status data", never 0.
  */
@@ -126,6 +130,29 @@ export function priceText(price: T.ChargingPlace["price"], language: Language): 
   return `${n.replace(".", decimalMark(language))} €/kWh ${basis}`;
 }
 
+/**
+ * A site's publication as its source states it (sourceVersion): a date alone, or a time with its zone. Undefined for
+ * none and for anything else (no such day, a time without a zone), so an unreadable value is never said or passed on.
+ */
+export function publicationOf(value: string | null | undefined): string | undefined {
+  const [stated, day] = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/u.exec(value ?? "") ?? [];
+  if (stated === undefined || Number.isNaN(new Date(stated).getTime())) return undefined;
+  // A day past its month's end would roll over into the next month.
+  return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day ? stated : undefined;
+}
+
+/** "address and charge points published on 2026-12-22 14:00", never readable as the status's time: a time in Berlin, a date alone as that day; nothing where none is stated. */
+export function publishedText(value: string | null | undefined, language: Language): string[] {
+  const stated = publicationOf(value);
+  if (stated === undefined) return [];
+  const timed = stated.includes("T");
+  // Noon keeps a date alone on its own day in Berlin.
+  const moment = timed ? stated : `${stated}T12:00:00Z`;
+  const day = language === "en" ? berlinDay(new Date(moment)) : localDay(moment, language, true);
+  const at = timed ? `${day} ${berlinTime(moment)}` : day;
+  return [pick(language, { de: `Standortdaten veröffentlicht am ${at}`, en: `address and charge points published on ${at}`, ru: `адрес и зарядные точки опубликованы: ${at}`, bg: `адрес и зарядни точки, публикувани: ${at}`, uk: `адресу й зарядні точки опубліковано: ${at}`, ro: `adresa și punctele de încărcare publicate: ${at}`, tr: `adres ve şarj noktalarının yayım tarihi: ${at}` })];
+}
+
 /** The place's facts after its distance: plugs, power, price, live status, the register flag, the address-located point. */
 function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, now: Date): string[] {
   const plugs = [...new Set(p.connectors.map((c) => c.type.trim()).filter((x) => x !== ""))];
@@ -137,6 +164,8 @@ function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, n
     p.sourceEnded ? (pick(language, { de: "Quelle vom Betreiber eingestellt, ohne Status", en: "source ended by its publisher, no status", ru: `источник прекращён оператором, без статуса`, bg: `източникът е спрян от оператора, без статус`, uk: `джерело припинене оператором, без статусу`, ro: `sursă oprită de operator, fără stare`, tr: `kaynak işletmecisi tarafından sonlandırıldı, durum yok` })) : placeStatusText(p.status, language, now),
     ...(p.fromRegister ? [pick(language, { de: "laut Ladesäulenregister", en: "per charging point register", ru: `по реестру зарядных станций`, bg: `според регистъра на зарядните станции`, uk: `за реєстром зарядних станцій`, ro: `conform registrului punctelor de încărcare`, tr: `şarj noktası siciline göre` })] : []),
     ...(p.reportedLocation === undefined ? [] : [pick(language, { de: "Lage nach Anschrift", en: "located by its address", ru: `расположение по адресу`, bg: `местоположение по адрес`, uk: `розташування за адресою`, ro: `amplasare după adresă`, tr: `konum adrese göre` })]),
+    // A register row's release is said once, under the list.
+    ...(p.fromRegister ? [] : publishedText(s.sourceVersion, language)),
   ];
 }
 
@@ -215,7 +244,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
     const facts = s.place === undefined
-      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), statusText(t, language)]
+      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
       : placeFacts(s, s.place, language, now);
     return `${i + 1}. ${label}${operator} — ${[kmText(s.distanceM ?? 0, language), ...facts].join(", ")}`;
   });
@@ -228,6 +257,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
         ...(s.place === undefined
           ? { siteId: s.id }
           : { siteId: s.place.siteId, siteIds: s.place.siteIds, address: s.place.address, connectors: s.place.connectors, price: s.place.price, status: s.place.status, fromRegister: s.place.fromRegister }),
+        ...(publicationOf(s.sourceVersion) === undefined ? {} : { dataPublished: publicationOf(s.sourceVersion) }),
       })),
     },
   });
