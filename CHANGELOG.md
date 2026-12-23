@@ -7,6 +7,19 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.14.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.13.0...v2.14.0) (2026-12-23)
+
+
+### Added
+
+* **charging:** a charging site says when its own data was published ([00e417b](https://github.com/mavrovde/viafrei-mcp/commit/00e417bc8abce9a2aedf1ea10bb6e9486b735878))
+* **charging:** say when a site's own data was published ([1eec11e](https://github.com/mavrovde/viafrei-mcp/commit/1eec11e25ea9931b0fc6ab91fe133d31cc65388c))
+
+
+### Fixed
+
+* **charging:** a filtered answer's live status says its own time ([ad3e909](https://github.com/mavrovde/viafrei-mcp/commit/ad3e9093c60d0a960c559eca47066eec6d939ea1))
+
 ## [2.13.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.12.4...v2.13.0) (2026-12-23)
 
 
