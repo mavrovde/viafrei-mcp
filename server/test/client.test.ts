@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { ApiClient, ApiError, apiConfigFromEnv, DEFAULT_API_URL, problemCode } from "../src/api/client.js";
+import { ApiClient, ApiError, apiConfigFromEnv, DEFAULT_API_URL, problemCode, MESSAGE_READS } from "../src/api/client.js";
 import { HttpResponse } from "msw";
 import { OPERATIONS } from "../src/api/operations.js";
 import { API_BASE, calls, handlerFor, mockServer, offering, problem } from "./api-mock.js";
@@ -149,5 +149,21 @@ describe("ApiClient", () => {
     expect(en.url("listPlaces", { q: "Köln" })).toBe(`${API_BASE}/v1/places?q=K%C3%B6ln&lang=en`);
     expect(en.url("getMeta")).toBe(`${API_BASE}/v1/meta`);
     expect(api.url("listPlaces", { q: "Köln" })).toBe(`${API_BASE}/v1/places?q=K%C3%B6ln`);
+    // The publishers' messages in the reader's language, only from a read that has them in it; kept under a time limit.
+    const uk = api.withLanguage("de", "uk");
+    for (const c of [uk, uk.within(50)]) {
+      expect(c.url("listPlaces", { q: "Ulm" })).toBe(`${API_BASE}/v1/places?q=Ulm&lang=de`);
+      expect(c.url("listTransitDisruptions", { area: "05315" })).toBe(`${API_BASE}/v1/transit-disruptions?area=05315&lang=uk`);
+    }
+    expect(en.url("listTransitDisruptions", { area: "05315" })).toContain("lang=en");
+    expect(api.url("listTransitDisruptions", { area: "05315" })).not.toContain("lang=");
+  });
+
+  it("the reads asked in seven languages are among those the API's release answers in them", () => {
+    // `lang` of these operations takes the site's languages in api/openapi.json of viafrei-api v2.25.1; any other read
+    // refuses a language but de and en with a 400.
+    const answered = ["getGermanyNow", "listLorryRules", "listMotorwayAlong", "getMotorwayAround", "getMotorwayConditions", "listMotorwayParking", "listMotorwayPlans", "listParkingBays", "listParkingOptions", "listPlaceCards", "listRoadConditions", "listRoadContext", "listRoadSituations", "listStateRoadConditions", "listStateServiceAlerts", "listStationFacilities", "getStationPage", "listStopBoards", "listTransitDisruptions"];
+    expect([...MESSAGE_READS].filter((op) => !answered.includes(op))).toEqual([]);
+    expect([...MESSAGE_READS].sort()).toEqual(["getMotorwayConditions", "getStationPage", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions"]);
   });
 });

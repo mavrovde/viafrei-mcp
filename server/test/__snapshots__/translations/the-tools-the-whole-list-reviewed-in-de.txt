@@ -1,0 +1,7 @@
+Ampel Gelb: Baustelle, Fahrbahn eingeengt.
+Gesucht im Umkreis von 25 km um Matfienland.
+Im Zeitraum 30.03.2026–06.04.2026 2 Baustellen:
+- Kanalbau · Musterstraße zwischen Beispielweg und Am Markt · 20.03.2026, 06:00 – 30.04.2026, 18:00
+- Kanalbau · Musterstraße zwischen Beispielweg und Am Markt · 20.03.2026, 06:00 – 30.04.2026, 18:00
+
+Quelle: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Stand 01:57

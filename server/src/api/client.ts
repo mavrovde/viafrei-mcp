@@ -170,22 +170,29 @@ const discoveryFailure = (err: unknown): ApiError => {
 /** `lat,lon` as the contract's `at` parameter spells it. */
 export const atParam = (p: LatLon): string => `${Number(p.lat.toFixed(6))},${Number(p.lon.toFixed(6))}`;
 
+/**
+ * The reads whose publishers' messages the API gives in every language of an answer; every other read knows German and
+ * English alone and refuses another. The API's own texts in these reads are German for German, else English.
+ */
+export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage"]);
+
 export class ApiClient {
   private readonly doFetch: typeof fetch;
   private readonly timeoutMs: number;
   /**
    * `lang`: the language of the answers' texts (source notes, rules texts, notices), sent as the contract's `lang`
    * query parameter to every operation that takes it; undefined leaves it to the API (German).
+   * `messages`: the language the publishers' messages are asked in, by the reads that have them (MESSAGE_READS).
    * `limitMs`: the whole time one read may take (within).
    */
-  constructor(readonly config: ApiConfig, readonly lang?: "de" | "en", private readonly limitMs?: number) {
+  constructor(readonly config: ApiConfig, readonly lang?: "de" | "en", private readonly limitMs?: number, readonly messages: string | undefined = lang) {
     this.doFetch = config.fetch ?? ((input, init) => fetch(input, init));
     this.timeoutMs = config.timeoutMs ?? 15_000;
   }
 
-  /** The same client, asking for its answers' texts in `lang` (one tool call's language). */
-  withLanguage(lang: "de" | "en"): ApiClient {
-    return new ApiClient(this.config, lang, this.limitMs);
+  /** The same client, asking for its answers' texts in `lang` and the publishers' messages in `messages` (one tool call's language). */
+  withLanguage(lang: "de" | "en", messages: string = lang): ApiClient {
+    return new ApiClient(this.config, lang, this.limitMs, messages);
   }
 
   /**
@@ -193,7 +200,7 @@ export class ApiClient {
    * list of operations among them. The configuration stays the same object, so what is known of the API is shared.
    */
   within(ms: number): ApiClient {
-    return new ApiClient(this.config, this.lang, Math.max(1, Math.min(this.limitMs ?? this.timeoutMs, Math.floor(ms))));
+    return new ApiClient(this.config, this.lang, Math.max(1, Math.min(this.limitMs ?? this.timeoutMs, Math.floor(ms))), this.messages);
   }
 
   /** The request URL of an operation, with its path parameters filled and its query in contract order. */
@@ -207,7 +214,7 @@ export class ApiClient {
     }
     const q = new URLSearchParams();
     for (const name of spec.query as readonly string[]) {
-      const v = name === "lang" ? (params[name] ?? this.lang) : params[name];
+      const v = name === "lang" ? (params[name] ?? (MESSAGE_READS.has(op) ? this.messages : this.lang)) : params[name];
       if (v === undefined || v === null) continue;
       // An empty list is skipped as "" is: the API answers an empty query value (`name=`) 400 "empty value".
       const value = Array.isArray(v) ? v.join(",") : String(v);

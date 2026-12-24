@@ -1,0 +1,8 @@
+светофор жёлтый: дорожные работы, сужение проезжей части.
+Поиск в радиусе 25 км, центр: Matfienland.
+За период 30.03.2026–06.04.2026 участков дорожных работ: 2:
+- Sewer works · Musterstraße between Beispielweg and Am Markt · 20.03.2026, 06:00 – 30.04.2026, 18:00
+- Kanalbau · Musterstraße zwischen Beispielweg und Am Markt · 20.03.2026, 06:00 – 30.04.2026, 18:00
+Записи на русском языке — машинный перевод немецких текстов источников.
+
+Источник: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · По состоянию на 01:57

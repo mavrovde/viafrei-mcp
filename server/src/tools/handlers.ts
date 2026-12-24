@@ -28,6 +28,7 @@ import { findHydrogenStation } from "./hydrogen.js";
 import { facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
+import { byMachine, machineNote, translated, translatedQuote } from "./translations.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
 import { aroundText, asSummary, byLevel, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, summaryCredit, warningsHead } from "./weather-words.js";
@@ -109,7 +110,7 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
  * said whole or in our own words (publisherPlace).
  */
 export function streetOf(s: T.RoadSituation, language: Language): string {
-  const text = publisherPlace(s, 100);
+  const { text } = publisherPlace(s, 100, language);
   if (typeof text === "string") return text;
   const on = s.position === undefined || s.position === null ? null : roadPlace({ ...s, location: null }, language);
   return on ?? (text === undefined ? inTheMessage(language) : null) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
@@ -484,7 +485,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
     ...(left > 0 ? [place ? unlistedHere(left, language) : unlistedLine(left, language)] : []),
     ...(unread === null ? [] : [place ? unreadHere(unread, language) : unreadLine(unread, false, language)]),
   ];
-  if (!detail) return [`${jamHeadline(d, all, language)}${looked}`, ...cover, ...rows.map((s) => situationLine(s, language)), ...beside].join("\n");
+  if (!detail) return [`${jamHeadline(d, all, language)}${looked}`, ...cover, ...rows.map((s) => situationLine(s, language)), ...beside, ...machineNote([...rows, ...nearest].some((s) => machineSaid(s, language)), language)].join("\n");
   // A motorway asked by its number: today's counts head, one entry per event with its provider text, and the rest counted.
   // The road's own reports by reason; a source's limited sight and the DWD's warnings are no road event.
   const counts = (d.lampReasons ?? []).filter((r) => r.count > 0 && r.reason !== "limited_sight" && !WEATHER_REASONS.has(r.reason));
@@ -594,13 +595,39 @@ export function inTheMessage(language: Language): string {
 /**
  * Where an entry is in its publisher's words: its subtitle, else the first line of its text, cut at `max`. Of a
  * message that may not be cut, the whole text and never its first line alone. Undefined where such a message is
- * too long for an entry (cutOrWhole), null where the publisher says nothing beside the headline.
+ * too long for an entry (cutOrWhole), null where the publisher says nothing beside the headline. Its text is said in the
+ * answer's language where the API has it translated (`machine`: by a machine).
  */
-function publisherPlace(s: T.RoadSituation, max: number): string | null | undefined {
+function publisherPlace(s: T.RoadSituation, max: number, language: Language): { text: string | null | undefined; machine: boolean } {
   const police = unabridgedOnly(s.sourceFamily);
-  const text = police ? s.description ?? "" : (s.descriptionShown ?? s.description ?? "").split("\n")[0]!;
-  const said = [s.subtitle ?? "", text].map((x) => x.trim()).find((x) => x !== "" && x !== s.headline.trim());
-  return said === undefined ? null : cutOrWhole(said, s.sourceFamily, max);
+  const subtitle = (s.subtitle ?? "").trim();
+  const text = (police ? s.description ?? "" : (s.descriptionShown ?? s.description ?? "").split("\n")[0]!).trim();
+  const said = [subtitle, text].find((x) => x !== "" && x !== s.headline.trim());
+  if (said === undefined) return { text: null, machine: false };
+  const own = said === subtitle ? undefined : translated(s.descriptionTranslation, language);
+  if (own === undefined) return { text: cutOrWhole(said, s.sourceFamily, max), machine: false };
+  // A translation has no lines: of a text of several, its beginning stands for the first.
+  const lines = (s.description ?? "").trim().includes("\n");
+  const place = cutOrWhole(own, s.sourceFamily, lines ? Math.min(max, 160) : max);
+  return { text: place, machine: place !== undefined && byMachine(s.descriptionTranslation, language) };
+}
+
+/** Whether a list's line of an entry (its headline, its place) holds a machine translation. */
+function machineSaid(s: T.RoadSituation, language: Language): boolean {
+  return (publisherHeadline(s).trim() !== "" && byMachine(s.titleTranslation, language)) || publisherPlace(s, Infinity, language).machine;
+}
+
+/**
+ * An entry as its publisher's words are quoted: with its headline and its text in the answer's language when both are
+ * translated, else as published, so a quote is never half German. `by` says who translated it, null for the German.
+ */
+function quotedWords(s: T.RoadSituation, language: Language): { words: T.RoadSituation; by: "machine" | "table" | null } {
+  const head = publisherHeadline(s).trim() === "" ? "" : translated(s.titleTranslation, language);
+  const text = (s.description ?? "").trim() === "" ? "" : translated(s.descriptionTranslation, language);
+  if (head === undefined || text === undefined || `${head}${text}` === "") return { words: s, by: null };
+  const { descriptionShown: _, ...rest } = s;
+  const machine = (head !== "" && byMachine(s.titleTranslation, language)) || (text !== "" && byMachine(s.descriptionTranslation, language));
+  return { words: { ...rest, headline: head === "" ? s.headline : head, description: text }, by: machine ? "machine" : "table" };
 }
 
 /** A provider code with no words in it (a DATEX "abnormalTraffic") is said by its kind, never read out. */
@@ -612,13 +639,13 @@ function publisherHeadline(s: T.RoadSituation): string {
 }
 
 /**
- * What an entry is, never empty: the publisher's headline; ViaFrei's word for it in the answer's language (the API's
+ * What an entry is, never empty: the publisher's headline, translated where the API has it; ViaFrei's word for it in the answer's language (the API's
  * German headline, or its headlineTranslation); else, for a provider code, an empty headline or a language the API
  * sends no word in, the kind in our words.
  */
 export function headlineWords(s: T.RoadSituation, language: Language): string {
   const own = publisherHeadline(s);
-  if (own.trim() !== "") return own;
+  if (own.trim() !== "") return translated(s.titleTranslation, language) ?? own;
   const word = s.headlineBy !== "viafrei" ? undefined
     : language === "de" ? s.headline : s.headlineTranslation?.language === language ? s.headlineTranslation.text : undefined;
   return word === undefined || word.trim() === "" ? KIND()[language][s.kind] ?? s.kind : word;
@@ -626,12 +653,19 @@ export function headlineWords(s: T.RoadSituation, language: Language): string {
 
 /** The structured result's headline: a headline the API sends is kept as it is (ViaFrei's in the answer's language), an empty one is said in our words. */
 function structuredHeadline(s: T.RoadSituation, language: Language): string {
-  return s.headlineBy === "viafrei" || s.headline.trim() === "" ? headlineWords(s, language) : s.headline;
+  return s.headlineBy === "viafrei" || s.headline.trim() === "" ? headlineWords(s, language) : translated(s.titleTranslation, language) ?? s.headline;
 }
 
-/** Who worded the structured headline, only when the API says it: null for the kind standing in for an empty one. */
-function headlineMark(s: T.RoadSituation): { headlineBy?: string | null } {
-  return s.headlineBy === undefined ? {} : { headlineBy: s.headlineBy };
+/**
+ * Who worded the structured headline, only when the API says it: null for the kind standing in for an empty one. Of a
+ * translated one also the publisher's German, and whether a machine translated it.
+ */
+function headlineMark(s: T.RoadSituation, language: Language): Record<string, unknown> {
+  const own = publisherHeadline(s).trim() !== "" && translated(s.titleTranslation, language) !== undefined;
+  return {
+    ...(s.headlineBy === undefined ? {} : { headlineBy: s.headlineBy }),
+    ...(own ? { headlineOriginal: s.headline, headlineMachineTranslated: byMachine(s.titleTranslation, language) } : {}),
+  };
 }
 
 /** The description without the headline it repeats at its end (the Autobahn GmbH's form), which is not read twice; a message that may not be cut stays as it is. */
@@ -642,11 +676,12 @@ function ownDescription(s: T.RoadSituation, head: string): string {
 
 export function roadEventLine(s: T.RoadSituation, language: Language): string {
   const kind = KIND()[language][s.kind] ?? s.kind;
-  const head = publisherHeadline(s);
-  const desc = cutOrWhole(ownDescription(s, head), s.sourceFamily);
+  const { words, by } = quotedWords(s, language);
+  const head = publisherHeadline(words);
+  const desc = cutOrWhole(ownDescription(words, head), s.sourceFamily);
   // A message that may not be cut and is too long for a line: the kind, the road, the direction and the place in our words.
   const text = desc === undefined ? "" : [[head, s.subtitle].filter((x) => x).join(" · "), desc].filter((x) => x).join(" — ");
-  const quoted = desc === undefined ? ` ${roadPlace(s, language) ?? inTheMessage(language)}` : text === "" ? "" : pick(language, { de: ` Meldungstext: "${text}"`, en: ` Provider text (German): "${text}"`, ru: ` Текст поставщика (на немецком): "${text}"`, bg: ` Текст на доставчика (на немски): "${text}"`, uk: ` Текст постачальника (німецькою): "${text}"`, ro: ` Textul furnizorului (în germană): "${text}"`, tr: ` Sağlayıcı metni (Almanca): "${text}"` });
+  const quoted = desc === undefined ? ` ${roadPlace(s, language) ?? inTheMessage(language)}` : text === "" ? "" : by !== null ? ` ${translatedQuote(text, by === "machine", language)}` : pick(language, { de: ` Meldungstext: "${text}"`, en: ` Provider text (German): "${text}"`, ru: ` Текст поставщика (на немецком): "${text}"`, bg: ` Текст на доставчика (на немски): "${text}"`, uk: ` Текст постачальника (німецькою): "${text}"`, ro: ` Textul furnizorului (în germană): "${text}"`, tr: ` Sağlayıcı metni (Almanca): "${text}"` });
   const dir = s.directionText === null ? "" : ` — ${s.directionText}`;
   const from = s.validity.from === null ? null : berlinDateTime(s.validity.from, language);
   const until = s.validity.until === null ? null : berlinDateTime(s.validity.until, language);
@@ -665,7 +700,7 @@ export function roadEventLine(s: T.RoadSituation, language: Language): string {
 export function roadworksLine(s: T.RoadSituation, language: Language): string {
   const road = [s.road ?? "", s.directionText ?? ""].filter((x) => x.trim() !== "").join(" ");
   const what = headlineWords(s, language);
-  const text = publisherPlace(s, Infinity);
+  const { text } = publisherPlace(s, Infinity, language);
   const on = roadPlace(s, language) ?? (text === undefined ? inTheMessage(language) : null);
   const where = [text, on].filter((x) => x !== undefined && x !== null).join(", ") || pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
   const from = s.validity.from === null ? null : berlinDateTime(s.validity.from, language);
@@ -759,7 +794,7 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
   const localCount = local === undefined ? null : nearbySitesLine(near.length, local, language);
   // "None" and where it was looked for are one line; over a list the area stands before its count.
   const looked = searched === undefined ? [count] : rows.length === 0 ? [`${count} ${searched}`] : [searched, count];
-  return [head, ...looked, localCount, ...rows.map((s) => roadworksLine(s, language))].filter((x): x is string => x !== null).join("\n");
+  return [head, ...looked, localCount, ...rows.map((s) => roadworksLine(s, language)), ...machineNote(rows.some((s) => machineSaid(s, language)), language)].filter((x): x is string => x !== null).join("\n");
 }
 
 /** How many of a road's sites lie near the asked place, beside the road's count (#289 C7): "3 of them within 25 km of Frankfurt am Main, listed first". */
@@ -884,13 +919,14 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   const typed = TRAFFIC_TYPE()[s.trafficType ?? ""];
   const ramp = isClosure(s) && closureScopeOf(s) === "ramp" ? pick(language, { de: "Sperrung der Anschlussstelle", en: "Ramp closure (Sperrung der Anschlussstelle)", ru: `Закрытие съезда развязки (Sperrung der Anschlussstelle)`, bg: `Затваряне на изхода на възела (Sperrung der Anschlussstelle)`, uk: `Закриття з'їзду розв'язки (Sperrung der Anschlussstelle)`, ro: `Închiderea bretelei de nod (Sperrung der Anschlussstelle)`, tr: `Kavşak rampası kapalı (Sperrung der Anschlussstelle)` }) : null;
   const kind = typed === undefined ? (ramp ?? KIND()[language][s.kind] ?? s.kind) : pick(language, { de: typed.de, en: `${typed.en} (${typed.de})`, ru: `${pick(language, typed)} (${typed.de})`, bg: `${pick(language, typed)} (${typed.de})`, uk: `${pick(language, typed)} (${typed.de})`, ro: `${pick(language, typed)} (${typed.de})`, tr: `${pick(language, typed)} (${typed.de})` });
-  const head = publisherHeadline(s);
-  const desc = cutOrWhole(ownDescription(s, head), s.sourceFamily);
+  const { words: said, by } = quotedWords(s, language);
+  const head = publisherHeadline(said);
+  const desc = cutOrWhole(ownDescription(said, head), s.sourceFamily);
   // A message that may not be cut and is too long for a line: nothing of it is quoted, its place is said in our words.
   const ownPlace = desc === undefined ? [s.directionText, roadPlace(s, language) ?? inTheMessage(language)].filter((x) => x).join(", ") : null;
   // The signed destination is the provider's words too: it stands with them, quoted in English.
   const where = desc === undefined ? "" : [head, s.subtitle, s.directionText].filter((x) => x).join(" · ");
-  const shown = s.descriptionShown === undefined || unabridgedOnly(s.sourceFamily) ? desc ?? "" : (s.descriptionShown ?? "");
+  const shown = said.descriptionShown === undefined || unabridgedOnly(s.sourceFamily) ? desc ?? "" : (said.descriptionShown ?? "");
   const words = [where, shown].filter((x) => x !== "").join(" — ");
   const from = s.validity.from;
   const started = from === null || new Date(from).getTime() <= now.getTime();
@@ -908,7 +944,7 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
     s.lengthM === null || s.lengthM === undefined || s.lengthM <= 0 ? null : pick(language, { de: `auf ${kmText(s.lengthM, language)}`, en: `over ${kmText(s.lengthM, language)}`, ru: `на протяжении ${kmText(s.lengthM, language)}`, bg: `на ${kmText(s.lengthM, language)}`, uk: `на протязі ${kmText(s.lengthM, language)}`, ro: `pe ${kmText(s.lengthM, language)}`, tr: `${kmText(s.lengthM, language)} boyunca` }),
     s.distanceM === undefined ? null : pick(language, { de: `ca. ${kmText(s.distanceM, language)} entfernt`, en: `about ${kmText(s.distanceM, language)} away`, ru: `примерно в ${kmText(s.distanceM, language)}`, bg: `на около ${kmText(s.distanceM, language)}`, uk: `приблизно за ${kmText(s.distanceM, language)}`, ro: `la aproximativ ${kmText(s.distanceM, language)}`, tr: `yaklaşık ${kmText(s.distanceM, language)} uzaklıkta` }),
   ].filter((x): x is string => x !== null && x !== "");
-  const quote = pick(language, { de: (shown === "" ? "" : ` — ${shown}`), en: words === "" ? "" : ` — Provider text (German): "${words}"`, ru: (words === "" ? "" : ` — Текст поставщика (на немецком): "${words}"`), bg: (words === "" ? "" : ` — Текст на доставчика (на немски): "${words}"`), uk: (words === "" ? "" : ` — Текст постачальника (німецькою): "${words}"`), ro: (words === "" ? "" : ` — Textul furnizorului (în germană): "${words}"`), tr: (words === "" ? "" : ` — Sağlayıcı metni (Almanca): "${words}"`) });
+  const quote = by !== null && words !== "" ? ` — ${translatedQuote(words, by === "machine", language)}` : pick(language, { de: (shown === "" ? "" : ` — ${shown}`), en: words === "" ? "" : ` — Provider text (German): "${words}"`, ru: (words === "" ? "" : ` — Текст поставщика (на немецком): "${words}"`), bg: (words === "" ? "" : ` — Текст на доставчика (на немски): "${words}"`), uk: (words === "" ? "" : ` — Текст постачальника (німецькою): "${words}"`), ro: (words === "" ? "" : ` — Textul furnizorului (în germană): "${words}"`), tr: (words === "" ? "" : ` — Sağlayıcı metni (Almanca): "${words}"`) });
   const segments = (s.segments ?? 1) > 1 ? pick(language, { de: `, in ${s.segments} Teilabschnitten gemeldet`, en: `, reported as ${s.segments} sections`, ru: `, сообщено ${s.segments} участками`, bg: `, съобщено като ${s.segments} участъка`, uk: `, повідомлено ${s.segments} ділянками`, ro: `, raportat în ${s.segments} secțiuni`, tr: `, ${s.segments} kesim olarak bildirildi` }) : "";
   const facts = language === "de" || s.facts === undefined || s.facts === null ? [] : factWords(s.facts, language);
   return `• ${kind}: ${parts.join(", ")}${segments}${facts.length === 0 ? "" : ` — ${facts.join(", ")}`}${quote}`;
@@ -1071,7 +1107,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
 /** The entries an Autobahn answer lists, as structured rows (the text's lines, in the text's order). */
 function trafficEntries(rows: readonly T.RoadSituation[], language: Language): Record<string, unknown>[] {
   return rows.map((x) => ({
-    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x),
+    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language),
     delayMinutes: x.delayMin, lengthM: x.lengthM, from: x.validity.from, until: x.validity.until,
   }));
 }
@@ -1382,7 +1418,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
  * list leaves out, as the text names them, and how many it leaves out (null when not every page was read).
  */
 function roadStatusStructured(language: Language, place: string | null, road: string | null, d: RoadRows, meta: DataMeta, limit: number | undefined, detail = false, around = false): Record<string, unknown> {
-  const event = (x: T.RoadSituation): Record<string, unknown> => ({ id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until });
+  const event = (x: T.RoadSituation): Record<string, unknown> => ({ id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until });
   const { all, rows } = roadStatusRows(d, limit, detail);
   const jams = all.filter(isJam).length;
   const lampJams = d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0) ?? 0;

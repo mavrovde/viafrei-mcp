@@ -9,6 +9,8 @@ import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
 import { liveShareAlikeSubject, namesList } from "./departure-words.js";
 import { facilityNameIn } from "./facilities.js";
+import { alertHead } from "./transit-words.js";
+import { byMachine, machineNote } from "./translations.js";
 
 /** Today's LIST_SHOWN: lines a list shows before it counts the rest. */
 export const LIST_SHOWN = 20;
@@ -297,9 +299,9 @@ export function stationPageSectionsText(page: NonNullable<T.StationPage>, langua
         if (alerts.length === 0) break;
         const line = (m: T.StationPageAlert): string => {
           const where = m.atStation ? `${w.here}: ` : m.lines.length > 0 ? `${w.linesWord} ${m.lines.join(", ")}: ` : "";
-          return `- ${where}${m.header}${m.until === null ? "" : ` (${w.until} ${standTime(m.until, language, now)})`}`;
+          return `- ${where}${alertHead(m, language)}${m.until === null ? "" : ` (${w.until} ${standTime(m.until, language, now)})`}`;
         };
-        out.push("", `${w.alerts}${dated(s.asOf, language, now)}:`, ...listed(alerts, line, language));
+        out.push("", `${w.alerts}${dated(s.asOf, language, now)}:`, ...listed(alerts, line, language), ...machineNote(alerts.slice(0, LIST_SHOWN).some((m) => byMachine(m.headerTranslation, language)), language));
         break;
       }
       case "parking_charging": {

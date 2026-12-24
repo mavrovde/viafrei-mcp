@@ -7,7 +7,8 @@
  *     before it is an "undefined" read aloud);
  *   - no text is chosen by a two-way "German or else English" branch outside the helpers named below;
  *   - the catalogue offers the seven codes on every tool and the prompts accept them.
- * The API is asked in German for the five (its `lang` knows de and en only); its legal texts stay verbatim.
+ * The API is asked in German for the five, but for the reads whose publishers' messages it has in every one of them
+ * (MESSAGE_READS): those are asked in the answer's language; its legal texts stay verbatim.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -17,6 +18,7 @@ import { calls, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
 import { TOOL_CASES } from "./tool-cases.js";
+import { MESSAGE_READS } from "../src/api/client.js";
 import { loadCatalogue } from "../src/catalogue.js";
 import { LANGUAGES, apiLanguageOf, languageOf } from "../src/presentation.js";
 import { normalisePromptArguments } from "../src/prompts/arguments.js";
@@ -39,7 +41,7 @@ function shape(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, shape(x)]));
 }
 
-type Answer = { text: string; isError: boolean; structured: unknown; meta: unknown; langs: string[] };
+type Answer = { text: string; isError: boolean; structured: unknown; meta: unknown; langs: { op: string; lang: string }[] };
 
 async function answer(tool: string, args: Record<string, unknown>): Promise<Answer> {
   calls.length = 0;
@@ -48,7 +50,7 @@ async function answer(tool: string, args: Record<string, unknown>): Promise<Answ
     const r = await client.callTool({ name: tool, arguments: args });
     return {
       text: textOf(r), isError: r.isError === true, structured: r.structuredContent, meta: r._meta,
-      langs: calls.map((c) => c.url.searchParams.get("lang")).filter((x): x is string => x !== null),
+      langs: calls.flatMap((c) => { const lang = c.url.searchParams.get("lang"); return lang === null ? [] : [{ op: c.operationId, lang }]; }),
     };
   } finally {
     await close();
@@ -76,8 +78,8 @@ describe("the five further languages: every tool answers with the English answer
         expect(a.text).not.toMatch(/\bundefined\b|\bNaN\b|\[object Object\]/u);
         // The answer itself, pinned for review in its language (test/__snapshots__/languages/).
         await pinned("languages", a.text);
-        // The API is asked in German (it has no other of the five), as a German answer asks it.
-        expect(a.langs).toEqual(de.langs);
+        // The API is asked in the language for the reads with messages in it, else in German, as a German answer asks it.
+        expect(a.langs).toEqual(de.langs.map((c) => ({ ...c, lang: (MESSAGE_READS as ReadonlySet<string>).has(c.op) ? language : "de" })));
         // The licence lines are the API's own, verbatim: the same as in the German answer.
         expect((a.meta as { attribution?: string }).attribution).toBe((de.meta as { attribution?: string }).attribution);
         // The purpose and condition notes are legal text: verbatim, never translated, the German answer's own.

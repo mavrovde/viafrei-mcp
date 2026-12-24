@@ -29,7 +29,8 @@ export const languageOf = (v: unknown): Language => ((LANGUAGES as readonly unkn
 /**
  * The language the API's own texts are asked in (its `lang`: source notes, rules texts, notices, the legal notes),
  * which it holds in German and English only. English as asked; every other language reads them in German, the
- * original they are written and licensed in, and shows them verbatim, never translated by this server.
+ * original they are written and licensed in, and shows them verbatim, never translated by this server. The publishers'
+ * messages are asked in the answer's own language where the API has them in it (MESSAGE_READS in api/client.ts).
  */
 export const apiLanguageOf = (language: Language): "de" | "en" => (language === "en" ? "en" : "de");
 

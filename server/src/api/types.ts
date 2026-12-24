@@ -141,6 +141,8 @@ export type SharingStation = {
 };
 export type SharingVehicle = { distanceM: number; propulsion: string | null; rangeLeftM: number | null; vehicleType: string | null; sourceFamily: string };
 export type SharingData = { stations: SharingStation[]; stationsInRadius: number; vehicles: { count: number; electric: number; atLeast: boolean; nearest: SharingVehicle[] } };
+/** MessageTranslation: `text` only when `state` is "done" ("pending" is being made, "none" cannot be); `machine`: a machine made it, which is said. */
+export type MessageTranslation = { state: string; language: string; text: string | null; machine: boolean };
 /** RoadSituation */
 export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
@@ -152,6 +154,9 @@ export type RoadSituation = {
   headlineBy?: string | null;
   /** The next API release: a headline ViaFrei worded, in the language asked; absent for German and for a publisher's. */
   headlineTranslation?: { language: string; text: string };
+  /** The description, and a city roadwork's title, in the language asked; absent for German and where the licence permits none. */
+  descriptionTranslation?: MessageTranslation;
+  titleTranslation?: MessageTranslation;
   /** Proposed (today's segments): the sections the Autobahn GmbH publishes this one site as, merged into this entry. */
   segments?: number;
   /** Proposed (today's phase dates): the phase's end and the whole measure's, as the description states them (Berlin stamps). */
@@ -258,7 +263,7 @@ export type ZoneVerdict = { kind: "inside" | "transfer" | "outside" | "unknown";
 export type RulesZone = { key: string; name: string; city: string; inside: boolean; distanceM: number; role?: string };
 export type DrivingRulesData = { topic: string; title: string; rules: DrivingRule[]; reviewedOn: string; disclaimer: string; zoneCity?: ZoneCity; zoneVerdict?: ZoneVerdict; zones?: RulesZone[] };
 /** DisruptionData */
-export type DisruptionAlert = { header: string | null; lines: string[]; inForceFrom: string | null; inForceUntil: string | null };
+export type DisruptionAlert = { header: string | null; headerTranslation?: MessageTranslation; lines: string[]; inForceFrom: string | null; inForceUntil: string | null };
 /**
  * DisruptionPunctuality (API 2.1): the trips with a delay report in the source's own window, those late at least once by
  * more than lateOverMin minutes, and the same count over the window before (null when the source counted no trip in it).
@@ -383,7 +388,7 @@ export type RailLamp = "red" | "yellow" | "green" | "unknown";
 export type RailReason = { kind: "late" | "cancelled" | "median" | "platform" | "alert" | "sight" | "line"; n?: number; of?: number; side?: "dep" | "arr" | "both"; min?: number; line?: string; long?: boolean; lamp?: RailLamp };
 export type StationPageLift = { kind: string; description: string | null; tracks: string[]; state: "active" | "inactive" | "unknown"; reason: string | null; resumeAt: string | null };
 export type StationPageDeparture = { planned: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; delayMin: number | null; cancelled: boolean; noForecast: boolean; replacementBus: boolean };
-export type StationPageAlert = { header: string; lines: string[]; atStation: boolean; until: string | null };
+export type StationPageAlert = { header: string; headerTranslation?: MessageTranslation; lines: string[]; atStation: boolean; until: string | null };
 export type StationPagePlatform = { tracks: string[]; name: string | null; lift?: "ok" | "unknown" | "none" | "out"; stepFree?: Limitation; heightCm?: { min: number; max: number } | null };
 export type StationPageSection = {
   id: "header" | "rail_ampel" | "step_free_now" | "lifts" | "platforms" | "departures" | "service_alerts" | "parking_charging";
