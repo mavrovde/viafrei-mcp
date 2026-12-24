@@ -27,7 +27,8 @@ import ts from "typescript";
 
 export const FLOOR = 70;
 /**
- * The shards of the release run (mutation.yml's matrix). 39 since the sources by facts (carried weights: 38 dealt ~602 s); 37 since the named gaps (carried
+ * The shards of the release run (mutation.yml's matrix). 45 since the 2.16.0 run (51596674633) re-measured every weight
+ * (443 minutes on a median runner; 44 deal ~605 s): three of its 39 shards ran past 20 minutes on carried weights. 39 since the sources by facts (carried weights: 38 dealt ~602 s); 37 since the named gaps (carried
  * weights: 36 deal ~604 s). 36 since the credits and road-gap
  * lines after 2.12.1: their carried weights deal 35 shards ~607 s at most, past the 10 minutes. 35 since the 2.10.3 run (46433565693) re-measured the
  * weights: its shard 26 ran past its 20 minutes twice on 2.7.x weights that no longer held a static mutant's cost,
@@ -46,13 +47,14 @@ export const FLOOR = 70;
  * function, never held at module level: Stryker mutates a module-level table statically, each mutant against
  * the whole suite (place-words.ts, facilities.ts and osm-words.ts cost 10 minutes to 2 hours that way, and
  * held shard 6 of the 2.7.4 and 2.7.5 publishes past its limit); in a function only the tests that read it run.
- * 39 shards exceed GitHub's 20 concurrent jobs: at least 19 shards wait for a runner, 21 beside the npm run's
+ * 45 shards exceed GitHub's 20 concurrent jobs: at least 25 shards wait for a runner, 27 beside the npm run's
  * Snyk and end-to-end jobs, more while a pull request's CI holds runners. The shards are balanced, so a
- * waiting shard waits about one whole shard and runs as a second wave: plan, two waves of ~11-12 minutes
- * and the gate come to about 25-28 minutes of the 30-minute pipeline (mutation.yml). (With 20 shards, up to
+ * waiting shard waits about one whole shard, and the last five run as a third wave: ~31 minutes of shards on
+ * 20 runners, which is past the 30-minute pipeline (mutation.yml says why more or fewer shards do not cure it).
+ * (With 20 shards, up to
  * two waited, up to 6.5 minutes in run 45157220742.)
  */
-export const SHARDS = 39;
+export const SHARDS = 45;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite
  * with a fresh module; osm-words.ts's 1,000 of them held shard 6 of the 2.7.4 and 2.7.5 publishes past its
@@ -107,7 +109,8 @@ function weightOf(node) {
 
 /**
  * The pieces of one file, in order: runs of top-level statements, each run as
- * heavy as PIECE_WEIGHT at most (a heavier statement alone). A run ends only
+ * heavy as PIECE_WEIGHT at most (a heavier statement alone; a heavier class member by
+ * member, since no mutant spans two of them: ApiClient alone ran ~11 minutes). A run ends only
  * where the next statement starts on a later line, so a line range never cuts a
  * statement. A file with no statement is one piece of weight 0.
  */
@@ -116,8 +119,10 @@ export function piecesOf(file, root = SERVER) {
   const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const lineOf = (pos) => src.getLineAndCharacterOfPosition(pos).line + 1;
   const runs = [];
-  for (const st of src.statements) {
-    const s = { start: lineOf(st.getStart(src)), end: lineOf(st.getEnd()), weight: weightOf(st) };
+  const unit = (n, from = n, to = n) => ({ start: lineOf(from.getStart(src)), end: lineOf(to.getEnd()), weight: weightOf(n) });
+  const units = src.statements.flatMap((st) => (ts.isClassDeclaration(st) && st.members.length > 1 && weightOf(st) > PIECE_WEIGHT
+    ? st.members.map((m, i, all) => unit(m, i === 0 ? st : m, i === all.length - 1 ? st : m)) : [unit(st)]));
+  for (const s of units) {
     const last = runs.at(-1);
     if (last !== undefined && (s.start <= last.end || last.weight + s.weight <= PIECE_WEIGHT)) {
       last.end = Math.max(last.end, s.end);
