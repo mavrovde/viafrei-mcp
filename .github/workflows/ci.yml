@@ -11,7 +11,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # Into main only: a pull request of another base that is turned to main then has no green run of the other base to show.
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,7 +40,9 @@ jobs:
         with:
           persist-credentials: false
       - id: tree
-        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
       - id: green
         if: github.event_name == 'push'
         env:

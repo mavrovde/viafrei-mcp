@@ -314,6 +314,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           gh workflow run image.yml --ref "$GITHUB_REF_NAME"
           echo "image.yml dispatched on $GITHUB_REF_NAME: $GITHUB_SERVER_URL/$GH_REPO/actions/workflows/image.yml" | tee -a "$GITHUB_STEP_SUMMARY"
 

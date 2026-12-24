@@ -22,11 +22,11 @@ export const SERVER = resolve(fileURLToPath(new URL("..", import.meta.url)));
 /** Generated files: pinned by their generator's --check, not mutated. */
 export const GENERATED = ["src/api/operations.ts", "src/content/home-page.ts", "src/content/road-gap-towns.ts", "src/content/parking-gap-towns.ts"];
 /** The files that decide how a mutant is judged, relative to server/. */
-export const RUNNER = ["stryker.config.mjs", "vitest.stryker.config.ts", "vitest.config.ts", "scripts/mutation.mjs", "scripts/mutation-scope.mjs"];
+export const RUNNER = ["stryker.config.mjs", "vitest.stryker.config.ts", "vitest.config.ts", "test/fresh-modules.ts", "scripts/mutation.mjs", "scripts/mutation-scope.mjs"];
 /** The packages that make, run or judge a mutant. */
 export const RUNNER_PACKAGES = ["@stryker-mutator/core", "@stryker-mutator/instrumenter", "@stryker-mutator/vitest-runner", "vitest", "typescript", "msw"];
 /** What a statement's mutants cost and what a file scored, from the last full run (scripts/mutation-costs.mjs). */
-const COSTS = JSON.parse(readFileSync(join(SERVER, "scripts", "mutation-costs.json"), "utf8"));
+const COSTS = JSON.parse(readFileSync(join(SERVER, "scripts/mutation-costs.json"), "utf8"));
 
 /** Every in-scope file, relative to server/, sorted. */
 export function inScope(root = SERVER) {
@@ -109,8 +109,14 @@ export function statementsOf(file, text) {
 /** The seconds a statement's mutants take: measured (scripts/mutation-costs.mjs), else its file's rate, else the average. */
 export const secondsOf = (st, costs = COSTS) => costs.statements[st.key] ?? st.weight * (costs.files[st.file]?.perNode ?? costs.perNode);
 
-/** The score the last full run gave a file, or null for a file it did not hold. */
-export const baselineOf = (file, costs = COSTS) => costs.files[file]?.score ?? null;
+/** The costs file, relative to server/. */
+export const COSTS_FILE = "scripts/mutation-costs.json";
+
+/**
+ * The scores the last full run gave the files, as the BASE of the change holds them: read from the change itself, a
+ * change could lower the bar it is held to. Nothing without a costs file at the base; its files are held to the floor.
+ */
+export const scoresAt = (text) => (text === null ? {} : Object.fromEntries(Object.entries(JSON.parse(text).files).map(([f, { score }]) => [f, score])));
 
 /** The statements of a file that are new, removed or not the same any more, as they were and as they are. */
 function moved(file, before, now) {
@@ -196,5 +202,5 @@ export function scopeSince(base, root = SERVER) {
   const before = (f) => (there.has(f) ? git("show", `${base}:./${f}`) : null);
   const tests = git("ls-files", "--", "test").split("\n").filter((f) => f.endsWith(".ts"));
   const whole = wholeBecause({ changed, before, now });
-  return whole === null ? { mode: "changed", why: `the change since ${base}`, chosen: affected({ scope, changed, tests, before, now }) } : all(whole);
+  return whole === null ? { mode: "changed", why: `the change since ${base}`, scores: scoresAt(before(COSTS_FILE)), chosen: affected({ scope, changed, tests, before, now }) } : all(whole);
 }

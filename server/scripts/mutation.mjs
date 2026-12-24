@@ -19,7 +19,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
-import { SERVER, baselineOf, inScope, scopeSince, secondsOf } from "./mutation-scope.mjs";
+import { SERVER, inScope, scopeSince, secondsOf } from "./mutation-scope.mjs";
 
 /** The score of a full run, and the most a changed run is held to, in per cent. */
 export const FLOOR = 70;
@@ -100,12 +100,12 @@ export function parseRange(id) {
   return { file: m[1], start: Number(m[2]), end: Number(m[3]) };
 }
 
-/** The plan of a run: its shards, each with its ranges and its number of mutants, and the ranges that changed. */
-export async function planOf({ mode, why, chosen }, root = SERVER) {
+/** The plan of a run: its shards, each with its ranges and its number of mutants, the ranges that changed, and the scores its files had at the base. */
+export async function planOf({ mode, why, chosen, scores = {} }, root = SERVER) {
   const statements = chosen.map(({ st }) => ({ range: rangeOf(st), seconds: secondsOf(st) }));
   const shards = [];
   for (const s of shardsFor(statements)) shards.push({ ranges: s.ranges.sort(), seconds: Math.round(s.seconds), mutants: (await mutantsOf(s.ranges, root)).length });
-  return { mode, why, shards, changed: chosen.filter((c) => c.why === "changed").map((c) => rangeOf(c.st)) };
+  return { mode, why, shards, scores, changed: chosen.filter((c) => c.why === "changed").map((c) => rangeOf(c.st)) };
 }
 
 const DETECTED = new Set(["Killed", "Timeout"]);
@@ -143,10 +143,10 @@ function tally(mutants) {
 }
 
 /** What a changed run must score: what its files scored in the last full run less MARGIN, FLOOR at most. */
-export function neededScore(rows, baseline = baselineOf) {
+export function neededScore(rows, scores) {
   const all = rows.reduce((n, [, r]) => n + r.scored, 0);
   if (all === 0) return 0;
-  return Math.min(FLOOR, rows.reduce((n, [f, r]) => n + r.scored * (baseline(f) ?? FLOOR + MARGIN), 0) / all - MARGIN);
+  return Math.min(FLOOR, rows.reduce((n, [f, r]) => n + r.scored * (scores[f] ?? FLOOR + MARGIN), 0) / all - MARGIN);
 }
 
 /** The changed ranges with UNTESTED scored mutants or more and none detected. */
@@ -203,16 +203,18 @@ function filesOf(plan, dir) {
 }
 
 /** Scores the shard directories under `dir` as the one run `plan` asked for. */
-export function gather(plan, dir, baseline = baselineOf) {
-  if (!Array.isArray(plan.shards) || (plan.mode !== "full" && plan.mode !== "changed")) throw new Refusal("the plan is not a plan");
+export function gather(plan, dir) {
+  if (!Array.isArray(plan.shards) || (plan.mode !== "full" && plan.mode !== "changed") || typeof plan.scores !== "object") throw new Refusal("the plan is not a plan");
   const full = plan.mode === "full";
   if (full && plan.shards.length === 0) throw new Refusal("a full run without a shard judged nothing");
   const files = filesOf(plan, dir);
   const names = Object.keys(files).sort();
   const rows = names.map((f) => [f, tally(files[f].mutants)]);
   const all = tally(names.flatMap((f) => files[f].mutants));
-  if (full && all.score === null) throw new Refusal("the full run has no scored mutant");
-  const need = full ? FLOOR : neededScore(rows, baseline);
+  // Every mutant that ended in an error judged no test: only a plan without a mutant may have no score.
+  const planned = plan.shards.reduce((n, s) => n + s.mutants, 0);
+  if (all.score === null && (full || planned > 0)) throw new Refusal(`none of the ${planned} planned mutants was scored: each ended in an error or was ignored`);
+  const need = full ? FLOOR : neededScore(rows, plan.scores);
   const untested = full ? [] : untestedOf(plan, files);
   const pass = (all.score ?? 100) >= need && untested.length === 0;
   const missed = names.flatMap((f) => files[f].mutants.filter((m) => UNDETECTED.has(m.status)).map((m) => ({ f, m })));

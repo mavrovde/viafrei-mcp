@@ -95,7 +95,7 @@ jobs:
           DISPATCH: ${{ steps.judge.outputs.dispatch }}
           VERSION: ${{ steps.facts.outputs.live }}
         run: |
-          set -eu
+          set -euo pipefail
           for wf in $DISPATCH; do
             case "$wf" in mcp-registry.yml|smithery.yml) ;; *) echo "::error::not a listing workflow: $wf"; exit 2 ;; esac
             gh workflow run "$wf" --ref main -f version="$VERSION"

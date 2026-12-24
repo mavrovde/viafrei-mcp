@@ -122,6 +122,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag }}
         run: |
+          set -euo pipefail
           gh workflow run publish.yml --ref "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "publish.yml dispatched on $TAG: $GITHUB_SERVER_URL/$GH_REPO/actions/workflows/publish.yml" | tee -a "$GITHUB_STEP_SUMMARY"
 

@@ -4,12 +4,13 @@
 // not hold its plan. Offline and without a test run (Stryker's instrumenter only).
 //
 //   node scripts/mutation.test.mjs
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
 import { FLOOR, MARGIN, PARALLEL, Refusal, STATIC_CEILING, STATIC_MAX, UNTESTED, gather, mutantsOf, neededScore, parseRange, planOf, shardsFor } from "./mutation.mjs";
-import { RUNNER, SERVER, affected, inScope, runnerPackages, scopeSince, statementsOf, wholeBecause } from "./mutation-scope.mjs";
+import { COSTS_FILE, RUNNER, SERVER, affected, inScope, runnerPackages, scopeSince, statementsOf, wholeBecause } from "./mutation-scope.mjs";
 import { costsOf } from "./mutation-costs.mjs";
 import { overStaticBound, staticMutants } from "./static-mutants.mjs";
 
@@ -83,7 +84,28 @@ console.log("the scope of a change");
   check("another version of the runner judges everything", runnerPackages(lock("1"), lock("2")).join() === "vitest");
   const whole = (changed, versions = ["1", "1"]) => wholeBecause({ changed: new Set(changed), before: () => lock(versions[0]), now: () => lock(versions[1]) });
   check("a changed runner file judges everything", whole(["stryker.config.mjs"]) !== null && whole(["package-lock.json"], ["1", "2"]) !== null);
+  check("so does the file that gives every test file fresh modules", whole(["test/fresh-modules.ts"]) !== null);
   check("any other file does not", whole(["src/a.ts", "package-lock.json"]) === null);
+}
+
+console.log("the bar of a change is the base's");
+{
+  const root = mkdtempSync(join(tmpdir(), "viafrei-bar-"));
+  const git = (...args) => execFileSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { stdio: ["ignore", "pipe", "ignore"] });
+  const write = (f, text) => { mkdirSync(join(root, f, ".."), { recursive: true }); writeFileSync(join(root, f), text); };
+  const costs = (score) => JSON.stringify({ perNode: 1, files: { "src/a.ts": { perNode: 1, score } }, statements: {} });
+  git("init", "-q");
+  write("src/a.ts", "export const a = (x: number): number => x + 1;\n");
+  write(COSTS_FILE, costs(80));
+  git("add", "-A");
+  git("commit", "-q", "-m", "base");
+  git("tag", "v1.0.0");
+  write("src/a.ts", "export const a = (x: number): number => x + 2;\n");
+  write(COSTS_FILE, costs(0));
+  git("commit", "-q", "-a", "-m", "a lower bar");
+  const plan = await planOf(scopeSince("v1.0.0", root), root);
+  check("a change that lowers its files' scores is held to the old ones", plan.mode === "changed" && plan.scores["src/a.ts"] === 80 && neededScore([["src/a.ts", { scored: 10 }]], plan.scores) === FLOOR, JSON.stringify(plan.scores));
+  rmSync(root, { recursive: true, force: true });
 }
 
 console.log("the gather");
@@ -94,7 +116,7 @@ console.log("the gather");
   const base = { mode: "changed", why: "the change since v1.0.0", changed: [], shards: [{ ranges: ["src/a.ts:1-9"], seconds: 1, mutants: 20 }, { ranges: ["src/a.ts:10-19", "src/b.ts:1-9"], seconds: 1, mutants: 20 }] };
   const good = [{ "src/a.ts": many(20, "Killed") }, { "src/a.ts": many(10, "Killed", 12), "src/b.ts": many(10, "Survived") }];
   let round = 0;
-  const judge = (plan, reports, baseline = () => 80) => {
+  const judge = (plan, reports, scores = { "src/a.ts": 80, "src/b.ts": 80 }) => {
     const at = join(dir, String(round++));
     reports.forEach((files, i) => {
       if (files === null) return;
@@ -102,7 +124,7 @@ console.log("the gather");
       writeFileSync(join(at, `mutation-shard-${i + 1}`, "mutation.json"), JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([f, mutants]) => [f, { mutants }])) }));
     });
     try {
-      return gather(plan, at, baseline);
+      return gather({ ...plan, scores }, at);
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       return { refused: e.message };
@@ -120,13 +142,14 @@ console.log("the gather");
   refused("a mutant nobody judged", [{ "src/a.ts": [...many(19, "Killed"), mutant(1, "Pending")] }, good[1]], "not a final status");
   refused("a file with too many static mutants", [{ "src/a.ts": Array.from({ length: STATIC_MAX + 1 }, () => mutant(1, "Killed", { static: true })) }, good[1]], "static mutants", { ...base, shards: [{ ...base.shards[0], mutants: STATIC_MAX + 1 }, base.shards[1]] });
   refused("a full run without a shard", [], "judged nothing", { ...base, mode: "full", shards: [] });
+  for (const status of ["RuntimeError", "Ignored", "CompileError"]) refused(`every planned mutant ended '${status}'`, [{ "src/a.ts": many(20, status) }, { "src/a.ts": many(20, status, 12) }], "none of the 40 planned mutants was scored");
   check("a change that moves no mutant passes", judge({ ...base, shards: [] }, []).pass === true);
 
   const low = [{ "src/a.ts": many(20, "Killed") }, { "src/a.ts": many(6, "Killed", 12).concat(many(4, "Survived", 12)), "src/b.ts": many(10, "Survived") }];
   check(`a full run below ${FLOOR} % is red`, judge({ ...base, mode: "full" }, low).pass === false);
-  check("a changed run below its files' last score is red", judge(base, low, () => 80).pass === false);
-  check("and passes where the files scored no better before", judge(base, low, () => 68).pass === true);
-  check(`a new file is held to ${FLOOR} %`, neededScore([["src/new.ts", { scored: 10 }]], () => null) === FLOOR && neededScore([["src/a.ts", { scored: 10 }]], () => 60) === 60 - MARGIN);
+  check("a changed run below its files' last score is red", judge(base, low).pass === false);
+  check("and passes where the files scored no better before", judge(base, low, { "src/a.ts": 68, "src/b.ts": 68 }).pass === true);
+  check(`a new file is held to ${FLOOR} %`, neededScore([["src/new.ts", { scored: 10 }]], {}) === FLOOR && neededScore([["src/a.ts", { scored: 10 }]], { "src/a.ts": 60 }) === 60 - MARGIN);
   const hidden = { ...base, changed: ["src/b.ts:1-9"] };
   const r = judge(hidden, good);
   check(`a changed statement of ${UNTESTED} mutants that no test notices is red, and named`, r.pass === false && r.untested.join() === "src/b.ts:1-9" && r.md.includes("Nothing tests src/b.ts:1-9"));

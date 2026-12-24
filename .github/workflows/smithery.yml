@@ -104,7 +104,7 @@ jobs:
         env:
           SMITHERY_API_KEY: ${{ secrets.SMITHERY_API_KEY }}
         run: |
-          set -eu
+          set -euo pipefail
           if [ -z "${SMITHERY_API_KEY}" ]; then
             echo "SMITHERY_API_KEY is empty in the 'smithery' environment — refusing rather than letting the CLI fall back to another login." >&2
             exit 2
