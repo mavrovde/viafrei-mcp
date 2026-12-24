@@ -7,6 +7,15 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.16.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.15.0...v2.16.0) (2026-12-24)
+
+
+### Added
+
+* **parking:** coach places, on-street bays and loading bays in find_parking's structured part ([855ea4a](https://github.com/mavrovde/viafrei-mcp/commit/855ea4a2d88141ad049ddadee37557b816aa22a2))
+* **parking:** how full the lorry parks are, after a plain yes in the conversation or in your own connection's settings ([777c3a2](https://github.com/mavrovde/viafrei-mcp/commit/777c3a2330de249c4f09e3960439d87f39f8e42f))
+* **parking:** how full the lorry parks are, after a plain yes in the conversation or in your own connection's settings ([5f9efc0](https://github.com/mavrovde/viafrei-mcp/commit/5f9efc0634fa37d4179ca53d9c3f5436defcfc4c))
+
 ## [2.15.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.14.1...v2.15.0) (2026-12-23)
 
 
