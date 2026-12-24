@@ -1496,7 +1496,7 @@ const PARKING_READ = 100;
  * API lists a site only the terms' source knows after them, and refuses a name that is not in force, which then gives
  * nothing. `note`: where a listed site's figure is held back, a question for the person who asked how full the lorry
  * parks are (`occupancyAsked`), else that it can be had; without such a site a yes would bring nothing, so none is
- * asked. `unfiltered`: free spaces were asked, no site passed, and the list names what there is.
+ * asked. An empty list beside an offer is such a case too: the API offers terms only where a site would follow (#562). `unfiltered`: free spaces were asked, no site passed, and the list names what there is.
  */
 async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>, occupancyAsked: boolean, stated: ReadonlySet<string>): Promise<ParkingRead> {
   const { language } = ctx;
@@ -1525,13 +1525,13 @@ async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMot
     r = !unfiltered ? (more.length === 0 ? first : readsJoined(first, unlocked, more))
       : { data: unlocked.data.slice(0, limit), meta: { ...unlocked.meta, page: { ...unlocked.meta.page, hasMore: unlocked.meta.page?.hasMore === true || unlocked.data.length > limit } } };
   }
-  let held = open.length > 0 && gated(r);
+  let held = open.length > 0 && (gated(r) || r.data.length === 0);
   // Free lorry spaces asked while their figure is held back: no such site can pass the filter, so they are looked for
   // without it, and listed so where nothing else passed it (#295 A3).
   if (open.length > 0 && freeOnly && (occupancyAsked || r.data.length === 0)) {
     const all = unlocked ?? await get({ free_min: undefined });
-    held = gated(all);
-    if (held && r.data.length === 0) {
+    held = gated(all) || r.data.length === 0;
+    if (gated(all) && r.data.length === 0) {
       r = all;
       unfiltered = true;
     }
@@ -1582,6 +1582,20 @@ function parkKindWord(kind: string, language: Exclude<Language, "de" | "en">): s
 const parkingWhereText = (language: Language, where: ParkingWhere): string => ("road" in where
   ? pick(language, { de: `an der ${where.road}`, en: `along the ${where.road}`, ru: `на ${where.road}`, bg: `по ${where.road}`, uk: `на ${where.road}`, ro: `pe ${where.road}`, tr: `${where.road} boyunca` })
   : pick(language, { de: `um ${where.place} (Umkreis ${where.radiusKm} km)`, en: `around ${where.place} (within ${where.radiusKm} km)`, ru: `вокруг ${where.place} (радиус ${where.radiusKm} км)`, bg: `около ${where.place} (радиус ${where.radiusKm} км)`, uk: `навколо ${where.place} (радіус ${where.radiusKm} км)`, ro: `în jurul ${where.place} (pe o rază de ${where.radiusKm} km)`, tr: `${where.place} çevresinde (${where.radiusKm} km içinde)` }));
+
+/** No site can be named before the terms are accepted, and at least one would follow (viafrei-api#562): said instead of "I know of no …". */
+export function parkingBehindTerms(language: Language, where: ParkingWhere): string {
+  const w = parkingWhereText(language, where), W = `${w.charAt(0).toUpperCase()}${w.slice(1)}`;
+  return pick(language, {
+    de: `${W} kann ich vor der Zustimmung zu Bedingungen keinen passenden Parkplatz nennen; danach nenne ich, was es dort gibt.`,
+    en: `${W} I can name no matching parking before certain terms are accepted; after that I list what is there.`,
+    ru: `${W} я не могу назвать ни одной подходящей стоянки, пока не приняты определённые условия; после этого я перечислю, что там есть.`,
+    bg: `${W} не мога да посоча подходящ паркинг, преди да бъдат приети определени условия; след това ще изброя какво има там.`,
+    uk: `${W} я не можу назвати жодної відповідної стоянки, доки не прийнято певні умови; після цього я перелічу, що там є.`,
+    ro: `${W} nu pot numi nicio parcare potrivită înainte de acceptarea anumitor condiții; după aceea enumăr ce există acolo.`,
+    tr: `${W} belirli koşullar kabul edilmeden uygun bir park yeri belirtemem; kabulden sonra orada ne olduğunu listelerim.`,
+  });
+}
 
 /** Today's answer to the free-spaces filter around a place where no site publishes an occupancy (find_parking.ts, verbatim). */
 export function parkingNoOccupancy(language: Language, where: ParkingWhere): string {
@@ -1655,6 +1669,7 @@ const findParking: Handler = async (args, ctx) => {
   const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
+  const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
   // OpenStreetMap's car parks the API lists beside the publishers' sites (listParkingOptions meta.around, null where not
   // read; listMotorwayParking carries none).
   const around = (r.meta["around"] as T.ParkingAround | undefined) ?? null;
@@ -1677,11 +1692,14 @@ const findParking: Handler = async (args, ctx) => {
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
-    return toolResult([...gapLine, osmText(false), ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
+    return toolResult([...gapLine, osmText(false), ...withheld, ...bayLines].join("\n"), metas, language, { ...dated, structured: { ...withheldStructured, place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
   }
   if (r.data.length === 0 && bays.length > 0) {
     const noSite = noneText(language, pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined);
-    return toolResult([...gapLine, noSite, ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: "any", facilities: [], ...bayStructured, ...gapStructured } });
+    return toolResult([...gapLine, noSite, ...withheld, ...bayLines].join("\n"), metas, language, { ...dated, structured: { ...withheldStructured, place: "place" in where ? where.place : null, kind: "any", facilities: [], ...bayStructured, ...gapStructured } });
+  }
+  if (r.data.length === 0 && read.note !== undefined) {
+    return toolResult([...gapLine, parkingBehindTerms(language, where), ...withheld].join("\n"), metas, language, { ...dated, structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.heldBack, new Date()), ...withheldStructured, ...gapStructured } });
   }
   if (r.data.length === 0) {
     const facilities = common.facilities !== undefined;
@@ -1705,7 +1723,7 @@ const findParking: Handler = async (args, ctx) => {
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
-    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }), ...osmStructured, ...bayStructured, ...gapStructured },
+    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured },
   });
 };
 

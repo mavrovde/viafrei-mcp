@@ -8,11 +8,13 @@
 // SHARDS_DIR holds the run's mutation-shard-K artefacts (scope.txt and
 // mutation.json each; `gh run download RUN_ID`), RUN_LOG the run's log
 // (`gh run view RUN_ID --log`), whose "Done in" line gives each shard's
-// mutation time. A shard's time is split over its pieces by their cost, in
-// seconds as fitted by least squares to the 35 measured shard times of the
-// 2.7.10 and 2.7.11 release runs: 0.22 per mutant, 1.52 per STATIC mutant
-// instead (Stryker runs the whole suite for each, with a fresh module), 0.0028
-// per test that covers a mutant, and 8.87 more when it timed out. The earlier
+// mutation time, and whose "Initial test run succeeded" line the net time of the
+// same tests on that shard's runner: the runners of one run differ by up to 1.7
+// times (24 to 42 s in run 51596674633), so each shard's time is first brought to the
+// median runner's. It is then split over its pieces by their cost, in seconds as
+// fitted by least squares to the 39 shard times of that run: 0.26 per mutant, 4.01
+// per STATIC mutant instead (Stryker runs the whole suite for each, with a fresh
+// module), 0.0025 per test that covers a mutant, and 10.5 more when it timed out. The earlier
 // cost (1 a mutant, 1 a covering test, 200 a timeout) weighed a static mutant
 // like any other, which dealt app.ts's, catalogue.ts's, server-card.ts's and
 // watch-words.ts's static mutants into one shard (shard 7 of the 2.7.11 run,
@@ -22,24 +24,28 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const COST = { mutant: 0.2216, staticMutant: 1.5188, coveringTest: 0.0028, timeout: 8.874 };
+const COST = { mutant: 0.2583, staticMutant: 4.009, coveringTest: 0.0025, timeout: 10.458 };
 const [dir, logFile, run] = process.argv.slice(2);
 if (!dir || !logFile || !run) {
   console.error("usage: node scripts/mutation-weights.mjs SHARDS_DIR RUN_LOG RUN_ID");
   process.exit(2);
 }
 
-const doneOf = new Map();
+const doneOf = new Map(), netOf = new Map();
 for (const line of readFileSync(logFile, "utf8").split("\n")) {
   const m = /^(?:Mutation \/ )?Mutation shard \((\d+)\)\t.*Done in (?:(\d+) minutes? and )?(\d+) seconds?\./u.exec(line);
   if (m) doneOf.set(Number(m[1]), Number(m[2] ?? 0) * 60 + Number(m[3]));
+  const first = /^(?:Mutation \/ )?Mutation shard \((\d+)\)\t.*Initial test run succeeded.*\(net ([\d.]+) ms/u.exec(line);
+  if (first) netOf.set(Number(first[1]), Number(first[2]));
 }
+const nets = [...netOf.values()].sort((a, b) => a - b);
+const median = nets[Math.floor(nets.length / 2)];
 
 const seconds = {};
 for (const name of readdirSync(dir).filter((n) => /^mutation-shard-\d+$/u.test(n))) {
   const k = Number(name.slice("mutation-shard-".length));
-  const time = doneOf.get(k);
-  if (time === undefined) throw new Error(`the log has no "Done in" line for shard ${k}`);
+  if (doneOf.get(k) === undefined || netOf.get(k) === undefined) throw new Error(`the log has no "Done in" or no "Initial test run" line for shard ${k}`);
+  const time = (doneOf.get(k) * median) / netOf.get(k);
   const ids = readFileSync(join(dir, name, "scope.txt"), "utf8").split(/\s+/u).filter(Boolean);
   const pieces = ids.map((id) => {
     const m = /^(.+):(\d+)-(\d+)$/u.exec(id);
