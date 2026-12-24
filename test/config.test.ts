@@ -266,7 +266,7 @@ describe('VIAFREI_ACCEPT_TERMS', () => {
         }
     });
     it('goes to ViaFrei alone: another endpoint is not told, and the person is', () => {
-        for (const url of ['https://alpha.example/mcp', 'http://mcp.viafrei.de/mcp']) {
+        for (const url of ['https://alpha.example/mcp', DEFAULT_MCP_URL.replace('https:', 'http:')]) {
             for (const options of [
                 parseOptions(['--url', url], { VIAFREI_ACCEPT_TERMS: 'sid-terms-1' }),
                 parseOptions([], { VIAFREI_MCP_URL: url, VIAFREI_ACCEPT_TERMS: 'sid-terms-1' })
