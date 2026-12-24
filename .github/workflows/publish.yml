@@ -1,58 +1,36 @@
+# THE RELEASE of one tag vX.Y.Z. release-please.yml starts it on the tag it has
+# just made (a tag pushed with GITHUB_TOKEN starts no run); a tag a maintainer
+# pushes starts it too, and so does gh workflow run publish.yml --ref vX.Y.Z.
+#
+#   1. gate: an annotated tag of main, both versions equal to it, CI green on its
+#      commit (scripts/release-gate.sh), and the last full mutation run green
+#      (scripts/full-run-green.sh). CI has tested exactly these files, the image
+#      included, so nothing of it is repeated here;
+#   2. mutation and server-e2e-api, at once: the mutants the change can have moved,
+#      and the server against the real API;
+#   3. publish (npm) and image (image.yml on the tag), at once, and only after both:
+#      a job of 2 that failed, was skipped or cancelled stops them;
+#   4. release-page, once npm serves the version;
+#   5. full-mutation: a X.Y.0 release starts the run of every mutant. It waits for
+#      nothing, but the next release waits for it.
+# The MCP Registry and Smithery list the LIVE server, so they follow the deploy
+# (version-sync.yml).
+#
+# The FILE keeps its name: npm's trusted publisher is bound to it. There is no token
+# and no OTP anywhere here: the OIDC exchange is the credential.
 name: Release
-
-# THE RELEASE of one tag vX.Y.Z, in viafrei-api's order (its release.yml):
-# the checks that can fail run first, on the tagged commit, before anything is
-# packed - Snyk, the full mutation run, the e2e against the real API - then
-# the npm publish (CI passed on the commit, the publish-hygiene gate on the
-# tarball, the upload, the read-back), then the image (image.yml, dispatched
-# on the tag) and the release page (release-page.yml, called: release-please's
-# draft is filled from the CHANGELOG and published). The MCP Registry and
-# Smithery come later and not from here: they list the LIVE server, which
-# serves the version only after the deploy outside this repository, so the
-# daily Version sync dispatches them once it does.
-#
-# The FILE stays publish.yml (viafrei-api's is release.yml), because npm's
-# trusted publisher is configured against the workflow's file name and a
-# renamed file would be refused.
-
-# Tag-driven publish to npm with provenance, via npm Trusted Publishing.
-#
-# There is no token and no OTP anywhere in this file, and there must never be
-# one: the OIDC exchange is the credential. Configure the trusted publisher on
-# the npm package as `mavrovde/viafrei-mcp` (renamed from viafrei-bridge on 2026-10-04) + `.github/workflows/publish.yml`
-# before the first run.
-#
-# The publish-hygiene gate runs BEFORE the publish step, against the tarball
-# that is about to be uploaded. The order is the point - a gate that runs after
-# the upload is a report, not a gate, and npm versions are immutable.
-#
-# Started by release-please.yml's tag job, dispatched ON THE TAG with
-# dry_run=false (a tag pushed with GITHUB_TOKEN starts no workflow run), or by
-# a vX.Y.Z tag a maintainer pushes. Either way the ref is the tag and every
-# gate below runs. A dispatch on a branch is the dry-run rehearsal and
-# publishes nothing. Nothing here publishes from a branch.
-#
-# Snyk (snyk.yml, called by the snyk job below) tests the dependencies of the
-# same commit first; the publish job needs it, so a high or critical advisory
-# stops the release before anything is packed. The full mutation run of the
-# server (mutation.yml, called by the mutation job below, 36 shards) tests it
-# beside Snyk; publish needs it too, so a run below 70 % stops the release.
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Build and check, but do not publish'
-        type: boolean
-        default: true
 
 permissions:
   contents: read
-  actions: read # the CI gate reads the workflow runs of the tagged commit
-  id-token: write # required for provenance and Trusted Publishing
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   # The npm CLI this pipeline publishes with. PINNED, and it stays pinned.
@@ -79,44 +57,45 @@ env:
   #   2. check the new npm still has lib/utils/oidc.js, i.e. it can still
   #      exchange a GitHub OIDC token for a publish credential without a token
   #      in this file;
-  #   3. rehearse with the workflow_dispatch dry run before spending a tag.
   NPM_VERSION: '12.0.2'
 
 jobs:
-  # Snyk once per release, on the commit about to be packed and published
-  # (snyk.yml; it also runs weekly on main, never on a pull request or a push).
-  # A high or critical advisory stops the release before anything is built:
-  # publish needs this job. Its own permissions replace the workflow-level
-  # id-token grant, which only the publish job needs. It runs on a tag only;
-  # a dispatch on a branch is the dry-run rehearsal, which publishes nothing.
-  # SNYK_DISABLED: the repository variable that switches Snyk off while it is
-  # 'true' (owner 2026-12-10, SNYK_TOKEN expired): this job is skipped, publish
-  # proceeds on that skip alone, and the run's warning and the release page name
-  # the switch. A FAILED Snyk still blocks. Unset, nothing changes.
-  snyk:
-    name: Snyk (dependencies)
-    if: startsWith(github.ref, 'refs/tags/v') && vars.SNYK_DISABLED != 'true'
+  gate:
+    name: Release gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
-      security-events: write
-    uses: ./.github/workflows/snyk.yml
-    with:
-      ref: ${{ github.sha }}
-    secrets:
-      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      actions: read # CI's runs on the commit, and the full mutation run
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      commit: ${{ steps.gate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is a release of main, and CI passed on it
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/release-gate.sh
+      - name: The last full mutation run is green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/full-run-green.sh "$GITHUB_REF_NAME"
 
-  # The full mutation run of the server once per release, on the commit about
-  # to be published (mutation.yml, 36 shards gathered into one 70 % gate;
-  # never on a pull request or a push). A red run stops the release: publish
-  # needs this job. Like Snyk it runs on a tag only and needs no secret.
   mutation:
     name: Mutation
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: gate
     permissions:
       contents: read
     uses: ./.github/workflows/mutation.yml
     with:
-      ref: ${{ github.sha }}
+      commit: ${{ needs.gate.outputs.commit }}
 
   # The MCP server against the REAL API before anything is published: the
   # viafrei-api release server/api.pin names (its published image), on the
@@ -129,15 +108,17 @@ jobs:
   # (packages: read) must hold a read token; without one the pull fails.
   server-e2e-api:
     name: Server e2e (real API)
+    needs: gate
     runs-on: ubuntu-24.04
-    # Every job ends within 15 minutes (owner 2026-11-22): pulling two images,
-    # migrating and seeding the tiny world and one call per tool fit in it.
     timeout-minutes: 15
     permissions:
       contents: read
       packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
+          persist-credentials: false
       - name: Read the API pin
         id: pin
         run: |
@@ -264,240 +245,98 @@ jobs:
         run: docker compose -f compose.yaml -f compose.e2e.yaml down -v || true
 
   publish:
-    needs: [snyk, mutation, server-e2e-api]
-    # After a passed scan and a passed mutation run, or a branch dry run with
-    # neither; never past a failed or cancelled one, and never a real publish
-    # without both - but for a scan skipped by the SNYK_DISABLED switch.
-    if: ${{ !cancelled() && (needs.snyk.result == 'success' || (needs.snyk.result == 'skipped' && ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || vars.SNYK_DISABLED == 'true'))) && (needs.mutation.result == 'success' || (needs.mutation.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.dry_run)) && (needs.server-e2e-api.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) }}
-    # Pinned, unlike ci.yml: this is the job that mints a published
-    # artefact, so the runner image it is built on is part of what is
-    # being released. ubuntu-latest moves under us on GitHub's schedule.
+    name: npm
+    needs: [gate, mutation, server-e2e-api]
+    # Written out, because the shards of a change that moves no mutant are skipped and a skipped ancestor would skip
+    # this job: each check itself must have succeeded, never been skipped.
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.mutation.result == 'success' && needs.server-e2e-api.result == 'success' }}
     runs-on: ubuntu-24.04
-    # Observed: a successful publish job is ~95 s. The same stall hit this workflow
-    # for 15 minutes on 2026-09-28 (#25); with no timeout it would have run for six
-    # hours with a tag already pushed and nothing published. Fifteen minutes is the
-    # same ceiling as CI, for the same reason.
     timeout-minutes: 15
-    # A deployment environment gives the owner a place to hang an approval on,
-    # and npm can be told to require it. If the trusted publisher on npm is
-    # configured WITHOUT an environment, delete this line - the two must agree,
-    # or the OIDC claim will not match and the publish will be refused.
-    #
-    # WHAT IT GATES, AND WHY IT CARRIES NO PROTECTION RULE (#18). This environment is
-    # the OIDC subject npm's trusted publisher is configured against, so it is part of
-    # the credential: the claim must name it or the publish is refused. It has no
-    # required reviewer DELIBERATELY - the release is already gated by a reviewer
-    # verdict that must cover HEAD before the merge, and by every gate above this line
-    # running against the exact tarball that is uploaded. A second approval here would
-    # add a click, not a check. Recorded so "no rule needed" is distinguishable from
-    # "nobody looked".
+    permissions:
+      contents: read
+      id-token: write # provenance and Trusted Publishing
+    # The environment is part of the OIDC claim npm's trusted publisher is bound to. It has no reviewer on purpose:
+    # the release is gated by the review before the merge and by every check above.
     environment: npm
     steps:
-      - name: Snyk was skipped by the switch
-        if: needs.snyk.result == 'skipped' && vars.SNYK_DISABLED == 'true'
-        run: |
-          echo "::warning::Snyk was skipped by the switch: the repository variable SNYK_DISABLED is 'true'; this release is published without a dependency scan"
-          echo "Snyk was skipped by the switch (repository variable SNYK_DISABLED = 'true'); this release is published without a dependency scan." >> "$GITHUB_STEP_SUMMARY"
-      # Pinned to a commit, not a tag: a tag is mutable and this workflow
-      # publishes. ci.yml pins the same two shas, so there is one version of
-      # each action in this repository rather than two.
-      #
-      # These were v4.4.0, held there deliberately because v4 was not the
-      # newest major. That reason has EXPIRED rather than been overruled:
-      # v4 runs on Node 20, which GitHub has deprecated and is already
-      # forcing onto Node 24, so staying is no longer the conservative
-      # choice. The CHANGELOG entry for this change lists all three majors
-      # crossed per action and what each one does here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.gate.outputs.commit }}
           fetch-depth: 0
-
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           cache: npm
-
-      # Trusted Publishing needs a recent npm CLI; the one bundled with Node
-      # may predate it. Which one is decided above, by NPM_VERSION, and the
-      # install is ASSERTED rather than assumed: a pin nobody checks is a
-      # comment, and this whole step exists because a version nobody checked
-      # changed underneath a release.
-      - name: Use the pinned npm that can do Trusted Publishing
+      - name: Use the pinned npm
         run: |
-          set -eu
           npm install -g "npm@${NPM_VERSION}" --ignore-scripts
-          installed="$(npm --version)"
-          echo "npm ${installed} (pinned ${NPM_VERSION})"
-          if [ "${installed}" != "${NPM_VERSION}" ]; then
-            echo "Pinned npm ${NPM_VERSION} but npm --version says ${installed}." >&2
-            exit 1
-          fi
-
-      # --ignore-scripts: no dependency's install hook runs in a job that can
-      # build or publish this package. The gate refuses a lifecycle script in
-      # OUR manifest; this is the same rule applied to everyone else's.
+          [[ $(npm --version) == "$NPM_VERSION" ]] || { echo "::error::npm is $(npm --version), not the pinned $NPM_VERSION"; exit 1; }
       - run: npm ci --ignore-scripts
-
-      - name: The tag and the manifest must agree
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          manifest="$(node -p "require('./package.json').version")"
-          echo "tag=$tag manifest=$manifest"
-          if [ "$tag" != "$manifest" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $manifest." >&2
-            exit 1
-          fi
-
-      # The same assertion CI carries, repeated here as a belt: a tag can be pushed
-      # without the branch ever having run CI (#18).
-      - name: Manifest and lockfile versions agree
-        run: npm run check:versions
-
-      # CI passed on exactly this commit (viafrei-api REL-015). release-please's
-      # tag job checked it before tagging; a tag a maintainer pushed was checked
-      # by nothing until here. A run still going is red: re-run this job once CI
-      # on the commit has finished.
-      - name: CI passed on the tagged commit
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
-          node scripts/ci-gate.mjs "$GITHUB_SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
-
-      # A tag alone decides what gets published, so a tag pushed from ANY branch would
-      # publish from it. This requires the tagged commit to be one `main` contains.
-      # `fetch-depth: 0` above is what makes the ancestry answerable; without it this
-      # would fail for the wrong reason, so the ref is fetched explicitly and its
-      # absence is an error rather than a skip (#18).
-      - name: The tagged commit must be contained in main
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          set -eu
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
-            echo "origin/main could not be resolved, so containment cannot be checked" >&2
-            exit 2
-          fi
-          echo "tag sha : ${GITHUB_SHA}"
-          echo "main sha: $(git rev-parse refs/remotes/origin/main)"
-          if ! git merge-base --is-ancestor "${GITHUB_SHA}" refs/remotes/origin/main; then
-            echo "The tagged commit is not contained in main - refusing to publish from it." >&2
-            exit 1
-          fi
-          echo "OK: the tagged commit is contained in main."
-
-      - name: Build
-        run: npm run build
-
-      - name: Offline tests
-        run: npm test
-
-      # --all-refs, unlike ci.yml: a branch build answers for its own history,
-      # but the build that publishes answers for every ref -- this is the one
-      # place where paying for that is obviously worth it.
-      #
-      # The cost is real and belongs here where somebody will meet it: an
-      # unrelated branch carrying a finding CAN redden a tag push, and the
-      # finding names a commit rather than a branch. `git branch -a --contains
-      # <sha>` says which branch it is; delete or fix that branch and re-run.
-      # Do not reach for removing --all-refs as the remedy -- for a published
-      # artefact, a finding anywhere is worth stopping for.
-      # SOURCES.md ships in the tarball and states counts about the server; this is the
-      # offline half of keeping it honest (#32). Here as well as in CI because the thing
-      # being published is what matters.
-      - name: Sources page agrees with the catalogue snapshot
-        run: npm run check:sources
-
-      - name: Repository leak sweep
+      # Asked again, for a hole can become known after CI.
+      - name: No known hole in what is shipped (high or critical)
+        run: npm audit --omit=dev --audit-level=high
+      # --all-refs, unlike CI: what is published answers for every ref. A finding names a commit;
+      # `git branch -a --contains <sha>` names its branch.
+      - name: Repository leak sweep (every ref)
         run: node scripts/check-leaks.mjs --history --all-refs
-
-      - name: Leak-sweep scope self-test
-        run: npm run test:leaks
-
-      - name: Publish-hygiene gate self-test
-        run: npm run test:gate
-
-      # Packed ONCE, here, and that exact file is what the gate reads and what
-      # npm uploads. `npm run check:tarball` used to pack its own copy and
-      # `npm publish` then packed another, so the artefact that was checked
-      # was never the artefact that shipped - two builds of the same tree,
-      # believed identical. They almost always are; "almost" is the whole
-      # reason this gate exists.
+      - run: npm run build
+      # Packed once: this exact file is what the gate reads and what npm uploads.
       - name: Pack the tarball
         id: pack
-        #
-        # The filename comes out of scripts/npm-pack-json.mjs, which is the one
-        # reader for `npm pack --json` in this repository. It used to be an
-        # inline `JSON.parse(s)[0].filename` here and a second hand-rolled
-        # parse in each of the two gates - three copies of an assumption about
-        # a format none of them owns. The reader knows both shapes npm has
-        # printed and exits 2 with one sentence when it is handed a third.
         run: |
-          set -eu
           file="$(npm pack --json | node scripts/npm-pack-json.mjs)"
           test -f "$file"
           echo "tarball=$PWD/$file" >> "$GITHUB_OUTPUT"
-
       - name: Publish-hygiene gate on the tarball about to be published
         run: npm run check:tarball -- "${{ steps.pack.outputs.tarball }}"
-
       - name: Publish
-        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
         run: npm publish --provenance --access public "${{ steps.pack.outputs.tarball }}"
-
-      # `npm publish` exiting 0 is not "published": the registry is asynchronous
-      # and cached. This reads it, past both caches, until the version is served,
-      # then asserts latest, provenance, repository.url = this repository, and the
-      # tarball. A failure here means the release is NOT done: the image and
-      # release-page jobs, which need this one, do not start either.
+      # `npm publish` exiting 0 is not "published": the registry is asynchronous and cached. This reads it, past both
+      # caches, until the version is served, then asserts latest, provenance, the repository and the tarball.
       - name: Verify the publish landed
-        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
-        run: |
-          set -eu
-          node scripts/verify-published.mjs "$(node -p "require('./package.json').name")" \
-            "$(node -p "require('./package.json').version")" "${GITHUB_REPOSITORY}" 300
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: node scripts/verify-published.mjs viafrei "$VERSION" "$GITHUB_REPOSITORY" 300
 
-      - name: Dry run only
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-        run: npm publish --provenance --access public --dry-run "${{ steps.pack.outputs.tarball }}"
-
-  # The image of the same tag, after npm: image.yml is DISPATCHED on the tag,
-  # not called, so its cosign identity stays image.yml@refs/tags/vX.Y.Z, which
-  # the deploy verifies. It runs its own gate (annotated tag, both versions, on
-  # main, CI passed) and the server tests before it builds.
-  # !cancelled() && publish passed: with Snyk skipped by the switch, the implicit
-  # success() would skip this job too (a skipped ancestor skips its descendants).
   image:
     name: Start the image (image.yml on the tag)
-    needs: publish
-    if: ${{ !cancelled() && needs.publish.result == 'success' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    needs: [gate, mutation, server-e2e-api]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.mutation.result == 'success' && needs.server-e2e-api.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write # dispatches image.yml
     steps:
-      - name: Dispatch image.yml on the tag
-        env:
+      # Dispatched, not called: the image's signing identity is image.yml on the tag.
+      - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh workflow run image.yml --ref "$GITHUB_REF_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh workflow run image.yml --ref "$GITHUB_REF_NAME"
           echo "image.yml dispatched on $GITHUB_REF_NAME: $GITHUB_SERVER_URL/$GH_REPO/actions/workflows/image.yml" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The release page once npm serves the version: release-please's draft for
-  # the tag, filled from the CHANGELOG block and published.
-  # The same explicit condition as image, and the page names the Snyk switch when it is on.
   release-page:
     name: Release page
     needs: publish
-    if: ${{ !cancelled() && needs.publish.result == 'success' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     permissions:
       contents: write
     uses: ./.github/workflows/release-page.yml
     with:
       tag: ${{ github.ref_name }}
-      snyk_skipped_by: ${{ vars.SNYK_DISABLED == 'true' && 'the repository variable SNYK_DISABLED' || '' }}
+
+  full-mutation:
+    name: Start the full mutation run
+    needs: [mutation, release-page]
+    if: ${{ !cancelled() && needs.release-page.result == 'success' && endsWith(github.ref_name, '.0') && needs.mutation.outputs.mode != 'full' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatches mutation.yml
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run mutation.yml --ref "$GITHUB_REF_NAME"

@@ -2,7 +2,7 @@ name: MCP Registry
 
 # Publishes the remote server entry `de.viafrei/mcp` to the Official MCP
 # Registry (registry.modelcontextprotocol.io) after every release, once the
-# live server serves it: the daily Version sync dispatches it, as it does
+# live server serves it: Version sync dispatches it, as it does
 # Smithery.
 #
 # The entry describes the REMOTE endpoints (Streamable HTTP and SSE), not the
@@ -25,7 +25,7 @@ name: MCP Registry
 # Dispatched, never chained to npm (item 2 of the 2.7.11 pipeline round): the live
 # server serves a release only after the deploy outside this repository, so a
 # run straight after npm always met an older live version and refused - no
-# listing from 2.7.6 to 2.7.10. The daily Version sync dispatches this once the
+# listing from 2.7.6 to 2.7.10. Version sync dispatches this once the
 # live server, npm latest and the newest tag agree and this listing is behind
 # (it reads the last successful run's name, below). The refusal on a live
 # version other than the input stays: a dispatch is a claim that it matches.
@@ -104,7 +104,7 @@ jobs:
             exit 2
           fi
           if [ "$live" != "$WANT" ]; then
-            echo "The live server is ${live}, not ${WANT}. Refusing: a listing names the live server. Dispatch this again once the deploy serves ${WANT} (the daily Version sync does it by itself)." >&2
+            echo "The live server is ${live}, not ${WANT}. Refusing: a listing names the live server. Dispatch this again once the deploy serves ${WANT} (Version sync does it)." >&2
             exit 1
           fi
 

@@ -74,7 +74,7 @@ export function judge({ live, npmLatest, npmVersions, tags, registry, smithery }
     if (!published.has(newest)) {
         return out('stuck', 1, [
             `STUCK - v${newest} is tagged but npm does not serve ${newest}. The Release run on that tag stopped, never ran, or is still running (a run between the tag and the npm publish reads as this too).`,
-            `Recover: read the Release run on v${newest} and re-run its failed jobs once the cause is fixed, or start it: gh workflow run publish.yml --ref v${newest} -f dry_run=false`,
+            `Recover: read the Release run on v${newest} and re-run its failed jobs once the cause is fixed, or start it: gh workflow run publish.yml --ref v${newest}`,
         ]);
     }
     if (cmp(npmLatest, newest) > 0) {

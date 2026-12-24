@@ -603,7 +603,13 @@ function reportPatternsIn(view, where, patterns, context) {
     );
 }
 
-export function scanFile({ label, text, patterns, rules, extraTokenHashes = new Set(), onFinding }) {
+/**
+ * `cleanLines`, when given, is a Set the caller keeps between files scanned with the SAME patterns, rules and
+ * hashes. What a line yields depends on nothing but its text and those three, so a line that yielded nothing once
+ * is not read again: the history holds the same line in a hundred versions of a file. A line with a finding is
+ * never remembered, so every place it stands in is reported.
+ */
+export function scanFile({ label, text, patterns, rules, extraTokenHashes = new Set(), onFinding, cleanLines }) {
     const limits = thresholds(rules);
 
     /**
@@ -619,13 +625,22 @@ export function scanFile({ label, text, patterns, rules, extraTokenHashes = new 
      * verbatim because it left here safe.
      */
     const safeLabel = safeString(label, rules, extraTokenHashes);
-    const context = { rules, limits, extraTokenHashes, onFinding };
+    let found = 0;
+    const report = finding => {
+        found += 1;
+        onFinding(finding);
+    };
+    const context = { rules, limits, extraTokenHashes, onFinding: report };
 
     reportNamesIn(label, safeLabel, context, digest =>
         `a private name (hash ${digest.slice(0, 12)}…) is in this path, not only in what it contains`
     );
 
     for (const [index, line] of text.split('\n').entries()) {
+        if (cleanLines?.has(line)) {
+            continue;
+        }
+        const before = found;
         const where = `${safeLabel}:${index + 1}`;
         const views = [{ encoding: 'plaintext', text: line }, ...decodings(line, limits)];
         for (const view of views) {
@@ -635,6 +650,9 @@ export function scanFile({ label, text, patterns, rules, extraTokenHashes = new 
             reportNamesIn(view.text, where, context, digest =>
                 `a private name (hash ${digest.slice(0, 12)}…) appears here as ${view.encoding}`
             );
+        }
+        if (found === before) {
+            cleanLines?.add(line);
         }
     }
 }

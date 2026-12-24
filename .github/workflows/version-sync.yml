@@ -1,35 +1,18 @@
 name: Version sync
 
-# The last link of the release chain, and the daily check of all of it
-# (CONTRIBUTING.md, "How a release happens"):
-#   release pull request -> merge -> tag (release-please.yml) -> Snyk, the
-#   full mutation run, the e2e, npm, image, release page (publish.yml) ->
-#   the deploy, outside this repository -> the live server serves the
-#   version -> the MCP Registry and Smithery list it.
-# The listings name the LIVE server, which serves a release only after the
-# deploy, so they cannot follow npm directly (a run straight after npm always
-# met the older server and refused: no listing from 2.7.6 to 2.7.10). This
-# reads five facts - the live server's serverInfo.version, npm's latest and
-# its versions, the tags, and the last successful run of each listing - and
-# scripts/release-state.mjs decides: the newest tag stuck before npm (red,
-# with the recovery), awaiting the deploy (green, nothing to do), or live,
-# when it dispatches each listing that is behind. An older tag npm never
-# served is reported as abandoned, never as stuck.
+# The last link of the release chain (CONTRIBUTING.md, "How a release happens").
+# The MCP Registry and Smithery name the LIVE server, which serves a release only
+# after the deploy, so they cannot follow npm directly: whoever deploys starts this
+# afterwards (gh workflow run version-sync.yml). It reads five facts - the live
+# server's version, npm's latest and its versions, the tags, and the last successful
+# run of each listing - and scripts/release-state.mjs decides: the newest tag stuck
+# before npm (red, with the recovery), awaiting the deploy (green, nothing to do), or
+# live, when it dispatches each listing that is behind.
 #
 # One initialize per run against the live server and no tool call, which is a
-# licence condition, not courtesy. No wait and no loop: a fact not there yet
-# is read again the next day, or on a dispatch right after a deploy.
-#
-# The proposer that used to live here (a pull request mirroring a server that
-# was ahead of the registry, merged, tagged and published by this workflow)
-# is retired: the server is built from this repository, so its version comes
-# from the release pull request (release-please.yml), never ahead of it.
+# licence condition, not courtesy. No wait and no loop.
 
 on:
-  schedule:
-    # Once a day (owner 2026-11-15: GitHub by minimum), never in the same
-    # minute as Freshness (06:00).
-    - cron: '30 6 * * *'
   workflow_dispatch:
 
 permissions: {}

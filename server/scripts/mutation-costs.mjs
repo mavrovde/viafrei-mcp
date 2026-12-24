@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+// What the mutants of every statement cost and what every file scored, from the report of one FULL run:
+// scripts/mutation-costs.json, by which scripts/mutation.mjs deals the shards and holds a changed file to its old score.
+//
+//   node scripts/mutation-costs.mjs REPORT.json RUN_ID > scripts/mutation-costs.json
+//
+// REPORT.json is the full run's merged report (the artefact mutation-report, mutation.json), made on THIS tree. The gate
+// of a full run writes the next file into the same artefact; commit it with the next change. An old file only deals the
+// shards less evenly: a new statement costs what its file's others do, a new file the average.
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { SERVER, inScope, statementsOf } from "./mutation-scope.mjs";
+
+/**
+ * Seconds of a shard per mutant: a fixed part and one for each test that covers it, fitted to 35 measured shards of two
+ * releases and brought down to what the shared worker needs (0.71 of it, 421 mutants measured both ways). A static
+ * mutant runs the whole suite, up to the first test that fails.
+ */
+const COST = { mutant: 0.156, coveringTest: 0.002, staticKilled: 2.8, staticAlive: 7.8 };
+/** A statement within this many seconds of its file's average has no line of its own. */
+const NEAR = 3;
+
+const cost = (m) => {
+  if (m.static === true) return m.status === "Killed" ? COST.staticKilled : COST.staticAlive;
+  return COST.mutant + COST.coveringTest * (m.coveredBy ?? []).length;
+};
+const DETECTED = new Set(["Killed", "Timeout"]);
+const SCORED = new Set(["Killed", "Timeout", "Survived", "NoCoverage"]);
+const round = (x, digits) => Number(x.toFixed(digits));
+
+/** The costs file's content from a report's files and the sources as they were judged. */
+export function costsOf(files, read, run) {
+  const statements = {};
+  const out = {};
+  let seconds = 0;
+  let nodes = 0;
+  for (const [file, { mutants }] of Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const sts = statementsOf(file, read(file)).map((st) => ({ ...st, seconds: 0 }));
+    for (const m of mutants) {
+      const line = m.location.start.line;
+      const st = sts.find((s) => s.start <= line && line <= s.end);
+      if (st === undefined) throw new Error(`mutant ${m.id} at ${file}:${line} lies in no statement: the report is of another tree`);
+      st.seconds += cost(m);
+    }
+    const scored = mutants.filter((m) => SCORED.has(m.status));
+    const own = sts.reduce((n, s) => n + s.seconds, 0);
+    const weight = sts.reduce((n, s) => n + s.weight, 0);
+    const perNode = weight === 0 ? 0 : own / weight;
+    seconds += own;
+    nodes += weight;
+    out[file] = { perNode: round(perNode, 4), score: scored.length === 0 ? null : round((100 * scored.filter((m) => DETECTED.has(m.status)).length) / scored.length, 2) };
+    for (const s of sts) if (Math.abs(s.seconds - s.weight * perNode) > NEAR) statements[s.key] = round((statements[s.key] ?? 0) + s.seconds, 1);
+  }
+  return { _about: "Seconds of the mutants of a statement, per syntax node of a file, and each file's score, from one full run (scripts/mutation-costs.mjs).", measuredIn: run, perNode: round(nodes === 0 ? 0 : seconds / nodes, 4), files: out, statements };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [report, run] = process.argv.slice(2);
+  if (!report || !run) {
+    console.error("usage: node scripts/mutation-costs.mjs REPORT.json RUN_ID");
+    process.exit(2);
+  }
+  const { files } = JSON.parse(readFileSync(report, "utf8"));
+  const scope = new Set(inScope());
+  const known = Object.fromEntries(Object.entries(files).filter(([f]) => scope.has(f)));
+  process.stdout.write(`${JSON.stringify(costsOf(known, (f) => readFileSync(join(SERVER, f), "utf8"), `mutation.yml run ${run}`), null, 1)}\n`);
+}

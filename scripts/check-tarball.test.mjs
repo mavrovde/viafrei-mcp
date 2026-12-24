@@ -58,8 +58,9 @@ import { fileURLToPath } from 'node:url';
 import { AUTO_RUN_SCRIPTS, FORBIDDEN_NAMES, relativeMarkdownLinks, REQUIRED } from './check-tarball.mjs';
 import { missingFixtureImports } from './fixture-root.mjs';
 import { PackJsonError, soleTarballFilename } from './npm-pack-json.mjs';
+import { availableParallelism } from 'node:os';
 import { hashToken, loadRules } from './rules.mjs';
-import { TOOL_TIMEOUT_MS, exitOf, nodePath, npmCliPath, resolveTool, runTool } from './tools.mjs';
+import { TOOL_TIMEOUT_MS, exitOf, nodePath, npmCliPath, resolveTool, runTool, runToolAsync } from './tools.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const GATE = join(ROOT, 'scripts/check-tarball.mjs');
@@ -984,9 +985,9 @@ function saysItsTail(stdout, code) {
     );
 }
 
-function runGate(tarball, env = process.env) {
+async function runGate(tarball, env = process.env) {
     try {
-        const stdout = runTool(process.execPath, [GATE, tarball], { encoding: 'utf8', cwd: ROOT, env, timeout: GATE_CASE_TIMEOUT_MS, witness: true });
+        const stdout = await runToolAsync(process.execPath, [GATE, tarball], { encoding: 'utf8', cwd: ROOT, env, timeout: GATE_CASE_TIMEOUT_MS, witness: true });
         return { code: 0, timedOut: false, stdout };
     } catch (error) {
         return exitOf(error);
@@ -1134,7 +1135,7 @@ try {
     runTool(resolveTool('tar'), ['-xzf', clean, '-C', join(workspace, 'clean')]);
 
     ran += 1;
-    const cleanResult = runGate(clean);
+    const cleanResult = await runGate(clean);
     if (hung('the real tarball', cleanResult)) {
         // reported as unfinished
     } else if (cleanResult.code === 0 && saysItsTail(cleanResult.stdout, 0)) {
@@ -1145,9 +1146,26 @@ try {
         log(cleanResult.stdout);
     }
 
-    for (const entry of plan) {
+    // One gate run per processor at a time: each is a program of its own on a tarball of its own, and they wait for
+    // nothing but the processor. The verdicts are read below, in the plan's order.
+    const results = new Array(plan.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < plan.length) {
+            const mine = next;
+            next += 1;
+            const entry = plan[mine];
+            results[mine] = await runGate(poisonedTarball(entry.name, entry.poison), entry.env);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(availableParallelism(), 8) }, worker));
+
+    for (const [index, entry] of plan.entries()) {
+        const result = results[index];
+        if (result === undefined) {
+            continue; // never run: `ran` stays below PLANNED, which refuses the whole suite
+        }
         ran += 1;
-        const result = runGate(poisonedTarball(entry.name, entry.poison), entry.env);
         if (hung(entry.name, result, entry.token)) {
             continue;
         }

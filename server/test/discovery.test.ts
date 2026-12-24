@@ -3,7 +3,7 @@
  * process and API, kept for DISCOVERY_TTL_MS, and a failed read is reported (never "not offered") and said again
  * without a request until DISCOVERY_RETRY_MS has passed.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { OperationId } from "../src/api/operations.js";
 import { ApiClient, ApiError, DISCOVERY_RETRY_MS, DISCOVERY_TTL_MS, forgetDiscovery, OPENAPI_PATH } from "../src/api/client.js";
 import { log } from "../src/log.js";
@@ -11,7 +11,9 @@ import { log } from "../src/log.js";
 /**
  * Three proposed operations planted for this file only (the released API carries every earlier proposal, so
  * api-proposed.json is empty): the client's operation table with them added, as gen-operations.mjs adds one.
+ * In a mutation run all files share one worker (vitest.stryker.config.ts), so the plant is taken back at the end.
  */
+afterAll(() => { vi.doUnmock("../src/api/operations.js"); });
 vi.mock("../src/api/operations.js", async (original) => {
   const real = await original<typeof import("../src/api/operations.js")>();
   const planted = (path: string) => ({ method: "GET", path, pathParams: [], query: ["q", "lang"], required: [], proposed: true });
