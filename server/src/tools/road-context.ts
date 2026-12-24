@@ -46,13 +46,14 @@ const sentence = (s: string, language: Language): string => `${s.slice(0, 1).toL
 const line = (name: string, parts: readonly (string | null)[]): string => `- ${name} — ${parts.filter((p) => p !== null && p !== "").join(", ")}`;
 
 /**
- * The day a source last published its entries, as a list says it: once behind its head (`all`) where every entry is of
- * one day, else behind each entry that states one (`of`).
+ * The day a list's entries were last read from their source, as the list says it: once behind its head (`all`) where every
+ * entry is of one day, else behind each entry that states one (`of`). The API's `publishedSeenAt` is that day and no date
+ * of the publisher's, so it is never said as the data's own ("Stand", `asOf`).
  */
 type Stamps = { readonly all: string; readonly of: (x: { publishedSeenAt?: string }) => string };
 const NO_STAMPS: Stamps = { all: "", of: () => "" };
 function stampsOf(items: readonly { publishedSeenAt?: string }[], w: RoadContextWords, language: Language): Stamps {
-  const of = (x: { publishedSeenAt?: string }): string => (x.publishedSeenAt === undefined ? "" : ` (${w.asOf} ${localDay(x.publishedSeenAt, language, true)})`);
+  const of = (x: { publishedSeenAt?: string }): string => (x.publishedSeenAt === undefined ? "" : ` (${w.readOn} ${localDay(x.publishedSeenAt, language, true)})`);
   const said = new Set(items.map(of));
   return said.size === 1 ? { all: [...said][0]!, of: () => "" } : { all: "", of };
 }
@@ -160,7 +161,7 @@ function creditedBy(meta: DataMeta, families: ReadonlySet<string>): DataMeta {
 
 /**
  * The blocks in find_parking: the town's coach places and its on-street bays, as listParkingOptions gives them, and the
- * loading bays; each list with the day its source last published it (`stampsOf`).
+ * loading bays; each list with the day it was last read from its source (`stampsOf`).
  */
 export function parkingContextLines(items: readonly T.ParkingContextItem[], loading: T.RoadContextData | undefined, language: Language): string[] {
   const w = roadContextWords(language);
@@ -191,7 +192,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
 
 /**
  * The same entries as data: each block with its radius, its count and the caution the text says (`note`), each entry with
- * when its source last published it; a block nothing is held for is left out.
+ * the day it was last read from its source; a block nothing is held for is left out.
  */
 export function parkingContextStructured(items: readonly T.ParkingContextItem[], loading: RoadContextRead | undefined, language: Language): Record<string, unknown> {
   const note = sentence(roadContextWords(language).onSite, language);

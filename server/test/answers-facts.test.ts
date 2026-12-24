@@ -204,16 +204,16 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     park([], items);
     const a = await ask("find_parking", { ...at, language: "de" });
     expect(a.said).toMatch(/^Keine Parkplätze gefunden\. Gesucht im Umkreis von 10 km/u);
-    expect(a.said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe (Stand 20.03.2026):\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km");
-    expect(a.said).toContain("23 Stellplätze im Umkreis von 300 m (Ladezone: 3, mit Parkschein: 20) (Stand 20.03.2026)\n- Rehhoffstraße — mit Parkschein, 90 m\n- Akazienallee — mit Parkscheibe (täglich 09:00–20:00), höchstens 180 min, 120 m");
+    expect(a.said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe (gelesen am 20.03.2026):\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km");
+    expect(a.said).toContain("23 Stellplätze im Umkreis von 300 m (Ladezone: 3, mit Parkschein: 20) (gelesen am 20.03.2026)\n- Rehhoffstraße — mit Parkschein, 90 m\n- Akazienallee — mit Parkscheibe (täglich 09:00–20:00), höchstens 180 min, 120 m");
   });
-  it("each list says when its source last published it: once behind its head where that is one day, else behind each entry", async () => {
+  it("each list says the day it was read from its source: once behind its head where that is one day, else behind each entry", async () => {
     zones();
     park([], [item({}), item({ id: "y", variant: "stop_only", name: "Brooktorkai", facts: { coaches: 1 }, distanceM: 1_300, publishedSeenAt: "2026-03-18T04:00:00Z" }), bay({}), bay({ id: "b", name: "Akazienallee", publishedSeenAt: undefined as never })]);
     const { said } = await ask("find_parking", { ...at, language: "de" });
-    expect(said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe:\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m (Stand 20.03.2026)\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km (Stand 18.03.2026)");
-    expect(said).toMatch(/mit Parkschein: 20\)\n- Rehhoffstraße — mit Parkschein, 90 m \(Stand 20\.03\.2026\)\n- Akazienallee — mit Parkschein, 90 m\n/u);
-    expect(said).toContain("7 Lade- und Lieferzonen im Umkreis von 500 m (Stand 01.03.2026):");
+    expect(said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe:\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m (gelesen am 20.03.2026)\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km (gelesen am 18.03.2026)");
+    expect(said).toMatch(/mit Parkschein: 20\)\n- Rehhoffstraße — mit Parkschein, 90 m \(gelesen am 20\.03\.2026\)\n- Akazienallee — mit Parkschein, 90 m\n/u);
+    expect(said).toContain("7 Lade- und Lieferzonen im Umkreis von 500 m (gelesen am 01.03.2026):");
   });
   // A client that shows only the structured part loses none of them.
   const blocks = {
