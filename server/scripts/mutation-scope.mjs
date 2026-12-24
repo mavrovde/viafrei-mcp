@@ -13,34 +13,19 @@
 // (scripts/full-run-green.sh): a user of a user, a changed test that reaches a source only through the whole server,
 // another version of any other package, and catalogue.json.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, posix, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
 import ts from "typescript";
+import { GENERATED, SERVER, inScope } from "./mutation-files.mjs";
 
-export const SERVER = resolve(fileURLToPath(new URL("..", import.meta.url)));
-/** Generated files: pinned by their generator's --check, not mutated. */
-export const GENERATED = ["src/api/operations.ts", "src/content/home-page.ts", "src/content/road-gap-towns.ts", "src/content/parking-gap-towns.ts"];
+export { GENERATED, SERVER, inScope };
+
 /** The files that decide how a mutant is judged, relative to server/. */
-export const RUNNER = ["stryker.config.mjs", "vitest.stryker.config.ts", "vitest.config.ts", "test/fresh-modules.ts", "scripts/mutation.mjs", "scripts/mutation-scope.mjs"];
+export const RUNNER = ["stryker.config.mjs", "vitest.stryker.config.ts", "vitest.config.ts", "test/fresh-modules.ts", "scripts/mutation.mjs", "scripts/mutation-scope.mjs", "scripts/mutation-files.mjs"];
 /** The packages that make, run or judge a mutant. */
 export const RUNNER_PACKAGES = ["@stryker-mutator/core", "@stryker-mutator/instrumenter", "@stryker-mutator/vitest-runner", "vitest", "typescript", "msw"];
 /** What a statement's mutants cost and what a file scored, from the last full run (scripts/mutation-costs.mjs). */
 const COSTS = JSON.parse(readFileSync(join(SERVER, "scripts/mutation-costs.json"), "utf8"));
-
-/** Every in-scope file, relative to server/, sorted. */
-export function inScope(root = SERVER) {
-  const out = [];
-  const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else if (name.endsWith(".ts") && !name.endsWith(".test.ts")) out.push(relative(root, p).split("\\").join("/"));
-    }
-  };
-  walk(join(root, "src"));
-  return out.filter((f) => !GENERATED.includes(f)).sort();
-}
 
 const parse = (file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 const printer = ts.createPrinter({ removeComments: true });

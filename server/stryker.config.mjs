@@ -1,7 +1,7 @@
 // Mutation testing of the server (StrykerJS, vitest runner): scripts/mutation.mjs drives every run and sets the
 // variables read below; a bare `npx stryker run` is the full run with the floor.
 // @ts-check
-import { FLOOR, inScope } from "./scripts/mutation.mjs";
+import { FLOOR, inScope } from "./scripts/mutation-files.mjs";
 
 const env = process.env;
 const reportDir = env.MUTATION_REPORT_DIR ?? "reports/mutation";

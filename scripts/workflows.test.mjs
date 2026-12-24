@@ -228,6 +228,16 @@ console.log('server/Dockerfile: pinned, non-root, runtime only');
 
 console.log("Stryker's own test configuration");
 {
+    // CI runs this test without the server's packages, so nothing it reads there may import one (a laptop has them).
+    const importsOf = (file, seen = new Map()) => {
+        if (seen.has(file)) return seen;
+        const names = [...read(file).matchAll(/^(?:import|export)\b[^;]*?\bfrom "([^"]+)"|^import "([^"]+)"/gmu)].map((m) => m[1] ?? m[2]);
+        seen.set(file, names);
+        for (const n of names) if (n.startsWith('.')) importsOf(join(dirname(file), n), seen);
+        return seen;
+    };
+    const packages = [...importsOf('server/stryker.config.mjs').values()].flat().filter((n) => !n.startsWith('.') && !n.startsWith('node:'));
+    check('the configuration imports no package', packages.length === 0, packages.join(' '));
     const stryker = (await import('../server/stryker.config.mjs')).default;
     const main = read('server/vitest.config.ts');
     const own = read(`server/${stryker.vitest?.configFile}`);

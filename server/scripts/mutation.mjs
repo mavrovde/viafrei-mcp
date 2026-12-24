@@ -19,10 +19,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
-import { SERVER, inScope, scopeSince, secondsOf } from "./mutation-scope.mjs";
+import { FLOOR, SERVER, inScope } from "./mutation-files.mjs";
+import { scopeSince, secondsOf } from "./mutation-scope.mjs";
 
-/** The score of a full run, and the most a changed run is held to, in per cent. */
-export const FLOOR = 70;
 /** How far a changed run may lie below what its files scored in the last full run: a part of a file is not its average. */
 export const MARGIN = 5;
 /** A changed statement with this many scored mutants and not one detected fails a changed run: nothing tests it. */
@@ -274,7 +273,7 @@ function main([cmd, a, b, c]) {
   throw new Refusal(`unknown command '${cmd ?? ""}': full, plan, shard or gather`);
 }
 
-export { inScope };
+export { FLOOR, inScope };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
