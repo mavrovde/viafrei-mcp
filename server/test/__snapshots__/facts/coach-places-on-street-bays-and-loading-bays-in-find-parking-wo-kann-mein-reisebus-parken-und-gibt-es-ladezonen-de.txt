@@ -9,6 +9,7 @@ Parkstände am Straßenrand in der Nähe (Verzeichnis der Stadt): 23 Stellplätz
 - Rehhoffstraße — mit Parkschein, 90 m
 - Akazienallee — mit Parkscheibe (täglich 09:00–20:00), höchstens 180 min, 120 m
 Die Stadt veröffentlicht keine Belegung — ob ein Platz frei ist, ist nicht bekannt.
+Jede Zeile gilt nur für einen Teil der Stellplätze ihrer Straße; für andere dort können strengere Regeln gelten. Stellplätze, deren erste Regel das Halten verbietet oder einschränkt, die einer bestimmten Person vorbehalten sind oder deren Regel ungeklärt ist, sind hier weder aufgeführt noch gezählt.
 Es gilt die Beschilderung vor Ort.
 7 Lade- und Lieferzonen im Umkreis von 500 m (Stand 01.03.2026):
 - Ladezone Marktstraße — Laden und Liefern, 240 m

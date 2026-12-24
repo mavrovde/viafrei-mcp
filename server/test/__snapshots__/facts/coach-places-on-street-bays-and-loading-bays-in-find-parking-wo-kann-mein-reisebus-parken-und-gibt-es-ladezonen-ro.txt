@@ -9,6 +9,7 @@ Locuri de parcare pe stradă în apropiere (registrul orașului): 23 de locuri p
 - Rehhoffstraße — cu tichet de parcare, 90 m
 - Akazienallee — cu disc de parcare (zilnic 09:00–20:00), cel mult 180 min, 120 m
 Orașul nu publică gradul de ocupare — nu se știe dacă un loc este liber.
+Fiecare rând se referă doar la o parte din locurile de pe strada sa; pentru altele de acolo pot exista reguli mai stricte. Locurile a căror primă regulă interzice sau restricționează oprirea, cele rezervate unei singure persoane și cele cu regulă neclarificată nu sunt nici enumerate, nici numărate aici.
 Se aplică indicatoarele de la fața locului.
 7 zone de încărcare și livrare pe o rază de 500 m (situația la 01.03.2026):
 - Ladezone Marktstraße — încărcare și livrare, 240 m

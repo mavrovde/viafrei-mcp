@@ -9,6 +9,7 @@ Yakındaki yol kenarı park yerleri (şehrin kaydı): 300 m içinde 23 park yeri
 - Rehhoffstraße — park fişiyle, 90 m
 - Akazienallee — park diskiyle (her gün 09:00–20:00), en fazla 180 dk, 120 m
 Şehir doluluk yayımlamıyor — bir yerin boş olup olmadığı bilinmiyor.
+Her satır, caddesindeki park yerlerinin yalnızca bir kısmı için geçerlidir; oradaki diğerleri için daha sıkı kurallar olabilir. İlk kuralı durmayı yasaklayan veya kısıtlayan, tek bir kişiye ayrılmış ya da kuralı netleşmemiş yerler burada ne listelenir ne de sayılır.
 Yerindeki levhalar geçerlidir.
 500 m yarıçapında 7 yükleme ve teslimat alanı (veri zamanı 01.03.2026):
 - Ladezone Marktstraße — yükleme ve teslimat, 240 m

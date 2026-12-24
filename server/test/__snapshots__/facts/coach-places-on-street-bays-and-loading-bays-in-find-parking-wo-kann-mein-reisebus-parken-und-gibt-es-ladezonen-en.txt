@@ -9,6 +9,7 @@ On-street parking bays nearby (the city's register): 23 bays within 300 m (loadi
 - Rehhoffstraße — pay and display, 90 m
 - Akazienallee — parking disc (daily 09:00–20:00), at most 180 min, 120 m
 The city publishes no occupancy — whether a bay is free is not known.
+Each line covers only some of the bays in its street; others there may have stricter rules. Bays whose first rule bans or restricts stopping, that are reserved for one person or whose rule is unresolved are neither listed nor counted here.
 The signs on site apply.
 7 loading and delivery bays within 500 m (as of 01/03/2026):
 - Ladezone Marktstraße — loading and deliveries, 240 m

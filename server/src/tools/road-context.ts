@@ -8,7 +8,7 @@
 import type { DataMeta, Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localeOf, localDay, standTime, type Language } from "../presentation.js";
-import { bayRules, bayRulesText, bayVehicles, bayVehiclesText, publishedText, quoted } from "./bay-terms.js";
+import { bayCoverage, bayRules, bayRulesText, bayVehicles, bayVehiclesText, publisherText, quoted } from "./bay-terms.js";
 import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { streetKey } from "./asked-street.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
@@ -123,7 +123,7 @@ export function roadContextText(r: RoadContextRead, language: Language): string 
 /** The block's entries as data, for a client that reads the structured answer. */
 export const roadContextStructured = ({ data: d, street }: RoadContextRead): Record<string, unknown> => ({
   ...(street === undefined ? {} : { askedStreet: { name: street.name, inWinterService: street.entry === null ? null : true, priority: street.entry?.variant ?? null, streetsRead: street.read, streetsHeld: street.total } }),
-  kinds: d.kinds.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: x.name ?? x.ref, variant: x.variant, ...(k.kind === "loading_zone" ? { publisherText: publishedText(x.detail) } : {}), distanceM: x.distanceM, validTo: x.validTo, source: x.sourceFamily })) })),
+  kinds: d.kinds.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: x.name ?? x.ref, variant: x.variant, ...(k.kind === "loading_zone" ? publisherText(x.detail) : {}), distanceM: x.distanceM, validTo: x.validTo, source: x.sourceFamily })) })),
   cameras: { radiusM: d.cameras.radiusM, total: d.cameras.total, entries: d.cameras.items.slice(0, SHOWN).map((x) => ({ name: x.label, distanceM: x.distanceM, source: x.sourceFamily })) },
 });
 
@@ -183,7 +183,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
     out.push(`${w.bayHead}: ${counted(w.inRadius, kindTotal, language, { m: BAY_RADIUS_M })}${rules.length === 0 ? "" : ` (${rules.join(", ")})`}${stamps.all}`, ...bays.map((x) => {
       const max = figure(x.facts, "max_minutes");
       return line(nameOf(x), [...bayRulesText(x, w, language), max === null ? null : fill(w.maxStay, { min: max }), bayVehiclesText(x.facts, language), distance(x.distanceM, language)]) + stamps.of(x);
-    }), sentence(w.noOccupancy, language), sentence(w.onSite, language));
+    }), sentence(w.noOccupancy, language), bayCoverage(language), sentence(w.onSite, language));
   }
   for (const k of loading?.kinds ?? []) out.push(...kindLines(k, w, language, stampsOf(k.items.slice(0, SHOWN), w, language)));
   return out;
@@ -201,11 +201,11 @@ export function parkingContextStructured(items: readonly T.ParkingContextItem[],
   const bays = items.filter((x) => x.kind !== "coach_parking");
   const zones = loading?.data.kinds ?? [];
   return {
-    ...(coaches.length === 0 ? {} : { coachPlaces: { radiusM: COACH_PLACE_RADIUS_M, total: coaches[0]!.kindTotal, note, entries: coaches.map((x) => ({ name: own(x), use: x.variant, coaches: figure(x.facts, "coaches"), publisherText: publishedText(x.detail), ...entry(x) })) } }),
+    ...(coaches.length === 0 ? {} : { coachPlaces: { radiusM: COACH_PLACE_RADIUS_M, total: coaches[0]!.kindTotal, note, entries: coaches.map((x) => ({ name: own(x), use: x.variant, coaches: figure(x.facts, "coaches"), ...publisherText(x.detail), ...entry(x) })) } }),
     ...(bays.length === 0 ? {} : { streetBays: {
-      radiusM: BAY_RADIUS_M, total: bays[0]!.kindTotal, rules: bays[0]!.kindVariants, occupancyPublished: false, note,
-      entries: bays.map((x) => ({ name: own(x), kind: x.kind, rule: x.variant, certainTimesOnly: typeof x.facts?.["when_1"] === "string", rules: bayRules(x), maxMinutes: figure(x.facts, "max_minutes"), vehicles: bayVehicles(x.facts), ...entry(x) })),
+      radiusM: BAY_RADIUS_M, total: bays[0]!.kindTotal, rules: bays[0]!.kindVariants, occupancyPublished: false, note: `${bayCoverage(language)} ${note}`,
+      entries: bays.map((x) => ({ name: own(x), kind: x.kind, rule: x.variant, certainTimesOnly: typeof x.facts?.["when_1"] === "string", rules: bayRules(x, language), maxMinutes: figure(x.facts, "max_minutes"), vehicles: bayVehicles(x.facts), ...entry(x) })),
     } }),
-    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, publisherText: publishedText(x.detail), ...entry(x) })) })) } }),
+    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, ...publisherText(x.detail), ...entry(x) })) })) } }),
   };
 }
