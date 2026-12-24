@@ -14,7 +14,7 @@ import { depsFromEnv } from "../src/deps.js";
 import { afterYes, SID_CONDITION_NOTE, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../src/sid-consent.js";
 import type { TermsOffer } from "../src/api/client.js";
 import { NOT_FULL_NOTE } from "../src/tools/parking-words.js";
-import { HANDLERS } from "../src/tools/handlers.js";
+import { HANDLERS, parkingBehindTerms } from "../src/tools/handlers.js";
 import { TOOL_CASES } from "./tool-cases.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -35,20 +35,21 @@ const COUNTED = { free: 3, total: 40, percent: null, state: "free", observedAt: 
 const FREE_LORRY = site({ id: "open", name: "Autohof Offen", kind: "truck_parking", occupancy: COUNTED });
 
 /**
- * The API's gate, as viafrei-api answers: the terms are offered while they are not accepted, and refused (403) by a name
- * not in force; a gated report is held back until then and a site only its source knows is left out; free_min keeps
- * reports with a count alone; with nothing but gated-only sites the list is empty.
+ * The API's gate, as viafrei-api answers since #562: the terms are offered while they are not accepted and a site of the
+ * scope would follow (whatever free_min leaves out), and refused (403) by a name not in force; a gated report is held
+ * back until then and a site only its source knows is left out, so with nothing but such sites the list is empty until
+ * the acceptance, and full after it; free_min keeps reports with a count alone.
  */
-function gate(rows: readonly Row[], given: Row = report()): void {
+function gate(rows: readonly Row[], given: Row = report(), more: Row = {}): void {
   mockServer.use(...OPS.map((op) => handlerFor(op, (url) => {
     const names = url.searchParams.get("accept_terms")?.split(",") ?? [];
     if (names.some((n) => n !== SID.accept)) return problem(403, "terms-not-accepted");
     const accepted = names.length > 0, kind = url.searchParams.get("kind"), min = Number(url.searchParams.get("free_min") ?? 0), limit = Number(url.searchParams.get("limit") ?? 20);
     let data = rows.filter((r) => (accepted || r["gatedOnly"] !== true) && (kind === null || (kind === "truck") === (r["kind"] === "truck_parking")))
-      .map(({ gatedOnly, ...r }) => ({ only: gatedOnly === true, row: r["termsRequired"] === true && accepted ? { ...r, termsRequired: false, occupancy: r["given"] ?? given } : r as Row }));
+      .map(({ gatedOnly: _, ...r }) => ({ row: r["termsRequired"] === true && accepted ? { ...r, termsRequired: false, occupancy: r["given"] ?? given } : r as Row }));
     if (min > 0) data = data.filter(({ row }) => Number((row["occupancy"] as Row | null)?.["free"] ?? 0) >= min);
-    if (data.every((d) => d.only)) data = [];
-    return HttpResponse.json({ data: data.slice(0, limit).map((d) => d.row), meta: { ...exampleOf<{ meta: Row }>(op).meta, scope: undefined, page: { limit, hasMore: data.length > limit }, ...(accepted ? {} : { terms: [SID] }) } });
+    const behind = rows.some((r) => r["termsRequired"] === true && (kind === null || (kind === "truck") === (r["kind"] === "truck_parking")));
+    return HttpResponse.json({ data: data.slice(0, limit).map((d) => d.row), meta: { ...exampleOf<{ meta: Row }>(op).meta, scope: undefined, ...more, page: { limit, hasMore: data.length > limit }, ...(accepted || !behind ? {} : { terms: [SID] }) } });
   })));
 }
 
@@ -162,8 +163,8 @@ describe("asked how full the lorry parks are", () => {
   });
   for (const language of LANGUAGES) it(`${language}: no listed site has its figure held back: no question and no word of the terms, whatever else their source may know`, async () => {
     const s = await session();
-    // Only gated-only sites (the API clears that list, before and after a yes), or a lorry park with a figure of its own beside one.
-    for (const rows of [[SID_ONLY], [FREE_LORRY, SID_ONLY], [CAR_PARK]]) {
+    // A lorry park with a figure of its own beside a site only the terms' source knows, or no lorry park at all.
+    for (const rows of [[FREE_LORRY, SID_ONLY], [CAR_PARK]]) {
       gate(rows);
       for (const args of HOW_FULL.flatMap(([, a]) => [a, { ...a, road: undefined, lat: 52.52, lon: 13.405 }])) {
         const r = await s.park({ ...args, language });
@@ -172,6 +173,59 @@ describe("asked how full the lorry parks are", () => {
         expect(r.text.includes("Autohof Offen")).toBe(rows.length === 2);
       }
     }
+    await s.close();
+  });
+  for (const language of LANGUAGES) it(`${language}: only sites behind the terms: one question instead of "I know of none", and after the yes the sites with their figures`, async () => {
+    gate([SID_ONLY]);
+    for (const [, args] of HOW_FULL) for (const at of [{}, { road: undefined, lat: 52.52, lon: 13.405 }]) {
+      const s = await session();
+      const asked = await s.park({ ...args, ...at, language });
+      expect(asked.isError, asked.text).toBe(false);
+      expect(asked.text.split(question(language))).toHaveLength(2);
+      const where = "lat" in at ? { place: "52.520, 13.405", radiusKm: 10 } : { road: "A7" };
+      expect(asked.text.startsWith(parkingBehindTerms(language, where)), asked.text).toBe(true);
+      expect(asked.text).not.toMatch(/Nur Hier|85/u);
+      expect(asked.s).toMatchObject({ facilities: [], occupancyWithheld: true, occupancyTerms: [{ question: termsQuestion(SID, language), accept: SID.accept }] });
+      expect(passed()).toBe(false);
+      const yes = await s.park({ ...args, ...at, accept_terms: SID.accept, language });
+      expect(yes.text.split("\n").find((l) => l.startsWith("1. Rastplatz Nur Hier"))).toContain(SHARE[language]);
+      expect(yes.meta["conditionNote"]).toBe(SID_CONDITION_NOTE[language]);
+      expect(yes.text).not.toContain(question(language));
+      calls.length = 0;
+      await s.close();
+    }
+  });
+  it("only sites behind the terms, and nobody asked how full they are: one line, no question", async () => {
+    gate([SID_ONLY]);
+    const s = await session();
+    for (const args of [{}, { kind: "truck" }, { facilities: ["shower"] }]) {
+      const r = await s.park({ ...args, language: "en" });
+      expect(r.text.startsWith(`${parkingBehindTerms("en", { road: "A7" })}\n${termsAvailable(SID, "en")}`), r.text).toBe(true);
+      expect(r.s).toMatchObject({ occupancyNote: termsAvailable(SID, "en") });
+      expect(r.s).not.toHaveProperty("occupancyTerms");
+    }
+    await s.close();
+  });
+  it("only sites behind the terms, beside OpenStreetMap's car parks or the town's street bays: those, and the question", async () => {
+    const here = { lat: 52.52, lon: 13.405 };
+    const osm = { id: "way/1", name: "Parkplatz Markt", operator: null, street: null, houseNo: null, zip: null, town: null, location: here, distanceM: 50 };
+    const bays = [{ id: "b1", kind: "street_parking", name: "Rehhoffstraße", facts: { rule: "ticket" }, count: 3, countsByVariant: { ticket: 3 }, radiusM: 300, distanceM: 90, sourceFamily: "town_bays", validTo: null, variant: "ticket" }];
+    for (const [around, named] of [[{ osmCarParks: [osm], osmDataAsOf: null, roadContext: [] }, "Parkplatz Markt"], [{ osmCarParks: [], osmDataAsOf: null, roadContext: bays }, "Rehhoffstraße"]] as const) {
+      gate([SID_ONLY], report(), { around });
+      const s = await session();
+      const r = await s.park({ road: undefined, ...here, lorry_occupancy: true, language: "en" });
+      expect(r.text).toContain(named);
+      expect(r.text).toContain(question("en"));
+      expect(r.s).toMatchObject({ facilities: [], occupancyTerms: [{ accept: SID.accept }] });
+      await s.close();
+    }
+  });
+  it("a no-longer-valid acceptance beside only sites behind the terms: said, and asked again", async () => {
+    gate([SID_ONLY]);
+    const s = await session();
+    const r = await s.park({ lorry_occupancy: true, accept_terms: "sid-terms-0", language: "en" });
+    expect(r.text).toContain(termsUnknown("sid-terms-0", "en"));
+    expect(r.text).toContain(question("en"));
     await s.close();
   });
   it("after a yes the sites only the terms' source knows are listed beside the others, with the note", async () => {

@@ -46,7 +46,7 @@ body:
     attributes:
       label: Which client
       description: Claude Desktop, an IDE, your own code - and whether you connect directly or through this bridge.
-      placeholder: Claude Desktop via npx viafrei
+      placeholder: Claude Desktop via npx -y viafrei@latest
   - type: checkboxes
     id: no-secrets
     attributes:

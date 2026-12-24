@@ -7,6 +7,27 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.16.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.16.0...v2.16.1) (2026-12-24)
+
+
+### Fixed
+
+* **parking:** ask about the terms also where every site is behind them ([0d36951](https://github.com/mavrovde/viafrei-mcp/commit/0d369519e4741ef91f636f6629661ce9b7cf3688))
+* **parking:** bays with their times and rules, the terms question on an empty road, viafrei@latest ([d011460](https://github.com/mavrovde/viafrei-mcp/commit/d011460f01fd67b30c379355427f15d6fc79fdfe))
+* **parking:** coach places, street bays and loading bays say when their source last published them ([12cec6f](https://github.com/mavrovde/viafrei-mcp/commit/12cec6f1145085076f0571cba606685f6d37f927))
+* **parking:** loading bays, coach places and street bays say the times their publisher states ([ffcebb4](https://github.com/mavrovde/viafrei-mcp/commit/ffcebb469237ebd49877aa278e0943c0c1a21f9b))
+* **parking:** street bays say what their list leaves out, and times read as times ([067bdde](https://github.com/mavrovde/viafrei-mcp/commit/067bdde552fbe98e8a4ee05eba33426bb3fdd4c1))
+
+
+### Documentation
+
+* every setup example asks for viafrei@latest ([810dece](https://github.com/mavrovde/viafrei-mcp/commit/810decec6cf4642247fe65a244f9321bacbf49a8))
+
+
+### Build and CI
+
+* **mutation:** the weights re-measured in the 2.16.0 release run, dealt over 45 shards ([c798ec4](https://github.com/mavrovde/viafrei-mcp/commit/c798ec4c21afec4f92eafc843e1c47b4c1fb1f55))
+
 ## [2.16.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.15.0...v2.16.0) (2026-12-24)
 
 

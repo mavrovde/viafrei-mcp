@@ -17,7 +17,7 @@ server:** connect any MCP client and call `tools/list`.
 
 | | |
 | --- | --- |
-| Server | `viafrei` 2.16.0 (set by hand; the capture is of 2.6.40 and is taken again after the 2.16.0 deploy) |
+| Server | `viafrei` 2.16.1 (set by hand; the capture is of 2.6.40 and is taken again after the 2.16.1 deploy) |
 | MCP protocol | `2025-06-18` |
 | Streamable HTTP | https://mcp.viafrei.de/mcp |
 | Legacy HTTP+SSE | https://mcp.viafrei.de/sse |
@@ -57,6 +57,18 @@ sources. Around a place it also adds, where the town publishes them,
 block with its `radiusM`, `total` and `note` (the signs on site apply), in
 `loadingBays` the first two per kind. `publishedSeenAt` of an entry is when its
 source last published it; the `asOf` of the whole answer is not its age.
+`rules` of a bay in `streetBays` are its rules in the publisher's order, each
+with `rule` (null: not stated), `times` (the days and hours to read and to say,
+in the answer's language) and `publishedTimes` (the publisher's raw code: `17:9_20`
+is day code 17, every day, from 9 to 20, never the time 17:09; day codes 1 to 7
+are Monday to Sunday, 15 Monday to Friday, 16 Monday to Saturday). With
+`timesUnreadable` `true` the rule holds at certain times only, and the code does
+not say which: `times` is then null, and that is not "always". `vehicles` are
+the only vehicles the bay is for; null means that the publisher names none.
+`rules` of the block itself counts the bays by their first rule. Its `note` says
+which bays are not listed; read it with every entry. `publisherText` of a coach
+place or loading bay is the publisher's own German text, quoted as data: fees,
+hours, restrictions. `publisherTextCut` `true` says that it was longer.
 `check_transit_disruption` gives `alertsCovered`: `false` where no
 source read had a service alert for the region lately, so an empty list says
 nothing about disruptions there.
