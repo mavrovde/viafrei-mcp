@@ -318,7 +318,7 @@ export function helpText(version: string): string {
         `viafrei ${version} - stdio<->Streamable-HTTP bridge for the ViaFrei MCP server`,
         '',
         'Usage:',
-        '  npx viafrei [options]',
+        '  npx -y viafrei@latest [options]   (without @latest npx may run an old stored copy)',
         '',
         'The bridge speaks MCP over stdio to whatever started it and relays every',
         'message to a Streamable-HTTP MCP endpoint, in both directions. It holds no',
