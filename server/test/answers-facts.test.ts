@@ -204,7 +204,7 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     const a = await ask("find_parking", { ...at, language: "de" });
     expect(a.said).toMatch(/^Keine Parkplätze gefunden\. Gesucht im Umkreis von 10 km/u);
     expect(a.said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe (Stand 20.03.2026):\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km");
-    expect(a.said).toContain("23 Stellplätze im Umkreis von 300 m (Ladezone: 3, mit Parkschein: 20) (Stand 20.03.2026)\n- Rehhoffstraße — mit Parkschein, 90 m\n- Akazienallee — mit Parkscheibe, zu bestimmten Zeiten, höchstens 180 min, 120 m");
+    expect(a.said).toContain("23 Stellplätze im Umkreis von 300 m (Ladezone: 3, mit Parkschein: 20) (Stand 20.03.2026)\n- Rehhoffstraße — mit Parkschein, 90 m\n- Akazienallee — mit Parkscheibe (täglich 09:00–20:00), höchstens 180 min, 120 m");
   });
   it("each list says when its source last published it: once behind its head where that is one day, else behind each entry", async () => {
     zones();
@@ -217,11 +217,11 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
   // A client that shows only the structured part loses none of them.
   const blocks = {
     coachPlaces: { radiusM: 2_000, total: 2, note: "Es gilt die Beschilderung vor Ort.", entries: [
-      { name: "Zirkusweg, Ecke Reeperbahn", use: "parking", coaches: 4, distanceM: 420, source: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z" }, { name: "Brooktorkai", use: "stop_only", coaches: 1, distanceM: 1_300, source: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z" }] },
+      { name: "Zirkusweg, Ecke Reeperbahn", use: "parking", coaches: 4, publisherText: null, distanceM: 420, source: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z" }, { name: "Brooktorkai", use: "stop_only", coaches: 1, publisherText: null, distanceM: 1_300, source: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z" }] },
     streetBays: { radiusM: 300, total: 23, rules: { ticket: 20, loading: 3 }, occupancyPublished: false, note: "Es gilt die Beschilderung vor Ort.", entries: [
-      { name: "Rehhoffstraße", kind: "street_parking", rule: "ticket", certainTimesOnly: false, maxMinutes: null, distanceM: 90, source: "town_bays", publishedSeenAt: "2026-03-20T04:00:00Z" },
-      { name: "Akazienallee", kind: "street_parking", rule: "disc", certainTimesOnly: true, maxMinutes: 180, distanceM: 120, source: "town_bays", publishedSeenAt: "2026-03-20T04:00:00Z" }] },
-    loadingBays: { asOf: expect.any(String), note: "Es gilt die Beschilderung vor Ort.", kinds: [{ kind: "loading_zone", radiusM: 500, total: 7, entries: [{ name: "Ladezone Marktstraße", use: "load_deliver", distanceM: 240, source: "town_loading", publishedSeenAt: "2026-03-01T04:00:00Z" }] }] },
+      { name: "Rehhoffstraße", kind: "street_parking", rule: "ticket", certainTimesOnly: false, rules: [{ rule: "ticket", publishedTimes: null }], maxMinutes: null, vehicles: null, distanceM: 90, source: "town_bays", publishedSeenAt: "2026-03-20T04:00:00Z" },
+      { name: "Akazienallee", kind: "street_parking", rule: "disc", certainTimesOnly: true, rules: [{ rule: "disc", publishedTimes: "17:9_20" }], maxMinutes: 180, vehicles: null, distanceM: 120, source: "town_bays", publishedSeenAt: "2026-03-20T04:00:00Z" }] },
+    loadingBays: { asOf: expect.any(String), note: "Es gilt die Beschilderung vor Ort.", kinds: [{ kind: "loading_zone", radiusM: 500, total: 7, entries: [{ name: "Ladezone Marktstraße", use: "load_deliver", publisherText: null, distanceM: 240, source: "town_loading", publishedSeenAt: "2026-03-01T04:00:00Z" }] }] },
   };
   const structured = async () => (await ask("find_parking", { ...at, language: "de" })).structured;
   it("the structured part names them too: beside sites, beside OpenStreetMap's car parks alone, and alone", async () => {
@@ -233,6 +233,58 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     const osm = { id: "way/1", name: "Parkplatz Markt", operator: null, street: null, houseNo: null, zip: null, town: null, location: at, distanceM: 50 };
     serve("listParkingOptions", [], { around: { osmCarParks: [osm], osmDataAsOf: null, roadContext: items } });
     expect(await structured()).toMatchObject({ ...blocks, osmFacilities: [expect.anything()] });
+  });
+  // A bay's times are what a driver needs of it: said as published, in the text and as data, and never turned into a state.
+  const serveOne = (context: Partial<T.ParkingContextItem>[], loading: Record<string, unknown>) => {
+    mockServer.use(offering(["listRoadContext"]));
+    serve("listRoadContext", { location: at, kinds: [{ kind: "loading_zone", radiusM: 500, total: 1, variants: null, items: [{ ...zone, ...loading }] }], cameras: { radiusM: 5000, total: 0, items: [] } });
+    park([], context.map((o) => (o.kind === "coach_parking" ? item(o) : bay(o))));
+  };
+  it("the publisher's words about a loading bay and a coach place: quoted in every language", async () => {
+    serveOne([{ kind: "coach_parking", detail: "Tagesgebühr 15 Euro" }], { variant: "other", name: "Hafenstraße 178", detail: " werktags  8-14 h " });
+    const quotes = { de: ["laut Herausgeber: „", "“"], en: ['the publisher\'s words, in German: "', '"'], ru: ["текст источника на немецком: «", "»"], bg: ["текст на източника на немски: „", "“"], uk: ["текст джерела німецькою: «", "»"], ro: ["textul sursei, în germană: „", "”"], tr: ['kaynağın Almanca metni: "', '"'] };
+    for (const language of LANGUAGES) {
+      const w = roadContextWords(language);
+      const [open, close] = quotes[language];
+      const { said, structured: s } = await ask("find_parking", { ...at, language });
+      expect(said).toContain(`- Hafenstraße 178 — ${w.use.other}, ${open}werktags 8-14 h${close}, 240 `);
+      expect(said).toContain(`, ${open}Tagesgebühr 15 Euro${close}, 420 `);
+      expect(s).toMatchObject({ loadingBays: { kinds: [{ entries: [{ publisherText: "werktags 8-14 h" }] }] }, coachPlaces: { entries: [{ publisherText: "Tagesgebühr 15 Euro" }] } });
+    }
+  });
+  it("words that are the entry's name are said once; cut as a name they are said in full", async () => {
+    serveOne([], { name: null, detail: "Mo-Fr 8-18 h" });
+    expect((await ask("find_parking", { ...at, language: "de" })).said).toContain("- Mo-Fr 8-18 h — Laden und Liefern, 240 m");
+    const long = `${"auf dem Seitenstreifen, ".repeat(8)}Sa 8-12 h`;
+    serveOne([], { name: null, detail: long });
+    expect((await ask("find_parking", { ...at, language: "de" })).said).toContain(`laut Herausgeber: „${long}“`);
+  });
+  it("check_road_status quotes a loading bay's words too, as data for that kind alone", async () => {
+    mockServer.use(offering(["listRoadContext"]));
+    serve("listRoadContext", { location: at, kinds: [{ kind: "loading_zone", radiusM: 500, total: 1, variants: null, items: [{ ...zone, detail: "Mo-Fr 7-17 h" }] }, { kind: "traffic_signal", radiusM: 500, total: 1, variants: null, items: [{ ...zone, variant: "plain" }] }], cameras: { radiusM: 5000, total: 0, items: [] } });
+    const a = await ask("check_road_status", { ...at, language: "de" });
+    expect(a.said).toContain("- Ladezone Marktstraße — Laden und Liefern, laut Herausgeber: „Mo-Fr 7-17 h“, 240 m");
+    const { kinds } = a.structured["roadContext"] as { kinds: { entries: Record<string, unknown>[] }[] };
+    expect(kinds[0]!.entries[0]).toMatchObject({ publisherText: "Mo-Fr 7-17 h" });
+    expect(kinds[1]!.entries[0]).not.toHaveProperty("publisherText");
+  });
+  it("an on-street bay: every rule with its times, and its vehicles, in every language", async () => {
+    const facts = { when_1: "15:8_18;6:8_12.30", rule_2: "no_stopping", when_2: "17:21_6", rule_3: "loading", when_3: null, vehicles: "motorcycles,cars,other" };
+    serveOne([{ variant: "disc", facts }], {});
+    const times = { de: ["Mo–Fr", "Sa", "täglich", "Krafträder, Pkw"], en: ["Mon–Fri", "Sat", "daily", "motorcycles, cars"], ru: ["Пн–Пт", "Сб", "ежедневно", "мотоциклы, легковые"], bg: ["Пн–Пт", "Сб", "всеки ден", "мотоциклети, леки автомобили"], uk: ["Пн–Пт", "Сб", "щодня", "мотоцикли, легкові"], ro: ["Lu–Vi", "Sâ", "zilnic", "motociclete, autoturisme"], tr: ["Pzt–Cum", "Cmt", "her gün", "motosikletler, otomobiller"] };
+    for (const language of LANGUAGES) {
+      const { rule } = roadContextWords(language);
+      const [week, sat, daily, vehicles] = times[language];
+      const { said, structured: s } = await ask("find_parking", { ...at, language });
+      expect(said).toContain(`- Rehhoffstraße — ${rule["disc"]} (${week} 08:00–18:00, ${sat} 08:00–12:30), ${rule["no_stopping"]} (${daily} 21:00–06:00), ${rule["loading"]}, ${vehicles}, 90 `);
+      expect(s).toMatchObject({ streetBays: { entries: [{ vehicles: ["motorcycles", "cars", "other"], rules: [{ rule: "disc", publishedTimes: "15:8_18;6:8_12.30" }, { rule: "no_stopping", publishedTimes: "17:21_6" }, { rule: "loading", publishedTimes: null }] }] } });
+    }
+  });
+  it.each(["27:9_17", "15:8_18;14:8_15", "15:7.30", "15:8_xx", "1:25_26", "1:24.30_25", "1:8.75_9", "x1:8_9", "1:8_9x", "1:x8_9", ";"])("times whose code does not read (%s): said to exist, none guessed, the code as data", async (code) => {
+    serveOne([{ facts: { when_1: code } }], {});
+    const { said, structured: s } = await ask("find_parking", { ...at, language: "en" });
+    expect(said).toContain("- Rehhoffstraße — pay and display (at certain times), 90 m");
+    expect(s).toMatchObject({ streetBays: { entries: [{ rules: [{ publishedTimes: code }] }] } });
   });
   it("each block carries the caution in the answer's language", async () => {
     zones();

@@ -8,6 +8,7 @@
 import type { DataMeta, Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localeOf, localDay, standTime, type Language } from "../presentation.js";
+import { bayRules, bayRulesText, bayVehicles, bayVehiclesText, publishedText, quoted } from "./bay-terms.js";
 import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { streetKey } from "./asked-street.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
@@ -56,6 +57,9 @@ function stampsOf(items: readonly { publishedSeenAt?: string }[], w: RoadContext
   return said.size === 1 ? { all: [...said][0]!, of: () => "" } : { all: "", of };
 }
 
+/** The publisher's words of an entry, quoted; none where they are already said in full as its name. */
+const words = (x: { name: string | null; ref: string | null; detail: string | null }, language: Language): string | null => (nameOf(x) === x.detail ? null : quoted(x.detail, language));
+
 /** What is said of one entry beyond its name, by its kind. */
 function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, language: Language): (string | null)[] {
   const say = (key: string, words: string, name: string, inKm = false): string | null => {
@@ -69,7 +73,7 @@ function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, langua
       say("extra_km", w.longer, "km", true), say("extra_min", w.minutes, "min"), say("max_height_m", w.height, "m"), say("max_weight_t", w.weight, "t"),
       x.validTo === null ? null : fill(w.until, { date: localDay(`${x.validTo}T12:00:00Z`, language, true) }),
     ];
-    case "loading_zone": return [w.use[x.variant ?? ""] ?? w.use.other ?? null];
+    case "loading_zone": return [w.use[x.variant ?? ""] ?? w.use.other ?? null, words(x, language)];
     case "pedestrian_zone_access": return [w.sign[x.variant ?? ""] ?? null];
     case "traffic_signal": return [x.variant === "acoustic" ? w.acoustic : null];
     case "border_crossing": return [x.variant === "ferry" ? w.ferry : null, typeof x.facts?.["far_side"] === "string" ? `→ ${x.facts["far_side"]}` : null];
@@ -119,7 +123,7 @@ export function roadContextText(r: RoadContextRead, language: Language): string 
 /** The block's entries as data, for a client that reads the structured answer. */
 export const roadContextStructured = ({ data: d, street }: RoadContextRead): Record<string, unknown> => ({
   ...(street === undefined ? {} : { askedStreet: { name: street.name, inWinterService: street.entry === null ? null : true, priority: street.entry?.variant ?? null, streetsRead: street.read, streetsHeld: street.total } }),
-  kinds: d.kinds.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: x.name ?? x.ref, variant: x.variant, distanceM: x.distanceM, validTo: x.validTo, source: x.sourceFamily })) })),
+  kinds: d.kinds.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: x.name ?? x.ref, variant: x.variant, ...(k.kind === "loading_zone" ? { publisherText: publishedText(x.detail) } : {}), distanceM: x.distanceM, validTo: x.validTo, source: x.sourceFamily })) })),
   cameras: { radiusM: d.cameras.radiusM, total: d.cameras.total, entries: d.cameras.items.slice(0, SHOWN).map((x) => ({ name: x.label, distanceM: x.distanceM, source: x.sourceFamily })) },
 });
 
@@ -167,7 +171,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
     const stamps = stampsOf(coaches, w, language);
     out.push(`${w.coachHead}${stamps.all}:`, ...coaches.map((x) => {
       const n = figure(x.facts, "coaches");
-      return line(nameOf(x), [w.coach[x.variant ?? ""] ?? null, n === null ? null : counted(w.coaches, n, language), distance(x.distanceM, language)]) + stamps.of(x);
+      return line(nameOf(x), [w.coach[x.variant ?? ""] ?? null, n === null ? null : counted(w.coaches, n, language), words(x, language), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.onSite, language));
   }
   if (bays.length > 0) {
@@ -178,7 +182,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
     const stamps = stampsOf(bays, w, language);
     out.push(`${w.bayHead}: ${counted(w.inRadius, kindTotal, language, { m: BAY_RADIUS_M })}${rules.length === 0 ? "" : ` (${rules.join(", ")})`}${stamps.all}`, ...bays.map((x) => {
       const max = figure(x.facts, "max_minutes");
-      return line(nameOf(x), [w.rule[x.variant ?? ""] ?? w.rule.other ?? null, typeof x.facts?.["when_1"] === "string" ? w.times : null, max === null ? null : fill(w.maxStay, { min: max }), distance(x.distanceM, language)]) + stamps.of(x);
+      return line(nameOf(x), [...bayRulesText(x, w, language), max === null ? null : fill(w.maxStay, { min: max }), bayVehiclesText(x.facts, language), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.noOccupancy, language), sentence(w.onSite, language));
   }
   for (const k of loading?.kinds ?? []) out.push(...kindLines(k, w, language, stampsOf(k.items.slice(0, SHOWN), w, language)));
@@ -197,11 +201,11 @@ export function parkingContextStructured(items: readonly T.ParkingContextItem[],
   const bays = items.filter((x) => x.kind !== "coach_parking");
   const zones = loading?.data.kinds ?? [];
   return {
-    ...(coaches.length === 0 ? {} : { coachPlaces: { radiusM: COACH_PLACE_RADIUS_M, total: coaches[0]!.kindTotal, note, entries: coaches.map((x) => ({ name: own(x), use: x.variant, coaches: figure(x.facts, "coaches"), ...entry(x) })) } }),
+    ...(coaches.length === 0 ? {} : { coachPlaces: { radiusM: COACH_PLACE_RADIUS_M, total: coaches[0]!.kindTotal, note, entries: coaches.map((x) => ({ name: own(x), use: x.variant, coaches: figure(x.facts, "coaches"), publisherText: publishedText(x.detail), ...entry(x) })) } }),
     ...(bays.length === 0 ? {} : { streetBays: {
       radiusM: BAY_RADIUS_M, total: bays[0]!.kindTotal, rules: bays[0]!.kindVariants, occupancyPublished: false, note,
-      entries: bays.map((x) => ({ name: own(x), kind: x.kind, rule: x.variant, certainTimesOnly: typeof x.facts?.["when_1"] === "string", maxMinutes: figure(x.facts, "max_minutes"), ...entry(x) })),
+      entries: bays.map((x) => ({ name: own(x), kind: x.kind, rule: x.variant, certainTimesOnly: typeof x.facts?.["when_1"] === "string", rules: bayRules(x), maxMinutes: figure(x.facts, "max_minutes"), vehicles: bayVehicles(x.facts), ...entry(x) })),
     } }),
-    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, ...entry(x) })) })) } }),
+    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, publisherText: publishedText(x.detail), ...entry(x) })) })) } }),
   };
 }
