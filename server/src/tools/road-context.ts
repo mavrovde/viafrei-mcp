@@ -20,6 +20,8 @@ const MOST = 20;
 const NAME_CHARS = 160;
 /** The radius listParkingOptions states for its on-street bays, in metres. */
 const BAY_RADIUS_M = 300;
+/** The radius it states for its coach places, in metres. */
+const COACH_PLACE_RADIUS_M = 2000;
 
 /** The kind of the streets the winter service clears. */
 const WINTER = "winter_service";
@@ -164,4 +166,25 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
   }
   for (const k of loading?.kinds ?? []) out.push(...kindLines(k, w, language));
   return out;
+}
+
+/**
+ * The same entries as data: each block with its radius, its count and the caution the text says (`note`), each entry with
+ * when its source last published it; a block nothing is held for is left out.
+ */
+export function parkingContextStructured(items: readonly T.ParkingContextItem[], loading: RoadContextRead | undefined, language: Language): Record<string, unknown> {
+  const note = sentence(roadContextWords(language).onSite, language);
+  const entry = (x: { distanceM: number; sourceFamily: string; publishedSeenAt?: string }): Record<string, unknown> => ({ distanceM: x.distanceM, source: x.sourceFamily, publishedSeenAt: x.publishedSeenAt ?? null });
+  const own = (x: { name: string | null; ref: string | null; detail: string | null }): string | null => (nameOf(x) === "–" ? null : nameOf(x));
+  const coaches = items.filter((x) => x.kind === "coach_parking");
+  const bays = items.filter((x) => x.kind !== "coach_parking");
+  const zones = loading?.data.kinds ?? [];
+  return {
+    ...(coaches.length === 0 ? {} : { coachPlaces: { radiusM: COACH_PLACE_RADIUS_M, total: coaches[0]!.kindTotal, note, entries: coaches.map((x) => ({ name: own(x), use: x.variant, coaches: figure(x.facts, "coaches"), ...entry(x) })) } }),
+    ...(bays.length === 0 ? {} : { streetBays: {
+      radiusM: BAY_RADIUS_M, total: bays[0]!.kindTotal, rules: bays[0]!.kindVariants, occupancyPublished: false, note,
+      entries: bays.map((x) => ({ name: own(x), kind: x.kind, rule: x.variant, certainTimesOnly: typeof x.facts?.["when_1"] === "string", maxMinutes: figure(x.facts, "max_minutes"), ...entry(x) })),
+    } }),
+    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, ...entry(x) })) })) } }),
+  };
 }

@@ -18,7 +18,7 @@ import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { askedStreet } from "./asked-street.js";
-import { parkingContextLines, readRoadContext, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
+import { parkingContextLines, parkingContextStructured, readRoadContext, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
 import { roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
@@ -1662,6 +1662,7 @@ const findParking: Handler = async (args, ctx) => {
   // The town's coach places and on-street bays, and its loading bays: listed after the sites, or alone where there is none.
   const bays = parkingContextLines(around?.roadContext ?? [], loading?.data, language);
   const bayLines = bays.length === 0 ? [] : ["", ...bays];
+  const bayStructured = parkingContextStructured(around?.roadContext ?? [], loading, language);
   const metas = loading === undefined ? [r.meta] : [r.meta, loading.meta];
   const dated = loading === undefined ? {} : { asOf: r.meta.asOf ?? r.meta.generatedAt };
   const osmAsOf = around?.osmDataAsOf ?? null;
@@ -1676,11 +1677,11 @@ const findParking: Handler = async (args, ctx) => {
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
-    return toolResult([...gapLine, osmText(false), ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...gapStructured } });
+    return toolResult([...gapLine, osmText(false), ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
   }
   if (r.data.length === 0 && bays.length > 0) {
     const noSite = noneText(language, pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined);
-    return toolResult([...gapLine, noSite, ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: "any", facilities: [], ...gapStructured } });
+    return toolResult([...gapLine, noSite, ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: "any", facilities: [], ...bayStructured, ...gapStructured } });
   }
   if (r.data.length === 0) {
     const facilities = common.facilities !== undefined;
@@ -1704,7 +1705,7 @@ const findParking: Handler = async (args, ctx) => {
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
-    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }), ...osmStructured, ...gapStructured },
+    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }), ...osmStructured, ...bayStructured, ...gapStructured },
   });
 };
 
