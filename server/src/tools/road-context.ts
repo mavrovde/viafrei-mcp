@@ -44,6 +44,18 @@ const nameOf = (x: { name: string | null; ref?: string | null; detail?: string |
 const sentence = (s: string, language: Language): string => `${s.slice(0, 1).toLocaleUpperCase(localeOf(language))}${s.slice(1).replace(/\.$/u, "")}.`;
 const line = (name: string, parts: readonly (string | null)[]): string => `- ${name} — ${parts.filter((p) => p !== null && p !== "").join(", ")}`;
 
+/**
+ * The day a source last published its entries, as a list says it: once behind its head (`all`) where every entry is of
+ * one day, else behind each entry that states one (`of`).
+ */
+type Stamps = { readonly all: string; readonly of: (x: { publishedSeenAt?: string }) => string };
+const NO_STAMPS: Stamps = { all: "", of: () => "" };
+function stampsOf(items: readonly { publishedSeenAt?: string }[], w: RoadContextWords, language: Language): Stamps {
+  const of = (x: { publishedSeenAt?: string }): string => (x.publishedSeenAt === undefined ? "" : ` (${w.asOf} ${localDay(x.publishedSeenAt, language, true)})`);
+  const said = new Set(items.map(of));
+  return said.size === 1 ? { all: [...said][0]!, of: () => "" } : { all: "", of };
+}
+
 /** What is said of one entry beyond its name, by its kind. */
 function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, language: Language): (string | null)[] {
   const say = (key: string, words: string, name: string, inKm = false): string | null => {
@@ -75,10 +87,10 @@ function cautions({ kind, items }: T.RoadContextKind, w: RoadContextWords): stri
   return [...new Set(said)].filter((s) => s !== null);
 }
 
-function kindLines(k: T.RoadContextKind, w: RoadContextWords, language: Language): string[] {
+function kindLines(k: T.RoadContextKind, w: RoadContextWords, language: Language, stamps: Stamps = NO_STAMPS): string[] {
   return [
-    `${counted(w.near[k.kind] ?? w.near.other, k.total, language, { d: distance(k.radiusM, language) })}:`,
-    ...k.items.slice(0, SHOWN).map((x) => line(nameOf(x), [...factsOf(k.kind, x, w, language), distance(x.distanceM, language)])),
+    `${counted(w.near[k.kind] ?? w.near.other, k.total, language, { d: distance(k.radiusM, language) })}${stamps.all}:`,
+    ...k.items.slice(0, SHOWN).map((x) => line(nameOf(x), [...factsOf(k.kind, x, w, language), distance(x.distanceM, language)]) + stamps.of(x)),
     ...cautions(k, w).map((s) => sentence(s, language)),
   ];
 }
@@ -142,16 +154,20 @@ function creditedBy(meta: DataMeta, families: ReadonlySet<string>): DataMeta {
   return [...families].every((f) => all.some((a) => a.family === f)) ? { ...meta, attribution: all.filter((a) => families.has(a.family)) } : meta;
 }
 
-/** The blocks in find_parking: the town's coach places and its on-street bays, as listParkingOptions gives them, and the loading bays. */
+/**
+ * The blocks in find_parking: the town's coach places and its on-street bays, as listParkingOptions gives them, and the
+ * loading bays; each list with the day its source last published it (`stampsOf`).
+ */
 export function parkingContextLines(items: readonly T.ParkingContextItem[], loading: T.RoadContextData | undefined, language: Language): string[] {
   const w = roadContextWords(language);
   const coaches = items.filter((x) => x.kind === "coach_parking");
   const bays = items.filter((x) => x.kind !== "coach_parking");
   const out: string[] = [];
   if (coaches.length > 0) {
-    out.push(`${w.coachHead}:`, ...coaches.map((x) => {
+    const stamps = stampsOf(coaches, w, language);
+    out.push(`${w.coachHead}${stamps.all}:`, ...coaches.map((x) => {
       const n = figure(x.facts, "coaches");
-      return line(nameOf(x), [w.coach[x.variant ?? ""] ?? null, n === null ? null : counted(w.coaches, n, language), distance(x.distanceM, language)]);
+      return line(nameOf(x), [w.coach[x.variant ?? ""] ?? null, n === null ? null : counted(w.coaches, n, language), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.onSite, language));
   }
   if (bays.length > 0) {
@@ -159,12 +175,13 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
     // The most frequent rule first; the loading bays are named whatever their number.
     const rules = Object.entries(kindVariants ?? {}).sort((a, b) => Number(b[0] === "loading") - Number(a[0] === "loading") || b[1] - a[1])
       .map(([rule, n]) => `${w.rule[rule] ?? w.rule.other ?? rule}: ${number(n, language)}`);
-    out.push(`${w.bayHead}: ${counted(w.inRadius, kindTotal, language, { m: BAY_RADIUS_M })}${rules.length === 0 ? "" : ` (${rules.join(", ")})`}`, ...bays.map((x) => {
+    const stamps = stampsOf(bays, w, language);
+    out.push(`${w.bayHead}: ${counted(w.inRadius, kindTotal, language, { m: BAY_RADIUS_M })}${rules.length === 0 ? "" : ` (${rules.join(", ")})`}${stamps.all}`, ...bays.map((x) => {
       const max = figure(x.facts, "max_minutes");
-      return line(nameOf(x), [w.rule[x.variant ?? ""] ?? w.rule.other ?? null, typeof x.facts?.["when_1"] === "string" ? w.times : null, max === null ? null : fill(w.maxStay, { min: max }), distance(x.distanceM, language)]);
+      return line(nameOf(x), [w.rule[x.variant ?? ""] ?? w.rule.other ?? null, typeof x.facts?.["when_1"] === "string" ? w.times : null, max === null ? null : fill(w.maxStay, { min: max }), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.noOccupancy, language), sentence(w.onSite, language));
   }
-  for (const k of loading?.kinds ?? []) out.push(...kindLines(k, w, language));
+  for (const k of loading?.kinds ?? []) out.push(...kindLines(k, w, language, stampsOf(k.items.slice(0, SHOWN), w, language)));
   return out;
 }
 
