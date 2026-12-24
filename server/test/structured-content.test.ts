@@ -236,16 +236,17 @@ describe("find_parking", () => {
 
   it("the SID's occupancy given after consent names the register's toll_collect_sid; withheld, a SID site still does, a publisher's alone does not", async () => {
     const terms = [{ parameter: "accept_terms", accept: "sid-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }];
-    serve("listMotorwayParking", undefined, { terms });
-    const accepted = await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "accept", content: { accept: true } }) });
+    serve("listMotorwayParking", (d) => (d as unknown as Record<string, unknown>[]).map((p) => ({ ...p, termsRequired: true, occupancy: null })), { terms });
+    const accepted = await call("find_parking", { road: "A7", lorry_occupancy: true, accept_terms: "sid-1" });
     expect((accepted._meta as { registerSources: string[] }).registerSources).toContain("toll_collect_sid");
     expect(sc(accepted)["occupancyWithheld"]).toBe(false);
-    const declined = await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) });
+    serve("listMotorwayParking", undefined, { terms });
+    const declined = await call("find_parking", { road: "A7" });
     expect((declined._meta as { registerSources: string[] }).registerSources).not.toContain("toll_collect_sid");
     expect(sc(declined)["occupancyWithheld"]).toBe(true);
     // A SID site in the read, its occupancy withheld: the site is the SID's all the same.
     serve("listMotorwayParking", (d) => (d as unknown as Record<string, unknown>[]).map((p) => ({ ...p, termsRequired: true, occupancy: null })), { terms });
-    const sid = await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) });
+    const sid = await call("find_parking", { road: "A7" });
     expect((sid._meta as { registerSources: string[] }).registerSources).toContain("toll_collect_sid");
   });
 
@@ -255,17 +256,17 @@ describe("find_parking", () => {
       const [p] = d as unknown as Record<string, unknown>[];
       return [{ ...p, id: "sid", termsRequired: true, occupancy: null }, { ...p, id: "pub", termsRequired: false, occupancy: null }];
     }, { terms, page: { limit: 20, hasMore: false, nextCursor: null }, scope: undefined });
-    const s = sc(await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) }));
+    const s = sc(await call("find_parking", { road: "A7" }));
     expect(s).toMatchObject({ occupancyWithheld: true, facilitiesInScope: 2, withoutOccupancy: 1 });
   });
 
-  it("terms declined with the API's scope: its counts are taken as they are, a withheld SID site among those without occupancy", async () => {
+  it("terms not accepted, with the API's scope: its counts are taken as they are, a withheld SID site among those without occupancy", async () => {
     const terms = [{ parameter: "accept_terms", accept: "sid-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }];
     serve("listMotorwayParking", (d) => {
       const [p] = d as unknown as Record<string, unknown>[];
       return [{ ...p, id: "sid", termsRequired: true, occupancy: null }, { ...p, id: "pub", termsRequired: false, occupancy: null }];
     }, { terms, page: { limit: 20, hasMore: false, nextCursor: null }, scope: { sites: 2, withoutOccupancy: 2 } });
-    const s = sc(await call("find_parking", { road: "A7" }, { elicit: () => ({ action: "decline" }) }));
+    const s = sc(await call("find_parking", { road: "A7" }));
     expect(s).toMatchObject({ occupancyWithheld: true, facilitiesInScope: 2, withoutOccupancy: 2 });
   });
 });

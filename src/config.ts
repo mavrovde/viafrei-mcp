@@ -28,11 +28,27 @@ export const TIMEOUT_ENV_VAR = 'VIAFREI_MCP_TIMEOUT_MS';
  */
 export const HEADER_ENV_VAR = 'VIAFREI_MCP_HEADER';
 
+/**
+ * Environment variable in which the person who runs the bridge states terms they
+ * have accepted, comma-separated, each by its id and version (`sid-terms-1`).
+ * It is sent as ACCEPT_TERMS_HEADER with this connection's requests, so the
+ * question does not come up. It goes to DEFAULT_MCP_ORIGIN alone: a statement
+ * made to ViaFrei is no other host's business. It never has a default: setting it is the
+ * acceptance. A new version of the terms has a new value and is asked again.
+ */
+export const ACCEPT_TERMS_ENV_VAR = 'VIAFREI_ACCEPT_TERMS';
+
+/** The header a connection states accepted terms in. */
+export const ACCEPT_TERMS_HEADER = 'X-ViaFrei-Accept-Terms';
+
+/** An id and a version joined by a hyphen; "yes" or "true" names no terms. */
+const TERMS_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*-\d+$/iu;
+
 /** The separator between headers in HEADER_ENV_VAR. See HEADER_ENV_VAR. */
 export const HEADER_ENV_SEPARATOR = '\n';
 
 /** Column width of the `Environment:` block in `helpText`. See its use there. */
-const ENV_NAME_WIDTH = Math.max(URL_ENV_VAR.length, TIMEOUT_ENV_VAR.length, HEADER_ENV_VAR.length);
+const ENV_NAME_WIDTH = Math.max(URL_ENV_VAR.length, TIMEOUT_ENV_VAR.length, HEADER_ENV_VAR.length, ACCEPT_TERMS_ENV_VAR.length);
 
 /** How long a single HTTP request may take before it is given up on. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -66,6 +82,8 @@ export interface Options {
     headers: Record<string, string>;
     /** Per-request timeout in milliseconds. The event stream is not timed out. */
     timeoutMs: number;
+    /** Said on stderr at the start: a setting that has no effect. */
+    notices: string[];
     /** Print the version and exit. */
     showVersion: boolean;
     /** Print the help text and exit. */
@@ -220,6 +238,27 @@ function applyEnvironment(options: Options, env: NodeJS.ProcessEnv): void {
 }
 
 /**
+ * The terms the person states as accepted, applied after argv because the
+ * endpoint decides: another host than ViaFrei's own is not told. A `--header` of
+ * the same name is the person's own word for this endpoint and stays as it is.
+ */
+function applyAcceptedTerms(options: Options, env: NodeJS.ProcessEnv): void {
+    const terms = (env[ACCEPT_TERMS_ENV_VAR] ?? '').split(',').map(term => term.trim()).filter(term => term !== '');
+    const unnamed = terms.find(term => !TERMS_NAME.test(term));
+    if (unnamed !== undefined) {
+        throw new UsageError(`${ACCEPT_TERMS_ENV_VAR} expects the name of the terms with their version, such as sid-terms-1, got ${JSON.stringify(unnamed)}`);
+    }
+    if (terms.length === 0 || Object.keys(options.headers).some(name => name.toLowerCase() === ACCEPT_TERMS_HEADER.toLowerCase())) {
+        return;
+    }
+    if (new URL(options.url).origin !== DEFAULT_MCP_ORIGIN) {
+        options.notices.push(`${ACCEPT_TERMS_ENV_VAR} is sent to ${DEFAULT_MCP_ORIGIN} only, not to ${new URL(options.url).origin}`);
+        return;
+    }
+    options.headers[ACCEPT_TERMS_HEADER] = terms.join(',');
+}
+
+/**
  * One argument. `readValue` consumes the NEXT argv entry and is called only for a
  * flag that needs it, so `--url` at the end of argv still refuses by the same
  * route it always did.
@@ -250,6 +289,7 @@ export function parseOptions(argv: readonly string[], env: NodeJS.ProcessEnv = p
         url: DEFAULT_MCP_URL,
         headers: {},
         timeoutMs: DEFAULT_TIMEOUT_MS,
+        notices: [],
         showVersion: false,
         showHelp: false
     };
@@ -267,6 +307,8 @@ export function parseOptions(argv: readonly string[], env: NodeJS.ProcessEnv = p
             return value;
         });
     }
+
+    applyAcceptedTerms(options, env);
 
     return options;
 }
@@ -295,6 +337,7 @@ export function helpText(version: string): string {
         `  ${URL_ENV_VAR.padEnd(ENV_NAME_WIDTH)}  same as --url`,
         `  ${HEADER_ENV_VAR.padEnd(ENV_NAME_WIDTH)}  same as --header; separate several with a newline`,
         `  ${TIMEOUT_ENV_VAR.padEnd(ENV_NAME_WIDTH)}  same as --timeout`,
+        `  ${ACCEPT_TERMS_ENV_VAR.padEnd(ENV_NAME_WIDTH)}  terms you have accepted, by name (README, "Accepting terms once")`,
         '',
         'Exit codes:',
         `  ${EXIT.OK}  clean shutdown            ${EXIT.UNEXPECTED}  unexpected error`,

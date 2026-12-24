@@ -387,8 +387,11 @@ an answer never reads "no data" as free. A parking figure is shown as published,
 with the operator's status beside it; a reading the publisher stopped updating says
 when it was last reported, and one that cannot be right is called implausible.
 Truck-parking occupancy at the motorway rest areas (Toll Collect's SID) is shown
-only after the user accepts ViaFrei's terms of use, section 2, in the question the
-client asks; a client that cannot ask gets the lorry parks without it. A parking
+only after the user accepts ViaFrei's terms of use, section 2: once in the settings of
+their own connection ([how](#accepting-terms-once)), or with a yes when the assistant
+asks them, which it does only when they want to know how full the lorry parks are.
+It is given in per cent and as a status; no number of free spaces is published. Any other
+parking question is answered at once and names the lorry parks without it. A parking
 site's amenities (WC, shower,
 restaurant and more) are the ones its own publisher states; many state none, and an
 amenity nobody stated is unknown, not absent. A motorway's traffic light is green
@@ -975,17 +978,19 @@ Parking along the A9:
 2. 24-TOTAL Autohof Leipzig Flughafen — Lorry parking (Lkw-Parkplatz), 151 spaces, 151 of them for lorries, no occupancy published, Facilities: not reported
 3. Aral Autohof Bad Berneck — Lorry parking (Lkw-Parkplatz), 220 spaces, 120 of them for lorries, no occupancy published, Facilities: not reported
 …
-Truck-parking occupancy (Toll Collect, SID) is given only after accepting ViaFrei's terms of use, section 2 (https://viafrei.de/en/terms#sid); this client cannot ask for acceptance (MCP elicitation); it is available in a client that can, or on viafrei.de with "Show occupancy". The lorry parks above are therefore listed without it.
+Truck-parking occupancy (Toll Collect, SID) is given only after accepting ViaFrei's terms of use, section 2 (https://viafrei.de/en/terms#sid); […]. The lorry parks above are therefore listed without it.
 
 Source: Verkehrsdaten: Autobahn GmbH des Bundes (https://verkehr.autobahn.de) · LKW-Parken: © Lkw-Parken BAB Deutschland / Bundesministerium für Verkehr (BMV) 2026 — GeoNutzV, Daten verändert (…) · …
 ```
 New in 2.4.3. The Toll Collect Stellplatz-Informationsdienst publishes the occupancy
 of the motorway rest areas, and its terms require that everyone who receives the
-figures is bound by them. So the server asks first: a client that supports MCP
-elicitation shows the user the question, and the figures follow only on an explicit
-yes. This capture came from a client that cannot ask, so the answer lists the lorry
-parks without the figures and says where to get them. An assistant must never accept
-for the user.
+figures is bound by them. So the figures follow only on an explicit yes: the answer comes
+at once with the lorry parks and one short question, the assistant puts it to the user,
+and after a yes it repeats the call with `accept_terms`; one yes holds for the session. Or
+the user states it in the settings of their own connection
+([Accepting terms once](#accepting-terms-once)). This capture came from an earlier version,
+which named the figures' terms without a question. An assistant must never accept for the
+user.
 *Edited: three more lorry parks, the nearby lines, the OpenStreetMap notice, the
 line saying the list is in name order, most of the source line and the closing
 sentence on missing free counts omitted.*
@@ -2545,10 +2550,45 @@ has an environment variable too:
 | `VIAFREI_MCP_URL` | `--url` |
 | `VIAFREI_MCP_HEADER` | `--header`. Separate several headers with a **newline**, which can never appear in a header name or value. That way nothing you might need to send is unrepresentable: a comma, a semicolon and a space all occur inside real header values |
 | `VIAFREI_MCP_TIMEOUT_MS` | `--timeout` |
+| `VIAFREI_ACCEPT_TERMS` | no flag: terms you have accepted, see [Accepting terms once](#accepting-terms-once) |
 
 A flag wins over the variable, and the variable wins over the built-in default.
 A `--header` of the same name replaces one from the variable; a `--header` of a
 different name is added alongside it.
+
+#### Accepting terms once
+
+One source asks everyone who receives its figures to accept terms first: the
+truck-parking occupancy of Toll Collect's Stellplatz-Informationsdienst (SID). State
+your acceptance once in the settings of your own connection, and no question about it
+comes up:
+
+| connection | setting |
+|---|---|
+| the bridge (`npx -y viafrei`) | environment variable `VIAFREI_ACCEPT_TERMS=sid-terms-1` |
+| a remote connection to `https://mcp.viafrei.de/mcp` | header `X-ViaFrei-Accept-Terms: sid-terms-1` |
+
+**By setting it you accept [ViaFrei's terms of use, section
+2](https://viafrei.de/en/terms#sid)** (the [German text](https://viafrei.de/terms#sid)
+is the binding one), including the Toll Collect terms named there. In short: the figures
+may be inaccurate, incomplete or out of date, and there is no warranty; use them only as
+an aid to recognising occupied parking space; do not use them to identify a vehicle or a
+person; name the source on every use; and if you pass them on, bind the recipients to
+the same terms. Read the terms before you set it. Set it yourself: an assistant must not
+set it for you.
+
+- It speaks for your connection alone. ViaFrei stores nothing: every request states it.
+  Take it back by removing the setting.
+- `sid-terms-1` names the terms and their version. When the terms change, so does the
+  name, and the old value no longer accepts anything.
+- The bridge sends `VIAFREI_ACCEPT_TERMS` to `https://mcp.viafrei.de` only. With another
+  `--url` it is not sent, and the bridge says so; a proxy of your own takes the header
+  through `--header`. A redirect to another host is refused, as for every header.
+- Set it only for yourself. If you connect other people to ViaFrei, let each of them
+  answer the question.
+
+In Claude Code: `claude mcp add viafrei -e VIAFREI_ACCEPT_TERMS=sid-terms-1 -- npx -y viafrei`,
+or `claude mcp add --transport http viafrei https://mcp.viafrei.de/mcp --header "X-ViaFrei-Accept-Terms: sid-terms-1"`.
 
 **`--url` is for a proxy, not for a data source.** It exists for a proxy or
 gateway in front of the hosted service, and for the stub server this
@@ -2655,7 +2695,7 @@ is no warranty, and nobody may use them to identify a vehicle or a person. ViaFr
 passes them on only to a user who has accepted
 [its terms of use, section 2](https://viafrei.de/en/terms#sid), which carry those
 conditions. If you build on ViaFrei, let the user answer that question, never answer
-it for them, and show the condition sentence the result carries with every figure.
+it for them and never set `X-ViaFrei-Accept-Terms` for them, and show the condition sentence the result carries with every figure.
 
 See also [NOTICE](NOTICE) and [LICENSE](LICENSE).
 

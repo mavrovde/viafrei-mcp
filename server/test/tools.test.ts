@@ -101,51 +101,6 @@ describe("special cases", () => {
     await close();
   });
 
-  const termsBody = () => {
-    const body = exampleOf("listParkingOptions");
-    return {
-      ...body,
-      meta: {
-        ...body.meta,
-        terms: [{ parameter: "accept_terms", accept: "sid-terms-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }],
-      },
-    };
-  };
-
-  it("SID without acceptance: the occupancy stays withheld and accept_terms is never sent", async () => {
-    mockServer.use(handlerFor("listParkingOptions", () => HttpResponse.json(termsBody())));
-    const { client, close } = await connect({ elicit: () => ({ action: "decline" }) });
-    const r = await client.callTool({ name: "find_parking", arguments: { ...at, kind: "truck", language: "en" } });
-    expect(r.isError).not.toBe(true);
-    expect(calls.every((c) => !c.url.searchParams.has("accept_terms"))).toBe(true);
-    await close();
-  });
-
-  it("SID with acceptance: asked once by elicitation, then accept_terms is passed and the condition note shown", async () => {
-    let asked = 0;
-    mockServer.use(handlerFor("listParkingOptions", () => HttpResponse.json(termsBody())));
-    const { client, close } = await connect({
-      elicit: () => {
-        asked++;
-        return { action: "accept", content: { accept: true } };
-      },
-    });
-    const r = await client.callTool({ name: "find_parking", arguments: { ...at, kind: "truck", language: "en" } });
-    await client.callTool({ name: "find_parking", arguments: { ...at, kind: "truck", language: "en" } });
-    expect(asked).toBe(1);
-    expect(calls.some((c) => c.url.searchParams.get("accept_terms") === "sid-terms-1")).toBe(true);
-    expect((r._meta as { conditionNote?: string }).conditionNote).toContain("Truck-parking occupancy");
-    await close();
-  });
-
-  it("a client without elicitation is never asked and accept_terms is never sent", async () => {
-    mockServer.use(handlerFor("listParkingOptions", () => HttpResponse.json(termsBody())));
-    const { client, close } = await connect();
-    await client.callTool({ name: "find_parking", arguments: { ...at, language: "en" } });
-    expect(calls.every((c) => !c.url.searchParams.has("accept_terms"))).toBe(true);
-    await close();
-  });
-
   it("watch_situation then stop_watch: the watch lives in the session", async () => {
     const { client, close } = await connect();
     await client.callTool({ name: "watch_situation", arguments: { kind: "road", key: "A1", language: "en" } });

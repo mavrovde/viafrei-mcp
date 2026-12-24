@@ -10,12 +10,13 @@ import { API_BASE } from "./api-mock.js";
 
 export const TEST_KEY = "test-key-not-a-secret";
 
-/** A connected client/server pair over memory. `elicit` set: the client declares elicitation and answers with it. */
-export async function connect(o: { elicit?: () => ElicitResult; refreshWait?: RefreshWait; fuelAsks?: RefreshBudget; pagedReadMs?: number; optionalReadMs?: number } = {}): Promise<{ client: Client; close: () => Promise<void> }> {
+/** A connected client/server pair over memory. `elicit` set: the client declares elicitation and answers with it; no tool asks that way (lorry-terms.test.ts). */
+export async function connect(o: { elicit?: () => ElicitResult; refreshWait?: RefreshWait; fuelAsks?: RefreshBudget; pagedReadMs?: number; optionalReadMs?: number; acceptedTerms?: string } = {}): Promise<{ client: Client; close: () => Promise<void> }> {
   const server = createServer({
     api: new ApiClient({ baseUrl: API_BASE, key: TEST_KEY, ...(o.pagedReadMs === undefined ? {} : { pagedReadMs: o.pagedReadMs }), ...(o.optionalReadMs === undefined ? {} : { optionalReadMs: o.optionalReadMs }) }),
     ...(o.refreshWait === undefined ? {} : { refreshWait: o.refreshWait }),
     ...(o.fuelAsks === undefined ? {} : { fuelAsks: o.fuelAsks }),
+    ...(o.acceptedTerms === undefined ? {} : { acceptedTerms: o.acceptedTerms }),
     catalogue: loadCatalogue(),
   });
   const client = new Client({ name: "test", version: "0" }, { capabilities: o.elicit === undefined ? {} : { elicitation: {} } });

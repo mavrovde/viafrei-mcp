@@ -5,18 +5,18 @@
  */
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { HttpResponse } from "msw";
 import { fetch as undiciFetch } from "undici";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
-import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { API_BASE, calls, exampleOf, handlerFor, mockServer } from "../api-mock.js";
+import { API_BASE, calls, exampleOf, handlerFor, mockServer, problem } from "../api-mock.js";
 import { TEST_KEY, textOf } from "../harness.js";
 import { ApiClient } from "../../src/api/client.js";
+import { log } from "../../src/log.js";
 import { loadCatalogue } from "../../src/catalogue.js";
-import { createMcpApp, wantsJsonOnly } from "../../src/app.js";
+import { createMcpApp, type RequestLogLine, wantsJsonOnly } from "../../src/app.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => { mockServer.resetHandlers(); calls.length = 0; });
@@ -24,9 +24,9 @@ afterAll(() => mockServer.close());
 
 const appFetch = undiciFetch as unknown as typeof fetch;
 
-async function serve(): Promise<{ base: string; stop: () => Promise<void> }> {
+async function serve(requestLog?: (line: RequestLogLine) => void): Promise<{ base: string; stop: () => Promise<void> }> {
   const deps = { api: new ApiClient({ baseUrl: API_BASE, key: TEST_KEY }), catalogue: loadCatalogue() };
-  const { app } = createMcpApp({ deps, allowedOrigins: [], allowedHosts: [], maxBodyKb: 64, sessionTtlMs: 60_000, sessionSweepMs: 60_000, health: () => ({ ok: true }), ready: () => Promise.resolve("ok") });
+  const { app } = createMcpApp({ ...(requestLog === undefined ? {} : { requestLog }), deps, allowedOrigins: [], allowedHosts: [], maxBodyKb: 64, sessionTtlMs: 60_000, sessionSweepMs: 60_000, health: () => ({ ok: true }), ready: () => Promise.resolve("ok") });
   const server: Server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
@@ -42,7 +42,7 @@ const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVe
 
 const termsBody = () => {
   const body = exampleOf<{ meta: Record<string, unknown> }>("listParkingOptions");
-  return { ...body, meta: { ...body.meta, terms: [{ parameter: "accept_terms", accept: "sid-terms-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }] } };
+  return { ...body, data: ((body as unknown as { data: unknown }).data as Record<string, unknown>[]).map((p) => ({ ...p, termsRequired: true, occupancy: null })), meta: { ...body.meta, terms: [{ parameter: "accept_terms", accept: "sid-terms-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] }] } };
 };
 const at = { lat: 52.52, lon: 13.405 };
 
@@ -128,39 +128,75 @@ describe("Streamable HTTP: stream answers by default, JSON on an explicit Accept
     }
   });
 
-  it("the SID consent question rides the call's own default stream, and its answer is used", async () => {
+  /** Every way in: a stream session, a JSON-only session, the legacy door; the client says it can be asked. */
+  const RAW = { jsonrpc: "2.0", id: 2, method: "tools/call" };
+  const asks = (args: Record<string, unknown>) => ({ ...RAW, params: { name: "find_parking", arguments: { ...at, lorry_occupancy: true, language: "en", ...args } } });
+  const passed = () => calls.splice(0).map((c) => c.url.searchParams.get("accept_terms")).find((v) => v !== null) ?? null;
+  it("a yes said in the conversation holds for its session, on a stream and in JSON answers; another session has none", async () => {
     mockServer.use(handlerFor("listParkingOptions", () => HttpResponse.json(termsBody())));
     const { base, stop } = await serve();
     try {
-      const client = new Client({ name: "t", version: "0" }, { capabilities: { elicitation: {} } });
-      let asked = 0;
-      client.setRequestHandler(ElicitRequestSchema, () => { asked++; return { action: "accept", content: { accept: true } }; });
-      await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { fetch: appFetch }));
-      const r = await client.callTool({ name: "find_parking", arguments: { ...at, kind: "truck", language: "en" } });
-      expect(asked).toBe(1);
-      expect(calls.some((c) => c.url.searchParams.get("accept_terms") === "sid-terms-1")).toBe(true);
-      expect((r._meta as { conditionNote?: string }).conditionNote).toContain("Truck-parking occupancy");
-      await client.close();
+      for (const accept of [BOTH, "application/json"]) {
+        const open = async () => {
+          const init = await post(base, { ...INIT, params: { ...INIT.params, capabilities: { elicitation: {} } } }, { accept });
+          await init.text();
+          const h = { accept, "mcp-session-id": init.headers.get("mcp-session-id")!, "mcp-protocol-version": "2025-06-18" };
+          await post(base, { jsonrpc: "2.0", method: "notifications/initialized" }, h);
+          return async (args: Record<string, unknown>) => (await post(base, asks(args), h)).text();
+        };
+        const mine = await open(), other = await open();
+        const first = await mine({});
+        expect(first).toContain("only if you accept ViaFrei's terms of use, section 2");
+        expect(first).not.toContain("elicitation/create");
+        expect(passed()).toBeNull();
+        await mine({ accept_terms: "sid-terms-1" });
+        expect(passed()).toBe("sid-terms-1");
+        expect(await mine({})).not.toContain("Do you accept");
+        expect(passed()).toBe("sid-terms-1");
+        expect(await other({})).toContain("Do you accept");
+        expect(passed()).toBeNull();
+      }
     } finally {
       await stop();
     }
   });
 
-  it("a JSON-only session cannot carry the question: no wait, the occupancy withheld, accept_terms never passed", async () => {
+  it("the terms stated in the connection's header: no question, and only for the request that carries it", async () => {
     mockServer.use(handlerFor("listParkingOptions", () => HttpResponse.json(termsBody())));
     const { base, stop } = await serve();
     try {
-      const json = { accept: "application/json" };
-      const init = await post(base, { ...INIT, params: { ...INIT.params, capabilities: { elicitation: {} } } }, json);
-      const h = { ...json, "mcp-session-id": init.headers.get("mcp-session-id")!, "mcp-protocol-version": "2025-06-18" };
+      const init = await post(base, INIT, { accept: "application/json" });
+      const h = { accept: "application/json", "mcp-session-id": init.headers.get("mcp-session-id")!, "mcp-protocol-version": "2025-06-18" };
       await post(base, { jsonrpc: "2.0", method: "notifications/initialized" }, h);
-      const started = Date.now();
-      const call = await post(base, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "find_parking", arguments: { ...at, kind: "truck", language: "en" } } }, h);
-      expect(call.headers.get("content-type")).toMatch(/^application\/json/u);
-      expect(Date.now() - started).toBeLessThan(5e3);
-      expect(JSON.stringify(await call.json())).not.toContain("\"isError\":true");
-      expect(calls.every((c) => !c.url.searchParams.has("accept_terms"))).toBe(true);
+      const stated = await (await post(base, asks({}), { ...h, "X-ViaFrei-Accept-Terms": "sid-terms-1" })).text();
+      expect(stated).toContain("Truck-parking occupancy");
+      expect(stated).not.toContain("Do you accept");
+      expect(passed()).toBe("sid-terms-1");
+      expect(await (await post(base, asks({}), h)).text()).toContain("Do you accept");
+      expect(passed()).toBeNull();
     } finally {
+      await stop();
+    }
+  });
+
+  it("no log line holds an acceptance, from the header or the argument, given, wrong or beside a failure", async () => {
+    const lines: unknown[] = [];
+    for (const level of ["trace", "debug", "info", "warn", "error", "fatal"] as const) vi.spyOn(log, level).mockImplementation((...a: unknown[]) => { lines.push(a); });
+    const { base, stop } = await serve((line) => lines.push(line));
+    try {
+      const init = await post(base, INIT, { accept: "application/json" });
+      const h = { accept: "application/json", "mcp-session-id": init.headers.get("mcp-session-id")!, "mcp-protocol-version": "2025-06-18" };
+      for (const answer of [() => HttpResponse.json(termsBody()), () => problem(503, "overloaded"), () => problem(400, "terms-not-accepted"), () => HttpResponse.error()]) {
+        mockServer.use(handlerFor("listParkingOptions", answer));
+        for (const value of ["sid-terms-1", "sid-terms-9"]) {
+          await (await post(base, asks({}), { ...h, "x-viafrei-accept-terms": value })).text();
+          await (await post(base, asks({ accept_terms: value }), h)).text();
+        }
+      }
+      expect(lines.length).toBeGreaterThanOrEqual(32);
+      expect(JSON.stringify(lines, (_, v: unknown) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v))).not.toMatch(/sid-terms|accept.terms/iu);
+    } finally {
+      vi.restoreAllMocks();
       await stop();
     }
   });

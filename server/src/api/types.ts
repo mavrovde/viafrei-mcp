@@ -98,7 +98,8 @@ export type RoadContextData = { kinds: RoadContextKind[]; cameras: { radiusM: nu
 export type ParkingScope = { sites: number; withoutOccupancy: number };
 export type ParkingSite = {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
-  occupancy: { free: number | null; total: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
+  /** `percent`: how full, as the source publishes it, where it states no counts (the Toll Collect SID: free and total always null). */
+  occupancy: { free: number | null; total: number | null; percent?: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
   /** The family of the site's own source; its credit is in meta.attribution. */
   sourceFamily?: string;
 };

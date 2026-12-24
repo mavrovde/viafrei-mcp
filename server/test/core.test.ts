@@ -7,7 +7,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { HttpResponse } from "msw";
 import { ApiClient, ApiError, apiConfigFromEnv, atParam } from "../src/api/client.js";
 import { apiFailure, berlinDateTime, berlinTime, eur, km, languageOf, notAvailable, toolResult, TOOL_RESULT_CHARS, withPlaceCredits } from "../src/presentation.js";
-import { outcomeOf, SID_CONDITION_NOTE, SID_CONSENT_TIMEOUT_MS, SID_TERMS_URL, Consents, sidElicitation } from "../src/sid-consent.js";
+import type { Language } from "../src/presentation.js";
+import { afterYes, SID_CONDITION_NOTE, SID_TERMS_URL, termsAvailable, termsQuestion, termsUnknown } from "../src/sid-consent.js";
 import { pickPlace, SessionWatches } from "../src/tools/context.js";
 import { API_BASE, calls, handlerFor, mockServer } from "./api-mock.js";
 
@@ -198,72 +199,31 @@ describe("the result envelope", () => {
   });
 });
 
-describe("the truck-parking consent", () => {
-  const caps = (elicitation: unknown) => () => (elicitation === undefined ? undefined : { elicitation } as never);
+describe("the truck-parking terms", () => {
+  const SEVEN = ["de", "en", "ru", "bg", "uk", "ro", "tr"] as const;
 
-  it("the question shows the condition note and the terms, in the person's language", () => {
-    expect(SID_CONSENT_TIMEOUT_MS).toBe(120_000);
-    for (const language of ["de", "en"] as const) {
-      const q = sidElicitation(language);
-      expect(q.message.startsWith(`${SID_CONDITION_NOTE[language]}\n\n`)).toBe(true);
+  it("the condition note and the terms' page: German and English, every other language the German text, verbatim", () => {
+    for (const language of SEVEN) {
       expect(SID_CONDITION_NOTE[language].endsWith(SID_TERMS_URL[language])).toBe(true);
-      expect(q.requestedSchema).toMatchObject({ type: "object", required: ["accept"], properties: { accept: { type: "boolean" } } });
+      if (language !== "en") expect([SID_CONDITION_NOTE[language], SID_TERMS_URL[language]]).toEqual([SID_CONDITION_NOTE.de, SID_TERMS_URL.de]);
     }
-    // The five further languages show the German condition note and the German terms, verbatim (legal text).
-    for (const language of ["ru", "bg", "uk", "ro", "tr"] as const) {
-      expect(SID_CONDITION_NOTE[language]).toBe(SID_CONDITION_NOTE.de);
-      expect(SID_TERMS_URL[language]).toBe(SID_TERMS_URL.de);
-      expect(sidElicitation(language).message.startsWith(`${SID_CONDITION_NOTE.de}\n\n`)).toBe(true);
+  });
+  it("one short question, what a yes does, a value that names nothing, and that it can be had: each language its own", () => {
+    expect(termsQuestion(SID, "de")).toBe("Die Belegung der Lkw-Parkplätze kommt von Toll Collect und kann ungenau, unvollständig oder veraltet sein. Ich darf sie Ihnen nur zeigen, wenn Sie den Nutzungsbedingungen von ViaFrei, Abschnitt 2, zustimmen: https://viafrei.de/terms#sid - Stimmen Sie zu (ja oder nein)?");
+    expect(termsQuestion(SID, "en")).toBe("The occupancy of the lorry parks comes from Toll Collect and may be inaccurate, incomplete or out of date. I may show it to you only if you accept ViaFrei's terms of use, section 2: https://viafrei.de/en/terms#sid - Do you accept them (yes or no)?");
+    for (const say of [(l: Language) => termsQuestion(SID, l), (l: Language) => afterYes("sid-terms-1", l), (l: Language) => termsUnknown("x-9", l), (l: Language) => termsAvailable(SID, l)]) expect(new Set(SEVEN.map(say)).size).toBe(SEVEN.length);
+    for (const l of SEVEN) {
+      expect(termsQuestion(SID, l)).toMatch(/Toll Collect.*ViaFrei.*2/su);
+      for (const t of [termsQuestion(SID, l), termsAvailable(SID, l)]) expect(t).toContain(SID_TERMS_URL[l]);
+      expect(termsQuestion(SID, l).split("?")).toHaveLength(2);
+      // The figures may be wrong, a yes or a no, and which text binds.
+      const said = { de: /ungenau, unvollständig oder veraltet.*ja oder nein/u, en: /inaccurate, incomplete or out of date.*yes or no/u, ru: /неточными, неполными или устаревшими.*немецком.*да или нет/u, bg: /неточни, непълни или остарели.*немски.*да или не/u, uk: /неточними, неповними або застарілими.*німецькою.*так чи ні/u, ro: /inexacte, incomplete sau neactuale.*germană.*da sau nu/u, tr: /hatalı, eksik veya güncelliğini yitirmiş.*Almanca.*evet veya hayır/u };
+      expect(termsQuestion(SID, l)).toMatch(said[l]);
+      expect(termsAvailable(SID, l)).not.toContain("?");
+      expect(afterYes("sid-terms-1", l)).toContain('accept_terms "sid-terms-1"');
+      expect(afterYes("sid-terms-1", l)).toMatch({ de: /Nein: nicht noch einmal fragen/u, en: /After a no: do not ask again/u, ru: /«нет»: больше не спрашивать/u, bg: /„не“: не питайте отново/u, uk: /«ні»: більше не запитувати/u, ro: /„nu”: nu întrebați din nou/u, tr: /“Hayır” yanıtından sonra: yeniden sormayın/u }[l]);
+      expect(termsUnknown("x-9", l)).toContain('"x-9"');
     }
-    expect(sidElicitation("de").message.endsWith("Stimmen Sie zu?")).toBe(true);
-    expect(sidElicitation("en").message.endsWith("Do you accept these terms?")).toBe(true);
-    expect(sidElicitation("de").requestedSchema.properties["accept"]).toMatchObject({ title: "Ich stimme den Nutzungsbedingungen, Abschnitt 2, zu", description: "Ohne Zustimmung nennt ViaFrei die Lkw-Parkplätze ohne Belegung." });
-    expect(sidElicitation("en").requestedSchema.properties["accept"]).toMatchObject({ title: "I accept the terms of use, section 2", description: "Without acceptance ViaFrei names the truck parks without occupancy." });
-  });
-
-  it("an answer counts as acceptance only with the box ticked", () => {
-    expect(outcomeOf({ action: "accept", content: { accept: true } })).toBe("accepted");
-    expect(outcomeOf({ action: "accept", content: { accept: false } })).toBe("declined");
-    expect(outcomeOf({ action: "accept", content: { accept: "true" } })).toBe("not_answered");
-    expect(outcomeOf({ action: "accept" })).toBe("not_answered");
-    expect(outcomeOf({ action: "decline" })).toBe("declined");
-    expect(outcomeOf({ action: "cancel" })).toBe("not_answered");
-  });
-
-  it("a client without elicitation is never asked", async () => {
-    for (const e of [undefined, null, true]) {
-      const send = vi.fn();
-      const c = new Consents(caps(e));
-      expect(c.supported()).toBe(false);
-      expect(await c.ask("de", send, SID)).toBe("unsupported");
-      expect(send).not.toHaveBeenCalled();
-    }
-    expect(await new Consents(caps({})).ask("de", undefined, SID)).toBe("unsupported");
-  });
-
-  it("asked once: the answer is remembered; two calls at once share one question", async () => {
-    let answer!: (r: { action: "accept"; content: { accept: boolean } }) => void;
-    const send = vi.fn(() => new Promise<never>((resolve) => (answer = resolve as never)));
-    const c = new Consents(caps({}));
-    expect(c.known(SID)).toBeUndefined();
-    const first = c.ask("en", send, SID);
-    const second = c.ask("en", send, SID);
-    answer({ action: "accept", content: { accept: true } });
-    expect([await first, await second]).toEqual(["accepted", "accepted"]);
-    expect(await c.ask("en", send, SID)).toBe("accepted");
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]).toEqual([sidElicitation("en")]);
-  });
-
-  it("a decline is remembered; a question not answered or failed is asked again", async () => {
-    const c = new Consents(caps({}));
-    const send = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce({ action: "cancel" }).mockResolvedValueOnce({ action: "decline" });
-    expect(await c.ask("de", send, SID)).toBe("not_answered");
-    expect(await c.ask("de", send, SID)).toBe("not_answered");
-    expect(await c.ask("de", send, SID)).toBe("declined");
-    expect(await c.ask("de", send, SID)).toBe("declined");
-    expect(send).toHaveBeenCalledTimes(3);
-    expect(c.known(SID)).toBe("declined");
   });
 });
 

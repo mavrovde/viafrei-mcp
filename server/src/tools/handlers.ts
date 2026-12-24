@@ -12,7 +12,7 @@ import { SID_REGISTER_ID } from "../source-exceptions.js";
 import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
-import { conditionNoteOf, isSidOffer, offerName, type ConsentOutcome } from "../sid-consent.js";
+import { afterYes, conditionNoteOf, isSidOffer, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
@@ -1462,43 +1462,93 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
   return toolResult(unread === null ? text : `${text}\n${unreadHere(unread, language)}`, [pagesMeta(metas, unread !== null)], language);
 };
 
-/**
- * Why the lorry parks' occupancy is not given (#295, round Q40): the terms were not accepted, or the client cannot
- * show the question. Said with the sites, which are listed without it.
- */
-export function sidWithheld(language: Language, outcome: ConsentOutcome | "no_question"): string {
-  const unasked = outcome === "unsupported" || outcome === "no_question";
-  return unasked
-    ? pick(language, { de: "Die Belegung der Lkw-Parkplätze (Toll Collect SID) nenne ich nur nach Zustimmung zu den Nutzungsbedingungen, Abschnitt 2; dieser Client kann die Frage nicht anzeigen, daher stehen die Lkw-Parkplätze hier ohne Belegung.", en: "I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; this client cannot show that question, so the lorry parks are listed without occupancy.", ru: `Занятость стоянок для грузовиков (Toll Collect SID) я сообщаю только после принятия условий использования, раздел 2; этот клиент не может показать этот вопрос, поэтому стоянки для грузовиков указаны без занятости.`, bg: `Заетостта на паркингите за камиони (Toll Collect SID) съобщавам само след приемане на условията за ползване, раздел 2; този клиент не може да покаже въпроса, затова паркингите за камиони са изброени без заетост.`, uk: `Зайнятість стоянок для вантажівок (Toll Collect SID) я повідомляю лише після прийняття умов використання, розділ 2; цей клієнт не може показати це питання, тому стоянки для вантажівок наведено без зайнятості.`, ro: `Gradul de ocupare al parcărilor pentru camioane (Toll Collect SID) îl comunic doar după acceptarea condițiilor de utilizare, secțiunea 2; acest client nu poate afișa întrebarea, deci parcările pentru camioane sunt listate fără grad de ocupare.`, tr: `Kamyon park yerlerinin doluluğunu (Toll Collect SID) yalnızca kullanım koşullarının 2. bölümü kabul edildikten sonra veririm; bu istemci bu soruyu gösteremiyor, bu yüzden kamyon park yerleri doluluk bilgisi olmadan listeleniyor.` })
-    : pick(language, { de: "Die Belegung der Lkw-Parkplätze (Toll Collect SID) nenne ich nur nach Zustimmung zu den Nutzungsbedingungen, Abschnitt 2; sie wurde nicht erteilt, daher stehen die Lkw-Parkplätze hier ohne Belegung.", en: "I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; they were not, so the lorry parks are listed without occupancy.", ru: `Занятость стоянок для грузовиков (Toll Collect SID) я сообщаю только после принятия условий использования, раздел 2; согласие не дано, поэтому стоянки для грузовиков указаны без занятости.`, bg: `Заетостта на паркингите за камиони (Toll Collect SID) съобщавам само след приемане на условията за ползване, раздел 2; те не бяха приети, затова паркингите за камиони са изброени без заетост.`, uk: `Зайнятість стоянок для вантажівок (Toll Collect SID) я повідомляю лише після прийняття умов використання, розділ 2; згоди не надано, тому стоянки для вантажівок наведено без зайнятості.`, ro: `Gradul de ocupare al parcărilor pentru camioane (Toll Collect SID) îl comunic doar după acceptarea condițiilor de utilizare, secțiunea 2; acestea nu au fost acceptate, deci parcările pentru camioane sunt listate fără grad de ocupare.`, tr: `Kamyon park yerlerinin doluluğunu (Toll Collect SID) yalnızca kullanım koşullarının 2. bölümü kabul edildikten sonra veririm; kabul edilmedi, bu yüzden kamyon park yerleri doluluk bilgisi olmadan listeleniyor.` });
+/** The question about an offer's terms, for the assistant to ask, and the value that says the person accepted them. */
+type TermsAsked = { readonly question: string; readonly accept: string };
+type ParkingRead = { r: Envelope<T.ParkingSite[]>; sid: boolean; heldBack: boolean; unfiltered: boolean; conditionNote?: string; note?: string; ask?: readonly TermsAsked[] };
+
+/** Free spaces asked, a report without their number: whether it says, now, that there is room. */
+function saysRoom(p: T.ParkingSite, now: Date): boolean {
+  const o = p.occupancy;
+  if (o === null || (o.free ?? null) !== null || o.observedAt === null || isStale(o.observedAt, now) || o.state === "full" || o.state === "closed") return false;
+  return typeof o.percent === "number" ? o.percent < 100 : o.state === "free" || o.state === "filling";
 }
 
-/** Why the data of an offer's sites is not given: its terms were not accepted, or the client cannot show the question. */
-export function termsWithheld(language: Language, offer: TermsOffer, outcome: ConsentOutcome | "no_question"): string {
-  if (isSidOffer(offer)) return sidWithheld(language, outcome);
-  const name = offerName(offer, language), url = offer.providerTerms;
-  return outcome === "unsupported" || outcome === "no_question"
-    ? pick(language, { de: `Die Belegung einiger Anlagen nenne ich nur nach Zustimmung zu diesen Bedingungen: ${name} (${url}); dieser Client kann die Frage nicht anzeigen, daher fehlt sie hier.`, en: `I give the occupancy of some sites only after these terms are accepted: ${name} (${url}); this client cannot show that question, so it is missing here.`, ru: `Занятость некоторых объектов я сообщаю только после принятия этих условий: ${name} (${url}); этот клиент не может показать вопрос, поэтому здесь её нет.`, bg: `Заетостта на някои обекти съобщавам само след приемане на тези условия: ${name} (${url}); този клиент не може да покаже въпроса, затова тук тя липсва.`, uk: `Зайнятість деяких об'єктів я повідомляю лише після прийняття цих умов: ${name} (${url}); цей клієнт не може показати запитання, тому тут її немає.`, ro: `Ocuparea unor locuri o comunic numai după acceptarea acestor condiții: ${name} (${url}); acest client nu poate afișa întrebarea, de aceea lipsește aici.`, tr: `Bazı tesislerin doluluğunu ancak şu koşullar kabul edildikten sonra bildiririm: ${name} (${url}); bu istemci soruyu gösteremiyor, bu yüzden burada yok.` })
-    : pick(language, { de: `Die Belegung einiger Anlagen nenne ich nur nach Zustimmung zu diesen Bedingungen: ${name} (${url}); sie wurde nicht erteilt, daher fehlt sie hier.`, en: `I give the occupancy of some sites only after these terms are accepted: ${name} (${url}); they were not, so it is missing here.`, ru: `Занятость некоторых объектов я сообщаю только после принятия этих условий: ${name} (${url}); они не приняты, поэтому здесь её нет.`, bg: `Заетостта на някои обекти съобщавам само след приемане на тези условия: ${name} (${url}); те не са приети, затова тук тя липсва.`, uk: `Зайнятість деяких об'єктів я повідомляю лише після прийняття цих умов: ${name} (${url}); їх не прийнято, тому тут її немає.`, ro: `Ocuparea unor locuri o comunic numai după acceptarea acestor condiții: ${name} (${url}); nu au fost acceptate, de aceea lipsește aici.`, tr: `Bazı tesislerin doluluğunu ancak şu koşullar kabul edildikten sonra bildiririm: ${name} (${url}); kabul edilmedi, bu yüzden burada yok.` });
-}
-
-/** The parking sites, read again with the terms the person accepted; `sid`: section 2 of our own terms is among the offers. */
-async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>): Promise<{ r: Envelope<T.ParkingSite[]>; sid: boolean; conditionNote?: string; withheld?: string }> {
-  const first = await ctx.api.get<T.ParkingSite[]>(op, params as never);
-  const offers = first.meta.terms ?? [];
-  const accepted: TermsOffer[] = [];
-  const withheld = new Set<string>();
-  // One question after the other: a client shows one at a time.
-  for (const o of offers) {
-    const outcome = ctx.askConsent === undefined ? "no_question" : await ctx.askConsent(ctx.language, o);
-    if (outcome === "accepted") accepted.push(o);
-    else withheld.add(termsWithheld(ctx.language, o, outcome));
-  }
-  const r = accepted.length === 0 ? first : await ctx.api.get<T.ParkingSite[]>(op, { ...params, accept_terms: accepted.map((o) => o.accept).join(",") } as never);
+/** Two reads of one question as one: the first's sites, then `more`, with what both reads credit and note. */
+function readsJoined(a: Envelope<T.ParkingSite[]>, b: Envelope<T.ParkingSite[]>, more: readonly T.ParkingSite[]): Envelope<T.ParkingSite[]> {
+  const both = <X>(x: readonly X[] | undefined, y: readonly X[] | undefined): X[] => [...new Map([...(x ?? []), ...(y ?? [])].map((e) => [JSON.stringify(e), e])).values()];
   return {
-    r, sid: offers.some(isSidOffer),
-    ...(accepted.length === 0 ? {} : { conditionNote: [...new Set(accepted.map((o) => conditionNoteOf(o, ctx.language)))].join("\n\n") }),
-    ...(withheld.size === 0 ? {} : { withheld: [...withheld].join("\n") }),
+    data: [...a.data, ...more],
+    meta: {
+      ...b.meta, around: a.meta["around"], scope: undefined, page: { hasMore: a.meta.page?.hasMore === true || b.meta.page?.hasMore === true },
+      attribution: both(a.meta.attribution, b.meta.attribution), freshness: both(a.meta.freshness, b.meta.freshness),
+      notes: { condition: both(a.meta.notes?.condition, b.meta.notes?.condition), purpose: both(a.meta.notes?.purpose, b.meta.notes?.purpose) },
+    } as DataMeta,
+  };
+}
+
+/** The most sites one parking read may ask for (the contract's bound). */
+const PARKING_READ = 100;
+
+/**
+ * The parking sites, with the figures of the terms the person accepted; `sid`: section 2 of our own terms is among the
+ * offers; `heldBack`: an offer is not accepted. What the person stated as accepted (their connection, a yes in this
+ * session, `stated`: the call's own argument) goes with a read at once, beside the plain one that names the offers: the
+ * API lists a site only the terms' source knows after them, and refuses a name that is not in force, which then gives
+ * nothing. `note`: where a listed site's figure is held back, a question for the person who asked how full the lorry
+ * parks are (`occupancyAsked`), else that it can be had; without such a site a yes would bring nothing, so none is
+ * asked. `unfiltered`: free spaces were asked, no site passed, and the list names what there is.
+ */
+async function parkingRead(ctx: ToolContext, op: "listParkingOptions" | "listMotorwayParking", params: Record<string, unknown>, occupancyAsked: boolean, stated: ReadonlySet<string>): Promise<ParkingRead> {
+  const { language } = ctx;
+  const get = (more: Record<string, unknown> = {}): Promise<Envelope<T.ParkingSite[]>> => ctx.api.get<T.ParkingSite[]>(op, { ...params, ...more } as never);
+  const gated = (e: Envelope<T.ParkingSite[]>): boolean => e.data.some((p) => p.termsRequired);
+  const freeOnly = params["free_min"] !== undefined;
+  // A source under terms may publish no number of free spaces, so with free spaces asked it is read without the filter.
+  const under = (names: readonly string[]): Promise<Envelope<T.ParkingSite[]>> => get({ accept_terms: names.join(","), ...(freeOnly ? { free_min: undefined, limit: PARKING_READ } : {}) });
+  const refused = (err: unknown): null => { if (err instanceof ApiError && (err.status === 400 || err.status === 403)) return null; throw err; };
+  const given = params["kind"] === "car_park" || params["kind"] === "park_and_ride" ? [] : [...new Set([...(ctx.terms?.stated ?? []), ...stated])];
+  const [first, early] = await Promise.all([get(), given.length === 0 ? null : under(given).catch(refused)]);
+  const offers = first.meta.terms ?? [];
+  for (const o of offers) if (stated.has(o.accept)) ctx.terms?.accept(o);
+  const accepted = offers.filter((o) => given.includes(o.accept));
+  const open = offers.filter((o) => !accepted.includes(o));
+  const unlocked = early ?? (accepted.length === 0 ? null : await under(accepted.map((o) => o.accept)));
+  const before = new Map(first.data.map((p) => [p.id, p]));
+  let r = unlocked ?? first;
+  let unfiltered = false;
+  if (unlocked !== null && freeOnly) {
+    const now = new Date();
+    const more = unlocked.data.filter((p) => !before.has(p.id) && saysRoom(p, now));
+    // None says it has room: the sites with what is published of each, never "no lorry park there".
+    const limit = num(params["limit"]) ?? first.meta.page?.limit ?? unlocked.data.length;
+    unfiltered = first.data.length + more.length === 0;
+    r = !unfiltered ? (more.length === 0 ? first : readsJoined(first, unlocked, more))
+      : { data: unlocked.data.slice(0, limit), meta: { ...unlocked.meta, page: { ...unlocked.meta.page, hasMore: unlocked.meta.page?.hasMore === true || unlocked.data.length > limit } } };
+  }
+  let held = open.length > 0 && gated(r);
+  // Free lorry spaces asked while their figure is held back: no such site can pass the filter, so they are looked for
+  // without it, and listed so where nothing else passed it (#295 A3).
+  if (open.length > 0 && freeOnly && (occupancyAsked || r.data.length === 0)) {
+    const all = unlocked ?? await get({ free_min: undefined });
+    held = gated(all);
+    if (held && r.data.length === 0) {
+      r = all;
+      unfiltered = true;
+    }
+  }
+  // Offers of the same terms are one question.
+  const questions = new Map<string, string[]>();
+  if (held && occupancyAsked) for (const o of open) questions.set(termsQuestion(o, language), [...(questions.get(termsQuestion(o, language)) ?? []), o.accept]);
+  const ask = questions.size === 0 ? undefined : [...questions].map(([question, accept]) => ({ question, accept: accept.join(",") }));
+  const unknown = given.filter((v) => !offers.some((o) => o.accept === v));
+  const note = ask !== undefined ? [...unknown.map((v) => termsUnknown(v, language)), ...ask.flatMap((a) => [a.question, afterYes(a.accept, language)])]
+    : held ? [...new Set(open.map((o) => termsAvailable(o, language)))] : [];
+  // What the acceptance gave: a site the plain read held back or did not name (with the filter off, one without a count).
+  const gave = unlocked !== null && r.data.some((p) => (before.get(p.id)?.termsRequired ?? true) && (!freeOnly || (p.occupancy !== null && p.occupancy.free === null)));
+  return {
+    r, sid: offers.some(isSidOffer), heldBack: open.length > 0, unfiltered,
+    ...(gave && accepted.length > 0 ? { conditionNote: [...new Set(accepted.map((o) => conditionNoteOf(o, language)))].join("\n\n") } : {}),
+    ...(note.length === 0 ? {} : { note: note.join("\n") }), ...(ask === undefined ? {} : { ask }),
   };
 }
 
@@ -1574,7 +1624,11 @@ const findParking: Handler = async (args, ctx) => {
   // Today's server asks for the place before it looks at the kind.
   if (str(args["road"]) === undefined && str(args["place"]) === undefined && (num(args["lat"]) === undefined || num(args["lon"]) === undefined)) return placeMissing(ctx);
   if (kindArg === "disabled_badge") return findDisabledBays(args, ctx);
-  const kind = kindArg === "any" ? undefined : kindArg;
+  const lorryOccupancy = bool(args["lorry_occupancy"]) === true;
+  // How full lorry parks are is a question about lorry parks, whatever else the call left open.
+  const kind = kindArg === undefined || kindArg === "any" ? (lorryOccupancy ? "truck" : undefined) : kindArg;
+  const stated = statedTerms(str(args["accept_terms"]));
+  const occupancyAsked = (kind === "truck" && (lorryOccupancy || bool(args["only_with_free_spaces"]) === true)) || (stated.size > 0 && (kind === undefined || kind === "truck"));
   const common = { kind, free_min: bool(args["only_with_free_spaces"]) === true ? 1 : undefined, facilities: strs(args["facilities"]), limit: num(args["limit"]) };
   const road = str(args["road"]);
   let where: ParkingWhere;
@@ -1598,12 +1652,9 @@ const findParking: Handler = async (args, ctx) => {
     // A question with a filter is about sites that pass it: no bay does.
     if (kind === undefined && common.free_min === undefined && common.facilities === undefined) loadingAt = pos.at;
   }
-  const [asked, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common }), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
-  // Free lorry spaces asked while their occupancy is withheld: no site can pass the filter, so the sites are read
-  // without it and listed without occupancy, with why (#295 A3).
-  const read = asked.withheld !== undefined && asked.r.data.length === 0 && common.free_min !== undefined
-    ? { ...asked, r: await ctx.api.get<T.ParkingSite[]>(op, { ...scope, ...common, free_min: undefined } as never) } : asked;
+  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
   const { r } = read;
+  const withheld = read.note === undefined ? [] : [read.note];
   // OpenStreetMap's car parks the API lists beside the publishers' sites (listParkingOptions meta.around, null where not
   // read; listMotorwayParking carries none).
   const around = (r.meta["around"] as T.ParkingAround | undefined) ?? null;
@@ -1647,14 +1698,13 @@ const findParking: Handler = async (args, ctx) => {
     return gapFirst(none(language, [r.meta], pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), undefined, "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined), gap, language);
   }
   const now = new Date();
-  const withheld = read.withheld !== undefined && r.data.some((p) => p.termsRequired || p.kind === "truck") ? [read.withheld] : [];
   const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...bayLines];
   return toolResult(lines.join("\n"), metas, language, {
     ...dated,
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
-    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.withheld !== undefined, now), ...osmStructured, ...gapStructured },
+    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }), ...osmStructured, ...gapStructured },
   });
 };
 
@@ -1670,6 +1720,9 @@ const findParking: Handler = async (args, ctx) => {
 function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean, r: Envelope<T.ParkingSite[]>, withheld: boolean, now: Date): Record<string, unknown> {
   const whole = r.meta.page?.hasMore !== true;
   const scope = parkingScope(r.meta["scope"]);
+  // The API counts a report without a number of free spaces as none; one that states how full the site is, is an occupancy.
+  const share = (p: T.ParkingSite): boolean => p.occupancy !== null && p.occupancy.free === null && typeof p.occupancy.percent === "number";
+  const counted = scope !== null && !r.data.some(share) ? scope.withoutOccupancy : null;
   const total = scope?.sites ?? r.meta.page?.total ?? (whole ? r.data.length : null);
   return {
     place: "place" in where ? where.place : null, road: "road" in where ? where.road : null, kind, radiusKm: "place" in where ? where.radiusKm : null, onlyWithFreeSpaces: freeOnly,
@@ -1678,11 +1731,11 @@ function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean,
       return {
         id: p.id, name: p.name ?? p.operator, operator: p.operator, kind: p.kind, lat: p.location.lat, lon: p.location.lon,
         distanceM: p.distanceM ?? null, distanceKm: p.distanceM === null || p.distanceM === undefined ? null : Math.round(p.distanceM / 100) / 10,
-        spacesFree: o?.free ?? null, spacesTotal: o?.total ?? null, occupancyState: o?.state ?? null, occupancyObservedAt: o?.observedAt ?? null,
+        spacesFree: o?.free ?? null, spacesTotal: o?.total ?? null, occupancyPercent: o?.percent ?? null, occupancyState: o?.state ?? null, occupancyObservedAt: o?.observedAt ?? null,
         occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired,
       };
     }),
-    facilitiesInScope: total, withoutOccupancy: scope !== null ? scope.withoutOccupancy : whole ? r.data.filter((p) => !(withheld && p.termsRequired) && (p.occupancy === null || p.occupancy.free === null)).length : null,
+    facilitiesInScope: total, withoutOccupancy: counted ?? (whole ? r.data.filter((p) => !(withheld && p.termsRequired) && !share(p) && (p.occupancy === null || p.occupancy.free === null)).length : null),
     occupancyWithheld: withheld,
   };
 }

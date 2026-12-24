@@ -5,8 +5,9 @@
  * the report's time (its day too when it is not today's Berlin day). A reading older than three of the cadences
  * meant to replace it is stale and said as a past statement with its age ("last reported 12 free", "as of 21:56,
  * 42 min ago"); the API carries no feed, so the cadence is today's for an unknown feed (reading.ts
- * UNKNOWN_CADENCE_S), and a feed's own cadence is the API lane's. What the API does not carry (the publisher's own
- * percentage, the stated facilities, the OpenStreetMap neighbours) is left out, never invented.
+ * UNKNOWN_CADENCE_S), and a feed's own cadence is the API lane's. The occupied share is the publisher's own percentage
+ * where it states one, else counted. What the API does not carry (the stated facilities, the OpenStreetMap neighbours)
+ * is left out, never invented.
  */
 import type * as T from "../api/types.js";
 import { standTime, type Language, type Words, pick } from "../presentation.js";
@@ -74,7 +75,7 @@ export function parkingOccupancyText(o: T.ParkingSite["occupancy"], language: La
     figureSaid = true;
     parts.push(stale ? (pick(language, { de: `zuletzt ${o.free} frei gemeldet`, en: `last reported ${o.free} free`, ru: `последний раз заявлено свободных: ${o.free}`, bg: `последно съобщени ${o.free} свободни`, uk: `востаннє заявлено вільних: ${o.free}`, ro: `ultima dată raportate ${o.free} libere`, tr: `son bildirilen ${o.free} boş` })) : pick(language, { de: `${o.free} frei`, en: `${o.free} free`, ru: `свободно: ${o.free}`, bg: `${o.free} свободни`, uk: `вільно: ${o.free}`, ro: `${o.free} libere`, tr: `${o.free} boş` }));
   }
-  const pct = occupiedPct(o.free ?? null, o.total ?? null);
+  const pct = typeof o.percent === "number" ? Math.round(o.percent) : occupiedPct(o.free ?? null, o.total ?? null);
   if (pct !== null) {
     const first = stale && !figureSaid;
     figureSaid = true;
@@ -96,7 +97,18 @@ function occupancyHeldBack(language: Language): string {
 
 /** The closing sentence: a site without a "free" count is not full; beside one held back for the terms, that this too may be why. */
 export function notFullNote(language: Language, sites: readonly T.ParkingSite[]): string {
-  if (!sites.some((p) => p.termsRequired && p.occupancy === null)) return NOT_FULL_NOTE[language];
+  if (!sites.some((p) => p.termsRequired && p.occupancy === null)) {
+    // A share without a count (the Toll Collect SID): the operator publishes how full it is, only no number of free spaces.
+    return !sites.some((p) => (p.occupancy?.free ?? null) === null && typeof p.occupancy?.percent === "number") ? NOT_FULL_NOTE[language] : pick(language, {
+      de: "Fehlt eine Angabe „frei“, ist keine Zahl freier Plätze veröffentlicht — das heißt nicht, dass die Anlage voll ist; steht ein Prozentwert oder ein Status dabei, sagt er, wie voll sie gemeldet ist.",
+      en: "Where no \"free\" count is shown, no number of free spaces is published — it does not mean the site is full; a percentage or a status beside it says how full it is reported.",
+      ru: "Где не указано число свободных мест, оно не публикуется — это не значит, что парковка заполнена; процент или статус рядом показывает, насколько она заполнена по сообщению.",
+      bg: "Където липсва брой „свободни“, броят на свободните места не се публикува — това не означава, че паркингът е пълен; процентът или статусът до него показва колко пълен е съобщен.",
+      uk: "Де не вказано кількість вільних місць, вона не публікується — це не означає, що парковка заповнена; відсоток або статус поруч показує, наскільки вона заповнена за повідомленням.",
+      ro: "Unde nu este afișat numărul de locuri „libere”, acesta nu este publicat — asta nu înseamnă că parcarea este plină; procentul sau starea alăturată arată cât de plină este raportată.",
+      tr: "\"Boş\" sayısı gösterilmeyen yerlerde boş yer sayısı yayımlanmıyor — bu, otoparkın dolu olduğu anlamına gelmez; yanındaki yüzde veya durum, ne kadar dolu bildirildiğini gösterir.",
+    });
+  }
   return pick(language, {
     de: "Fehlt eine Angabe „frei“, veröffentlicht der Betreiber keine Belegung, oder ich nenne sie erst nach Zustimmung zu den Nutzungsbedingungen — das heißt nicht, dass die Anlage voll ist.",
     en: "Where no \"free\" count is shown the operator publishes no occupancy, or I give it only after the terms of use are accepted — it does not mean the site is full.",

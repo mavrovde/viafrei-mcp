@@ -195,9 +195,9 @@ redistribution, but they ask three things that travel with the figures:
 
 The last one is why ViaFrei shows no SID figure to anyone who has not accepted
 [ViaFrei's terms of use, section 2](https://viafrei.de/en/terms#sid), which carry
-those conditions. In an MCP client the server asks the user through **MCP
-elicitation** and gives the figures only on an explicit yes; a client that cannot ask
-gets the lorry parks without them and is told why. On viafrei.de the figures appear
+those conditions. In an AI assistant the answer comes with the lorry parks and one
+question, which the assistant puts to the user; the figures follow only on an explicit
+yes, or where the user's own connection states it. On viafrei.de the figures appear
 after "Show occupancy". Every SID figure carries this condition sentence, and it is
 to be shown with it:
 

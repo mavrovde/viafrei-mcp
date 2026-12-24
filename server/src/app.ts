@@ -28,7 +28,7 @@ import type { ReadyState } from "./readiness.js";
 
 /** A connection pool's counts. */
 export type PoolCounts = { readonly total: number; readonly idle: number; readonly waiting: number };
-import { type AskPath, createServer, type ServerDeps } from "./server.js";
+import { createServer, type ServerDeps } from "./server.js";
 import { isServerCardPath, SECURITY_TXT_URL, SERVER_CARD_MEDIA_TYPE, SERVER_CARD_PATHS, serverCard } from "./server-card.js";
 import type { UsageEvent } from "./usage.js";
 import { MCP_USAGE_CLIENT_STATELESS, normaliseClientName, toolErrorCodeOf, toolErrorReasonOf, type ToolErrorCode, type ToolErrorReason } from "./usage-names.js";
@@ -514,7 +514,7 @@ function refuseStreamWithoutSession(res: Response): void {
 }
 
 /** The two MCP request headers a browser must be told it may send. */
-const CORS_REQUEST_HEADERS = "content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id, authorization";
+const CORS_REQUEST_HEADERS = "content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id, authorization, x-viafrei-accept-terms";
 const CORS_METHODS = "GET, POST, DELETE, OPTIONS";
 
 /**
@@ -868,8 +868,7 @@ export function createMcpApp(o: McpAppOptions): McpApp {
         allowedHosts: [...allowedHosts],
         allowedOrigins: [...allowedOrigins],
       });
-      // No session, no stream: a question a tool would ask cannot reach the client.
-      const server = createServer({ ...deps, askPath: (): AskPath => "none" });
+      const server = createServer(deps);
       // A close that rejects after the answer has left has nobody to tell; it
       // must never surface as an unhandled rejection.
       res.on("close", () => { transport.close().catch(() => undefined); server.close().catch(() => undefined); });
@@ -939,8 +938,7 @@ export function createMcpApp(o: McpAppOptions): McpApp {
       });
       watchAnswers(transport, answers);
       register(answers);
-      // A question a tool asks (the SID consent) rides the call's own stream; a JSON answer carries none.
-      const server = createServer({ ...deps, askPath: (): AskPath => (json ? "none" : "request") });
+      const server = createServer(deps);
       opening += 1;
       try {
         await server.connect(transport as unknown as Parameters<typeof server.connect>[0]);

@@ -1,0 +1,4 @@
+Parcare de-a lungul A7:
+1. Rasthof Muster — Parcare pentru camioane (Lkw-Parkplatz), gradul de ocupare doar după acceptarea condițiilor de utilizare
+Datele privind gradul de ocupare al parcărilor pentru camioane provin de la Toll Collect și pot fi inexacte, incomplete sau neactuale. Vi le pot arăta numai dacă acceptați condițiile de utilizare ViaFrei, secțiunea 2: https://viafrei.de/terms#sid (textul în limba germană este cel obligatoriu) - Le acceptați (da sau nu)?
+Dacă persoana nu a răspuns deja „nu” în această conversație: adresați-i această întrebare în întregime. După un „da”: repetați același apel cu accept_terms "sid-terms-1". După un „nu”: nu întrebați din nou, nici pentru alt drum sau alt loc.

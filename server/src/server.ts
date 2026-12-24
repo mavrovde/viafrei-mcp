@@ -25,21 +25,16 @@ import { log } from "./log.js";
 import { apiFailure, apiLanguageOf, languageOf, pick, toolError, toolResult, withPlaceCredits } from "./presentation.js";
 import { readPromptArgumentsFirst, registerPrompts } from "./prompts/index.js";
 import { withCredits } from "./sources.js";
-import { ElicitResultSchema, SID_CONSENT_TIMEOUT_MS, Consents } from "./sid-consent.js";
+import { ACCEPT_TERMS_HEADER, statedTerms } from "./sid-consent.js";
 import { SessionWatches, type ToolContext } from "./tools/context.js";
 import { HANDLERS } from "./tools/handlers.js";
 import { asSummary } from "./tools/weather-words.js";
 import { inputCheck } from "./validate.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
-/**
- * Whether a server→client request made during a tool call can reach the client (the empty-stream report). "request": on the
- * call's own stream (every stream session, the legacy SSE door). "none": the call is answered as one JSON
- * document (a JSON-only session, the stateless path), where the SDK sends nothing tied to the call before its
- * answer, so the question is not sent and counts as unsupported at once, never a 120 s wait.
- */
-export type AskPath = "request" | "none";
-export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly askPath?: () => AskPath; readonly fuelAsks?: RefreshBudget };
+export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly fuelAsks?: RefreshBudget;
+  /** Terms the one person this server runs for has accepted (stdio only, stdio.ts); never set where others connect. */
+  readonly acceptedTerms?: string | undefined };
 
 const RULES_TOPICS: Readonly<Record<string, readonly string[]>> = {
   "viafrei://rules/driving-in-germany": ["speed", "alcohol", "winter", "equipment", "toll", "truck_ban"],
@@ -94,7 +89,8 @@ export function createServer(deps: ServerDeps): McpServer {
   readPromptArgumentsFirst(server);
 
   const watches = new SessionWatches();
-  const consent = new Consents(() => server.server.getClientCapabilities());
+  /** The terms the person said yes to in this session; gone with it. */
+  const saidYes = new Set<string>();
   const toolNames = new Set(catalogue.tools.map((t) => t.name));
   const checkInput = inputCheck(catalogue.tools);
 
@@ -107,6 +103,8 @@ export function createServer(deps: ServerDeps): McpServer {
     if (!toolNames.has(name) || handler === undefined) return withErrorCode(toolError(pick(language, { de: `Unbekanntes Werkzeug: ${name}`, en: `Unknown tool: ${name}`, ru: `Неизвестный инструмент: ${name}`, bg: `Непознат инструмент: ${name}`, uk: `Невідомий інструмент: ${name}`, ro: `Instrument necunoscut: ${name}`, tr: `Bilinmeyen araç: ${name}` }), "not_found"), "not_found");
     const refused = checkInput(name, args);
     if (refused !== null) return withErrorCode(refused, "invalid_input");
+    // The connection's own setting: a header of this request, or the environment of a server the person runs over stdio.
+    const stated = statedTerms(extra.requestInfo?.headers[ACCEPT_TERMS_HEADER] ?? deps.acceptedTerms);
     const ctx: ToolContext = {
       tool: name,
       api: deps.api.withLanguage(apiLanguageOf(language)),
@@ -115,12 +113,7 @@ export function createServer(deps: ServerDeps): McpServer {
       watches,
       // The process's one budget (depsFromEnv); deps without one never ask for a fuel refresh.
       ...(deps.fuelAsks === undefined ? {} : { fuelAsks: deps.fuelAsks }),
-      askConsent: (lang, offer) => {
-        // JSON response mode drops a request tied to the call (the SDK writes nothing until the answer): no send.
-        const send = (deps.askPath?.() ?? "request") === "none" ? undefined
-          : (params: Parameters<typeof server.server.elicitInput>[0]) => extra.sendRequest({ method: "elicitation/create", params }, ElicitResultSchema, { timeout: SID_CONSENT_TIMEOUT_MS });
-        return consent.ask(lang, send, offer);
-      },
+      terms: { stated: new Set([...stated, ...saidYes]), accept: (offer) => { saidYes.add(offer.accept); } },
     };
     const started = Date.now();
     try {
