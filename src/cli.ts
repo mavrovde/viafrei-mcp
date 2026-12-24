@@ -52,6 +52,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
         process.exit(EXIT.OK);
     }
 
+    for (const notice of options.notices) {
+        say(`viafrei: ${notice}`);
+    }
+
     if (process.stdin.isTTY) {
         say(`viafrei ${version}: speaking MCP over stdio, relaying to ${options.url}. This is meant to be started by an MCP client; "viafrei --help" explains the options.`);
     }

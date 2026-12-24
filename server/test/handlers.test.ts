@@ -834,46 +834,41 @@ describe("find_parking", () => {
   ];
   for (const language of LANGS) {
     it(`accepted SID terms (${language}): every accept token passed, the condition note shown verbatim`, async () => {
-      serve("listMotorwayParking", undefined, { terms });
-      const r = await call("find_parking", { road: "A7", language }, { elicit: () => ({ action: "accept", content: { accept: true } }) });
-      expect(query("listMotorwayParking")).toEqual([{ lang: language }, { accept_terms: "sid-1,sid-2", lang: language }]);
+      serve("listMotorwayParking", [lorry()], { terms });
+      const r = await call("find_parking", { road: "A7", lorry_occupancy: true, accept_terms: "sid-1,sid-2", language });
+      expect(query("listMotorwayParking")).toHaveLength(2);
+      expect(query("listMotorwayParking")).toEqual(expect.arrayContaining([{ kind: "truck", lang: language }, { kind: "truck", accept_terms: "sid-1,sid-2", lang: language }]));
       const note = language === "de" ? "Lkw-Stellplatzbelegung: Toll Collect GmbH" : "Truck-parking occupancy: Toll Collect GmbH";
       expect(String(meta(r)["conditionNote"]).startsWith(note)).toBe(true);
       expect(textOf(r).startsWith(note)).toBe(true);
     });
   }
 
-  it("a question left unanswered: the first answer, no acceptance, no note", async () => {
-    serve("listMotorwayParking", undefined, { terms });
-    const r = await call("find_parking", { road: "A7", language: "en" }, { elicit: () => ({ action: "cancel" }) });
-    expect(query("listMotorwayParking")).toEqual([{ lang: "en" }]);
-    expect(meta(r)["conditionNote"]).toBeUndefined();
-  });
-
   // #295 A3 (round Q40): occupancy withheld says why, with the sites; free lorry spaces asked are read without the filter.
   const lorry = (o: Record<string, unknown> = {}) => ({ ...ex<Record<string, unknown>[]>("listMotorwayParking")[0], kind: "truck", termsRequired: true, occupancy: null, ...o });
-  it("a client that cannot show the question: the lorry parks without occupancy, and why", async () => {
+  it("how full they are, not accepted: the lorry parks without occupancy, and one question for all offers of the same terms", async () => {
     serve("listMotorwayParking", [lorry()], { terms });
-    const r = await call("find_parking", { road: "A7", language: "de" });
-    expect(textOf(r)).toContain("dieser Client kann die Frage nicht anzeigen, daher stehen die Lkw-Parkplätze hier ohne Belegung.");
-    expect(query("listMotorwayParking")).toEqual([{ lang: "de" }]);
+    const r = await call("find_parking", { road: "A7", lorry_occupancy: true, language: "de" });
+    expect(textOf(r).split("wenn Sie den Nutzungsbedingungen von ViaFrei, Abschnitt 2, zustimmen: https://viafrei.de/terms#sid")).toHaveLength(2);
+    expect(textOf(r)).toContain('accept_terms "sid-1,sid-2"');
+    expect(query("listMotorwayParking")).toEqual([{ kind: "truck", lang: "de" }]);
   });
-  it("the terms declined: why, in English; free spaces asked: the sites read again without the filter", async () => {
+  it("free lorry spaces, not accepted: the sites read again without the filter, once, and the question", async () => {
     let n = 0;
     mockServer.use(handlerFor("listMotorwayParking", () => HttpResponse.json({ data: n++ === 0 ? [] : [lorry()], meta: { ...exampleOf<Body>("listMotorwayParking").meta, terms } })));
-    const r = await call("find_parking", { road: "A7", only_with_free_spaces: true, language: "en" }, { elicit: () => ({ action: "decline" }) });
-    expect(query("listMotorwayParking")).toEqual([{ free_min: "1", lang: "en" }, { lang: "en" }]);
-    expect(textOf(r)).toContain("I give the lorry parks' occupancy (Toll Collect SID) only after the terms of use, section 2, are accepted; they were not, so the lorry parks are listed without occupancy.");
+    const r = await call("find_parking", { road: "A7", kind: "truck", only_with_free_spaces: true, language: "en" });
+    expect(query("listMotorwayParking")).toEqual([{ kind: "truck", free_min: "1", lang: "en" }, { kind: "truck", lang: "en" }]);
+    expect(textOf(r)).toContain("https://viafrei.de/en/terms#sid - Do you accept them (yes or no)?");
   });
   it("no lorry park in the answer: no withheld sentence", async () => {
     serve("listMotorwayParking", [lorry({ kind: "rest_area", termsRequired: false })], { terms });
     expect(textOf(await call("find_parking", { road: "A7", language: "en" }))).not.toContain("Toll Collect SID");
   });
-  it("no terms in the answer: nobody is asked", async () => {
-    let asked = 0;
-    await call("find_parking", { road: "A7", language: "en" }, { elicit: () => (asked++, { action: "accept", content: { accept: true } }) });
-    expect(asked).toBe(0);
-    expect(ops()).toEqual(["listMotorwayParking"]);
+  it("no terms in the answer: nobody is asked; a stated acceptance the API refuses is answered without it", async () => {
+    mockServer.use(handlerFor("listMotorwayParking", (url) => (url.searchParams.has("accept_terms") ? problem(403, "terms-not-accepted") : HttpResponse.json(exampleOf<Body>("listMotorwayParking")))));
+    const r = await call("find_parking", { road: "A7", lorry_occupancy: true, accept_terms: "sid-1", language: "en" });
+    expect(r.isError ?? false).toBe(false);
+    expect(textOf(r)).not.toMatch(/terms of use|terms in force/u);
   });
 });
 

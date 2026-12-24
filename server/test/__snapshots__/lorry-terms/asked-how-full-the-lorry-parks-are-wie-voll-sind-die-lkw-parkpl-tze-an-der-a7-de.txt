@@ -1,0 +1,4 @@
+Parken an der A7:
+1. Rasthof Muster — Lkw-Parkplatz, Belegung nur nach Zustimmung zu den Nutzungsbedingungen
+Die Belegung der Lkw-Parkplätze kommt von Toll Collect und kann ungenau, unvollständig oder veraltet sein. Ich darf sie Ihnen nur zeigen, wenn Sie den Nutzungsbedingungen von ViaFrei, Abschnitt 2, zustimmen: https://viafrei.de/terms#sid - Stimmen Sie zu (ja oder nein)?
+Hat die Person in diesem Gespräch noch nicht Nein gesagt: ihr diese Frage ungekürzt stellen. Nach einem Ja: denselben Aufruf mit accept_terms "sid-terms-1" wiederholen. Nach einem Nein: nicht noch einmal fragen, auch nicht zu einer anderen Straße oder einem anderen Ort.

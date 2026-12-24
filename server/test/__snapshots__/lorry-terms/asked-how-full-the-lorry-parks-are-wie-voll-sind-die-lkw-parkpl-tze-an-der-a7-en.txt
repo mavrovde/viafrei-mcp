@@ -1,0 +1,4 @@
+Parking along the A7:
+1. Rasthof Muster — Lorry parking (Lkw-Parkplatz), occupancy only after the terms of use are accepted
+The occupancy of the lorry parks comes from Toll Collect and may be inaccurate, incomplete or out of date. I may show it to you only if you accept ViaFrei's terms of use, section 2: https://viafrei.de/en/terms#sid - Do you accept them (yes or no)?
+Unless the person has already said no in this conversation: put this question to them in full. After a yes: repeat the same call with accept_terms "sid-terms-1". After a no: do not ask again, not for another road or place either.

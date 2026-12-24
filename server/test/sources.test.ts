@@ -6,7 +6,7 @@ import { log } from "../src/log.js";
 import { LANGUAGES } from "../src/presentation.js";
 import { ApiClient, apiConfigFromEnv, type TermsOffer } from "../src/api/client.js";
 import { creditOf, noteCredits, publisherIn, registerIdOf, shortNameOf, SOURCES_REFRESH_S, SOURCES_RETRY_MS, sourceList, unabridgedOnly, withCredits } from "../src/sources.js";
-import { conditionNoteOf, consentElicitation, Consents, isSidOffer, offerName, SID_CONDITION_NOTE, SID_TERMS_URL } from "../src/sid-consent.js";
+import { conditionNoteOf, isSidOffer, offerName, SID_CONDITION_NOTE, termsAvailable, termsQuestion } from "../src/sid-consent.js";
 import { TOOL_CASES } from "./tool-cases.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -197,26 +197,23 @@ describe("the terms of an offer the server has never heard of", () => {
       { lang: "en", binding: false, heading: "Terms of the Invented Works.", body: "For travellers only.", url: "https://alpha.example/en/terms#new" },
     ],
   } as unknown as TermsOffer;
-  it("are asked in every language with the offer's own text, never with another source's", () => {
+  it("are asked for in every language by the offer's own name and page, never by another source's", () => {
     expect(isSidOffer(offer)).toBe(false);
-    const asked = LANGUAGES.map((l) => {
-      const q = consentElicitation(offer, l);
+    for (const say of [termsQuestion, termsAvailable]) {
+      const said = LANGUAGES.map((l) => {
+        const heading = (l === "en" ? offer.texts[1]! : offer.texts[0]!).heading.slice(0, -1);
+        expect(offerName(offer, l)).toBe(heading);
+        expect(say(offer, l)).toContain(`${heading} (${offer.providerTerms})`);
+        expect(say(offer, l)).not.toMatch(/Toll Collect|ViaFrei/u);
+        return say(offer, l);
+      });
+      expect(new Set(said).size).toBe(LANGUAGES.length);
+    }
+    for (const l of LANGUAGES) {
       const t = l === "en" ? offer.texts[1]! : offer.texts[0]!;
-      for (const x of [t.heading, t.body, t.url, offer.providerTerms]) expect(q.message).toContain(x);
-      expect(q.message).not.toContain(SID_CONDITION_NOTE[l]);
-      expect(offerName(offer, l)).toBe(t.heading.slice(0, -1));
-      return JSON.stringify(q.requestedSchema) + q.message.split("\n\n").at(-1)!;
-    });
-    expect(new Set(asked).size).toBe(LANGUAGES.length);
+      for (const x of [t.heading, t.body, t.url, offer.providerTerms]) expect(conditionNoteOf(offer, l)).toContain(x);
+      expect(conditionNoteOf(offer, l)).not.toContain(SID_CONDITION_NOTE[l]);
+    }
     expect(conditionNoteOf({ ...offer, texts: [] }, "de")).toBe("new-terms\nhttps://alpha.example/terms");
-  });
-  it("are one question each: an answer to one offer says nothing of another", async () => {
-    const c = new Consents(() => ({ elicitation: {} }));
-    const sid = { ...offer, accept: "sid@1", providerTerms: SID_TERMS_URL.de } as TermsOffer;
-    expect(isSidOffer(sid)).toBe(true);
-    expect(await c.ask("de", async () => ({ action: "accept", content: { accept: true } }), sid)).toBe("accepted");
-    expect(c.known(offer)).toBeUndefined();
-    expect(await c.ask("de", async () => ({ action: "decline" }), offer)).toBe("declined");
-    expect([c.known(sid), c.known(offer)]).toEqual(["accepted", "declined"]);
   });
 });

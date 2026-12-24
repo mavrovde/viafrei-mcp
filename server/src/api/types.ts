@@ -89,16 +89,17 @@ export type ParkingAround = { osmCarParks: OsmCarPark[] | null; osmDataAsOf: str
 /** The publisher's facts of an entry, as published. */
 export type ContextFacts = Readonly<Record<string, unknown>> | null;
 /** ParkingContextItem: a town's coach place or on-street bay beside the parking sites; kindTotal and kindVariants count its kind around the point. */
-export type ParkingContextItem = { id: string; kind: string; variant: string | null; name: string | null; ref: string | null; detail: string | null; facts: ContextFacts; distanceM: number; kindTotal: number; kindVariants: Readonly<Record<string, number>> | null; sourceFamily: string };
+export type ParkingContextItem = { id: string; kind: string; variant: string | null; name: string | null; ref: string | null; detail: string | null; facts: ContextFacts; distanceM: number; kindTotal: number; kindVariants: Readonly<Record<string, number>> | null; sourceFamily: string; publishedSeenAt?: string };
 /** RoadContextData (listRoadContext): what road authorities publish around a point beside their messages. */
-export type RoadContextItem = { id: string; variant: string | null; name: string | null; ref: string | null; detail: string | null; detourState: string | null; validTo: string | null; facts: ContextFacts; distanceM: number; sourceFamily: string };
+export type RoadContextItem = { id: string; variant: string | null; name: string | null; ref: string | null; detail: string | null; detourState: string | null; validTo: string | null; facts: ContextFacts; distanceM: number; sourceFamily: string; publishedSeenAt?: string };
 export type RoadContextKind = { kind: string; radiusM: number; total: number; items: RoadContextItem[] };
 export type RoadContextData = { kinds: RoadContextKind[]; cameras: { radiusM: number; total: number; items: { id: string; label: string | null; distanceM: number; sourceFamily: string }[] } };
 /** MotorwayParkingMeta.scope (ParkingScope): what listMotorwayParking keeps over every page, whatever limit asks. `sites` still counts the sites of a family that needs terms (a page of only such sites is answered empty, they are counted here); a report the terms hold back counts as none, so such a site is one of `withoutOccupancy`. */
 export type ParkingScope = { sites: number; withoutOccupancy: number };
 export type ParkingSite = {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
-  occupancy: { free: number | null; total: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
+  /** `percent`: how full, as the source publishes it, where it states no counts (the Toll Collect SID: free and total always null). */
+  occupancy: { free: number | null; total: number | null; percent?: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
   /** The family of the site's own source; its credit is in meta.attribution. */
   sourceFamily?: string;
 };

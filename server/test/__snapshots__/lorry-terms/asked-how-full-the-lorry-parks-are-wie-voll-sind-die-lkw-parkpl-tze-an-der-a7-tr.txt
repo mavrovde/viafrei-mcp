@@ -1,0 +1,4 @@
+A7 boyunca park:
+1. Rasthof Muster — Kamyon otoparkı (Lkw-Parkplatz), doluluk yalnızca kullanım koşulları kabul edildikten sonra
+Kamyon park yerlerinin doluluk bilgisi Toll Collect'ten gelir; hatalı, eksik veya güncelliğini yitirmiş olabilir. Bu bilgiyi size yalnızca ViaFrei kullanım koşullarının 2. bölümünü kabul ederseniz gösterebilirim: https://viafrei.de/terms#sid (bağlayıcı olan Almanca metindir) - Kabul ediyor musunuz (evet veya hayır)?
+Kişi bu konuşmada henüz “hayır” demediyse: bu soruyu ona eksiksiz sorun. “Evet” yanıtından sonra: aynı çağrıyı accept_terms "sid-terms-1" ile yineleyin. “Hayır” yanıtından sonra: yeniden sormayın, başka bir yol veya yer için de.

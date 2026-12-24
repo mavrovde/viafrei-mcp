@@ -1,16 +1,12 @@
 /**
- * The consent to a source's terms, asked by MCP elicitation, once per session and terms. The API gates the data
- * behind `accept_terms` and states the terms in `meta.terms`; the server passes the acceptance only after the person
- * accepted here, never on their behalf. Terms published as section 2 of ViaFrei's own (the truck-parking occupancy,
- * SID) are asked in that section's words; any other offer in the words the API sends with it.
+ * The terms a source's data is given under. The API gates the data behind `accept_terms` and states the terms in
+ * `meta.terms`; the server passes an acceptance only where the person gave it: in the settings of their own connection
+ * (ACCEPT_TERMS_HEADER), or in the conversation, when the assistant asked them the question of termsQuestion and they
+ * said yes (find_parking's accept_terms). Terms published as section 2 of ViaFrei's own (the truck-parking occupancy,
+ * SID) are asked in that section's words; any other offer by the name the API sends with it.
  */
-import { ElicitResultSchema, type ClientCapabilities, type ElicitRequestFormParams, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import type { TermsBody, TermsOffer } from "./api/client.js";
 import { pick, type Language, type Words } from "./presentation.js";
-
-export type ConsentOutcome = "accepted" | "declined" | "unsupported" | "not_answered";
-
-export const SID_CONSENT_TIMEOUT_MS = 120_000;
 
 const TERMS_DE = "https://viafrei.de/terms#sid";
 /** The terms are published in German and English; every other language links the German text, the binding one. */
@@ -26,28 +22,6 @@ export const SID_CONDITION_NOTE: Words = {
   en: `Truck-parking occupancy: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek. The figures may be inaccurate, incomplete or out of date; no warranty. ViaFrei's terms of use, section 2, apply: ${SID_TERMS_URL.en}`,
   ru: NOTE_DE, bg: NOTE_DE, uk: NOTE_DE, ro: NOTE_DE, tr: NOTE_DE,
 };
-
-const QUESTION: Readonly<Record<Language, string>> = {
-  de: "Die Lkw-Stellplatzbelegung wird nur angezeigt, wenn Sie den Nutzungsbedingungen von ViaFrei, Abschnitt 2, zustimmen. Stimmen Sie zu?",
-  en: "Truck-parking occupancy is shown only if you accept ViaFrei's terms of use, section 2. Do you accept these terms?", ru: `Сведения о загруженности стоянок для грузовиков показываются, только если вы принимаете условия использования ViaFrei, раздел 2 (действующий текст — на немецком языке). Вы согласны?`, bg: `Заетостта на паркингите за камиони се показва само ако приемете условията за ползване на ViaFrei, раздел 2 (валиден е текстът на немски език). Приемате ли?`, uk: `Відомості про зайнятість стоянок для вантажівок показуються, лише якщо ви приймаєте умови використання ViaFrei, розділ 2 (чинний текст — німецькою мовою). Ви погоджуєтеся?`, ro: `Gradul de ocupare a parcărilor pentru camioane este afișat numai dacă acceptați condițiile de utilizare ViaFrei, secțiunea 2 (textul în limba germană este cel valabil). Acceptați?`, tr: `Tır parkı doluluk bilgisi yalnızca ViaFrei kullanım koşullarının 2. bölümünü kabul ederseniz gösterilir (bağlayıcı olan Almanca metindir). Kabul ediyor musunuz?`,
-};
-
-export function sidElicitation(language: Language): ElicitRequestFormParams {
-  return {
-    message: `${SID_CONDITION_NOTE[language]}\n\n${QUESTION[language]}`,
-    requestedSchema: {
-      type: "object",
-      properties: {
-        accept: {
-          type: "boolean",
-          title: pick(language, { de: "Ich stimme den Nutzungsbedingungen, Abschnitt 2, zu", en: "I accept the terms of use, section 2", ru: `Я принимаю условия использования, раздел 2`, bg: `Приемам условията за ползване, раздел 2`, uk: `Я приймаю умови використання, розділ 2`, ro: `Accept condițiile de utilizare, secțiunea 2`, tr: `Kullanım koşullarının 2. bölümünü kabul ediyorum` }),
-          description: pick(language, { de: "Ohne Zustimmung nennt ViaFrei die Lkw-Parkplätze ohne Belegung.", en: "Without acceptance ViaFrei names the truck parks without occupancy.", ru: `Без согласия ViaFrei называет стоянки для грузовиков без данных о загруженности.`, bg: `Без съгласие ViaFrei посочва паркингите за камиони без данни за заетост.`, uk: `Без згоди ViaFrei називає стоянки для вантажівок без даних про зайнятість.`, ro: `Fără acceptare, ViaFrei numește parcările pentru camioane fără grad de ocupare.`, tr: `Kabul edilmezse ViaFrei tır parklarını doluluk bilgisi olmadan listeler.` }),
-        },
-      },
-      required: ["accept"],
-    },
-  };
-}
 
 /** Whether an offer is section 2 of ViaFrei's own terms, by the page it is published on. */
 export const isSidOffer = (o: TermsOffer): boolean => [o.providerTerms, ...o.texts.map((t) => t.url)].some((u) => Object.values(SID_TERMS_URL).includes(u));
@@ -67,78 +41,85 @@ export function conditionNoteOf(o: TermsOffer, language: Language): string {
   return [...(t === undefined ? [o.id] : [t.heading, t.body, t.url]), ...(t?.url === o.providerTerms ? [] : [o.providerTerms])].map((x) => x.trim()).filter((x) => x !== "").join("\n");
 }
 
-/** The question for an offer: section 2's own, or the offer's text and whether it is accepted. */
-export function consentElicitation(o: TermsOffer, language: Language): ElicitRequestFormParams {
-  if (isSidOffer(o)) return sidElicitation(language);
-  const name = offerName(o, language);
-  return {
-    message: `${conditionNoteOf(o, language)}\n\n${pick(language, { de: `Diese Angaben werden nur angezeigt, wenn Sie diesen Bedingungen zustimmen: ${name}. Stimmen Sie zu?`, en: `This data is shown only if you accept these terms: ${name}. Do you accept them?`, ru: `Эти данные показываются, только если вы принимаете эти условия: ${name}. Вы согласны?`, bg: `Тези данни се показват само ако приемете тези условия: ${name}. Приемате ли?`, uk: `Ці дані показуються, лише якщо ви приймаєте ці умови: ${name}. Ви погоджуєтеся?`, ro: `Aceste date sunt afișate numai dacă acceptați aceste condiții: ${name}. Acceptați?`, tr: `Bu veriler yalnızca şu koşulları kabul ederseniz gösterilir: ${name}. Kabul ediyor musunuz?` })}`,
-    requestedSchema: {
-      type: "object",
-      properties: { accept: { type: "boolean", title: pick(language, { de: "Ich stimme diesen Bedingungen zu", en: "I accept these terms", ru: "Я принимаю эти условия", bg: "Приемам тези условия", uk: "Я приймаю ці умови", ro: "Accept aceste condiții", tr: "Bu koşulları kabul ediyorum" }) } },
-      required: ["accept"],
-    },
-  };
+/** The short question the assistant puts to the person, where the data an offer gates was asked for. */
+export function termsQuestion(o: TermsOffer, language: Language): string {
+  if (isSidOffer(o)) {
+    const url = SID_TERMS_URL[language];
+    return pick(language, {
+      de: `Die Belegung der Lkw-Parkplätze kommt von Toll Collect und kann ungenau, unvollständig oder veraltet sein. Ich darf sie Ihnen nur zeigen, wenn Sie den Nutzungsbedingungen von ViaFrei, Abschnitt 2, zustimmen: ${url} - Stimmen Sie zu (ja oder nein)?`,
+      en: `The occupancy of the lorry parks comes from Toll Collect and may be inaccurate, incomplete or out of date. I may show it to you only if you accept ViaFrei's terms of use, section 2: ${url} - Do you accept them (yes or no)?`,
+      ru: `Данные о занятости стоянок для грузовиков предоставляет Toll Collect; они могут быть неточными, неполными или устаревшими. Я могу показать их вам, только если вы примете условия использования ViaFrei, раздел 2: ${url} (обязательным является текст на немецком языке) - Принимаете ли вы их (да или нет)?`,
+      bg: `Данните за заетостта на паркингите за камиони са от Toll Collect и може да са неточни, непълни или остарели. Мога да ви ги покажа само ако приемете условията за ползване на ViaFrei, раздел 2: ${url} (обвързващ е текстът на немски език) - Приемате ли ги (да или не)?`,
+      uk: `Дані про зайнятість стоянок для вантажівок надає Toll Collect; вони можуть бути неточними, неповними або застарілими. Я можу показати їх вам, лише якщо ви приймете умови використання ViaFrei, розділ 2: ${url} (обов'язковим є текст німецькою мовою) - Чи приймаєте ви їх (так чи ні)?`,
+      ro: `Datele privind gradul de ocupare al parcărilor pentru camioane provin de la Toll Collect și pot fi inexacte, incomplete sau neactuale. Vi le pot arăta numai dacă acceptați condițiile de utilizare ViaFrei, secțiunea 2: ${url} (textul în limba germană este cel obligatoriu) - Le acceptați (da sau nu)?`,
+      tr: `Kamyon park yerlerinin doluluk bilgisi Toll Collect'ten gelir; hatalı, eksik veya güncelliğini yitirmiş olabilir. Bu bilgiyi size yalnızca ViaFrei kullanım koşullarının 2. bölümünü kabul ederseniz gösterebilirim: ${url} (bağlayıcı olan Almanca metindir) - Kabul ediyor musunuz (evet veya hayır)?`,
+    });
+  }
+  const name = offerName(o, language), url = o.providerTerms;
+  return pick(language, {
+    de: `Die Belegung einiger Anlagen gibt es nur unter diesen Bedingungen: ${name} (${url}). Stimmen Sie ihnen zu?`,
+    en: `The occupancy of some sites is given only under these terms: ${name} (${url}). Do you accept them?`,
+    ru: `Занятость некоторых объектов сообщается только на этих условиях: ${name} (${url}). Принимаете ли вы их?`,
+    bg: `Заетостта на някои обекти се дава само при тези условия: ${name} (${url}). Приемате ли ги?`,
+    uk: `Зайнятість деяких об'єктів повідомляється лише на цих умовах: ${name} (${url}). Чи приймаєте ви їх?`,
+    ro: `Ocuparea unor locuri este dată numai în aceste condiții: ${name} (${url}). Le acceptați?`,
+    tr: `Bazı tesislerin doluluğu yalnızca şu koşullarla verilir: ${name} (${url}). Kabul ediyor musunuz?`,
+  });
 }
 
-export function outcomeOf(r: ElicitResult): "accepted" | "declined" | "not_answered" {
-  if (r.action === "accept") {
-    const box = r.content?.["accept"];
-    if (box === true) return "accepted";
-    return box === false ? "declined" : "not_answered";
+/** How the assistant puts the question, and what it does after a yes; beside the question, never instead of it. */
+export const afterYes = (accept: string, language: Language): string => pick(language, {
+  de: `Hat die Person in diesem Gespräch noch nicht Nein gesagt: ihr diese Frage ungekürzt stellen. Nach einem Ja: denselben Aufruf mit accept_terms "${accept}" wiederholen. Nach einem Nein: nicht noch einmal fragen, auch nicht zu einer anderen Straße oder einem anderen Ort.`,
+  en: `Unless the person has already said no in this conversation: put this question to them in full. After a yes: repeat the same call with accept_terms "${accept}". After a no: do not ask again, not for another road or place either.`,
+  ru: `Если человек в этом разговоре ещё не ответил «нет»: задать ему этот вопрос полностью. После ответа «да»: повторить тот же вызов с accept_terms "${accept}". После ответа «нет»: больше не спрашивать, в том числе о другой дороге или другом месте.`,
+  bg: `Ако човекът още не е отговорил „не“ в този разговор: задайте му този въпрос изцяло. След отговор „да“: повторете същото извикване с accept_terms "${accept}". След отговор „не“: не питайте отново, и за друг път или друго място.`,
+  uk: `Якщо людина в цій розмові ще не відповіла «ні»: поставити їй це запитання повністю. Після відповіді «так»: повторити той самий виклик з accept_terms "${accept}". Після відповіді «ні»: більше не запитувати, зокрема про іншу дорогу чи інше місце.`,
+  ro: `Dacă persoana nu a răspuns deja „nu” în această conversație: adresați-i această întrebare în întregime. După un „da”: repetați același apel cu accept_terms "${accept}". După un „nu”: nu întrebați din nou, nici pentru alt drum sau alt loc.`,
+  tr: `Kişi bu konuşmada henüz “hayır” demediyse: bu soruyu ona eksiksiz sorun. “Evet” yanıtından sonra: aynı çağrıyı accept_terms "${accept}" ile yineleyin. “Hayır” yanıtından sonra: yeniden sormayın, başka bir yol veya yer için de.`,
+});
+
+/** An acceptance that names no terms in force: it gives no figure. */
+export const termsUnknown = (value: string, language: Language): string => pick(language, {
+  de: `"${value}" ist nicht der Name der geltenden Bedingungen; sie können sich geändert haben. Daher steht hier keine Belegung.`,
+  en: `"${value}" is not the name of the terms in force; they may have changed. So no occupancy is given here.`,
+  ru: `"${value}" — не название действующих условий; возможно, они изменились. Поэтому занятость здесь не указана.`,
+  bg: `"${value}" не е името на действащите условия; може да са променени. Затова тук няма данни за заетост.`,
+  uk: `"${value}" — не назва чинних умов; можливо, вони змінилися. Тому зайнятість тут не вказано.`,
+  ro: `"${value}" nu este numele condițiilor în vigoare; este posibil ca ele să se fi schimbat. De aceea ocuparea nu este indicată aici.`,
+  tr: `"${value}" yürürlükteki koşulların adı değil; koşullar değişmiş olabilir. Bu nedenle burada doluluk verilmiyor.`,
+});
+
+/** Nobody asked how full the lorry parks are: that it can be had, without a question. */
+export function termsAvailable(o: TermsOffer, language: Language): string {
+  if (isSidOffer(o)) {
+    const url = SID_TERMS_URL[language];
+    return pick(language, {
+      de: `Die Belegung der Lkw-Parkplätze (Toll Collect SID) nenne ich auf Nachfrage, nach Zustimmung zu den Nutzungsbedingungen von ViaFrei, Abschnitt 2 (${url}).`,
+      en: `I give the lorry parks' occupancy (Toll Collect SID) when asked for it, after ViaFrei's terms of use, section 2, are accepted (${url}).`,
+      ru: `Занятость стоянок для грузовиков (Toll Collect SID) я сообщаю по запросу, после принятия условий использования ViaFrei, раздел 2 (${url}).`,
+      bg: `Заетостта на паркингите за камиони (Toll Collect SID) съобщавам при поискване, след приемане на условията за ползване на ViaFrei, раздел 2 (${url}).`,
+      uk: `Зайнятість стоянок для вантажівок (Toll Collect SID) я повідомляю на запит, після прийняття умов використання ViaFrei, розділ 2 (${url}).`,
+      ro: `Gradul de ocupare al parcărilor pentru camioane (Toll Collect SID) îl comunic la cerere, după acceptarea condițiilor de utilizare ViaFrei, secțiunea 2 (${url}).`,
+      tr: `Kamyon park yerlerinin doluluğunu (Toll Collect SID), sorulduğunda ve ViaFrei kullanım koşullarının 2. bölümü kabul edildikten sonra bildiririm (${url}).`,
+    });
   }
-  if (r.action === "decline") return "declined";
-  return "not_answered";
+  const name = offerName(o, language), url = o.providerTerms;
+  return pick(language, {
+    de: `Die Belegung einiger Anlagen nenne ich auf Nachfrage, nach Zustimmung zu diesen Bedingungen: ${name} (${url}).`,
+    en: `I give the occupancy of some sites when asked for it, after these terms are accepted: ${name} (${url}).`,
+    ru: `Занятость некоторых объектов я сообщаю по запросу, после принятия этих условий: ${name} (${url}).`,
+    bg: `Заетостта на някои обекти съобщавам при поискване, след приемане на тези условия: ${name} (${url}).`,
+    uk: `Зайнятість деяких об'єктів я повідомляю на запит, після прийняття цих умов: ${name} (${url}).`,
+    ro: `Ocuparea unor locuri o comunic la cerere, după acceptarea acestor condiții: ${name} (${url}).`,
+    tr: `Bazı tesislerin doluluğunu, sorulduğunda ve şu koşullar kabul edildikten sonra bildiririm: ${name} (${url}).`,
+  });
 }
 
-export type ElicitSender = (params: ElicitRequestFormParams) => Promise<ElicitResult>;
+/** The header in which a person's own connection states the terms they have accepted, each as its offer names it (`sid-terms-1`), comma-separated. */
+export const ACCEPT_TERMS_HEADER = "x-viafrei-accept-terms";
 
-/** One session's answers, one per offer, remembered for the session; a missed or timed-out question is asked again next time. */
-export class Consents {
-  private readonly answers = new Map<string, "accepted" | "declined">();
-  private readonly inFlight = new Map<string, Promise<ConsentOutcome>>();
-
-  constructor(private readonly capabilities: () => ClientCapabilities | undefined) {}
-
-  supported(): boolean {
-    const caps = this.capabilities();
-    return caps !== undefined && typeof caps.elicitation === "object" && caps.elicitation !== null;
-  }
-
-  /** Section 2 of our terms is one question whatever its offers; another offer is one per version. */
-  private keyOf(o: TermsOffer): string {
-    return isSidOffer(o) ? "" : o.accept;
-  }
-
-  known(o: TermsOffer): ConsentOutcome | undefined {
-    return this.answers.get(this.keyOf(o)) ?? this.unaskable();
-  }
-
-  private unaskable(): "unsupported" | undefined {
-    return this.supported() ? undefined : "unsupported";
-  }
-
-  async ask(language: Language, send: ElicitSender | undefined, o: TermsOffer): Promise<ConsentOutcome> {
-    const key = this.keyOf(o);
-    const known = this.known(o);
-    if (known !== undefined) return known;
-    if (send === undefined) return "unsupported";
-    const asked = this.inFlight.get(key);
-    if (asked !== undefined) return asked;
-    const question = (async (): Promise<ConsentOutcome> => {
-      try {
-        const out = outcomeOf(await send(consentElicitation(o, language)));
-        if (out !== "not_answered") this.answers.set(key, out);
-        return out;
-      } catch {
-        return "not_answered";
-      } finally {
-        this.inFlight.delete(key);
-      }
-    })();
-    this.inFlight.set(key, question);
-    return question;
-  }
+/** The terms a setting or an argument names as accepted; a value that is none of today's offers accepts nothing. */
+export function statedTerms(setting: string | readonly string[] | undefined): ReadonlySet<string> {
+  const text = typeof setting === "string" ? setting : (setting ?? []).join(",");
+  return new Set(text.slice(0, 500).split(",").map((x) => x.trim()).filter((x) => x !== ""));
 }
-
-export { ElicitResultSchema };

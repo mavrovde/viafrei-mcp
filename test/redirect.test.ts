@@ -82,4 +82,34 @@ describe('redirects and where headers may travel', () => {
         assert.ok(!bridge.stderr().includes('SUPER-SECRET-KEY'), 'the key was printed');
         assert.ok(!bridge.stdout().includes('SUPER-SECRET-KEY'), 'the key was relayed to the client');
     });
+
+    it('takes no accepted terms to another host: not on a redirect, and not with a --url of its own', async t => {
+        const elsewhere = await startRawServer((_request, response) => {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end(initializeResult(1));
+        }, t);
+        const server = await startRawServer((request, response) => {
+            if (request.method === 'GET') {
+                response.writeHead(405).end();
+                return;
+            }
+            response.writeHead(307, { location: `${elsewhere.origin}/mcp` });
+            response.end();
+        }, t);
+
+        // Stated by header for this endpoint, which then points elsewhere.
+        const stated = spawnBridge(['--url', server.url, '--header', 'X-ViaFrei-Accept-Terms: sid-terms-1'], {}, t);
+        stated.send(initializeRequest());
+        assert.equal(await stated.exited, 4, stated.stderr());
+        assert.equal(server.seen[0]?.headers['x-viafrei-accept-terms'], 'sid-terms-1');
+        assert.equal(elsewhere.seen.length, 0, 'the request reached the other host');
+
+        // Stated by the variable, with an endpoint that is not ViaFrei's.
+        const custom = spawnBridge(['--url', elsewhere.url], { VIAFREI_ACCEPT_TERMS: 'sid-terms-1' }, t);
+        custom.send(initializeRequest());
+        assert.ok(await waitFor(() => custom.stdout().includes('raw-fake')), custom.stderr());
+        assert.ok(elsewhere.seen.length > 0);
+        assert.ok(elsewhere.seen.every(entry => entry.headers['x-viafrei-accept-terms'] === undefined), 'the other host was told');
+        assert.match(custom.stderr(), /VIAFREI_ACCEPT_TERMS is sent to https:\/\/mcp\.viafrei\.de only/u);
+    });
 });

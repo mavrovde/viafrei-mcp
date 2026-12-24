@@ -179,10 +179,10 @@ const credit = (family: string, text: string) => ({ family, domain: "roads", pub
 const count = (text: string, part: string) => text.split(part).length - 1;
 
 describe("coach places, on-street bays and loading bays in find_parking", () => {
-  const item = (o: Partial<T.ParkingContextItem>): T.ParkingContextItem => ({ id: "x", kind: "coach_parking", variant: "parking", name: "Zirkusweg, Ecke Reeperbahn", ref: null, detail: null, facts: { coaches: 4 }, distanceM: 420, kindTotal: 2, kindVariants: { parking: 1, stop_only: 1 }, sourceFamily: "town_coaches", ...o });
+  const item = (o: Partial<T.ParkingContextItem>): T.ParkingContextItem => ({ id: "x", kind: "coach_parking", variant: "parking", name: "Zirkusweg, Ecke Reeperbahn", ref: null, detail: null, facts: { coaches: 4 }, distanceM: 420, kindTotal: 2, kindVariants: { parking: 1, stop_only: 1 }, sourceFamily: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z", ...o });
   const bay = (o: Partial<T.ParkingContextItem>) => item({ kind: "street_parking", variant: "ticket", name: "Rehhoffstraße", facts: null, distanceM: 90, kindTotal: 23, kindVariants: { ticket: 20, loading: 3 }, sourceFamily: "town_bays", ...o });
   const items = [item({}), item({ id: "y", variant: "stop_only", name: "Brooktorkai", facts: { coaches: 1 }, distanceM: 1_300 }), bay({}), bay({ id: "b", variant: "disc", name: "Akazienallee", facts: { max_minutes: 180, when_1: "17:9_20" }, distanceM: 120 })];
-  const zone = { id: "z", variant: "load_deliver", name: "Ladezone Marktstraße", ref: null, detail: null, detourState: null, validFrom: null, validTo: null, facts: {}, distanceM: 240, sourceFamily: "town_loading" };
+  const zone = { id: "z", variant: "load_deliver", name: "Ladezone Marktstraße", ref: null, detail: null, detourState: null, validFrom: null, validTo: null, facts: {}, distanceM: 240, sourceFamily: "town_loading", publishedSeenAt: "2026-03-01T04:00:00Z" };
   const sites = exampleOf<{ data: T.ParkingSite[] }>("listParkingOptions").data;
   const park = (data: unknown[], roadContext: T.ParkingContextItem[] | null) => serve("listParkingOptions", data, {
     around: { osmCarParks: null, osmDataAsOf: null, roadContext }, attribution: [credit("park_alpha", "Parken: Stadt A"), credit("town_coaches", "Reisebusse: Stadt A"), credit("town_bays", "Parkraum: Stadt A")],
@@ -205,6 +205,48 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     expect(a.said).toMatch(/^Keine Parkplätze gefunden\. Gesucht im Umkreis von 10 km/u);
     expect(a.said).toContain("Für Reisebusse: Plätze der Stadt in der Nähe:\n- Zirkusweg, Ecke Reeperbahn — zum Parken, 4 Busse, 420 m\n- Brooktorkai — nur zum Halten (Ein- und Aussteigen), 1 Bus, 1,3 km");
     expect(a.said).toContain("23 Stellplätze im Umkreis von 300 m (Ladezone: 3, mit Parkschein: 20)\n- Rehhoffstraße — mit Parkschein, 90 m\n- Akazienallee — mit Parkscheibe, zu bestimmten Zeiten, höchstens 180 min, 120 m");
+  });
+  // A client that shows only the structured part loses none of them.
+  const blocks = {
+    coachPlaces: { radiusM: 2_000, total: 2, note: "Es gilt die Beschilderung vor Ort.", entries: [
+      { name: "Zirkusweg, Ecke Reeperbahn", use: "parking", coaches: 4, distanceM: 420, source: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z" }, { name: "Brooktorkai", use: "stop_only", coaches: 1, distanceM: 1_300, source: "town_coaches", publishedSeenAt: "2026-03-20T04:00:00Z" }] },
+    streetBays: { radiusM: 300, total: 23, rules: { ticket: 20, loading: 3 }, occupancyPublished: false, note: "Es gilt die Beschilderung vor Ort.", entries: [
+      { name: "Rehhoffstraße", kind: "street_parking", rule: "ticket", certainTimesOnly: false, maxMinutes: null, distanceM: 90, source: "town_bays", publishedSeenAt: "2026-03-20T04:00:00Z" },
+      { name: "Akazienallee", kind: "street_parking", rule: "disc", certainTimesOnly: true, maxMinutes: 180, distanceM: 120, source: "town_bays", publishedSeenAt: "2026-03-20T04:00:00Z" }] },
+    loadingBays: { asOf: expect.any(String), note: "Es gilt die Beschilderung vor Ort.", kinds: [{ kind: "loading_zone", radiusM: 500, total: 7, entries: [{ name: "Ladezone Marktstraße", use: "load_deliver", distanceM: 240, source: "town_loading", publishedSeenAt: "2026-03-01T04:00:00Z" }] }] },
+  };
+  const structured = async () => (await ask("find_parking", { ...at, language: "de" })).structured;
+  it("the structured part names them too: beside sites, beside OpenStreetMap's car parks alone, and alone", async () => {
+    zones();
+    park(sites, items);
+    expect(await structured()).toMatchObject({ ...blocks, facilities: [expect.anything()] });
+    park([], items);
+    expect(await structured()).toMatchObject({ ...blocks, facilities: [] });
+    const osm = { id: "way/1", name: "Parkplatz Markt", operator: null, street: null, houseNo: null, zip: null, town: null, location: at, distanceM: 50 };
+    serve("listParkingOptions", [], { around: { osmCarParks: [osm], osmDataAsOf: null, roadContext: items } });
+    expect(await structured()).toMatchObject({ ...blocks, osmFacilities: [expect.anything()] });
+  });
+  it("each block carries the caution in the answer's language", async () => {
+    zones();
+    park(sites, items);
+    const notes = await Promise.all(LANGUAGES.map(async (language) => {
+      const { structured: s, said: text } = await ask("find_parking", { ...at, language });
+      const [a, b, c] = Object.keys(blocks).map((key) => (s[key] as { note: string }).note);
+      expect([b, c]).toEqual([a, a]);
+      expect(text).toContain(a);
+      return a;
+    }));
+    expect(new Set(notes).size).toBe(LANGUAGES.length);
+  });
+  it("the structured part has no block nothing is held for, and an entry without a name has none", async () => {
+    mockServer.use(offering([]));
+    park(sites, null);
+    for (const key of Object.keys(blocks)) expect(await structured()).not.toHaveProperty(key);
+    const { publishedSeenAt: _, ...undated } = bay({ kind: "new_kind", variant: null, name: null, kindVariants: null });
+    park(sites, [undated]);
+    const s = await structured();
+    expect(s["streetBays"]).toMatchObject({ rules: null, entries: [{ name: null, kind: "new_kind", rule: null, publishedSeenAt: null }] });
+    expect(s).not.toHaveProperty("coachPlaces");
   });
   it("a filter, a kind or a motorway asks for sites alone; nothing published says nothing; an unknown rule or kind is listed", async () => {
     zones();

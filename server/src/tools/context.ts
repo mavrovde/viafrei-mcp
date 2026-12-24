@@ -5,7 +5,6 @@ import { ApiError, atParam } from "../api/client.js";
 import type { OperationId } from "../api/operations.js";
 import type { LocationData, PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
 import { creditPlace, toolError, type Language } from "../presentation.js";
-import type { ConsentOutcome } from "../sid-consent.js";
 import { dominantTown, inQualifier, landCodeOf, NAMESAKES_SHOWN, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
 import { placeWordsOf } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
@@ -51,8 +50,8 @@ export type ToolContext = {
   readonly watches: SessionWatches;
   /** At most one fuel refresh ask per place per 30 min (stale fuel prices); none = never ask. */
   readonly fuelAsks?: RefreshBudget;
-  /** Asks the person to accept the terms a source is offered under (MCP elicitation); undefined when the client cannot be asked. */
-  readonly askConsent?: (language: Language, offer: TermsOffer) => Promise<ConsentOutcome>;
+  /** The terms the person states as accepted, by name: in their connection's setting, or by a yes in this session, which `accept` keeps. */
+  readonly terms?: { readonly stated: ReadonlySet<string>; readonly accept: (offer: TermsOffer) => void };
 };
 
 export type Args = Readonly<Record<string, unknown>>;

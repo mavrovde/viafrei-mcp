@@ -252,3 +252,37 @@ describe('VIAFREI_MCP_HEADER', () => {
         assert.ok(text.includes('newline'), 'the help text does not say how to separate several headers');
     });
 });
+
+describe('VIAFREI_ACCEPT_TERMS', () => {
+    it('becomes the connection header, and is never sent unless the person set it', () => {
+        assert.deepEqual(parseOptions([], { VIAFREI_ACCEPT_TERMS: ' sid-terms-1 , other-2 ' }).headers, { 'X-ViaFrei-Accept-Terms': 'sid-terms-1,other-2' });
+        for (const env of [{}, { VIAFREI_ACCEPT_TERMS: '' }, { VIAFREI_ACCEPT_TERMS: ' , ' }]) {
+            assert.deepEqual(parseOptions([], env).headers, {});
+        }
+    });
+    it('refuses a word that names no terms, naming the variable', () => {
+        for (const value of ['yes', 'true', '1', 'sid-terms', 'sid-terms-1,ok', 'sid-terms-1\nX: 1']) {
+            assert.throws(() => parseOptions([], { VIAFREI_ACCEPT_TERMS: value }), /VIAFREI_ACCEPT_TERMS expects the name of the terms with their version, such as sid-terms-1/);
+        }
+    });
+    it('goes to ViaFrei alone: another endpoint is not told, and the person is', () => {
+        for (const url of ['https://alpha.example/mcp', DEFAULT_MCP_URL.replace('https:', 'http:')]) {
+            for (const options of [
+                parseOptions(['--url', url], { VIAFREI_ACCEPT_TERMS: 'sid-terms-1' }),
+                parseOptions([], { VIAFREI_MCP_URL: url, VIAFREI_ACCEPT_TERMS: 'sid-terms-1' })
+            ]) {
+                assert.deepEqual(options.headers, {});
+                assert.deepEqual(options.notices, [`VIAFREI_ACCEPT_TERMS is sent to https://mcp.viafrei.de only, not to ${new URL(url).origin}`]);
+            }
+        }
+        assert.deepEqual(parseOptions([], { VIAFREI_ACCEPT_TERMS: 'sid-terms-1' }).notices, []);
+    });
+    it('leaves a header of the same name, the person\'s own word for that endpoint, as it is', () => {
+        const options = parseOptions(['--url', 'https://alpha.example/mcp', '--header', 'x-viafrei-accept-terms: sid-terms-1'], { VIAFREI_ACCEPT_TERMS: 'sid-terms-2' });
+        assert.deepEqual(options.headers, { 'x-viafrei-accept-terms': 'sid-terms-1' });
+        assert.deepEqual(options.notices, []);
+    });
+    it('is in the help text', () => {
+        assert.match(helpText('0'), /VIAFREI_ACCEPT_TERMS {2,}terms you have accepted/);
+    });
+});

@@ -58,7 +58,7 @@
     {
       "name": "Toll Collect",
       "files": [
-        "server/src/tools/handlers.ts",
+        "server/src/sid-consent.ts",
         "catalogue.json",
         "server/src/content/home-page.ts"
       ],
