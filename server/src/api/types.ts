@@ -196,21 +196,23 @@ export type ApiRoadStatus = {
   items: ApiRoadStatusItem[];
   hidden: number; hiddenClosures: number; canRaise: boolean;
   sourcesAnswered: { sourceFamily: string; asOf: string | null }[];
-  guidance: { title: string | null; titleEnglish: string | null; words: string | null; wordsEnglish: string | null; from: string | null; to: string | null; via: string | null; until: string | null }[];
+  guidance: { title: string | null; titleEnglish: string | null; words: string | null; wordsEnglish: string | null; titleTranslation?: MessageTranslation; wordsTranslation?: MessageTranslation; from: string | null; to: string | null; via: string | null; until: string | null }[];
   plannedWorksHaveNoCoordinates: boolean;
 };
 /** API 2.0.4's RoadStatusItem: the fields check_road_status says. */
 export type ApiRoadStatusItem = {
   status: string; term: string; sourceFamily: string; road: string; kind: string | null;
   title: string | null; subtitle: string | null; description: string[]; place: string | null; detail: string | null;
+  /** In the language asked; the road operator's `description` has none. */
+  titleTranslation?: MessageTranslation; placeTranslation?: MessageTranslation; detailTranslation?: MessageTranslation;
   /** The sections the road operator publishes the site as; 0 for another source's entry. */
   segments: number;
   from: string | null; to: string | null; measureTo: string | null;
 };
-/** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (withheld: too long and not to be cut), the facts, the span. */
-export type RoadStatusItem = { label: string; road: string; namedRoad: boolean; shown: string; withheld?: true; facts: RoadFacts | null; from: string | null; to: string | null; measureTo: string | null };
+/** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (withheld: too long and not to be cut) and, where they are a translation, who made it (`by`) and the German (`original`), the facts, the span. */
+export type RoadStatusItem = { label: string; road: string; namedRoad: boolean; shown: string; by?: "machine" | "table"; original?: string; withheld?: true; facts: RoadFacts | null; from: string | null; to: string | null; measureTo: string | null };
 /** The Autobahn GmbH's traffic guidance (strategic routing) switched on for the road. */
-export type RoadGuidance = { title: string | null; titleEn: string | null; words: string | null; wordsEn: string | null; from: string | null; to: string | null; via: string | null; until: string | null };
+export type RoadGuidance = { title: string | null; titleEn: string | null; words: string | null; wordsEn: string | null; titleTranslation?: MessageTranslation; wordsTranslation?: MessageTranslation; from: string | null; to: string | null; via: string | null; until: string | null };
 /** Proposed: today's jam detail (JamDetail, as jamStructured sends it). */
 export type RoadJam = {
   lengthKm: number | null; endText: string | null; endPlace: { km: number | null; side: string; place: string } | null;
@@ -348,7 +350,7 @@ export type RefreshData = { id: string; source: string; state: RefreshState; set
 export type StationFacilitiesData = {
   station: { name: string }; counts: { active: number; inactive: number; unknown: number };
   facilities: {
-    id: string; kind: string; position: string | null; state: string;
+    id: string; kind: string; position: string | null; positionTranslation?: MessageTranslation; state: string;
     /** Proposed (today's): the operator's own explanation of the state ("not monitored", "under maintenance"). */
     stateExplanation?: string | null;
     /** Proposed (today's): another unit at the station has the same kind and name, so the answer names its number. */
@@ -386,7 +388,7 @@ export type ParkingBaysData = { kind: string; counts: ParkingBayCounts; bays: Pa
 /** getStationPage, as describe_station says it (pageFromApi reads the API's StationPageEnvelope.data into it): today's station page, its sections built by the page's own rules. */
 export type RailLamp = "red" | "yellow" | "green" | "unknown";
 export type RailReason = { kind: "late" | "cancelled" | "median" | "platform" | "alert" | "sight" | "line"; n?: number; of?: number; side?: "dep" | "arr" | "both"; min?: number; line?: string; long?: boolean; lamp?: RailLamp };
-export type StationPageLift = { kind: string; description: string | null; tracks: string[]; state: "active" | "inactive" | "unknown"; reason: string | null; resumeAt: string | null };
+export type StationPageLift = { kind: string; description: string | null; descriptionTranslation?: MessageTranslation; tracks: string[]; state: "active" | "inactive" | "unknown"; reason: string | null; resumeAt: string | null };
 export type StationPageDeparture = { planned: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; delayMin: number | null; cancelled: boolean; noForecast: boolean; replacementBus: boolean };
 export type StationPageAlert = { header: string; headerTranslation?: MessageTranslation; lines: string[]; atStation: boolean; until: string | null };
 export type StationPagePlatform = { tracks: string[]; name: string | null; lift?: "ok" | "unknown" | "none" | "out"; stepFree?: Limitation; heightCm?: { min: number; max: number } | null };
@@ -411,7 +413,7 @@ export type ApiPageSection = {
   header?: { name: string; stationNo: string | null; eva: string | null; evaNumbers: string[]; slug: string | null; street: string | null; zipcode: string | null; city: string | null; land: string | null; category: number | null };
   railAmpel?: { lamp: RailLamp; trips: number; reasons: RailReason[]; lines: { line: string; long: boolean; lamp: RailLamp }[] };
   stepFreeNow?: { platforms: ApiPagePlatform[]; blocked: ApiPagePlatform[]; steplessAccess: string | null };
-  lifts?: { id: string; kind: string; position: string | null; state: "active" | "inactive" | "unknown"; equipmentNo: string | null }[];
+  lifts?: { id: string; kind: string; position: string | null; positionTranslation?: MessageTranslation; state: "active" | "inactive" | "unknown"; equipmentNo: string | null }[];
   platforms?: { releasedOn: string | null; stations: { name: string | null; total: number; list: { name: string | null; tracks: string[]; stated: boolean; facts: { stepFree: Access }; heightCm: { min: number; max: number } | null }[] }[] };
   departures?: { plannedAt: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; platformChanged: boolean; delayMin: number | null; cancelled: boolean; noForecast: boolean }[];
   alerts?: StationPageAlert[];

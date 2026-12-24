@@ -14,7 +14,9 @@ import type * as T from "../src/api/types.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { autobahnLine as autobahnLineOf, headlineWords, roadEventLine as roadEventLineOf, roadworksLine as roadworksLineOf, situationLine as situationLineOf } from "../src/tools/handlers.js";
 import { alertLines } from "../src/tools/transit-words.js";
-import { stationPageSectionsText } from "../src/tools/station-sections.js";
+import { facilitiesText } from "../src/tools/facilities.js";
+import { notesOnce } from "../src/presentation.js";
+import { pageFromApi, stationPageSectionsText } from "../src/tools/station-sections.js";
 import { machineNote, translated, translatedQuote } from "../src/tools/translations.js";
 
 const autobahnLine = credited(autobahnLineOf);
@@ -107,7 +109,7 @@ describe("the tools", () => {
   afterEach(() => { vi.useRealTimers(); });
   const NOTE = "Entries in English are machine translations of the publishers' German texts.";
   async function call(name: string, args: Record<string, unknown>, situations: T.RoadSituation[]): Promise<CallToolResult> {
-    for (const op of ["getMotorwayConditions", "listRoadConditions"]) {
+    for (const op of ["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions"]) {
       const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>(op);
       mockServer.use(handlerFor(op, () => HttpResponse.json({ ...ex, data: { ...ex.data, situations, counts: [] }, meta: { ...ex.meta, page: { limit: 20, hasMore: false, nextCursor: null } } })));
     }
@@ -143,6 +145,24 @@ describe("the tools", () => {
     expect(events[0]).toMatchObject({ headline: "Sewer works", headlineOriginal: "Kanalbau", headlineMachineTranslated: true });
     expect(events[1]).toMatchObject({ headline: "Kanalbau" });
     expect(events[1]).not.toHaveProperty("headlineOriginal");
+    expect(events[0]).toMatchObject({ textOriginal: "Musterstraße zwischen Beispielweg und Am Markt", textMachineTranslated: true });
+    expect(events[1]).not.toHaveProperty("textOriginal");
+  });
+  it("give the German of every translated text as data: each tool that lists road messages", async () => {
+    const rows = [inWords("ru", { road: "A7" }), city({ id: "c2", road: "A7", description: null })];
+    for (const [tool, where] of [["find_roadworks_ahead", { place: "Köln" }], ["find_roadworks_ahead", { road: "A7" }], ["find_roadworks_ahead", { road: "A7", place: "Köln" }], ["find_roadworks_ahead", { place: "Hessen" }], ["check_road_status", NEAR], ["check_autobahn_traffic", { roads: ["A7"] }]] as const) {
+      const r = await call(tool, { ...where, language: "ru" }, rows);
+      const { events } = r.structuredContent as { events: Record<string, unknown>[] };
+      expect(events, `${tool} ${JSON.stringify(where)}`).toHaveLength(2);
+      const first = events.find((e) => e["id"] === "c1");
+      expect(first, tool).toMatchObject({ headline: "Sewer works", headlineOriginal: "Kanalbau", textOriginal: "Musterstraße zwischen Beispielweg und Am Markt", textMachineTranslated: true });
+      expect(events.find((e) => e["id"] === "c2"), tool).not.toHaveProperty("textOriginal");
+    }
+  });
+  it("a German text that may not be cut and is too long is not given in part", async () => {
+    const long = "Vollsperrung wegen Unfall. ".repeat(20);
+    const r = await call("check_road_status", { ...NEAR, language: "en" }, [inWords("en", { description: long, sourceFamily: "polizei_x" })]);
+    expect((r.structuredContent as { events: Record<string, unknown>[] }).events[0]).toMatchObject({ textOriginal: null, textMachineTranslated: true });
   });
   it.each(LANGUAGES)("ask the road reads in %s", async (language) => {
     await call("check_road_status", { ...NEAR, language }, [inWords(language)]);
@@ -169,5 +189,44 @@ describe("service alerts", () => {
     expect(said(done("en", "Lift closed", { machine: false }), "en")).not.toContain("machine translation");
     expect(said(undefined, "en")).toContain("Aufzug gesperrt");
     expect(said(done("en", "Lift closed"), "de")).toContain("Aufzug gesperrt");
+  });
+});
+
+describe("where a lift is", () => {
+  const NOW = new Date("2026-03-30T09:00:00Z");
+  const lift = (t?: T.MessageTranslation) => ({ id: "1", kind: "elevator", position: "zu Gleis 2/3 (Halle Nord)", state: "inactive" as const, equipmentNo: null, ...(t === undefined ? {} : { positionTranslation: t }) });
+  const page = (language: Language, t?: T.MessageTranslation): string => stationPageSectionsText(pageFromApi({ pageUrl: null, sections: [{ id: "lifts", asOf: null, sources: [], lifts: [lift(t)] }] }, "Musterstadt"), language, NOW);
+  const list = (language: Language, t?: T.MessageTranslation): string => facilitiesText(language, { station: { name: "Musterstadt" }, counts: { active: 0, inactive: 1, unknown: 0 }, facilities: [lift(t)] } as unknown as T.StationFacilitiesData, undefined, 10);
+  it.each([page, list])("is said translated, a machine's named once; else as before", (say) => {
+    expect(say("ru", done("ru", "к пути 2/3 (зал Nord)"))).toContain("к пути 2/3 (зал Nord)");
+    expect(say("ru", done("ru", "к пути 2/3 (зал Nord)"))).not.toContain("Halle");
+    expect(say("ru", done("ru", "к пути 2/3"))).toContain(machineNote(true, "ru")[0]);
+    expect(say("ru", done("ru", "к пути 2/3", { machine: false }))).not.toContain(machineNote(true, "ru")[0]);
+    expect(say("ru", done("ru", null, { state: "pending" }))).toBe(say("ru"));
+    expect(say("ru")).toContain("«zu Gleis 2/3 (Halle Nord)», по-немецки");
+    expect(say("de", done("ru", "x"))).toContain("zu Gleis 2/3 (Halle Nord)");
+  });
+});
+
+describe("a family's notes once, whatever the languages of the reads", () => {
+  const meta = (language: string, by: Record<string, string[]>, own: string[] = []) => ({
+    requestId: "r", generatedAt: "2026-03-30T09:00:00Z", language, notes: { condition: [...Object.values(by).flat(), ...own], purpose: [] },
+    notesByFamily: Object.fromEntries(Object.entries(by).map(([f, condition]) => [f, { condition, purpose: [] }])),
+  });
+  it("the German original of as many notes, whichever read came first; every other family's stays", () => {
+    const [de, en] = [meta("de", { a: ["A de"] }), meta("en", { a: ["A en"], b: ["B en"] })];
+    expect(notesOnce([en, de], "condition")).toEqual(["B en", "A de"]);
+    expect(notesOnce([de, en], "condition")).toEqual(["A de", "B en"]);
+    expect(notesOnce([en, de], "purpose")).toEqual([]);
+  });
+  it("the language that gives more of its notes, so that none is lost", () => {
+    expect(notesOnce([meta("de", { a: ["A de"] }), meta("en", { a: ["A en", "A2 en"] })], "condition")).toEqual(["A en", "A2 en"]);
+    expect(notesOnce([meta("en", { a: ["A en"] }), meta("en", { a: ["A2 en"] }), meta("de", { a: ["A de"] })], "condition")).toEqual(["A en", "A2 en"]);
+  });
+  it("a note of the answer itself, one two families share, and a read without families stay", () => {
+    expect(notesOnce([meta("en", { a: ["A en"] }, ["Read today."]), meta("de", { a: ["A de"] })], "condition")).toEqual(["Read today.", "A de"]);
+    expect(notesOnce([meta("en", { a: ["both"], b: ["both"] }), meta("de", { a: ["A de"] })], "condition")).toEqual(["both", "A de"]);
+    const { notesByFamily: _, ...bare } = meta("en", { a: ["A en"] });
+    expect(notesOnce([bare, meta("de", { a: ["A de"] })], "condition")).toEqual(["A en", "A de"]);
   });
 });

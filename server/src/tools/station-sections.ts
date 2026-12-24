@@ -8,7 +8,7 @@ import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
 import { liveShareAlikeSubject, namesList } from "./departure-words.js";
-import { facilityNameIn } from "./facilities.js";
+import { unitPlace } from "./facilities.js";
 import { alertHead } from "./transit-words.js";
 import { byMachine, machineNote } from "./translations.js";
 
@@ -156,8 +156,8 @@ export function liftLabel(u: T.StationPageLift, language: Language): string {
   const kind = kinds[u.kind] ?? W()[language].kind.other;
   if (language === "de" && u.description !== null && u.description !== "") return `${kind} ${u.description}`;
   if (u.tracks.length > 0) return `${kind} (${W()[language].track} ${u.tracks.join("/")})`;
-  // No tracks, but DB's position words: those, in English where the glossary finishes them, else quoted.
-  if (u.description !== null && u.description !== "") return `${kind} ${facilityNameIn(language, u.description)}`;
+  // No tracks, but DB's position words: those translated, else in English where the glossary finishes them, else quoted.
+  if (u.description !== null && u.description !== "") return `${kind} ${unitPlace(language, u.description, u.descriptionTranslation)}`;
   return `${kind} (${W()[language].noLocation})`;
 }
 
@@ -219,7 +219,7 @@ export function pageFromApi(page: NonNullable<T.ApiStationPage>, stationName: st
         const access = f?.steplessAccess;
         return f === undefined ? base : { ...base, platforms: f.platforms, blocked: f.blocked, steplessAccess: access === "yes" || access === "partial" || access === "no" || access === "unknown" ? access : null };
       }
-      case "lifts": return { ...base, units: (s.lifts ?? []).map((u) => ({ kind: u.kind, description: u.position, tracks: [], state: u.state, reason: null, resumeAt: null })) };
+      case "lifts": return { ...base, units: (s.lifts ?? []).map((u) => ({ kind: u.kind, description: u.position, ...(u.positionTranslation === undefined ? {} : { descriptionTranslation: u.positionTranslation }), tracks: [], state: u.state, reason: null, resumeAt: null })) };
       case "platforms": return { ...base, platforms: (s.platforms?.stations ?? []).flatMap((st) => st.list.map((p) => ({ tracks: p.tracks, name: p.name, stepFree: p.stated ? p.facts.stepFree : "unknown", heightCm: p.heightCm }))) };
       case "departures": return { ...base, rows: (s.departures ?? []).map((d) => ({ planned: d.plannedAt, line: d.line, destination: d.destination, platform: d.platform, plannedPlatform: d.platformChanged ? d.plannedPlatform : null, delayMin: d.delayMin, cancelled: d.cancelled, noForecast: d.noForecast, replacementBus: false })) };
       case "service_alerts": return { ...base, alerts: s.alerts ?? [] };
@@ -278,7 +278,7 @@ export function stationPageSectionsText(page: NonNullable<T.StationPage>, langua
           const extra = [u.reason === null ? null : `${w.reason}: ${u.reason}`, u.resumeAt === null ? null : `${w.back} ${standTime(u.resumeAt, language, now)}`].filter((x): x is string => x !== null);
           return `- ${liftLabel(u, language)}: ${w.state[u.state]}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
         };
-        out.push("", `${w.lifts}${dated(s.asOf, language, now)}:`, ...listed(units, liftLine, language));
+        out.push("", `${w.lifts}${dated(s.asOf, language, now)}:`, ...listed(units, liftLine, language), ...machineNote(units.slice(0, LIST_SHOWN).some((u) => u.description !== null && u.tracks.length === 0 && byMachine(u.descriptionTranslation, language)), language));
         break;
       }
       case "platforms": {

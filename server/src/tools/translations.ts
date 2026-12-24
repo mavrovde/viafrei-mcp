@@ -17,6 +17,12 @@ export function byMachine(t: MessageTranslation | undefined, language: Language)
   return t?.machine === true && translated(t, language) !== undefined;
 }
 
+/** Who made that translation: a machine, or the API's own table of phrases; undefined where none is said. */
+export function translator(t: MessageTranslation | undefined, language: Language): "machine" | "table" | undefined {
+  if (translated(t, language) === undefined) return undefined;
+  return t?.machine === true ? "machine" : "table";
+}
+
 /** Said once under a list with an entry a machine translated; nothing where there is none. */
 export function machineNote(shown: boolean, language: Language): string[] {
   return !shown ? [] : [pick(language, {

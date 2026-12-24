@@ -111,6 +111,8 @@ export type DataMeta = {
   readonly freshness?: readonly FreshnessEntry[];
   readonly attribution?: readonly Attribution[];
   readonly notes?: Notes;
+  /** The notes by the family each belongs to; a note of the answer itself is in `notes` alone. */
+  readonly notesByFamily?: Readonly<Record<string, Notes>>;
   readonly warnings?: readonly DataWarning[];
   readonly terms?: readonly TermsOffer[];
   readonly page?: { readonly limit?: number; readonly hasMore?: boolean; readonly nextCursor?: string | null; readonly total?: number };
@@ -173,8 +175,10 @@ export const atParam = (p: LatLon): string => `${Number(p.lat.toFixed(6))},${Num
 /**
  * The reads whose publishers' messages the API gives in every language of an answer; every other read knows German and
  * English alone and refuses another. The API's own texts in these reads are German for German, else English.
+ * Not among them, though the API answers it in every language: listRoadContext. Its translated text (detailTranslation) is
+ * the rule of a loading bay, which binds as the publisher wrote it and is quoted so (quoted in tools/bay-terms.ts).
  */
-export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage"]);
+export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage", "listStationFacilities"]);
 
 export class ApiClient {
   private readonly doFetch: typeof fetch;

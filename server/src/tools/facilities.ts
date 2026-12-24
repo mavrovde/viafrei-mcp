@@ -13,6 +13,7 @@ import type * as T from "../api/types.js";
 import type { Attribution } from "../api/client.js";
 import type { Language, Words } from "../presentation.js";
 import { levelsLine, operatorsLine, otherOperators } from "./facility-cover.js";
+import { byMachine, machineNote, translated } from "./translations.js";
 
 type Facility = StationFacilitiesData["facilities"][number];
 type StationFacilitiesData = T.StationFacilitiesData;
@@ -98,6 +99,11 @@ export function facilityNameIn(language: Language, name: string): string {
   return leftover ? `Provider text (German): "${raw}"` : out;
 }
 
+/** Where a unit is: the API's translation of the operator's words, else those words (facilityNameIn). */
+export function unitPlace(language: Language, name: string, t: T.MessageTranslation | undefined): string {
+  return translated(t, language) ?? facilityNameIn(language, name);
+}
+
 /** Today's EXPLANATION: an operator's state word in the answer's language; null where it only repeats the state. */
 function EXPLANATION(): Readonly<Record<string, Words | null>> {
   return {
@@ -143,7 +149,7 @@ export function facilityLine(language: Language, f: Facility, withUnit: boolean,
   const c = COPY()[language];
   const kind = f.kind === "elevator" ? c.elevator : f.kind === "escalator" ? c.escalator : c.other;
   const unit = withUnit ? ` (${c.unit(unitNumber(f.id))})` : "";
-  const where = f.position === null ? unit : ` ${facilityNameIn(language, f.position)}${unit}`;
+  const where = f.position === null ? unit : ` ${unitPlace(language, f.position, f.positionTranslation)}${unit}`;
   const state = f.state === "active" ? c.active : f.state === "inactive" ? c.inactive : c.unknownState;
   const raw = f.stateExplanation ?? null;
   const said = raw !== null && f.state !== "active" ? explanationIn(language, raw) : null;
@@ -176,6 +182,7 @@ export function facilitiesText(language: Language, d: StationFacilitiesData, kin
   const shown = sorted.slice(0, limit);
   const lines = [summary, ...shown.map((f) => facilityLine(language, f, f.nameShared === true || (same.get(key(f)) ?? 0) > 1, credits))];
   if (total > shown.length) lines.push(c.more(total - shown.length));
+  lines.push(...machineNote(shown.some((f) => f.position !== null && byMachine(f.positionTranslation, language)), language));
   return [lines.join("\n"), ...platforms.map((p) => platformText(language, p, s))].join("\n\n");
 }
 

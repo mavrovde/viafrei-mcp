@@ -14,7 +14,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { calls, mockServer } from "./api-mock.js";
+import { calls, mockServer, speaking } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
 import { TOOL_CASES } from "./tool-cases.js";
@@ -86,6 +86,25 @@ describe("the five further languages: every tool answers with the English answer
         type Notes = { purposeNote?: string; conditionNote?: string };
         expect((a.meta as Notes).purposeNote).toBe((de.meta as Notes).purposeNote);
         expect((a.meta as Notes).conditionNote).toBe((de.meta as Notes).conditionNote);
+      });
+    }
+  }
+});
+
+describe("the notes of an answer whose reads are asked in two languages", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-03-30T09:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+  for (const c of TOOL_CASES) {
+    for (const language of LANGUAGES) {
+      it(`${c.tool} in ${language}: a family's note once, the German one where a German read gives it`, async () => {
+        mockServer.use(...speaking());
+        const a = await answer(c.tool, { ...c.args, language });
+        for (const note of ["purposeNote", "conditionNote"] as const) {
+          const said = [...((a.meta as Record<string, string | undefined>)[note] ?? "").matchAll(/<([^>]+)> \w+ (auf Deutsch|in English)\./gu)];
+          const families = said.map((m) => m[1]);
+          expect(families, note).toEqual([...new Set(families)]);
+          if (language === "de" || language === "en") expect(new Set(said.map((m) => m[2])).size, note).toBeLessThan(2);
+        }
       });
     }
   }

@@ -164,6 +164,6 @@ describe("ApiClient", () => {
     // refuses a language but de and en with a 400.
     const answered = ["getGermanyNow", "listLorryRules", "listMotorwayAlong", "getMotorwayAround", "getMotorwayConditions", "listMotorwayParking", "listMotorwayPlans", "listParkingBays", "listParkingOptions", "listPlaceCards", "listRoadConditions", "listRoadContext", "listRoadSituations", "listStateRoadConditions", "listStateServiceAlerts", "listStationFacilities", "getStationPage", "listStopBoards", "listTransitDisruptions"];
     expect([...MESSAGE_READS].filter((op) => !answered.includes(op))).toEqual([]);
-    expect([...MESSAGE_READS].sort()).toEqual(["getMotorwayConditions", "getStationPage", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions"]);
+    expect([...MESSAGE_READS].sort()).toEqual(["getMotorwayConditions", "getStationPage", "listRoadConditions", "listStateRoadConditions", "listStationFacilities", "listTransitDisruptions"]);
   });
 });
