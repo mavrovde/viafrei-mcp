@@ -2422,6 +2422,168 @@
           "explanation",
           "publisherPage"
         ]
+      },
+      "ChargingAmount": {
+        "type": "object",
+        "description": "A price as the operator publishes it, never converted.",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string",
+            "description": "included, excluded or not_stated."
+          },
+          "taxRate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Percent."
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "tax",
+          "taxRate"
+        ]
+      },
+      "ChargingTimeFee": {
+        "type": "object",
+        "description": "A blocking or other fee by time.",
+        "properties": {
+          "perMinute": {
+            "$ref": "#/components/schemas/ChargingAmount"
+          },
+          "capAmount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The most it can cost."
+          },
+          "fromMinute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "From which minute."
+          },
+          "toMinute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Until which minute."
+          },
+          "countsFrom": {
+            "type": "string",
+            "description": "end_of_charging, start_of_charging or not_stated."
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "validFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From when."
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Until when."
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "textTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation"
+          }
+        },
+        "required": [
+          "perMinute",
+          "capAmount",
+          "fromMinute",
+          "toMinute",
+          "countsFrom",
+          "hours",
+          "validFrom",
+          "validUntil",
+          "texts"
+        ]
+      },
+      "ChargingPrices": {
+        "type": "object",
+        "description": "The published prices of one charge point; null is not published.",
+        "properties": {
+          "perKwh": {
+            "$ref": "#/components/schemas/ChargingAmount"
+          },
+          "perMinute": {
+            "$ref": "#/components/schemas/ChargingAmount"
+          },
+          "perSession": {
+            "$ref": "#/components/schemas/ChargingAmount"
+          },
+          "timeFees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChargingTimeFee"
+            }
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The price's own date."
+          }
+        },
+        "required": [
+          "perKwh",
+          "perMinute",
+          "perSession",
+          "timeFees",
+          "updatedAt"
+        ]
+      },
+      "ChargePoint": {
+        "properties": {
+          "prices": {
+            "$ref": "#/components/schemas/ChargingPrices"
+          }
+        }
+      },
+      "ChargingPlace": {
+        "properties": {
+          "furtherFee": {
+            "type": "boolean",
+            "description": "Whether a point has a fee beside its price per kWh."
+          },
+          "priceWithFees": {
+            "$ref": "#/components/schemas/ChargingPrices"
+          },
+          "pricesDiffer": {
+            "type": "boolean"
+          },
+          "feesDiffer": {
+            "type": "boolean"
+          }
+        }
       }
     }
   },

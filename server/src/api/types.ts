@@ -48,12 +48,22 @@ export type FuelStationData = { id: string; name: string | null; brand: string |
 };
 /** Proposed (listFuelOptions meta.query.osmUnpriced): a station OpenStreetMap maps and the price feed does not hold. */
 export type OsmFuelStation = { name: string; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
+/** A price as the operator publishes it, never converted (API 2.28.0). `tax`: included, excluded or not_stated. */
+export type ChargingAmount = { amount: number; currency: string; tax: string; taxRate: number | null };
+/** A fee by time: from and until which minute, and what the minutes count from only as the operator says it. */
+export type TimeFee = {
+  perMinute: ChargingAmount; capAmount: number | null; fromMinute: number | null; toMinute: number | null; countsFrom: string;
+  hours: { from: string; to: string; days: string[]; zone: string }[]; validFrom: string | null; validUntil: string | null;
+  texts: { language: string; text: string }[]; textTranslation?: MessageTranslation;
+};
+/** ChargePoint.prices: null values are not published; no time fee is none published, not "no further fee". */
+export type ChargingPrices = { perKwh: ChargingAmount | null; perMinute: ChargingAmount | null; perSession: ChargingAmount | null; timeFees: TimeFee[]; updatedAt: string | null };
 /** ChargingSite */
 export type ChargingSite = {
   id: string; name: string | null; operator: string | null; location: LatLon; distanceM?: number; access: string;
   summary: { chargePoints: number; availableNow: number | null; maxPowerKw: number | null };
   /** Each point and its last report (null: none published, or one that says nothing). */
-  chargePoints?: { id: string; current: string | null; maxPowerKw: number | null; availability: { state: string; observedAt: string } | null }[];
+  chargePoints?: { id: string; current: string | null; maxPowerKw: number | null; availability: { state: string; observedAt: string } | null; /** API 2.28.0: null, the operator publishes no price. */ prices?: ChargingPrices | null }[];
   /** Only with group=place: the place the item stands for (its name is then the place's label: name and address). */
   place?: ChargingPlace;
   /** When the site's own data (not its live status) was published, as its source states it: a time, or a date alone. */
@@ -67,6 +77,10 @@ export type ChargingPlace = {
   connectors: { type: string; count: number; powerKw: number | null }[];
   /** null: no record publishes a price per kWh (never 0). */
   price: { amount: number; basis: "net" | "gross"; currency: "EUR" } | null;
+  /** API 2.26.0: whether a point has a fee beside its price per kWh. */
+  furtherFee?: boolean;
+  /** API 2.28.0: all prices of the point with the lowest price per kWh, and whether other points' differ. */
+  priceWithFees?: ChargingPrices | null; pricesDiffer?: boolean; feesDiffer?: boolean;
   /** null: no point has a status (unknown, never 0). stale: no point is current; the counts are the last known, as of observedAt. */
   status: { free: number; occupied: number; outOfOrder: number; total: number; observedAt: string; stale: boolean } | null;
   fromRegister: boolean; registerReleasedOn: string | null; sourceEnded: boolean;
