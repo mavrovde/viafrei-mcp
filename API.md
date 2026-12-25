@@ -362,6 +362,7 @@ The server's own instructions to a connecting client, verbatim:
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |
+| `cursor` | string | no | — | max length 256 |
 | `language` | string | no | `"de"` | one of `"de"`, `"en"`, `"ru"`, `"bg"`, `"uk"`, `"ro"`, `"tr"` |
 | `lat` | number | no | — | min -90; max 90 |
 | `limit` | integer | no | `20` | min 1; max 50 |
@@ -369,6 +370,7 @@ The server's own instructions to a connecting client, verbatim:
 | `place` | string | no | — | min length 1; max length 120 |
 | `radius_km` | number | no | `5` | min 1; max 25 |
 
+- **`cursor`** — Pagination cursor from a previous result's _meta.nextCursor: the next part of the official lists, every other argument unchanged. Omit for the first page.
 - **`language`** — Set this on every call to the language the person is writing in: "de" German, "en" English, "ru" Russian, "bg" Bulgarian, "uk" Ukrainian, "ro" Romanian, "tr" Turkish. Do not leave it out: it defaults to German ("de"), which is only the fallback when the language is genuinely unclear, so a question in any other language sent without it is answered in German — a wrong answer. Place names, station names and road numbers are never translated in any language; outside German the German term is kept in parentheses so the person recognises it on signs and in local apps. Legal texts (attribution lines, purpose and condition notes, the provider's own words) stay in the provider's language.
 - **`lat`** — Latitude in WGS 84, e.g. 48.137. Use with lon when the caller already holds coordinates; otherwise use place.
 - **`limit`** — How many locations to list in each block, the official lists and OpenStreetMap's (1–50, default 20); the answer says how many more the area holds.

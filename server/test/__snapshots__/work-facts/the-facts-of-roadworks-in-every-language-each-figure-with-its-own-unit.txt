@@ -1,0 +1,112 @@
+de
+  Restbreite 2,75 m
+  höchstens 3,5 t
+  Tempo 30
+  gesperrte Fahrstreifen: 1 von 2
+  Fahrbahn gesperrt
+  Gehweg gesperrt
+  Radweg gesperrt
+  909 m lang
+  von Am Markt bis Hafenstraße
+  Arbeitszeiten laut Herausgeber: „Mo-Fr 21:00-5:00“
+  Erläuterung: „Neue 'Leitung' im Gehweg“
+  Seite des Herausgebers: https://alpha.example/a
+  gesperrte Fahrstreifen: 1
+  Arbeitszeiten laut Herausgeber: „nachts“
+  Erläuterung: „x“
+en
+  2.75 m of width left
+  at most 3.5 t
+  speed limit 30 km/h
+  lanes closed: 1 of 2
+  carriageway closed
+  footway closed
+  cycle path closed
+  909 m long
+  from Am Markt to Hafenstraße
+  hours of work as published (in German): "Mo-Fr 21:00-5:00"
+  explanation (in German): "Neue 'Leitung' im Gehweg"
+  publisher's page: https://alpha.example/a
+  lanes closed: 1
+  hours of work as published: "HOURS"
+  explanation: "WHY"
+ru
+  оставшаяся ширина 2,75 м
+  не более 3,5 т
+  ограничение 30 км/ч
+  закрыто полос: 1 из 2
+  проезжая часть закрыта
+  тротуар закрыт
+  велодорожка закрыта
+  длина 909 м
+  от Am Markt до Hafenstraße
+  часы работ по данным источника (на немецком): «Mo-Fr 21:00-5:00»
+  пояснение (на немецком): «Neue 'Leitung' im Gehweg»
+  страница источника: https://alpha.example/a
+  закрыто полос: 1
+  часы работ по данным источника: «HOURS»
+  пояснение: «WHY»
+bg
+  оставаща ширина 2,75 м
+  най-много 3,5 т
+  ограничение 30 км/ч
+  затворени ленти: 1 от 2
+  платното е затворено
+  тротоарът е затворен
+  велоалеята е затворена
+  дължина 909 м
+  от Am Markt до Hafenstraße
+  часове на работа според източника (на немски): „Mo-Fr 21:00-5:00“
+  обяснение (на немски): „Neue 'Leitung' im Gehweg“
+  страница на източника: https://alpha.example/a
+  затворени ленти: 1
+  часове на работа според източника: „HOURS“
+  обяснение: „WHY“
+uk
+  залишкова ширина 2,75 м
+  не більше 3,5 т
+  обмеження 30 км/год
+  закрито смуг: 1 з 2
+  проїзну частину закрито
+  тротуар закрито
+  велодоріжку закрито
+  довжина 909 м
+  від Am Markt до Hafenstraße
+  години робіт за даними джерела (німецькою): «Mo-Fr 21:00-5:00»
+  пояснення (німецькою): «Neue 'Leitung' im Gehweg»
+  сторінка джерела: https://alpha.example/a
+  закрито смуг: 1
+  години робіт за даними джерела: «HOURS»
+  пояснення: «WHY»
+ro
+  lățime rămasă 2,75 m
+  cel mult 3,5 t
+  limită 30 km/h
+  benzi închise: 1 din 2
+  carosabil închis
+  trotuar închis
+  pistă de biciclete închisă
+  lungime 909 m
+  de la Am Markt până la Hafenstraße
+  programul lucrărilor conform sursei (în germană): „Mo-Fr 21:00-5:00”
+  explicație (în germană): „Neue 'Leitung' im Gehweg”
+  pagina sursei: https://alpha.example/a
+  benzi închise: 1
+  programul lucrărilor conform sursei: „HOURS”
+  explicație: „WHY”
+tr
+  kalan genişlik 2,75 m
+  en fazla 3,5 t
+  hız sınırı 30 km/sa
+  kapalı şerit: 1 / 2
+  taşıt yolu kapalı
+  yaya yolu kapalı
+  bisiklet yolu kapalı
+  909 m uzunluğunda
+  Am Markt ile Hafenstraße arasında
+  kaynağa göre çalışma saatleri (Almanca): "Mo-Fr 21:00-5:00"
+  açıklama (Almanca): "Neue 'Leitung' im Gehweg"
+  kaynağın sayfası: https://alpha.example/a
+  kapalı şerit: 1
+  kaynağa göre çalışma saatleri: "HOURS"
+  açıklama: "WHY"

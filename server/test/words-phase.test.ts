@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Envelope } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES } from "../src/presentation.js";
-import { autobahnLine, autobahnOrder, closedWord, inForce, lampLine, lampNow, roadEventLine, roadEvents, roadworksLine, situationLine } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closedWord, inForce, lampLine, asNow, lampNow as lampRead, roadEventLine, roadEvents, roadworksLine, situationLine } from "../src/tools/handlers.js";
 import { roadStatusItem } from "../src/tools/road-status-words.js";
 import { phaseData, phaseIdle, phaseState, phaseWords, withPhase, wordsStart, wordsToCome } from "../src/tools/words-phase.js";
 import { pinned } from "./pinned.js";
@@ -62,6 +63,10 @@ describe("the times of works told in phases", () => {
     for (const x of lines()) expect(x).not.toMatch(/Bauphase|phase of the works/u);
   });
 });
+
+const envelope = (data: unknown, meta: object) => ({ data, meta }) as unknown as Envelope<T.RoadConditionsData>;
+/** The lamp of an answer read at 05:55, as the tools say it: the answer brought to `now` (asNow), then lampNow. */
+const lampNow = (d: never, now: Date) => lampRead(asNow(envelope(d, { generatedAt: "2026-12-25T05:55:00Z" }), now).data, now);
 
 // The API's answer is kept for minutes and its `state` with it: the clock decides, at the minute.
 describe("a phase that begins or ends while its answer is kept", () => {
@@ -127,13 +132,36 @@ describe("a phase that begins or ends while its answer is kept", () => {
     const now = new Date("2026-12-25T06:05:00Z");
     const lamp = (s: T.RoadSituation): unknown => lampNow({ ...(lampOf("amber", kept) as object), situations: [s] } as never, now).lamp;
     expect(lamp(work(kept))).toBe("red");
-    expect(lampNow(lampOf("amber", kept), now)).toEqual({ lamp: "red", lampReason: "road_closed" });
+    expect(lampNow(lampOf("amber", kept), now)).toMatchObject({ lamp: "red", lampReason: "road_closed" });
     const red = lampOf("red", kept, { lampReason: "safety", lampReasons: [{ reason: "safety", lamp: "red", count: 1 }], lampReasonsTotal: 1 });
-    expect(lampNow(red, now)).toBe(red);
+    expect(lampNow(red, now)).toMatchObject({ lamp: "red", lampReason: "road_closed", lampReasonsTotal: 2 });
     expect(lamp(work({ ...kept, state: "in_force" }))).toBe("amber");
     expect(lamp(work())).toBe("amber");
     expect(lamp(work(kept, { closureScope: "ramp" }))).toBe("amber");
     expect(lamp(work(kept, { kind: "roadworks", severity: "low" }))).toBe("amber");
+  });
+  it("a whole closure begun since the read is red and counted, in the text and in the structured result", () => {
+    const now = new Date("2026-12-25T06:05:00Z");
+    const at = (from: string | null, more: object = {}, freshness?: object[]) => {
+      const d = { lamp: "green", lampReason: null, lampReasons: [{ reason: "jam", lamp: "amber", count: 2 }], lampReasonsTotal: 1, roadWide: { jams: 2, warnings: 0, closures: 1, roadworks: 0, police: { jams: 0, closures: 0, restrictions: 3, roadworks: 0, reports: 0 } }, situations: [work(undefined, { autobahnList: "closure", validity: { from, until: null }, ...more })] };
+      return asNow(envelope(d, { generatedAt: "2026-12-25T06:04:00Z", ...(freshness === undefined ? {} : { freshness }) }), now).data;
+    };
+    // the body was written at 06:04 over a read of 05:55
+    const kept = [{ family: "a", dataAsOf: null, ageS: 5 }, { family: "b", dataAsOf: "2026-12-25T05:50:00Z", ageS: 300 }, { family: "c", dataAsOf: "2026-12-25T05:59:00Z", ageS: 60 }, { family: "d", dataAsOf: "2026-12-25T01:00:00Z" }];
+    const red = { lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, { reason: "jam", lamp: "amber", count: 2 }], lampReasonsTotal: 2, roadWide: { closures: 2, jams: 2 } };
+    expect(at("2026-12-25T06:04:30Z")).toMatchObject(red);
+    expect(at("2026-12-25T06:00:00Z", {}, kept)).toMatchObject(red);
+    expect(at("2026-12-25T06:00:00Z", { autobahnList: null }, kept)).toMatchObject({ ...red, roadWide: { closures: 1, police: { closures: 0 } } });
+    // another publisher's message joins the messages' count, so no count contradicts the red lamp
+    expect(at("2026-12-25T06:00:00Z", { id: "datex:a:1", autobahnList: null }, kept)).toMatchObject({ ...red, roadWide: { closures: 1, police: { closures: 1, restrictions: 3 } } });
+    // a phase of works the operator lists has begun: the works were counted before, the lamp turns red
+    expect(at("2026-12-01T06:00:00Z", { wordsPhase: { from: "2026-12-25T06:00:00Z", until: null, state: "not_begun" } }, kept)).toMatchObject({ ...red, roadWide: { closures: 1, police: { closures: 0 } } });
+    expect(at("2026-12-01T06:00:00Z", { id: "datex:a:1", autobahnList: null, wordsPhase: { from: "2026-12-25T06:00:00Z", until: null, state: "not_begun" } }, kept)).toMatchObject({ ...red, roadWide: { closures: 1, police: { closures: 0 } } });
+    for (const d of [at("2026-12-25T06:00:00Z"), at("2026-12-25T05:55:00Z", {}, kept), at("2026-12-25T06:05:01Z"), at(null), at("2026-12-25T06:00:00Z", { closureScope: "ramp" }, kept)]) expect(d).toMatchObject({ lamp: "green", roadWide: { closures: 1 } });
+    const s = work(undefined, { validity: { from: "2026-12-25T06:00:00Z", until: null } });
+    const bare = asNow(envelope({ lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 3 }], lampReasonsTotal: 1, roadWide: null, situations: [s, s] }, { generatedAt: "2026-12-25T05:55:00Z" }), now).data;
+    expect(bare).toMatchObject({ lampReasons: [{ reason: "road_closed", count: 5 }], lampReasonsTotal: 1, roadWide: null });
+    expect(asNow(envelope({ lamp: "green", lampReason: null, situations: [s] }, { generatedAt: "2026-12-25T05:55:00Z" }), now).data).toEqual({ lamp: "red", lampReason: "road_closed", situations: [s] });
   });
   it("two phases of one work with the same words are two entries, one phase twice is one", () => {
     const rows = [work(NEXT, { id: "next" }), work(RUNS, { id: "runs" }), work(RUNS, { id: "again" }), work({ ...RUNS, until: null }, { id: "open" }), work(undefined, { id: "whole" })];

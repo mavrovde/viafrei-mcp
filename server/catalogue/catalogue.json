@@ -833,6 +833,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "cursor": {
+            "description": "Pagination cursor from a previous result's _meta.nextCursor: the next part of the official lists, every other argument unchanged. Omit for the first page.",
+            "type": "string",
+            "maxLength": 256
           }
         }
       },

@@ -463,7 +463,11 @@ export const OPERATIONS = {
       "radius_m",
       "limit",
       "ags",
-      "lang"
+      "lang",
+      "cursor"
+    ],
+    "proposedQuery": [
+      "cursor"
     ],
     "required": [
       "at"

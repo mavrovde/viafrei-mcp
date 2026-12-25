@@ -103,7 +103,7 @@ describe("a Land question (#289 C8)", () => {
     vi.setSystemTime(NOW);
     onTestFinished(() => { vi.useRealTimers(); });
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("listStateRoadConditions");
-    mockServer.use(handlerFor("listStateRoadConditions", () => HttpResponse.json({ ...ex, data: {
+    mockServer.use(handlerFor("listStateRoadConditions", () => HttpResponse.json({ ...ex, meta: { ...ex.meta, generatedAt: NOW.toISOString(), freshness: [] }, data: {
       lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, { reason: "ramp_closed", lamp: "red", count: 1 }],
       situations: [ramp, planned, carriage, works], elsewhere: [{ road: "A3", situations: 7 }],
     } })));

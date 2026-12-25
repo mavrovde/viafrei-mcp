@@ -10,6 +10,7 @@
  * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
  * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
+import { feesData, feesUnread, pricesOfPoints, pricesText } from "./charging-fees.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { berlinDay, berlinTime, decimalMark, localDay, pick, toolResult, type Language } from "../presentation.js";
@@ -156,7 +157,10 @@ export function publishedText(value: string | null | undefined, language: Langua
 /** The place's facts after its distance: plugs, power, price, live status, the register flag, the address-located point. */
 function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, now: Date): string[] {
   const plugs = [...new Set(p.connectors.map((c) => c.type.trim()).filter((x) => x !== ""))];
-  const price = priceText(p.price, language);
+  // all prices of one point where the API gives them; else the price per kWh, never alone where a further fee is known
+  const whole = (p.priceWithFees ?? null) === null ? null : pricesText(p.priceWithFees!, { from: p.pricesDiffer === true, feesDiffer: p.feesDiffer === true }, language, now);
+  const alone = priceText(p.price, language);
+  const price = whole ?? (alone !== null && p.furtherFee === true ? `${alone}, ${feesUnread(language)}` : alone);
   return [
     ...(plugs.length === 0 ? [] : [plugs.join("/")]),
     ...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]),
@@ -167,6 +171,13 @@ function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, n
     // A register row's release is said once, under the list.
     ...(p.fromRegister ? [] : publishedText(s.sourceVersion, language)),
   ];
+}
+
+/** The prices of a record not folded by place, from its points. */
+function recordPrices(s: T.ChargingSite, language: Language, now: Date): string[] {
+  const p = pricesOfPoints(s.chargePoints ?? []);
+  const text = p === null ? null : pricesText(p.prices, p, language, now);
+  return text === null ? [] : [text];
 }
 
 /** A record's label: its name, else its operator, else what it is; never its id (a register row's id is its point and a hash). */
@@ -244,7 +255,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
     const facts = s.place === undefined
-      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
+      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), ...recordPrices(s, language, now), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
       : placeFacts(s, s.place, language, now);
     return `${i + 1}. ${label}${operator} — ${[kmText(s.distanceM ?? 0, language), ...facts].join(", ")}`;
   });
@@ -255,8 +266,8 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
       sites: rows.map(({ s }) => ({
         name: recordLabel(s, language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw,
         ...(s.place === undefined
-          ? { siteId: s.id }
-          : { siteId: s.place.siteId, siteIds: s.place.siteIds, address: s.place.address, connectors: s.place.connectors, price: s.place.price, status: s.place.status, fromRegister: s.place.fromRegister }),
+          ? { siteId: s.id, ...feesData(pricesOfPoints(s.chargePoints ?? [])) }
+          : { siteId: s.place.siteId, siteIds: s.place.siteIds, address: s.place.address, connectors: s.place.connectors, price: s.place.price, ...(s.place.furtherFee === undefined ? {} : { furtherFee: s.place.furtherFee }), ...feesData((s.place.priceWithFees ?? null) === null ? null : { prices: s.place.priceWithFees!, from: s.place.pricesDiffer === true, feesDiffer: s.place.feesDiffer === true }), status: s.place.status, fromRegister: s.place.fromRegister }),
         ...(publicationOf(s.sourceVersion) === undefined ? {} : { dataPublished: publicationOf(s.sourceVersion) }),
       })),
     },
