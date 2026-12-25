@@ -54,7 +54,7 @@ kill. The scope is every `.ts` file under `server/src` except the generated ones
 | Run | When | Red |
 |---|---|---|
 | changed | every release, before anything is published (`publish.yml` calls `mutation.yml` on the tag) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
-| full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; a red night opens one issue or comments it (`scripts/mutation-night.sh`) |
+| full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; a red night opens one issue or comments it, and no release goes on while it is open (`scripts/mutation-night.sh`) |
 
 A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed
@@ -156,7 +156,8 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
    going instead of waiting for it.
 4. **Release** (`publish.yml`, named `Release`; the file name stays because npm's
    trusted publisher is bound to it). The gate first: an annotated tag of `main`,
-   both versions equal to it, CI green on its commit (`scripts/release-gate.sh`).
+   both versions equal to it, CI green on its commit (`scripts/release-gate.sh`),
+   no issue of a red night open (`scripts/mutation-night.sh clear`).
    CI has tested exactly these files, so its
    tests are not repeated. Then, side by side, the mutants of the change and the
    server against the real API. Only when both have succeeded, again side by side:
@@ -199,8 +200,9 @@ reports it and judges only the newest tag.
   `gh workflow run publish.yml --ref vX.Y.Z`.
 - *Image or release page failed*: `gh workflow run image.yml --ref vX.Y.Z`, or
   `gh workflow run release-page.yml -f tag=vX.Y.Z`.
-- *Nightly mutation run red*: it stops no release; repair the test on `main`, the
-  next night judges every mutant again.
+- *Nightly mutation run red*: the gate refuses with the number of
+  its issue. Repair the test on `main`, close the issue, and re-run the failed
+  job; no second full run is needed.
 - *A listing failed*: dispatch it with `version`, or dispatch Version sync again.
 - *Version sync red, STUCK*: the newest tag is not on npm; the message names the
   command above.

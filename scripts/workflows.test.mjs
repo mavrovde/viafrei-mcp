@@ -99,7 +99,7 @@ function faults(files) {
 
     // The release: nothing is published before every check has succeeded.
     const pub = jobs('publish.yml');
-    if (!textOf('publish.yml', 'gate').includes('scripts/release-gate.sh')) out.push('publish.yml: the gate does not ask for the release');
+    if (outOfOrder(textOf('publish.yml', 'gate'), ['      issues: read ', 'scripts/release-gate.sh', 'run: scripts/mutation-night.sh clear']) !== undefined) out.push('publish.yml: the gate does not ask for the release and for a red night');
     for (const id of ['mutation', 'server-e2e-api']) if (keyOf(pub.get(id) ?? [], 'needs') !== 'gate') out.push(`publish.yml: ${id} does not wait for the gate`);
     if (!textOf('publish.yml', 'mutation').includes('commit: ${{ needs.gate.outputs.commit }}')) out.push('publish.yml: the mutants are not those of the released commit');
     for (const id of ['publish', 'image']) {
@@ -130,7 +130,7 @@ function faults(files) {
 
     // Every mutant once a night, by one schedule and by hand, and by no release; one job alone may write, and issues only.
     const night = files['mutation-nightly.yml'] ?? '';
-    if (!night.includes('\non:\n  schedule:\n    - cron: "23 0 * * *" # UTC\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
+    if (!night.includes('\non:\n  schedule:\n    - cron: "17 2 * 1-3,11,12 *" # UTC, November to March\n    - cron: "17 1 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
     if (!textOf('mutation-nightly.yml', 'question').includes('scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"')) out.push('mutation-nightly.yml: does not ask whether main has changed');
     if (!textOf('mutation-nightly.yml', 'mutation').includes("    if: needs.question.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml")) out.push('mutation-nightly.yml: does not judge every mutant when it must');
     const red = textOf('mutation-nightly.yml', 'report');
@@ -163,8 +163,9 @@ console.log('the wiring of CI and the release');
         ['the image past the real API', 'image goes on without a successful server-e2e-api', plant('publish.yml', /(name: Start the image[^]*?needs\.server-e2e-api\.result) == 'success'/u, "$1 != 'failure'")],
         ['a switch round a check', 'a way round its checks', plant('publish.yml', "needs.server-e2e-api.result == 'success' }}", "needs.server-e2e-api.result == 'success' || vars.SKIP }}")],
         ['the release not asked for', 'does not ask for the release', plant('publish.yml', 'run: scripts/release-gate.sh', 'run: true')],
+        ['a release over a red night', 'for a red night', plant('publish.yml', 'run: scripts/mutation-night.sh clear', 'run: true')],
         ['a release that starts every mutant', 'publish.yml starts the run', plant('publish.yml', 'gh workflow run image.yml', 'gh workflow run mutation-nightly.yml')],
-        ['a second time a night', 'once a night', plant('mutation-nightly.yml', '    - cron: "23 0 * * *" # UTC\n', '    - cron: "23 0 * * *" # UTC\n    - cron: "23 5 * * *" # UTC\n')],
+        ['a second time a night', 'once a night', plant('mutation-nightly.yml', '* 4-10 *', '* * *')],
         ['a night that does not ask', 'whether main has changed', plant('mutation-nightly.yml', 'mutation-night.sh needed', 'mutation-night.sh other')],
         ['a night without mutants', 'when it must', plant('mutation-nightly.yml', "outputs.run == 'true'\n", "outputs.run == 'false'\n")],
         ['a red night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', '!cancelled() && github.ref', 'success() && github.ref')],

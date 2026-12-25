@@ -3,7 +3,8 @@
 # pushes starts it too, and so does gh workflow run publish.yml --ref vX.Y.Z.
 #
 #   1. gate: an annotated tag of main, both versions equal to it, CI green on its
-#      commit (scripts/release-gate.sh). CI has tested exactly these files, the image
+#      commit (scripts/release-gate.sh), and no issue of a red night open
+#      (scripts/mutation-night.sh clear). CI has tested exactly these files, the image
 #      included, so nothing of it is repeated here;
 #   2. mutation and server-e2e-api, at once: the mutants the change can have moved,
 #      and the server against the real API;
@@ -64,7 +65,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # CI's runs on the commit, and the full mutation run
+      actions: read # CI's runs on the commit
+      issues: read # the issue of a red night
     outputs:
       version: ${{ steps.gate.outputs.version }}
       commit: ${{ steps.gate.outputs.commit }}
@@ -80,6 +82,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: scripts/release-gate.sh
+      - name: No red night is open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/mutation-night.sh clear
 
   mutation:
     name: Mutation
