@@ -90,7 +90,7 @@ export function closedWord(s: T.RoadSituation, what: string, language: Language,
       : pick(language, { de: `gesperrt ab ${from}`, en: `closed from ${from}`, ru: `закрыто с ${from}`, bg: `затворено от ${from}`, uk: `закрито з ${from}`, ro: `închis din ${from}`, tr: `${from} itibarıyla kapalı` });
   }
   // The words of a phase that is over, or of one to come without a date, close nothing now: withPhase says which it is.
-  if (phaseIdle(s)) return undefined;
+  if (phaseIdle(s, now)) return undefined;
   if (ramp) {
     if (language === "de" && /sperr/iu.test(what) && /Anschlussstelle|Auffahrt|Abfahrt|Ausfahrt|Zufahrt|Rampe|(?<!\p{L})AS(?!\p{L})/u.test(what)) return undefined;
     return pick(language, { de: "Anschlussstelle gesperrt", en: "junction ramp closed", ru: "съезд закрыт", bg: "пътният възел е затворен", uk: "з’їзд закрито", ro: "racord închis", tr: "kavşak bağlantısı kapalı" });
@@ -194,7 +194,7 @@ export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "
 
 /** A situation in force at `now`: begun (a start exactly now is begun) and not ended (an end exactly now is ended); one whose words are of a phase not in force is not. */
 export function inForce(s: Pick<T.RoadSituation, "validity" | "wordsPhase">, now: Date): boolean {
-  if (phaseIdle(s)) return false;
+  if (phaseIdle(s, now)) return false;
   const t = now.getTime();
   return (s.validity.from === null || Date.parse(s.validity.from) <= t) && (s.validity.until === null || Date.parse(s.validity.until) > t);
 }
@@ -208,6 +208,10 @@ type LampOf = Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasons" |
  * planned start is said beside it. A ramp closure alone is yellow at most. Otherwise the API's lamp is kept.
  */
 export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal"> & { plannedFrom?: string } {
+  // A phase the API read as still to come may have begun since: its closure turns the lamp red without waiting for the next read.
+  if (d.lamp !== "red" && d.situations.some((s) => s.wordsPhase?.state === "not_begun" && isClosure(s) && inForce(s, now) && closesCarriageway(s))) {
+    return { lamp: "red", lampReason: "road_closed", ...(d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: d.lampReasonsTotal + 1 }) };
+  }
   if (d.lamp !== "red" || d.lampReasons === undefined) return d;
   const reasons = d.lampReasons.filter((r) => r.count > 0);
   const reds = reasons.filter((r) => r.lamp === "red");
@@ -570,11 +574,11 @@ function COUNT_WORDS(): Record<Language, Record<string, string>> {
 };
 }
 
-/** One entry per event: the same text from two records is read once; closures first, as today's list. */
+/** One entry per event: the same text from two records is read once, two phases of one work are two entries; closures first, as today's list. */
 export function roadEvents(situations: readonly T.RoadSituation[]): T.RoadSituation[] {
   const seen = new Set<string>();
   const out = situations.filter((s) => {
-    const key = [s.kind, s.road, s.directionText, s.headline, s.subtitle ?? "", s.description ?? "", s.validity.from, s.validity.until].join("\u0000");
+    const key = [s.kind, s.road, s.directionText, s.headline, s.subtitle ?? "", s.description ?? "", s.validity.from, s.validity.until, s.wordsPhase?.from ?? null, s.wordsPhase?.until ?? null].join("\u0000");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -986,7 +990,7 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
     // A jam is said with where it is; the source giving no place is said, not left out (#289 AC 6).
     ownPlace ?? (isJam(s) && jamPlace(s, language) === null ? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` }) : null),
     jam,
-    ...(s.wordsPhase === undefined ? times : [withPhase(s.wordsPhase, times.filter((x) => x !== null && x !== "").join(", "), language)]),
+    ...(s.wordsPhase === undefined ? times : [withPhase(s.wordsPhase, times.filter((x) => x !== null && x !== "").join(", "), language, now)]),
     s.delayMin === null || s.delayMin <= 0 ? null : `+${s.delayMin} min`,
     s.lengthM === null || s.lengthM === undefined || s.lengthM <= 0 ? null : pick(language, { de: `auf ${kmText(s.lengthM, language)}`, en: `over ${kmText(s.lengthM, language)}`, ru: `на протяжении ${kmText(s.lengthM, language)}`, bg: `на ${kmText(s.lengthM, language)}`, uk: `на протязі ${kmText(s.lengthM, language)}`, ro: `pe ${kmText(s.lengthM, language)}`, tr: `${kmText(s.lengthM, language)} boyunca` }),
     s.distanceM === undefined ? null : pick(language, { de: `ca. ${kmText(s.distanceM, language)} entfernt`, en: `about ${kmText(s.distanceM, language)} away`, ru: `примерно в ${kmText(s.distanceM, language)}`, bg: `на около ${kmText(s.distanceM, language)}`, uk: `приблизно за ${kmText(s.distanceM, language)}`, ro: `la aproximativ ${kmText(s.distanceM, language)}`, tr: `yaklaşık ${kmText(s.distanceM, language)} uzaklıkta` }),
@@ -1176,7 +1180,7 @@ function autobahnStructured(d: T.RoadConditionsData, meta: DataMeta, limit: numb
   const closures = rows.filter((x) => !isJam(x) && isClosure(x));
   const listed = filtered || meta.page?.hasMore !== false ? null : {
     jams: Math.max(rows.filter(isJam).length, d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0) ?? 0),
-    closures: closures.filter((x) => !planned(x) && !phaseIdle(x)).length, closuresPlanned: closures.filter(planned).length,
+    closures: closures.filter((x) => !planned(x) && !phaseIdle(x, now)).length, closuresPlanned: closures.filter(planned).length,
     roadworks: rows.filter((x) => !isJam(x) && !isClosure(x) && x.kind === "roadworks").length,
   };
   return {

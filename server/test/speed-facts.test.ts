@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES } from "../src/presentation.js";
 import { calendarDay } from "../src/tools/calendar-day.js";
-import { countsText, reasonText, rowPage, sharedPage, speedListNotes } from "../src/tools/speed-facts.js";
+import { countsText, reasonText, rowPage, speedListNotes } from "../src/tools/speed-facts.js";
 import { pinned } from "./pinned.js";
 
 const row = (o: Partial<T.SpeedCamera> = {}): T.SpeedCamera => ({
@@ -33,15 +33,16 @@ describe("what a town states of its speed checks", () => {
     expect(["de", "en", "ru"].map((l) => calendarDay("2026-11-02", l as "de"))).toEqual(["02.11.2026", "2026-11-02", "02.11.2026"]);
     for (const x of ["seit 2026-11-02", "2026-11-02T01:00", "2026"]) expect(calendarDay(x, "de")).toBe(x);
   });
-  it("the page all rows share stands once below them, several each on its row", () => {
-    const [a, b, none] = [row({ publisherUrl: "https://alpha.example/a" }), row({ publisherUrl: "https://alpha.example/b" }), row()];
-    expect(sharedPage([a, a])).toBe("https://alpha.example/a");
-    for (const rows of [[a, b], [a, none], [none], []]) expect(sharedPage(rows)).toBeNull();
-    expect(rowPage(a, null, "de")).toBe("Seite der Stadt: https://alpha.example/a");
-    expect(rowPage(a, "https://alpha.example/a", "de")).toBeNull();
-    expect(rowPage(none, null, "de")).toBeNull();
-    expect(speedListNotes([a, b], "de")).toEqual([]);
-    expect(speedListNotes([a, a], "de")).toEqual(["Seite der Stadt: https://alpha.example/a"]);
+  it("a town's one page stands once below the list, beside a neighbour town without one too; a town with several has each on its row", () => {
+    const [a, b, none, other] = [row({ publisherUrl: "https://alpha.example/a" }), row({ publisherUrl: "https://alpha.example/b" }), row({ municipality: "Essen" }), row({ municipality: "Essen", publisherUrl: "https://alpha.example/a" })];
+    for (const rows of [[a], [a, a], [a, none], [a, row()]]) {
+      expect(speedListNotes(rows, "de")).toEqual(["Seite der Stadt (Bottrop): https://alpha.example/a"]);
+      expect(rows.map((x) => rowPage(rows)(x, "de"))).toEqual(rows.map(() => null));
+    }
+    expect(speedListNotes([a, other], "de")).toEqual(["Seite der Stadt (Bottrop): https://alpha.example/a", "Seite der Stadt (Essen): https://alpha.example/a"]);
+    expect(speedListNotes([a, b, a], "de")).toEqual([]);
+    expect([a, b, none].map((x) => rowPage([a, b, a])(x, "de"))).toEqual(["Seite der Stadt: https://alpha.example/a", "Seite der Stadt: https://alpha.example/b", null]);
+    expect(speedListNotes([row({ municipality: null, publisherUrl: "https://alpha.example/a" })], "de")).toEqual(["Seite der Stadt: https://alpha.example/a"]);
   });
   it("an office is said once for all its rows, two towns' apart; the caution only where figures of the past are among them", () => {
     expect(speedListNotes([row({ office }), row({ id: "2", office }), row({ id: "3", office, municipality: "Essen" }), row({ id: "4", office: { phone: " ", email: null } })], "de")).toEqual([

@@ -893,7 +893,7 @@ describe("find_speed_cameras", () => {
     expect(said.slice(first, first + 6)).toEqual([
       "- Königsstraße, Köln — Fälle: 5.000 (2024)", "- Schulweg, Köln — Grund laut Stadt: „Gefahrenstelle Schule“",
       "Einträge mit Zahlen sind Orte, an denen die Stadt im genannten Zeitraum gemessen hat; das heißt nicht, dass dort jetzt ein Messgerät steht.",
-      "Seite der Stadt: https://alpha.example/a", "Auskunft der Stadt (Köln): 0000/1, p@alpha.example", "… und 7 weitere Standorte in diesem Gebiet.",
+      "Seite der Stadt (Köln): https://alpha.example/a", "Auskunft der Stadt (Köln): 0000/1, p@alpha.example", "… und 7 weitere Standorte in diesem Gebiet.",
     ]);
     expect(body(r).split("0000/1")).toHaveLength(2);
     expect((r.structuredContent as { locations: unknown[] }).locations).toMatchObject([

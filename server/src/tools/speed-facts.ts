@@ -47,22 +47,30 @@ export function reasonText(reason: string | null | undefined, language: Language
   });
 }
 
-/** The one page all of `rows` name, which is then said once below them; null where they name none or several. */
-export function sharedPage(rows: readonly T.SpeedCamera[]): string | null {
-  const pages = [...new Set(rows.map((x) => x.publisherUrl ?? null))];
-  return pages.length === 1 ? pages[0]! : null;
+/** The pages of the towns that name one page for all their rows, by town: said once below the list, never on each row. */
+function townPages(rows: readonly T.SpeedCamera[]): Map<string | null, string> {
+  const pages = new Map<string | null, string | null>();
+  for (const { municipality, publisherUrl } of rows) {
+    if ((publisherUrl ?? null) === null) continue;
+    const held = pages.get(municipality);
+    pages.set(municipality, held === undefined || held === publisherUrl ? publisherUrl! : null);
+  }
+  return new Map([...pages].filter((x): x is [string | null, string] => x[1] !== null));
 }
 
-const pageLine = (url: string, language: Language): string =>
-  `${pick(language, { de: "Seite der Stadt", en: "The town's page", ru: "Страница города", bg: "Страница на града", uk: "Сторінка міста", ro: "Pagina orașului", tr: "Şehrin sayfası" })}: ${url}`;
+const ofTown = (town: string | null): string => (town === null ? "" : ` (${town})`);
+const pageLine = (url: string, town: string | null, language: Language): string =>
+  `${pick(language, { de: "Seite der Stadt", en: "The town's page", ru: "Страница города", bg: "Страница на града", uk: "Сторінка міста", ro: "Pagina orașului", tr: "Şehrin sayfası" })}${ofTown(town)}: ${url}`;
 
-/** A row's own page, where the rows name several. */
-export const rowPage = (x: T.SpeedCamera, shared: string | null, language: Language): string | null =>
-  (shared !== null || (x.publisherUrl ?? null) === null ? null : pageLine(x.publisherUrl!, language));
+/** Of the list `rows`: a row's own page, where its town names several and none stands below the list. */
+export function rowPage(rows: readonly T.SpeedCamera[]): (x: T.SpeedCamera, language: Language) => string | null {
+  const shared = townPages(rows);
+  return (x, language) => ((x.publisherUrl ?? null) === null || shared.has(x.municipality) ? null : pageLine(x.publisherUrl!, null, language));
+}
 
 /**
  * What stands once below the official rows: that a statistic or a record of past checks is no camera of today, the
- * page they share, and each office once with the town it answers for, however many rows name it.
+ * page of each town, and each office once with the town it answers for, however many rows name it.
  */
 export function speedListNotes(rows: readonly T.SpeedCamera[], language: Language): string[] {
   const past = rows.some((x) => x.basis === "yearly_statistic" || x.basis === "check_log") ? [pick(language, {
@@ -74,13 +82,12 @@ export function speedListNotes(rows: readonly T.SpeedCamera[], language: Languag
     ro: "Înregistrările cu cifre sunt locuri în care orașul a măsurat în perioada indicată; asta nu înseamnă că acolo se află acum un radar.",
     tr: "Rakam içeren kayıtlar, şehrin belirtilen dönemde ölçüm yaptığı yerlerdir; bu, orada şu anda radar olduğu anlamına gelmez.",
   })] : [];
-  const page = sharedPage(rows);
   const offices = new Map<string, string>();
   for (const x of rows) {
     const contact = [x.office?.phone ?? null, x.office?.email ?? null].filter((c) => c !== null && c.trim() !== "").join(", ");
     if (contact !== "") offices.set(`${x.municipality ?? ""}\u0000${contact}`, `${pick(language, {
       de: "Auskunft der Stadt", en: "The town's office for questions", ru: "Справки в администрации города", bg: "Справки в общината", uk: "Довідки в адміністрації міста", ro: "Informații de la primărie", tr: "Şehrin bilgi birimi",
-    })}${x.municipality === null ? "" : ` (${x.municipality})`}: ${contact}`);
+    })}${ofTown(x.municipality)}: ${contact}`);
   }
-  return [...past, ...(page === null ? [] : [pageLine(page, language)]), ...offices.values()];
+  return [...past, ...[...townPages(rows)].map(([town, url]) => pageLine(url, town, language)), ...offices.values()];
 }

@@ -10,7 +10,7 @@ import type * as T from "../api/types.js";
 import { decimalMark, pick, toolResult, type Language } from "../presentation.js";
 import { calendarDay } from "./calendar-day.js";
 import { atParam, isResult, num, position, type Handler } from "./context.js";
-import { countsText, reasonText, rowPage, sharedPage, speedListNotes } from "./speed-facts.js";
+import { countsText, reasonText, rowPage, speedListNotes } from "./speed-facts.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 
@@ -196,7 +196,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags });
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const km = radiusText(radiusKm, language);
-  const page = sharedPage(r.data.official);
+  const pageOf = rowPage(r.data.official);
   const line = (x: T.SpeedCamera): string => {
     const place = [x.street ?? x.locationLabel ?? coordText(x) ?? c.unnamed, ...(x.municipality === null ? [] : [x.municipality])].join(", ");
     const parts = [
@@ -206,7 +206,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
       ...(x.direction === null ? [] : [`${c.direction} ${x.direction}`]),
       ...(x.kind === "mobile_announced" && (x.firstDay !== null || x.lastDay !== null) ? [c.dates(x.firstDay, x.lastDay)] : []),
       ...(x.staleYear === null ? [] : [c.stale(x.staleYear)]),
-      ...[countsText(x.counts, language), reasonText(x.reason, language), rowPage(x, page, language)].filter((p) => p !== null),
+      ...[countsText(x.counts, language), reasonText(x.reason, language), pageOf(x, language)].filter((p) => p !== null),
     ];
     return `- ${place} — ${parts.join(" · ")}`;
   };
