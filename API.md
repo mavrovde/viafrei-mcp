@@ -252,7 +252,7 @@ The server's own instructions to a connecting client, verbatim:
 
 **Read-only** — it changes nothing. Answers from data this service already holds (closed world). Idempotent: true. Destructive: false.
 
-> If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where a city publishes them, detours, cameras; lorry limits, Lang-Lkw (vehicle). Use when asked if a road's closed, even now ("A8 in diesem Moment gesperrt?") or tonight/weekend, Stau in a town/street, or if it gets cleared ("geräumt?"). Do NOT use for a motorway's frei/Ampel, jams, delays — check_autobahn_traffic; dated roadworks — find_roadworks_ahead; one city street's closure: no call. ≤14 days/11 entries. Show attribution.
+> If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where a city publishes them, detours, cameras; lorry limits, Lang-Lkw (vehicle). Use when asked if a road's closed, even now ("A8 in diesem Moment gesperrt?") or tonight/weekend, Stau in a town/street, or its clearing ("geräumt?"). Do NOT use for motorway frei/Ampel, jams, delays — check_autobahn_traffic; dated roadworks — find_roadworks_ahead; one city street's closure: not held, no call. ≤14 days/11 entries. Show attribution.
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |

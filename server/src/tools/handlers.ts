@@ -467,7 +467,7 @@ function roadStatusRows(d: RoadRows, limit: number | undefined, detail: boolean)
   return { all, rows: all.slice(0, limit ?? 20) };
 }
 
-function roadStatusBody(d: RoadRows, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false, place = false, gap?: RoadGap, unread?: number | null, searched?: string): string {
+function roadStatusBody(d: RoadRows, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false, place = false, gap?: RoadGap, unread?: number | null, searched?: string, jamThere = false): string {
   const looked = searched === undefined ? "" : ` ${searched}`;
   const { all, rows } = roadStatusRows(d, limit, detail);
   // Where no source of the town or Land is held, the road classes without one are named (#253); the jam sentence
@@ -486,7 +486,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
     ...(left > 0 ? [place ? unlistedHere(left, language) : unlistedLine(left, language)] : []),
     ...(unread === null ? [] : [place ? unreadHere(unread, language) : unreadLine(unread, false, language)]),
   ];
-  if (!detail) return [`${jamHeadline(d, all, language)}${looked}`, ...cover, ...rows.map((s) => situationLine(s, language)), ...beside, ...machineNote([...rows, ...nearest].some((s) => machineSaid(s, language)), language)].join("\n");
+  if (!detail) return [`${jamHeadline(d, all, language, jamThere)}${looked}`, ...cover, ...rows.map((s) => situationLine(s, language)), ...beside, ...machineNote([...rows, ...nearest].some((s) => machineSaid(s, language)), language)].join("\n");
   // A motorway asked by its number: today's counts head, one entry per event with its provider text, and the rest counted.
   // The road's own reports by reason; a source's limited sight and the DWD's warnings are no road event.
   const counts = (d.lampReasons ?? []).filter((r) => r.count > 0 && r.reason !== "limited_sight" && !WEATHER_REASONS.has(r.reason));
@@ -1005,13 +1005,15 @@ export function jamPlace(s: T.RoadSituation, language: Language): string | null 
  * three are named with place and delay, "place not given" where the source gives neither. With no lamp reasons
  * from the API only the listed reports are known, and the line says so.
  */
-export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampReason">, rows: readonly T.RoadSituation[], language: Language): string {
+export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampReason">, rows: readonly T.RoadSituation[], language: Language, jamThere = false): string {
   const jams = rows.filter(isJam);
   const counted = d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0);
   const total = Math.max(counted ?? 0, jams.length);
   if (total === 0 && counted === undefined && (d.lampReason === "jam" || d.lampReason === "long_jam")) {
     return pick(language, { de: "Ein Stau ist gemeldet, steht aber nicht unter den gelisteten Meldungen.", en: "A jam is reported, but it is not among the listed entries.", ru: `Пробка сообщена, но её нет среди перечисленных сообщений.`, bg: `Съобщено е задръстване, но то не е сред изброените съобщения.`, uk: `Затор повідомлено, але його немає серед перелічених повідомлень.`, ro: `Este raportat un ambuteiaj, dar nu se află printre intrările listate.`, tr: `Bir trafik sıkışıklığı bildirildi, ancak listelenen kayıtlar arasında değil.` });
   }
+  // A jam is measured in the city's own traffic, said just before: only the messages hold none.
+  if (total === 0 && jamThere) return pick(language, { de: "In den Verkehrsmeldungen steht kein Stau.", en: "There is no jam in the traffic messages.", ru: "В дорожных сообщениях пробок нет.", bg: "В пътните съобщения няма задръстване.", uk: "У дорожніх повідомленнях заторів немає.", ro: "În mesajele de trafic nu apare niciun ambuteiaj.", tr: "Trafik mesajlarında sıkışıklık yok." });
   if (total === 0) return counted === undefined ? pick(language, { de: "Kein Stau unter den gelisteten Meldungen.", en: "No jam among the listed reports.", ru: `Среди перечисленных сообщений пробок нет.`, bg: `Сред изброените съобщения няма задръстване.`, uk: `Серед перелічених повідомлень заторів немає.`, ro: `Niciun ambuteiaj printre raportările listate.`, tr: `Listelenen bildirimler arasında trafik sıkışıklığı yok.` }) : pick(language, { de: "Kein Stau gemeldet.", en: "No jam reported.", ru: `Пробок не сообщено.`, bg: `Не е съобщено задръстване.`, uk: `Заторів не повідомлено.`, ro: `Niciun ambuteiaj raportat.`, tr: `Trafik sıkışıklığı bildirilmedi.` });
   const said = jams.slice(0, 3).map((s) => {
     const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
@@ -1405,7 +1407,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     undated = asked !== undefined && r.meta.asOf === null;
     const gap = roadGapOf({ code: land.code }, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
     structured = { ...roadStatusStructured(language, land.name, asked ?? null, r.data, r.meta, limit), ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
-    body = roadStatusBody(r.data, language, limit, asked === undefined ? land.name : pick(language, { de: `${asked} in ${land.name}`, en: `${asked} in ${land.name}`, ru: `${asked} в ${land.name}`, bg: `${asked} в ${land.name}`, uk: `${asked} у ${land.name}`, ro: `${asked} în ${land.name}`, tr: `${asked} (${land.name})` }), false, false, false, gap, asked === undefined ? undefined : r.unread);
+    body = roadStatusBody(r.data, language, limit, asked === undefined ? land.name : pick(language, { de: `${asked} in ${land.name}`, en: `${asked} in ${land.name}`, ru: `${asked} в ${land.name}`, bg: `${asked} в ${land.name}`, uk: `${asked} у ${land.name}`, ro: `${asked} în ${land.name}`, tr: `${asked} (${land.name})` }), false, false, false, gap, asked === undefined ? undefined : r.unread, undefined, city !== undefined && jamMeasured(city));
   } else {
     // A lorry question is today's lorry answer (check_road_status.lorry.ts), which words a place it cannot find
     // in its own sentence.
@@ -1428,7 +1430,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     undated = asked !== undefined && r.meta.asOf === null;
     const gap = roadGapOf(pos, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
     structured = { ...roadStatusStructured(language, around, asked ?? null, r.data, r.meta, limit, false, true), radiusKm: readKm, ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
-    body = roadStatusBody(r.data, language, limit, asked === undefined ? aroundText(pos.label, pos.at) : pick(language, { de: `${asked} bei ${aroundText(pos.label, pos.at)}`, en: `${asked} near ${aroundText(pos.label, pos.at)}`, ru: `${asked} у ${aroundText(pos.label, pos.at)}`, bg: `${asked} при ${aroundText(pos.label, pos.at)}`, uk: `${asked} біля ${aroundText(pos.label, pos.at)}`, ro: `${asked} lângă ${aroundText(pos.label, pos.at)}`, tr: `${asked}, ${aroundText(pos.label, pos.at)} yakınında` }), false, false, asked === undefined, gap, r.unread, searchedLine(readKm, around, language));
+    body = roadStatusBody(r.data, language, limit, asked === undefined ? aroundText(pos.label, pos.at) : pick(language, { de: `${asked} bei ${aroundText(pos.label, pos.at)}`, en: `${asked} near ${aroundText(pos.label, pos.at)}`, ru: `${asked} у ${aroundText(pos.label, pos.at)}`, bg: `${asked} при ${aroundText(pos.label, pos.at)}`, uk: `${asked} біля ${aroundText(pos.label, pos.at)}`, ro: `${asked} lângă ${aroundText(pos.label, pos.at)}`, tr: `${asked}, ${aroundText(pos.label, pos.at)} yakınında` }), false, false, asked === undefined, gap, r.unread, searchedLine(readKm, around, language), city !== undefined && jamMeasured(city));
   }
   if (vehicle === "lorry" || vehicle === "long_lorry") {
     const rules = await ctx.api.get<T.LorryRule[]>("listLorryRules", { vehicle, road, at, radius_m: lorryAround ? lorryReachKm(vehicle) * 1000 : undefined });

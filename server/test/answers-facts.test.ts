@@ -598,7 +598,7 @@ describe("measured city traffic and a car park's forecast, asked as people ask t
   it("the catalogue sends these questions to the tools that answer them, and a neighbour no longer turns them away", () => {
     const said = Object.fromEntries(loadCatalogue().tools.map((t) => [t.name, t.description ?? ""]));
     expect(said["check_road_status"]).toContain("measured city traffic and counts where a city publishes them");
-    expect(said["check_road_status"]).toContain("one city street's closure: no call");
+    expect(said["check_road_status"]).toContain("one city street's closure: not held, no call");
     expect(said["check_autobahn_traffic"]).toContain("a town or city street, no motorway — check_road_status");
     expect(said["find_parking"]).toContain("the publisher's forecast");
     // No longer than each was before: every description is read by the model on every turn.

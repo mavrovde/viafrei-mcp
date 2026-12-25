@@ -369,8 +369,9 @@ Münster, Dortmund, Stuttgart, München), the traffic reports some Länder and c
 publish (Baden-Württemberg, Schleswig-Holstein, Berlin, Hamburg, Köln, Hannover,
 Kassel, Leipzig, Rüsselsheim am Main), and the state of Schleswig-Holstein's large
 bridges, and the traffic strategies the Autobahn GmbH (nationally and in Bayern)
-and Lower Saxony's NLStBV switch on, as their recommendation and only while switched; other city streets are
-not covered. Street detail around a place
+and Lower Saxony's NLStBV switch on, as their recommendation and only while switched; other city
+streets are covered only by the measured traffic state and counts where a city publishes
+them, never by a closure or a roadworks site. Street detail around a place
 (signed detours, signal installations, on-street bays, loading bays, border
 crossings, winter service, pedestrian-zone entrances) exists only where a city or
 Land publishes it, and the answer names which. Lorry restrictions by place cover

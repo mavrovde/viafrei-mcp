@@ -2,6 +2,7 @@
  * The measured traffic of a city beside check_road_status for a place, and the publisher's forecast of a car park in
  * find_parking: what the API answers, said in the seven languages, dated and credited, and never as more than it is.
  */
+import { jamHeadline } from "../src/tools/handlers.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -138,9 +139,27 @@ describe("check_road_status for a place", () => {
     const before = async (level: string) => {
       serve({ ...data, states: [state({ counts: [{ level, word: "x", count: 1 }] })] });
       const text = textOf(await ask("check_road_status", { ...at, language: "en" }));
-      return text.indexOf("Measured traffic") < text.indexOf("No jam reported");
+      // With a jam measured, "no jam" is said of the messages alone.
+      expect([text.includes("There is no jam in the traffic messages."), text.includes("No jam reported")], level).toEqual(level === "standstill" || level === "congested" ? [true, false] : [false, true]);
+      return text.indexOf("Measured traffic") < text.search(/No jam reported|There is no jam/u);
     };
     for (const [level, first] of [["standstill", true], ["congested", true], ["heavy", false], ["free", false]] as const) expect(await before(level), level).toBe(first);
+  });
+  it("a jam the messages do report is counted as before, measured or not", () => {
+    const reported = { lampReason: "jam", lampReasons: [{ reason: "jam", count: 2 }] } as Parameters<typeof jamHeadline>[0];
+    expect(jamHeadline(reported, [], "en", true)).toBe(jamHeadline(reported, [], "en"));
+    expect(jamHeadline(reported, [], "en", true)).toMatch(/\b2\b/u);
+  });
+  it("a town that is a Land says the same of its messages, in every language in its own words", async () => {
+    const heads = new Set<string>();
+    for (const language of LANGUAGES) {
+      serve();
+      const ex = exampleOf<Envelope>("resolvePlace");
+      mockServer.use(handlerFor("resolvePlace", () => HttpResponse.json({ ...ex, data: { ...ex.data, name: "Hamburg", label: "Hamburg", location: at } })));
+      heads.add(textOf(await ask("check_road_status", { place: "Hamburg", language })).split("\n\n")[1]!.split("\n")[0]!);
+    }
+    expect(heads.size).toBe(LANGUAGES.length);
+    expect(heads).toContain("In den Verkehrsmeldungen steht kein Stau.");
   });
   it("nothing measured there, not offered or failed: no block and no word of it", async () => {
     for (const arrange of [() => serve({ ...data, states: [], counts: [] }), () => serve(data, []), () => mockServer.use(offering(["listCityTraffic"]), handlerFor("listCityTraffic", () => problem(503, "unavailable")))]) {
