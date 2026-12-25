@@ -119,7 +119,7 @@ console.log("the scope of a change");
   const lock = (v) => JSON.stringify({ packages: { "node_modules/vitest": { version: v }, "node_modules/zod": { version: v } } });
   check("another version of a runner package is seen", runnerPackages(lock("1"), lock("2")).join() === "vitest");
   const whole = (changed, versions = ["1", "1"]) => runnerChanged({ changed: new Set(changed), before: () => lock(versions[0]), now: () => lock(versions[1]) });
-  check("a changed runner file asks for the full run beside the release", whole(["stryker.config.mjs"]) !== null && whole(["package-lock.json"], ["1", "2"]) !== null);
+  check("a changed runner file is left to the nightly run", whole(["stryker.config.mjs"]) !== null && whole(["package-lock.json"], ["1", "2"]) !== null);
   check("so does the file that gives every test file fresh modules", whole(["test/fresh-modules.ts"]) !== null);
   check("any other file does not", whole(["src/a.ts", "package-lock.json"]) === null);
 }
@@ -141,12 +141,12 @@ console.log("the bar of a change is the base's");
   git("commit", "-q", "-a", "-m", "a lower bar");
   const plan = await planOf(scopeSince("v1.0.0", root), root);
   check("a change that lowers its files' scores is held to the old ones", plan.mode === "changed" && plan.scores["src/a.ts"] === 80 && neededScore([["src/a.ts", { scored: 10 }]], plan.scores) === FLOOR, JSON.stringify(plan.scores));
-  check("a change that leaves nothing needs no full run beside it", plan.beside.length === 0);
+  check("a change that leaves nothing names nothing for the nightly run", plan.beside.length === 0);
   write("scripts/mutation.mjs", "// another runner\n");
   git("add", "-A");
   git("commit", "-q", "-m", "a runner");
   const other = await planOf(scopeSince("v1.0.0", root), root);
-  check("a changed runner judges the change alone, and asks for the full run beside it", other.mode === "changed" && other.shards.length === 1 && other.beside.join().includes("scripts/mutation.mjs changed"), JSON.stringify(other));
+  check("a changed runner judges the change alone, and leaves the rest to the nightly run", other.mode === "changed" && other.shards.length === 1 && other.beside.join().includes("scripts/mutation.mjs changed"), JSON.stringify(other));
   rmSync(root, { recursive: true, force: true });
 }
 

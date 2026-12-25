@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Mutation testing of the server, StrykerJS over stryker.config.mjs (.github/workflows/mutation.yml). A release judges,
-// before it publishes, the mutants its change can have moved (scripts/mutation-scope.mjs); a X.Y.0 release, and one that
-// left something to it, then starts the full run beside it, and the next release waits for that to be green
-// (scripts/full-run-green.sh of the repository).
+// before it publishes, the mutants its change can have moved (scripts/mutation-scope.mjs); every mutant is
+// judged once a night (.github/workflows/mutation-nightly.yml), and no release starts that run or waits for it.
 //
 // The plan names, for every shard, the line ranges of its statements and how many mutants Stryker makes of them. A dear
 // statement is cut by its lines (cutStatement): its first piece is the whole of it without the lines of the others. The
@@ -32,10 +31,11 @@ export const MARGIN = 5;
 export const UNTESTED = 10;
 /**
  * The shards that run at once (mutation.yml's max-parallel). The account has 20 jobs at a time: a release leaves two, for
- * its other check and a pull request, and a full run, which holds nothing up, leaves six.
+ * its other check and a pull request, and the nightly run, which may meet another repository's,
+ * leaves twelve.
  */
 export const PARALLEL = 18;
-export const PARALLEL_FULL = 14;
+export const PARALLEL_FULL = 8;
 /**
  * What a shard holds at most, in seconds of GitHub's faster runner. The slower one, which a third of the shards of run
  * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant: at SHARD_S it ends within ten
@@ -134,7 +134,7 @@ export function parseRange(id) {
   return { file: m[1], start: Number(m[2]), end: Number(m[3]) };
 }
 
-/** What a run judges now, and how many statements it leaves to the full run: of a change larger than one wave the changed ones alone. */
+/** What a run judges now, and how many statements it leaves to the nightly run: of a change larger than one wave the changed ones alone. */
 export function judgedNow({ mode, chosen }) {
   const seconds = chosen.reduce((n, { st }) => n + secondsOf(st), 0);
   if (mode === "full" || seconds <= PARALLEL * WAVE_S) return { now: chosen, left: 0 };
@@ -144,7 +144,7 @@ export function judgedNow({ mode, chosen }) {
 
 /**
  * The plan of a run: its shards, each with its ranges, the lines of them it skips and its number of mutants; the ranges
- * that changed; the scores its files had at the base; and why the full run must be started beside it, if it must.
+ * that changed; the scores its files had at the base; and what only the nightly run judges, if there is something.
  */
 export async function planOf({ mode, why, chosen, scores = {}, runner = null }, root = SERVER) {
   const { now, left } = judgedNow({ mode, chosen });
@@ -153,7 +153,7 @@ export async function planOf({ mode, why, chosen, scores = {}, runner = null }, 
     const skip = s.skip ?? [];
     shards.push({ ranges: s.ranges.sort(), ...(skip.length === 0 ? {} : { skip }), seconds: Math.round(s.seconds), mutants: (await mutantsOf(s.ranges, root, skip)).length });
   }
-  const beside = [runner, left === 0 ? null : `${left} statements that use what changed or whose tests changed are left to the full run`].filter((x) => x !== null);
+  const beside = [runner, left === 0 ? null : `${left} statements that use what changed or whose tests changed are not judged here`].filter((x) => x !== null);
   return { mode, why, shards, scores, changed: now.filter((c) => c.why === "changed").map((c) => rangeOf(c.st)), beside };
 }
 
@@ -222,7 +222,7 @@ function report(plan, { all, rows, need, pass, untested, missed }) {
     `## Mutation testing (${plan.mode === "full" ? "every mutant" : plan.why}): ${pct(all.score)}, needed ${need.toFixed(2)} % — ${pass ? "pass" : "FAIL"}`,
     "",
     `${plan.shards.length} shards, ${rows.length} files, ${all.killed + all.timeout} of ${all.scored} scored mutants detected (${all.unscored} not scored: compile or runtime errors, ignored).`,
-    ...(plan.beside ?? []).map((x) => `\nThe full run beside this release is needed: ${x}.`),
+    ...(plan.beside ?? []).map((x) => `\nLeft to the nightly run of every mutant: ${x}.`),
     ...untested.map((id) => `\nNothing tests ${id}, which changed: none of its mutants was detected.`),
     "",
     "| File | Score | Killed | Timeout | Survived | No coverage |",
@@ -289,8 +289,8 @@ async function planCommand(out, base) {
   writeFileSync(resolve(out), JSON.stringify(plan));
   const mutants = plan.shards.reduce((n, s) => n + s.mutants, 0);
   console.log(`${plan.mode === "full" ? "every mutant" : "the mutants of a change"} (${plan.why}): ${mutants} mutants of ${scope.chosen.length} statements in ${plan.shards.length} shard(s) of ${plan.shards.map((s) => s.seconds).join(", ")} s`);
-  for (const x of plan.beside) console.log(`the full run beside this release is needed: ${x}`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\ncount=${plan.shards.length}\nparallel=${plan.mode === "full" ? PARALLEL_FULL : PARALLEL}\nbeside=${plan.beside.length > 0}\nshards=${JSON.stringify(plan.shards.map((_, i) => i + 1))}\n`);
+  for (const x of plan.beside) console.log(`left to the nightly run of every mutant: ${x}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\ncount=${plan.shards.length}\nparallel=${plan.mode === "full" ? PARALLEL_FULL : PARALLEL}\nshards=${JSON.stringify(plan.shards.map((_, i) => i + 1))}\n`);
   return 0;
 }
 
