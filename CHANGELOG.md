@@ -7,6 +7,22 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.19.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.18.1...v2.19.0) (2026-12-25)
+
+
+### Added
+
+* speed checks with counts, reason and office; loading bays; the phase of works (API 2.26.0) ([23d0b04](https://github.com/mavrovde/viafrei-mcp/commit/23d0b049d354da2d26a9b582d7317da0b57dafa9))
+* what a speed check is for, a loading bay's rules, and the time of a road work's phase ([9dfc580](https://github.com/mavrovde/viafrei-mcp/commit/9dfc5809be4c3f2ea9c5e04766c3b3c3a3151e1f))
+
+
+### Fixed
+
+* a phase of works is judged by the clock, and two phases of one work stay two entries ([2610af5](https://github.com/mavrovde/viafrei-mcp/commit/2610af5a9cac0055c82f399f8174dd5a7839f1e8))
+* a phase read as in force stands until the whole works end ([7cf3428](https://github.com/mavrovde/viafrei-mcp/commit/7cf342878cd253cbb60e7a3a1b75fe5cedc3ae41))
+* **ci:** a test file that makes a table static fails the pull request ([cd7cba1](https://github.com/mavrovde/viafrei-mcp/commit/cd7cba1705478751bb42dcb259bb087f6b2013d4))
+* **ci:** the bound on static mutants is judged in the pull request, and the weather test keeps to it ([e709ea0](https://github.com/mavrovde/viafrei-mcp/commit/e709ea0f43ad8043f131c3ff7d9fd423637a0839))
+
 ## [2.18.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.18.0...v2.18.1) (2026-12-25)
 
 
