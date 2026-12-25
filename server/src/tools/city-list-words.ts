@@ -19,7 +19,12 @@ export type CityListWords = {
   residents: string;
   /** The publisher's own date of an entry. */
   stated: string;
-  none: string; failed: string; around: string; needsPlace: string;
+  none: string;
+  /** How far such a list is searched, once after every kind with none. */
+  searched: string;
+  /** The kinds the API had no room to read. */
+  leftOut: string;
+  failed: string; around: string; needsPlace: string;
   oneWay: string; notOneWay: string;
 };
 
@@ -38,6 +43,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Ob man dort auch ohne Bewohnerausweis parken darf, sagen die Schilder vor Ort",
       stated: "Stand laut Herausgeber",
       none: "{kind}: In den Listen der Städte, die uns vorliegen, ist hier in der Nähe keiner dieser Einträge. Nur einzelne Städte veröffentlichen solche Listen; es kann dort trotzdem welche geben.",
+      searched: "In diesen Listen wird nur in kleinem Umkreis gesucht (meist 500 m, bei einzelnen Arten mehr); radius_km vergrößert ihn nicht. Bitte noch einmal mit einem Ort näher am Ziel fragen.",
+      leftOut: "Für diese Antwort nicht gelesen: {kinds}. Ob es sie hier gibt, wissen wir nicht.",
       failed: "{kind}: gerade nicht abrufbar.",
       around: "In der Nähe von {place}:",
       needsPlace: "Diese Plätze liegen in Orten, nicht an einer Autobahn: bitte place oder lat/lon statt road angeben.",
@@ -56,6 +63,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Whether you may park there without a resident's permit is on the signs on site",
       stated: "publisher's date",
       none: "{kind}: the city lists we hold have no such entry near here. Only some cities publish such lists; there may still be some.",
+      searched: "These lists are searched only within a short distance (usually 500 m, more for some kinds); radius_km does not widen it. Ask again with a place nearer to where you are looking.",
+      leftOut: "Not read for this answer: {kinds}. Whether there are any here, we do not know.",
       failed: "{kind}: not available right now.",
       around: "Near {place}:",
       needsPlace: "These places are in towns, not along a motorway: pass place or lat/lon instead of road.",
@@ -74,6 +83,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Можно ли парковаться там без разрешения жителя, указано на знаках на месте",
       stated: "дата издателя:",
       none: "{kind}: в имеющихся у нас городских списках рядом таких записей нет. Такие списки публикуют лишь отдельные города; эти места там всё же могут быть.",
+      searched: "В этих списках поиск идёт только на небольшом расстоянии (обычно 500 м, для отдельных видов больше); radius_km его не увеличивает. Спросите ещё раз, указав место ближе к нужному.",
+      leftOut: "Для этого ответа не прочитано: {kinds}. Есть ли они здесь, мы не знаем.",
       failed: "{kind}: сейчас недоступно.",
       around: "Рядом с {place}:",
       needsPlace: "Эти места находятся в населённых пунктах, а не на автомагистрали: укажите place или lat/lon вместо road.",
@@ -92,6 +103,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Дали там може да се паркира без карта за живущи, показват знаците на място",
       stated: "дата на издателя:",
       none: "{kind}: в градските списъци, с които разполагаме, няма такъв запис наблизо. Само отделни градове публикуват такива списъци; там все пак може да има.",
+      searched: "В тези списъци се търси само на малко разстояние (обикновено 500 м, за някои видове повече); radius_km не го увеличава. Попитайте отново с място, по-близо до търсеното.",
+      leftOut: "Не е прочетено за този отговор: {kinds}. Дали има такива тук, не знаем.",
       failed: "{kind}: в момента не е налично.",
       around: "Близо до {place}:",
       needsPlace: "Тези места са в населени места, а не на автомагистрала: посочете place или lat/lon вместо road.",
@@ -110,6 +123,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Чи можна паркуватися там без дозволу мешканця, вказано на знаках на місці",
       stated: "дата видавця:",
       none: "{kind}: у наявних у нас міських списках поруч таких записів немає. Такі списки публікують лише окремі міста; ці місця там усе ж можуть бути.",
+      searched: "У цих списках пошук ведеться лише на невеликій відстані (зазвичай 500 м, для окремих видів більше); radius_km її не збільшує. Запитайте ще раз, указавши місце ближче до потрібного.",
+      leftOut: "Для цієї відповіді не прочитано: {kinds}. Чи є вони тут, ми не знаємо.",
       failed: "{kind}: зараз недоступно.",
       around: "Поблизу {place}:",
       needsPlace: "Ці місця розташовані в населених пунктах, а не на автомагістралі: вкажіть place або lat/lon замість road.",
@@ -128,6 +143,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Dacă se poate parca acolo fără permis de riveran arată indicatoarele de la fața locului",
       stated: "data editorului:",
       none: "{kind}: listele orașelor pe care le avem nu conțin o astfel de înregistrare în apropiere. Doar unele orașe publică asemenea liste; acolo pot exista totuși.",
+      searched: "În aceste liste se caută doar pe o distanță mică (de obicei 500 m, mai mult pentru unele tipuri); radius_km nu o mărește. Întrebați din nou cu un loc mai apropiat de cel căutat.",
+      leftOut: "Necitite pentru acest răspuns: {kinds}. Nu știm dacă există aici.",
       failed: "{kind}: indisponibil momentan.",
       around: "Lângă {place}:",
       needsPlace: "Aceste locuri se află în localități, nu pe o autostradă: indicați place sau lat/lon în loc de road.",
@@ -146,6 +163,8 @@ export function cityListWords(language: Language): CityListWords {
       residents: "Orada sakin izni olmadan park edilip edilemeyeceği yerindeki işaretlerde yazar",
       stated: "yayıncının tarihi:",
       none: "{kind}: elimizdeki şehir listelerinde yakında böyle bir kayıt yok. Bu listeleri yalnızca bazı şehirler yayımlar; yine de orada bulunabilir.",
+      searched: "Bu listelerde yalnızca kısa bir mesafede arama yapılır (genellikle 500 m, bazı türlerde daha fazla); radius_km bunu genişletmez. Aradığınız yere daha yakın bir yerle yeniden sorun.",
+      leftOut: "Bu yanıt için okunmadı: {kinds}. Burada olup olmadıklarını bilmiyoruz.",
       failed: "{kind}: şu anda kullanılamıyor.",
       around: "{place} yakınında:",
       needsPlace: "Bu yerler otoyol boyunca değil, yerleşim yerlerindedir: road yerine place veya lat/lon verin.",

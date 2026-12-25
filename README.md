@@ -375,7 +375,8 @@ them, never by a closure or a roadworks site. Street detail around a place
 (signed detours, signal installations, on-street bays, loading bays, border
 crossings, winter service, pedestrian-zone entrances, one-way streets, residents' and ticket parking
 zones, motorhome places, bicycle parking and services, taxi ranks, mobility stations) exists only where a city or
-Land publishes it, and the answer names which. Lorry restrictions by place cover
+Land publishes it, and the answer names which; such a list is searched only within a short
+distance of the place (usually 500 m), which `radius_km` does not widen. Lorry restrictions by place cover
 North Rhine-Westphalia's towns (SEVAS), Köln, Dresden, the Frankfurt RheinMain
 region (ivm) and Bremen; elsewhere the answer says it holds no data, which is never
 a clearance, and the long-lorry network covers the whole country. Departures cover

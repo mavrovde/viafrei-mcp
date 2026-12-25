@@ -11,9 +11,12 @@ import { toolError, toolResult, type Language } from "../presentation.js";
 import { streetKey } from "./asked-street.js";
 import { cityListName, cityListWords } from "./city-list-words.js";
 import { atParam, isResult, optionalRead, position, type Args, type ToolContext } from "./context.js";
-import { contextEntry, creditedBy, entryStamp, fill, kindLines, nameOf, SHOWN, words } from "./road-context.js";
+import { contextEntry, creditedBy, entryStamp, fill, kindLines, kindsLeftOut, nameOf, SHOWN, words } from "./road-context.js";
 
 export type CityLists = Envelope<T.RoadContextData>;
+
+/** How far the API searches a list whose source states no distance of its own, in metres; it sends none for an empty kind. */
+const USUAL_RADIUS_M = 500;
 
 /** The kinds asked around a position, credited by their entries; undefined where they could not be read. */
 export async function readCityLists(at: LatLon, kinds: readonly string[], ctx: ToolContext): Promise<CityLists | undefined> {
@@ -23,20 +26,32 @@ export async function readCityLists(at: LatLon, kinds: readonly string[], ctx: T
   return { ...r, data: { ...r.data, kinds: listed }, meta: creditedBy(r.meta, new Set(listed.flatMap((k) => k.items.map((x) => x.sourceFamily)))) };
 }
 
-/** One kind asked: its entries, or that no list we hold has one near, or that the lists could not be read. */
-export function cityListLines(kind: string, lists: CityLists | undefined, language: Language): string[] {
-  const k = lists?.data.kinds.find((x) => x.kind === kind);
-  if (k !== undefined) return kindLines(k, language);
-  const w = cityListWords(language);
-  return [fill(lists === undefined ? w.failed : w.none, { kind: cityListName(kind, language) ?? kind })];
+/** What was read of one kind: its entries, null where none is listed near, undefined where it could not be read or had no room. */
+function listed(kind: string, lists: CityLists | undefined): T.RoadContextKind | null | undefined {
+  if (lists === undefined) return undefined;
+  return lists.data.kinds.find((x) => x.kind === kind) ?? (kindsLeftOut(lists.meta).includes(kind) ? undefined : null);
 }
 
-/** The same as data: null for a kind that could not be read. */
+/**
+ * The kinds asked, each with its entries, or that no list we hold has one near, or that it could not be read; and, once
+ * after them, how far a kind with none was searched: a caller's radius_km does not reach these lists.
+ */
+export function cityListLines(kinds: readonly string[], lists: CityLists | undefined, language: Language): string[] {
+  const w = cityListWords(language);
+  const lines = kinds.flatMap((kind) => {
+    const k = listed(kind, lists);
+    return k ? kindLines(k, language) : [fill(k === null ? w.none : w.failed, { kind: cityListName(kind, language) ?? kind })];
+  });
+  return kinds.some((kind) => listed(kind, lists) === null) ? [...lines, w.searched] : lines;
+}
+
+/** The same as data: null for a kind that could not be read; `radiusKmUsed`: a caller's radius_km never widens the search. */
 export function cityListsStructured(kinds: readonly string[], lists: CityLists | undefined): Record<string, unknown> {
   return Object.fromEntries(kinds.map((kind) => {
-    const k = lists?.data.kinds.find((x) => x.kind === kind);
-    const none = lists === undefined ? null : { total: 0, entries: [] };
-    return [kind, k === undefined ? none : { radiusM: k.radiusM, total: k.total, entries: k.items.map(contextEntry) }];
+    const k = listed(kind, lists);
+    if (k === undefined) return [kind, null];
+    const found = k === null ? { radiusM: null, usualRadiusM: USUAL_RADIUS_M, total: 0, entries: [] } : { radiusM: k.radiusM, total: k.total, entries: k.items.map(contextEntry) };
+    return [kind, { ...found, radiusKmUsed: false }];
   }));
 }
 
@@ -50,7 +65,7 @@ export async function findCityParking(asked: "motorhome" | "bicycle", args: Args
   const kind = asked === "motorhome" ? "motorhome_parking" : "bike_parking";
   const lists = await readCityLists(pos.at, [kind], ctx);
   const place = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
-  return toolResult([fill(w.around, { place }), ...cityListLines(kind, lists, language)].join("\n"), lists === undefined ? [] : [lists.meta], language, {
+  return toolResult([fill(w.around, { place }), ...cityListLines([kind], lists, language)].join("\n"), lists === undefined ? [] : [lists.meta], language, {
     asOf: lists?.meta.asOf ?? lists?.meta.generatedAt ?? new Date().toISOString(),
     structured: { place, kind: asked, facilities: [], cityLists: cityListsStructured([kind], lists) },
   });

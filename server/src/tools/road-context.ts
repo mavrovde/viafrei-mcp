@@ -158,16 +158,33 @@ function askedLines(s: AskedStreet | undefined, w: RoadContextWords, language: L
   return [fill(s.read < s.total ? w.noWinterRead : w.noWinter, { street: s.name, read: number(s.read, language), total: number(s.total, language) })];
 }
 
-/** The block in check_road_status: each kind with its count, its radius and its nearest entries, dated by its own reading. */
+/** The kinds the API had no room to read, as its warning names them; a kind without a warning was looked for. */
+export function kindsLeftOut(meta: DataMeta): string[] {
+  const said = (meta.warnings ?? []).filter((x) => x.code === "kinds_left_out").map((x) => x.detail ?? "").join(" ");
+  // The warning is a sentence with the kinds' words in it: only words we have a name for are taken out of it.
+  return [...new Set(said.split(/\W+/u))].filter((word) => cityListName(word, "en") !== undefined);
+}
+
+function leftOutLines(r: RoadContextRead, language: Language): string[] {
+  const kinds = kindsLeftOut(r.meta).map((k) => cityListName(k, language));
+  return kinds.length === 0 ? [] : [fill(cityListWords(language).leftOut, { kinds: kinds.join("; ") })];
+}
+
+/**
+ * The block in check_road_status: each kind with its count, its radius and its nearest entries, dated by its own reading.
+ * The lists another tool answers in full stand last: where the answer is cut, they go before a camera does.
+ */
 export function roadContextText(r: RoadContextRead, language: Language): string {
   const w = roadContextWords(language);
   const { kinds, cameras } = r.data;
   return [
     `${w.title}${r.meta.asOf ? ` (${w.asOf} ${standTime(r.meta.asOf, language)})` : ""}:`,
-    ...kinds.flatMap((k) => [...kindLines(k, language), ...(k.kind === WINTER ? askedLines(r.street, w, language) : []), ...(k.kind === ONE_WAY ? oneWayLines(r.oneWay, language) : [])]),
+    ...kinds.filter((k) => !isOneOf(ROAD_ASIDE, k.kind)).flatMap((k) => [...kindLines(k, language), ...(k.kind === WINTER ? askedLines(r.street, w, language) : []), ...(k.kind === ONE_WAY ? oneWayLines(r.oneWay, language) : [])]),
     ...(kinds.some((k) => k.kind === WINTER) ? [] : askedLines(r.street, w, language)),
     ...(cameras.total === 0 ? [] : [`${counted(w.near["cameras"] ?? w.near.other, cameras.total, language, { d: distance(cameras.radiusM, language) })}:`,
       ...cameras.items.slice(0, SHOWN).map((x) => line(x.label ?? "–", [distance(x.distanceM, language)]))]),
+    ...leftOutLines(r, language),
+    ...kinds.filter((k) => isOneOf(ROAD_ASIDE, k.kind)).flatMap((k) => kindLines(k, language)),
   ].join("\n");
 }
 
@@ -178,9 +195,10 @@ export const contextEntry = (x: T.RoadContextItem): Record<string, unknown> => (
 });
 
 /** The block's entries as data, for a client that reads the structured answer. */
-export const roadContextStructured = ({ data: d, street, oneWay }: RoadContextRead): Record<string, unknown> => ({
+export const roadContextStructured = ({ data: d, meta, street, oneWay }: RoadContextRead): Record<string, unknown> => ({
   ...(street === undefined ? {} : { askedStreet: { name: street.name, inWinterService: street.entry === null ? null : true, priority: street.entry?.variant ?? null, streetsRead: street.read, streetsHeld: street.total } }),
   ...(oneWay === undefined ? {} : { askedOneWay: { name: oneWay.name, listed: oneWay.entry === null ? null : true, streetsRead: oneWay.read, streetsHeld: oneWay.total } }),
+  ...(kindsLeftOut(meta).length === 0 ? {} : { kindsNotRead: kindsLeftOut(meta) }),
   kinds: d.kinds.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: x.name ?? x.ref, variant: x.variant, ...(k.kind === "loading_zone" || cityListName(k.kind, "en") !== undefined ? publisherText(x.detail) : {}), distanceM: x.distanceM, validTo: x.validTo, source: x.sourceFamily, providerUpdatedAt: x.providerUpdatedAt ?? null, lastReadAt: x.lastReadAt ?? x.publishedSeenAt ?? null })) })),
   cameras: { radiusM: d.cameras.radiusM, total: d.cameras.total, entries: d.cameras.items.slice(0, SHOWN).map((x) => ({ name: x.label, distanceM: x.distanceM, source: x.sourceFamily })) },
 });
@@ -198,7 +216,7 @@ export async function readRoadContext(at: LatLon, ctx: ToolContext, kinds: reado
   const cameras = kinds === undefined ? r.data.cameras : { ...r.data.cameras, total: 0, items: [] };
   const asked = street === undefined ? undefined : ofStreet(street, r.data.kinds, WINTER);
   const oneWay = street === undefined || !r.data.kinds.some((k) => k.kind === ONE_WAY) ? undefined : ofStreet(street, r.data.kinds, ONE_WAY);
-  if (r.data.kinds.length === 0 && cameras.total === 0 && asked === undefined) return undefined;
+  if (r.data.kinds.length === 0 && cameras.total === 0 && asked === undefined && kindsLeftOut(r.meta).length === 0) return undefined;
   const own = [asked?.entry, oneWay?.entry];
   const listed = r.data.kinds.map((k) => ({ ...k, items: [...k.items.filter((x) => own.includes(x)), ...k.items.filter((x) => !own.includes(x))].slice(0, isOneOf(aside, k.kind) ? 1 : SHOWN) }));
   const shown = { ...cameras, items: cameras.items.slice(0, SHOWN) };

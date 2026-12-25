@@ -163,7 +163,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   const lists = cityKinds.length === 0 ? undefined : readCityLists(pos.at, cityKinds, ctx);
   if (asked?.length === 0 && cityKinds.length > 0) {
     const read = await lists;
-    const said = [cityListWords(language).around.replace("{place}", () => around), ...cityKinds.flatMap((k) => cityListLines(k, read, language))];
+    const said = [cityListWords(language).around.replace("{place}", () => around), ...cityListLines(cityKinds, read, language)];
     return toolResult(said.join("\n"), read === undefined ? [] : [read.meta], language, {
       asOf: read?.meta.asOf ?? read?.meta.generatedAt ?? new Date().toISOString(), structured: { place: around, categories: named, cityLists: cityListsStructured(cityKinds, read) },
     });
@@ -241,7 +241,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   }
   const km1 = (m: number | null | undefined): number => Math.round((m ?? 0) / 100) / 10;
   const read = await lists;
-  if (cityKinds.length > 0) lines.push("", ...cityKinds.flatMap((k) => cityListLines(k, read, language)));
+  if (cityKinds.length > 0) lines.push("", ...cityListLines(cityKinds, read, language));
   return toolResult(lines.join("\n"), [r.meta, ...(read === undefined ? [] : [read.meta])], language, {
     asOf: r.meta.generatedAt,
     structured: {

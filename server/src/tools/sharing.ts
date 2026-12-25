@@ -195,7 +195,7 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
   const stationsHeld = mobility !== undefined && mobility.data.kinds.length > 0;
   const asOf = metas.length === 0 ? { asOf: r.meta.generatedAt } : stationsHeld ? { asOf: r.meta.asOf ?? r.meta.generatedAt } : {};
   if (stationsHeld) {
-    text.push("", ...cityListLines(MOBILITY, mobility, language));
+    text.push("", ...cityListLines([MOBILITY], mobility, language));
     metas.push(mobility.meta);
   }
   const credit = (family: string): string | null => r.meta.attribution?.find((a: Attribution) => a.family === family)?.text ?? null;

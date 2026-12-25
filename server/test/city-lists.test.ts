@@ -37,13 +37,16 @@ const entry = (o: Partial<T.RoadContextItem> = {}): T.RoadContextItem => ({
 });
 const kind = (k: string, items: T.RoadContextItem[] = [entry()], o: Partial<T.RoadContextKind> = {}): T.RoadContextKind => ({ kind: k, name: "ein Eintrag", radiusM: 500, total: items.length, items, ...o });
 const credits = ["list_a", "list_b"].map((family) => ({ family, text: `Credit ${family}`, licence: "CC0-1.0", licenceUrl: null }));
-const cameras = { radiusM: 5000, total: 0, items: [] };
+const cameras: T.RoadContextData["cameras"] = { radiusM: 5000, total: 0, items: [] };
 /** The API's answer: of the kinds asked, those it holds here. */
-const serve = (...kinds: T.RoadContextKind[]): void => {
+const serve = (...kinds: T.RoadContextKind[]): void => { serveWith({}, ...kinds); };
+/** The API's warning of the kinds it had no room to read, as it words it. */
+const leftOut = (...kinds: string[]) => ({ warnings: [{ code: "kinds_left_out", detail: `Not read, because one answer reads no more kinds: ${kinds.join(", ")}. Ask for them by name with kinds.` }] });
+const serveWith = (o: { warnings?: { code: string; detail?: string }[]; cameras?: typeof cameras }, ...kinds: T.RoadContextKind[]): void => {
   const ex = exampleOf<Envelope>("listRoadContext");
   mockServer.use(offering(["listRoadContext"]), handlerFor("listRoadContext", (url) => {
     const asked = url.searchParams.get("kinds")?.split(",");
-    return HttpResponse.json({ ...ex, data: { location: at, kinds: kinds.filter((k) => asked?.includes(k.kind) ?? true), cameras }, meta: { ...ex.meta, asOf: "2026-03-30T08:15:00Z", attribution: credits } });
+    return HttpResponse.json({ ...ex, data: { location: at, kinds: kinds.filter((k) => asked?.includes(k.kind) ?? true), cameras: o.cameras ?? cameras }, meta: { ...ex.meta, asOf: "2026-03-30T08:15:00Z", attribution: credits, ...(o.warnings === undefined ? {} : { warnings: o.warnings }) } });
   }));
 };
 const refuse = (): void => { mockServer.use(offering(["listRoadContext"]), handlerFor("listRoadContext", () => problem(503, "unavailable"))); };
@@ -121,7 +124,7 @@ describe("find_parking", () => {
     const none = await ask("find_parking", { ...at, kind: "motorhome", language: "en" });
     expect(textOf(none)).toContain("Motorhome places: the city lists we hold have no such entry near here. Only some cities publish such lists");
     expect(textOf(none)).not.toContain("Credit");
-    expect(structured(none)["cityLists"]).toEqual({ motorhome_parking: { total: 0, entries: [] } });
+    expect(structured(none)["cityLists"]).toEqual({ motorhome_parking: { radiusM: null, usualRadiusM: 500, total: 0, entries: [], radiusKmUsed: false } });
     refuse();
     const failed = await ask("find_parking", { ...at, kind: "motorhome", language: "en" });
     expect(textOf(failed)).toContain("Motorhome places: not available right now.");
@@ -129,6 +132,50 @@ describe("find_parking", () => {
     const road = await ask("find_parking", { road: "A7", kind: "bicycle", language: "en" });
     expect(road.isError).toBe(true);
     expect(textOf(road)).toContain("not along a motorway");
+  });
+});
+
+describe("a radius_km the lists do not take", () => {
+  it.each(LANGUAGES)("%s: an empty list says how far it was searched, that radius_km does not widen it, and to ask nearer", async (language) => {
+    serve();
+    mockServer.use(handlerFor("listNearby", () => HttpResponse.json({ ...exampleOf<Envelope>("listNearby"), data: { stations: [] } })));
+    const { searched } = cityListWords(language);
+    expect(searched).toMatch(/500 (?:m|м)[^.]*radius_km[^.]*\. \S.*\.$/u);
+    const empty = { radiusM: null, usualRadiusM: 500, total: 0, entries: [], radiusKmUsed: false };
+    for (const [name, args, kinds] of [
+      ["find_parking", { kind: "motorhome", radius_km: 25 }, ["motorhome_parking"]],
+      ["find_parking", { kind: "bicycle", radius_km: 25 }, ["bike_parking"]],
+      ["find_nearby", { categories: ["taxi", "bike_parking"], radius_km: 15 }, ["taxi_rank", "bike_parking"]],
+      ["find_nearby", { categories: ["station", "taxi", "bike_service"], radius_km: 15 }, ["taxi_rank", "bike_service"]],
+    ] as const) {
+      const r = await ask(name, { ...at, ...args, language });
+      // Once, however many lists are empty.
+      expect(textOf(r).split(searched), `${name} ${kinds.join()}`).toHaveLength(2);
+      for (const k of kinds) expect(textOf(r)).toContain(cityListName(k, language)!);
+      expect(structured(r)["cityLists"]).toEqual(Object.fromEntries(kinds.map((k) => [k, empty])));
+    }
+    for (const q of queries("listRoadContext")) expect(q).not.toHaveProperty("radius_m");
+  });
+  it("a list with entries states its own distance, and no usual one is said", async () => {
+    serve(kind("motorhome_parking", [entry()], { radiusM: 10_000 }));
+    const r = await ask("find_parking", { ...at, kind: "motorhome", radius_km: 25, language: "en" });
+    expect(textOf(r)).toContain("Motorhome places within 10 km (1)");
+    expect(textOf(r)).not.toContain("radius_km");
+    expect(structured(r)["cityLists"]).toMatchObject({ motorhome_parking: { radiusM: 10_000, total: 1, radiusKmUsed: false } });
+  });
+  it("a list the API had no room to read is not called empty", async () => {
+    serveWith(leftOut("taxi_rank"));
+    const r = await ask("find_nearby", { ...at, categories: ["taxi"], language: "en" });
+    expect(textOf(r)).toContain("Taxi ranks: not available right now.");
+    expect(textOf(r)).not.toContain("radius_km");
+    expect(structured(r)["cityLists"]).toEqual({ taxi_rank: null });
+  });
+  it.each([["find_parking", "kind"], ["find_parking", "radius_km"], ["find_nearby", "categories"], ["find_nearby", "radius_km"]])("%s's %s says so before the call", async (tool, arg) => {
+    const { client, close } = await connect();
+    try {
+      const said = (await client.listTools()).tools.find((t) => t.name === tool)!.inputSchema.properties![arg] as { description: string };
+      expect(said.description).toMatch(/short distance[^.]*usually 500 m/u);
+    } finally { await close(); }
   });
 });
 
@@ -210,6 +257,31 @@ describe("one-way streets", () => {
     const text = textOf(await ask("check_road_status", { ...at, language: "en" }));
     for (const x of ["One-way streets within 500 m (3)", "Gasse 3", "Taxi ranks within 500 m (2)", "Hbf Nord"]) expect(text).toContain(x);
     for (const x of ["Hbf Süd", "other entries", "is not among the 3 of 3 one-way"]) expect(text).not.toContain(x);
+  });
+  it("check_road_status: what other tools answer stands last, so a cut answer keeps the cameras", async () => {
+    const long = (k: string) => kind(k, [entry({ name: `Eintrag ${"lang ".repeat(28)}`, detail: "Angaben ".repeat(90) })]);
+    const aside = ["residents_parking", "parking_zone", "parking_ticket", "motorhome_parking", "bike_parking", "bike_service", "taxi_rank", "mobility_station", "ticket_machine", "ticket_office"];
+    serveWith({ ...leftOut("cycle_path"), cameras: { radiusM: 5000, total: 1, items: [{ id: "c", label: "Blick Musterbrücke", distanceM: 300, sourceFamily: "list_b" } as unknown as T.RoadContextData["cameras"]["items"][number]] } }, ...aside.map(long), streets(1));
+    const text = textOf(await ask("check_road_status", { ...at, language: "en" }));
+    const place = (x: string): number => { expect(text).toContain(x); return text.indexOf(x); };
+    const order = ["One-way streets within", "Blick Musterbrücke", "Not read for this answer: Cycle paths.", "Residents' parking zones"].map(place);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+  it.each(LANGUAGES)("%s: one-way streets the API had no room to read are named as not read", async (language) => {
+    // A kind without a name of ours is told as data alone; another warning is none of these.
+    const w = leftOut("one_way_street", "parking_zone", "some_new_kind");
+    serveWith({ warnings: [...w.warnings, { code: "unknown_kind", detail: "taxi_rank" }, { code: "kinds_left_out" }] });
+    const r = await ask("check_road_status", { ...at, language });
+    const own = textOf(r).split("\n").find((l) => l.includes(cityListName("one_way_street", language)!))!;
+    expect(own).toBe(cityListWords(language).leftOut.replace("{kinds}", `${cityListName("one_way_street", language)!}; ${cityListName("parking_zone", language)!}`));
+    expect(textOf(r)).not.toMatch(/some_new_kind|one_way_street/u);
+    expect(structured(r)["roadContext"]).toMatchObject({ kindsNotRead: ["one_way_street", "parking_zone"], kinds: [] });
+  });
+  it("where every kind was read, nothing is said to be left out", async () => {
+    serve(streets(1));
+    const r = await ask("check_road_status", { ...at, language: "en" });
+    expect(textOf(r)).not.toContain("Not read for this answer");
+    expect(structured(r)["roadContext"]).not.toHaveProperty("kindsNotRead");
   });
   it("describe_location: the street of the nearest address, where the city lists it as one-way", async () => {
     const ex = exampleOf<{ data: T.LocationData; meta: Record<string, unknown> }>("describeLocation");

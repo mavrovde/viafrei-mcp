@@ -376,7 +376,7 @@
           },
           "kind": {
             "default": "any",
-            "description": "Which kind of parking: \"car_park\" = public car park (Parkhaus/Parkplatz), \"park_and_ride\" = P+R beside a station, \"truck\" = lorry parking, \"any\" = all of them. Default \"any\". \"disabled_badge\" = on-street bays reserved for a disabled parking permit (Behindertenparkplatz, Schwerbehindertenparkplatz), where a municipality publishes them, with a sensor's free/occupied where one is fitted — pass it only when such a bay was asked for; it is never part of \"any\" and takes place or lat+lon, not road. Rest areas are NOT a kind we can filter: no source we hold classifies them, so for \"Rastanlage\"/\"Raststätte\"/\"rest area\" leave kind out (\"truck\" when lorry spaces were asked for); \"rest_area\" is still accepted and answered as \"any\", with a sentence saying why. Pass a kind only when the person named one — a lorry driver asking for a break wants \"truck\", someone leaving the car for the train wants \"park_and_ride\". \"motorhome\" = motorhome places (Wohnmobilstellplatz) and \"bicycle\" = bicycle parking, both from lists some cities publish, with place or lat+lon, not road. A caravan or a coach is none of these: leave the argument out rather than filtering a tourist into lorry bays.",
+            "description": "Which kind of parking: \"car_park\" = public car park (Parkhaus/Parkplatz), \"park_and_ride\" = P+R beside a station, \"truck\" = lorry parking, \"any\" = all of them. Default \"any\". \"disabled_badge\" = on-street bays reserved for a disabled parking permit (Behindertenparkplatz, Schwerbehindertenparkplatz), where a municipality publishes them, with a sensor's free/occupied where one is fitted — pass it only when such a bay was asked for; it is never part of \"any\" and takes place or lat+lon, not road. Rest areas are NOT a kind we can filter: no source we hold classifies them, so for \"Rastanlage\"/\"Raststätte\"/\"rest area\" leave kind out (\"truck\" when lorry spaces were asked for); \"rest_area\" is still accepted and answered as \"any\", with a sentence saying why. Pass a kind only when the person named one — a lorry driver asking for a break wants \"truck\", someone leaving the car for the train wants \"park_and_ride\". \"motorhome\" = motorhome places (Wohnmobilstellplatz) and \"bicycle\" = bicycle parking, both from lists some cities publish, with place or lat+lon, not road; these are searched only within a short distance (usually 500 m), which radius_km does not widen, so pass a place near the target. A caravan or a coach is none of these: leave the argument out rather than filtering a tourist into lorry bays.",
             "type": "string",
             "enum": [
               "any",
@@ -391,7 +391,7 @@
           },
           "radius_km": {
             "default": 10,
-            "description": "Search radius around place or lat+lon in kilometres (1–25, default 10). Ignored when you pass road, which covers the whole motorway. Start small in a city and widen if the answer is empty.",
+            "description": "Search radius around place or lat+lon in kilometres (1–25, default 10). Ignored when you pass road, which covers the whole motorway, and for kind \"motorhome\" or \"bicycle\", which have a short distance of their own (usually 500 m). Start small in a city and widen if the answer is empty.",
             "type": "number",
             "minimum": 1,
             "maximum": 25
@@ -1169,13 +1169,13 @@
           },
           "radius_km": {
             "default": 5,
-            "description": "Search radius around place or lat+lon in kilometres (1–15, default 5). This tool answers \"what is around me\", not \"search a wide area\" — for that, use the specific tool with its own wider radius.",
+            "description": "Search radius around place or lat+lon in kilometres (1–15, default 5). This tool answers \"what is around me\", not \"search a wide area\" — for that, use the specific tool with its own wider radius. Not used for \"taxi\", \"bike_parking\", \"bike_service\" and \"mobility_station\" (a short distance of their own, usually 500 m).",
             "type": "number",
             "minimum": 1,
             "maximum": 15
           },
           "categories": {
-            "description": "Which categories to include: \"fuel\", \"charging\", \"parking\", \"station\" (railway station), \"junction\" (motorway junction) — omit for these five. Everyday places from OpenStreetMap only when named: \"groceries\", \"health\" (pharmacy, doctor, hospital), \"money\" (cash machine, bank, post office), \"pharmacy\" (pharmacies only, a part of health), \"cash_machine\" (cash machines only, a part of money), \"food\", \"lodging\", \"garage\" (car repair, tyres, car wash), \"police\" (police stations), \"toilets\" (public toilets) (\"safety\", the former name for both, still answers as both); each uses its own radius (1–2 km, widened up to 5 km where fewer than three are near), not radius_km. From lists some cities publish, only when named: \"taxi\" (taxi ranks), \"bike_parking\" (bicycle stands, Bike+Ride), \"bike_service\" (repair station, air pump, e-bike charging), \"mobility_station\" (shared cars and bikes at one place); each in the radius the answer states.",
+            "description": "Which categories to include: \"fuel\", \"charging\", \"parking\", \"station\" (railway station), \"junction\" (motorway junction) — omit for these five. Everyday places from OpenStreetMap only when named: \"groceries\", \"health\" (pharmacy, doctor, hospital), \"money\" (cash machine, bank, post office), \"pharmacy\" (pharmacies only, a part of health), \"cash_machine\" (cash machines only, a part of money), \"food\", \"lodging\", \"garage\" (car repair, tyres, car wash), \"police\" (police stations), \"toilets\" (public toilets) (\"safety\", the former name for both, still answers as both); each uses its own radius (1–2 km, widened up to 5 km where fewer than three are near), not radius_km. From lists some cities publish, only when named: \"taxi\" (taxi ranks), \"bike_parking\" (bicycle stands, Bike+Ride), \"bike_service\" (repair station, air pump, e-bike charging), \"mobility_station\" (shared cars and bikes at one place); each is searched only within a short distance (usually 500 m, stated in the answer), which radius_km does not widen.",
             "minItems": 1,
             "type": "array",
             "items": {
