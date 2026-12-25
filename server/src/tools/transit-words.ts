@@ -176,6 +176,22 @@ function silentSince(language: Language, day: string, lookbackDays: number): str
   return pick(language, { de: `Keine der Meldungsquellen, die ich lese, hat in den letzten ${lookbackDays} Tagen eine Meldung für dieses Gebiet veröffentlicht${since}`, en: `none of the alert sources I read has published an alert for this area in the last ${lookbackDays} days${since}`, ru: `ни один из читаемых мной источников не опубликовал за последние ${lookbackDays} дн. сообщения для этой местности${since}`, bg: `нито един от източниците, които чета, не е публикувал съобщение за този район през последните ${lookbackDays} дни${since}`, uk: `жодне з джерел, які я читаю, не опублікувало за останні ${lookbackDays} дн. повідомлення для цієї місцевості${since}`, ro: `niciuna dintre sursele pe care le citesc nu a publicat o avertizare pentru această zonă în ultimele ${lookbackDays} zile${since}`, tr: `okuduğum kaynakların hiçbiri son ${lookbackDays} günde bu bölge için bildirim yayımlamadı${since}` });
 }
 
+/**
+ * What "none in force" does not say: the API knows only that some source placed an alert in the Land lately
+ * (alertsCoverage), or not even that (null), and not whether a town's own operators are among the sources.
+ */
+function operatorsUnknown(language: Language): string {
+  return pick(language, {
+    de: "Ob die örtlichen Verkehrsbetriebe an diese Quellen melden, weiß ich nicht; bitte beim Betreiber nachsehen.",
+    en: "Whether the local operators report to these sources I do not know; check with the operator.",
+    ru: "Передают ли местные перевозчики сообщения этим источникам, я не знаю; проверьте у перевозчика.",
+    bg: "Дали местните превозвачи подават съобщения към тези източници, не знам; проверете при превозвача.",
+    uk: "Чи передають місцеві перевізники повідомлення цим джерелам, я не знаю; перевірте у перевізника.",
+    ro: "Nu știu dacă operatorii locali raportează acestor surse; verificați la operator.",
+    tr: "Yerel işletmecilerin bu kaynaklara bildirim verip vermediğini bilmiyorum; işletmeciden kontrol edin.",
+  });
+}
+
 /** No alert in force: the feeds not current, no source covering the area (with its last day), or none in force; undefined when alerts are listed. */
 export function noAlertBlock(language: Language, label: string, data: T.DisruptionData): string | undefined {
   if (data.alerts.length > 0) return undefined;
@@ -191,5 +207,6 @@ export function noAlertBlock(language: Language, label: string, data: T.Disrupti
       : silentSince(language, day, cov.lookbackDays);
     return pick(language, { de: `Störungsmeldungen für ${label}: ${said}. Dass keine in Kraft ist, heißt hier also nichts — Umleitungen oder Sperrungen können trotzdem bestehen.`, en: `Service alerts for ${label}: ${said}, so "none in force" means nothing here — diversions or closures may still exist.`, ru: `Сообщения о сбоях для ${label}: ${said}. Поэтому «нет действующих» здесь ничего не значит — объезды или перекрытия всё равно могут быть.`, bg: `Съобщения за смущения за ${label}: ${said}. Затова „няма в сила“ тук не означава нищо — обходи или затваряния все пак може да има.`, uk: `Повідомлення про збої для ${label}: ${said}. Тому «немає чинних» тут нічого не означає — об'їзди чи перекриття все одно можуть бути.`, ro: `Avertizări de serviciu pentru ${label}: ${said}, deci „niciuna în vigoare” nu înseamnă nimic aici — ocolirile sau închiderile pot exista totuși.`, tr: `${label} için aksaklık bildirimleri: ${said}; bu yüzden "yürürlükte yok" burada bir şey ifade etmez — güzergâh değişiklikleri veya kapanmalar yine de olabilir.` });
   }
-  return pick(language, { de: `Veröffentlichte Störungsmeldungen für ${label} (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft.`, en: `Published service alerts for ${label} (diversions, closed stops): none in force now.`, ru: `Опубликованные сообщения о сбоях для ${label} (объезды, закрытые остановки): сейчас действующих нет.`, bg: `Публикувани съобщения за смущения за ${label} (обходи, затворени спирки): в момента няма в сила.`, uk: `Опубліковані повідомлення про збої для ${label} (об'їзди, закриті зупинки): зараз чинних немає.`, ro: `Avertizări de serviciu publicate pentru ${label} (ocoliri, stații închise): niciuna în vigoare acum.`, tr: `${label} için yayımlanmış aksaklık bildirimleri (güzergâh değişiklikleri, kapalı duraklar): şu anda yürürlükte yok.` });
+  const none = pick(language, { de: `Veröffentlichte Störungsmeldungen für ${label} (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft.`, en: `Published service alerts for ${label} (diversions, closed stops): none in force now.`, ru: `Опубликованные сообщения о сбоях для ${label} (объезды, закрытые остановки): сейчас действующих нет.`, bg: `Публикувани съобщения за смущения за ${label} (обходи, затворени спирки): в момента няма в сила.`, uk: `Опубліковані повідомлення про збої для ${label} (об'їзди, закриті зупинки): зараз чинних немає.`, ro: `Avertizări de serviciu publicate pentru ${label} (ocoliri, stații închise): niciuna în vigoare acum.`, tr: `${label} için yayımlanmış aksaklık bildirimleri (güzergâh değişiklikleri, kapalı duraklar): şu anda yürürlükte yok.` });
+  return `${none} ${operatorsUnknown(language)}`;
 }

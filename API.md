@@ -74,6 +74,17 @@ hours, restrictions. `publisherTextCut` `true` says that it was longer.
 and in `events` the sites the text lists. `more` `true` says that the list leaves
 sites out; `counts.entries` is how many the days hold, and `counts` is null where
 no exact number is known.
+`more` of `check_road_status` means the same: `true` when `limit` or the read leaves
+entries out, also where `counts` still gives how many there are.
+`check_road_status` for a place adds `cityTraffic` where a city measures its
+streets: in `states`, per source, how many sections are in each state and the
+nearest that do not flow (`listsFreeSections` `false`: the source leaves out
+sections that flow, so no entry does not mean free), and `countingSites`, each with
+its interval, its `usual` count, or `usualMissing` with the reason
+(`too_little_history`, `too_old`, `no_value_for_hour`). Two sites are never added up.
+`find_parking` adds `publisherForecast` to a site: its publisher's forecast by hours
+(`green` spaces likely, `yellow` few, `red` likely full) and the day its edition is
+valid from. It is no measurement; that is `spacesFree`.
 `check_road_status` for a motorway by its number gives the text's lines as
 `entries` (`label`, `road`, `text`, `from`, `until`) and the operator's traffic
 guidance as `guidance` (`title`, `words`, `from`, `to`, `via`, `until`).
@@ -89,7 +100,8 @@ and, of `guidance`, `machineTranslated` say whether a machine translated it.
 `headline`, `headlineOriginal` and `headlineMachineTranslated`.
 `check_transit_disruption` gives `alertsCovered`: `false` where no
 source read had a service alert for the region lately, so an empty list says
-nothing about disruptions there.
+nothing about disruptions there. `true` says only that some source had an alert in
+the Land; whether the operators of the town are among the sources, it does not say.
 
 Three things are conditions of use rather than presentation, and they are the
 same for every tool here:
@@ -116,7 +128,7 @@ The server's own instructions to a connecting client, verbatim:
 
 **Read-only** — it changes nothing. Answers from data this service already holds (closed world). Idempotent: true. Destructive: false.
 
-> Per motorway (≤ 5), or one Bundesland's motorways with land: the jams first (count, place, delay), then an Ampel, closures, roadworks in force, with place/speed/map. Use when asked about a named motorway now: frei/clear (Ampel), Stau, delay, how it looks, or a LIST of closures; name every motorway (Munich→Berlin: A9). Do NOT use for open/closed/gesperrt/passable, even now, a closure with no time word or a later one (tonight, weekend), or a town, no motorway — check_road_status; Baustellen dated or geplant — find_roadworks_ahead; a named city street: not held; trains (get_train_departures). ~5 min old. Show attribution.
+> Per motorway (≤ 5), or one Bundesland's motorways with land: the jams first (count, place, delay), then an Ampel, closures, roadworks in force, with place/speed/map. Use when asked about a named motorway now: frei/clear (Ampel), Stau, delay, how it looks, or a LIST of closures; name every motorway (Munich→Berlin: A9). Do NOT use for open/closed/gesperrt/passable, even now, a closure with no time word or a later one (tonight, weekend), or a town or city street, no motorway — check_road_status; Baustellen dated or geplant — find_roadworks_ahead; trains (get_train_departures). ~5 min old. Show attribution.
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |
@@ -206,7 +218,7 @@ The server's own instructions to a connecting client, verbatim:
 
 **Read-only** — it changes nothing. Answers from data this service already holds (closed world). Idempotent: true. Destructive: false.
 
-> Parking near a place, a coordinate or along one motorway: lorry, coach and car parks, P+R, disabled-badge and loading bays, with spaces, stated amenities (WC) and published free spaces. Use when asked where to park or leave the car for the train ("Parkhaus in Köln", "Rastplatz A3", "P+R"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites per list; ODbL and CC BY-SA sources are separate lists (up to three). No "free now" means no published count, not full. No prices: for "was kostet" say so, no call. Show each source's attribution.
+> Parking near a place, a coordinate or along one motorway: lorry, coach and car parks, P+R, disabled-badge and loading bays, with spaces, stated amenities (WC), published free spaces, the publisher's forecast. Use when asked where to park or leave the car for the train ("Parkhaus in Köln", "Rastplatz A3", "P+R"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA sources: lists of their own. No "free now" means no published count, not full. No prices: for "was kostet" say so, no call. Show each source's attribution.
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |
@@ -240,7 +252,7 @@ The server's own instructions to a connecting client, verbatim:
 
 **Read-only** — it changes nothing. Answers from data this service already holds (closed world). Idempotent: true. Destructive: false.
 
-> If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, detours, cameras; lorry limits, Lang-Lkw (vehicle). Use when asked if a road's open/closed/gesperrt, even now — "A8 in diesem Moment gesperrt?" — closures tonight/weekend, Stau in a town (Köln), or if a street gets cleared ("geräumt?"). Do NOT use for a named motorway frei/clear (Ampel) or its jams/delays — check_autobahn_traffic; dated roadworks — find_roadworks_ahead; a named city street's closure/jam: not held, no call. ≤14 days/11 entries. Show attribution.
+> If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where a city publishes them, detours, cameras; lorry limits, Lang-Lkw (vehicle). Use when asked if a road's closed, even now ("A8 in diesem Moment gesperrt?") or tonight/weekend, Stau in a town/street, or its clearing ("geräumt?"). Do NOT use for motorway frei/Ampel, jams, delays — check_autobahn_traffic; dated roadworks — find_roadworks_ahead; one city street's closure: not held, no call. ≤14 days/11 entries. Show attribution.
 
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |

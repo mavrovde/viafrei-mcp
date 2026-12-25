@@ -11,6 +11,8 @@ for (const [path, item] of Object.entries(proposed.paths)) {
   spec.paths[path] = item;
 }
 const params = spec.components?.parameters ?? {};
+// The query parameters a released operation gains: the client sends one only once the API's document declares it.
+const gained = proposed.parameters ?? {};
 const ops = {};
 for (const [path, item] of Object.entries(spec.paths)) {
   for (const [method, op] of Object.entries(item)) {
@@ -20,7 +22,8 @@ for (const [path, item] of Object.entries(spec.paths)) {
       method: method.toUpperCase(),
       path,
       pathParams: all.filter((p) => p.in === "path").map((p) => p.name),
-      query: all.filter((p) => p.in === "query").map((p) => p.name),
+      query: [...all.filter((p) => p.in === "query").map((p) => p.name), ...(gained[op.operationId] ?? []).map((p) => p.name)],
+      ...(gained[op.operationId] === undefined ? {} : { proposedQuery: gained[op.operationId].map((p) => p.name) }),
       required: all.filter((p) => p.required === true).map((p) => p.name),
       // A proposed operation (x-proposed): no released API has it yet; the client asks it only once the API's
       // own OpenAPI document lists it.

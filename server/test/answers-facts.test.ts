@@ -13,6 +13,8 @@ import { forgetDiscovery } from "../src/api/client.js";
 import { coachBlock, coachLine } from "../src/tools/coach-words.js";
 import { askedStreet, streetKey } from "../src/tools/asked-street.js";
 import { bayCoverage } from "../src/tools/bay-terms.js";
+import { loadCatalogue } from "../src/catalogue.js";
+import { cityTrafficWords } from "../src/tools/city-traffic-words.js";
 import { roadContextWords } from "../src/tools/road-context-words.js";
 import { noPointLine } from "../src/tools/speed-cameras.js";
 
@@ -561,5 +563,45 @@ describe("a DWD warning in our words is credited as our summary", () => {
     } finally {
       await close();
     }
+  });
+});
+
+describe("measured city traffic and a car park's forecast, asked as people ask them", () => {
+  const city = {
+    location: at, radiusM: 2000, countsTotal: 1,
+    states: [{ sourceFamily: "city_state", measuredUtc: "2026-03-29T23:56:00Z", listsAll: false, notFlowing: 1, counts: [{ level: "standstill", word: "gestaut", count: 1 }],
+      segments: [{ id: "1", level: "standstill", word: "gestaut", speed: null, since: null, street: "Schönhauser Allee", streetClass: null, streetClassCode: null, location: at, distanceM: 120 }] }],
+    counts: [{ id: "c", sourceFamilies: ["city_count"], name: "Zählstelle Nord", street: null, location: at, distanceM: 111, countedFrom: "2026-03-29T23:30:00Z", countedTo: "2026-03-29T23:45:00Z", vehicles: 64, summed: false, heavyVehicles: null, directions: [], usual: null, usualMissing: "too_little_history", percentOfUsual: null }],
+  };
+  const measured = () => {
+    mockServer.use(offering(["listCityTraffic"]));
+    serve("listCityTraffic", city, { attribution: [credit("city_state", "Verkehrslage: Stadt A"), credit("city_count", "Zählung: Stadt B")] });
+  };
+  for (const [prompt, args] of [["Ist auf der Schönhauser Allee in Berlin gerade Stau?", { place: "Schönhauser Allee, Berlin" }], ["How much traffic is there around here compared with a normal day?", at]] as const) {
+    golden(prompt, "check_road_status", args, measured, (a, language) => {
+      const w = cityTrafficWords(language);
+      for (const x of [`- Schönhauser Allee — ${w.levels["standstill"]!}`, w.noFree, w.counts.missing["too_little_history"]!, "01:56"]) expect(a.said).toContain(x);
+      for (const x of ["Verkehrslage: Stadt A", "Zählung: Stadt B"]) expect(a.text).toContain(x);
+      if (language !== "de") expect(a.said).not.toContain("gestaut");
+    });
+  }
+  golden("Ist der P+R-Platz nachts meistens frei?", "find_parking", { ...at, kind: "park_and_ride" }, () => {
+    mockServer.use(offering(["listParkingOptions?include"]));
+    const site = exampleOf<{ data: T.ParkingSite[] }>("listParkingOptions").data[0]!;
+    serve("listParkingOptions", [{ ...site, forecast: { class: "green", dayType: "weekday", bands: [{ class: "green", fromTime: "20:00", toTime: "06:00" }], validFrom: "2026-02-01", sourceFamily: "park_forecast" } }], { attribution: [credit("park_alpha", "Parken: Stadt A"), credit("park_forecast", "Prognose: Stadt A")] });
+  }, (a, language) => {
+    expect(query("listParkingOptions")[0]).toMatchObject({ include: "forecast", kind: "park_and_ride" });
+    expect(a.said).toMatch(/20:00–06:00.*2026/u);
+    if (language !== "de") expect(a.said).not.toContain("meist frei");
+    expect(a.text).toContain("Prognose: Stadt A");
+  });
+  it("the catalogue sends these questions to the tools that answer them, and a neighbour no longer turns them away", () => {
+    const said = Object.fromEntries(loadCatalogue().tools.map((t) => [t.name, t.description ?? ""]));
+    expect(said["check_road_status"]).toContain("measured city traffic and counts where a city publishes them");
+    expect(said["check_road_status"]).toContain("one city street's closure: not held, no call");
+    expect(said["check_autobahn_traffic"]).toContain("a town or city street, no motorway — check_road_status");
+    expect(said["find_parking"]).toContain("the publisher's forecast");
+    // No longer than each was before: every description is read by the model on every turn.
+    for (const [name, most] of [["check_road_status", 636], ["check_autobahn_traffic", 626], ["find_parking", 600]] as const) expect(said[name]!.length, name).toBeLessThanOrEqual(most);
   });
 });

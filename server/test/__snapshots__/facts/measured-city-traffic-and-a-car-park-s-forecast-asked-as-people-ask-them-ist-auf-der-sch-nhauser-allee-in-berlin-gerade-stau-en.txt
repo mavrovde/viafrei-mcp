@@ -1,0 +1,10 @@
+Measured traffic state within 2 km (Matfienland), as of 01:56 — segments: 1 × jammed traffic:
+- Schönhauser Allee — jammed traffic, 120 m
+The source does not list free-flowing segments — a segment it does not list is flowing or not measured.
+Counted traffic nearby:
+- Zählstelle Nord — 111 m: 64 vehicles in 15 minutes (01:30–01:45); too few comparable days for a usual count
+A count is a volume per quarter hour, not a statement about congestion or free flow.
+
+There is no jam in the traffic messages. Searched within 25 km of Matfienland.
+None of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.
+- A103: Roadworks (Baustelle) · place not given · 500 m

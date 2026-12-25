@@ -369,8 +369,9 @@ Münster, Dortmund, Stuttgart, München), the traffic reports some Länder and c
 publish (Baden-Württemberg, Schleswig-Holstein, Berlin, Hamburg, Köln, Hannover,
 Kassel, Leipzig, Rüsselsheim am Main), and the state of Schleswig-Holstein's large
 bridges, and the traffic strategies the Autobahn GmbH (nationally and in Bayern)
-and Lower Saxony's NLStBV switch on, as their recommendation and only while switched; other city streets are
-not covered. Street detail around a place
+and Lower Saxony's NLStBV switch on, as their recommendation and only while switched; other city
+streets are covered only by the measured traffic state and counts where a city publishes
+them, never by a closure or a roadworks site. Street detail around a place
 (signed detours, signal installations, on-street bays, loading bays, border
 crossings, winter service, pedestrian-zone entrances) exists only where a city or
 Land publishes it, and the answer names which. Lorry restrictions by place cover
@@ -2364,9 +2365,9 @@ Restart the client and ask one of the questions above.
 | tool | what it answers |
 |---|---|
 | [`check_autobahn_traffic`](API.md#check_autobahn_traffic--autobahn-traffic) — Autobahn traffic | Per motorway (≤ 5), or one Bundesland's motorways with land: the jams first (count, place, delay), then an Ampel, closures, roadworks in force, with place/speed/map. |
-| [`check_road_status`](API.md#check_road_status--road-status-and-closures) — Road status and closures | If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, detours, cameras; lorry limits, Lang-Lkw (vehicle). |
+| [`check_road_status`](API.md#check_road_status--road-status-and-closures) — Road status and closures | If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where a city publishes them, detours, cameras; lorry limits, Lang-Lkw (vehicle). |
 | [`find_roadworks_ahead`](API.md#find_roadworks_ahead--planned-roadworks) — Planned roadworks | Returns roadworks PLANNED on one motorway, one Bundes-/Landesstraße in NI, NW, HE, BW, MV, SN or TH (BY: B only), or city streets by place, in a date window: where, impact, dates, map links. |
-| [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place, a coordinate or along one motorway: lorry, coach and car parks, P+R, disabled-badge and loading bays, with spaces, stated amenities (WC) and published free spaces. |
+| [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place, a coordinate or along one motorway: lorry, coach and car parks, P+R, disabled-badge and loading bays, with spaces, stated amenities (WC), published free spaces, the publisher's forecast. |
 | [`find_speed_cameras`](API.md#find_speed_cameras--speed-enforcement-locations-planning) — Speed enforcement locations (planning) | A town's published speed-enforcement locations (fixed, red-light, section control, announced mobile checks, measuring sites) by kind and street plus OpenStreetMap's fixed cameras. |
 
 #### 🚆 Public transport

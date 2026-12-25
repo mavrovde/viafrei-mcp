@@ -1671,7 +1671,7 @@ describe("check_transit_disruption", () => {
       serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, punctuality: null, alertsCoverage: null });
       const lines = body(await call("check_transit_disruption", { region: "11", language })).split("\n");
       expect(lines[0]).toBe(language === "de" ? "11: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region." : "11: no public-transport realtime reports from this region.");
-      expect(lines.at(-1)).toBe(language === "de" ? "Veröffentlichte Störungsmeldungen für 11 (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft." : "Published service alerts for 11 (diversions, closed stops): none in force now.");
+      expect(lines.at(-1)).toBe(language === "de" ? "Veröffentlichte Störungsmeldungen für 11 (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft. Ob die örtlichen Verkehrsbetriebe an diese Quellen melden, weiß ich nicht; bitte beim Betreiber nachsehen." : "Published service alerts for 11 (diversions, closed stops): none in force now. Whether the local operators report to these sources I do not know; check with the operator.");
     });
     it(`a line alone (${language}): its alerts anywhere, or that the feeds are not current`, async () => {
       serve("listPlaces", []);
@@ -1686,7 +1686,7 @@ describe("check_transit_disruption", () => {
       serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsTotal: 0, alertsChecked: true, punctuality: null, alertsCoverage: null, line: { key: "RB33", checked: true, inTimetable: true } }, { asOf: "2026-11-30T23:35:00Z", generatedAt: "2026-11-30T21:40:00Z" });
       const r = await call("check_transit_disruption", { line: "RB33", language });
       const lines = body(r).split("\n");
-      expect(lines[0]).toBe(language === "de" ? "Veröffentlichte Störungsmeldungen für Linie RB33 (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft." : "Published service alerts for line RB33 (diversions, closed stops): none in force now.");
+      expect(lines[0]).toBe(language === "de" ? "Veröffentlichte Störungsmeldungen für Linie RB33 (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft. Ob die örtlichen Verkehrsbetriebe an diese Quellen melden, weiß ich nicht; bitte beim Betreiber nachsehen." : "Published service alerts for line RB33 (diversions, closed stops): none in force now. Whether the local operators report to these sources I do not know; check with the operator.");
       expect(lines[1]).toBe(language === "de"
         ? 'Pünktlichkeit (Linie RB33): Einzelne Linien, Fahrten oder Haltestellen kann ich mit den Verspätungszahlen nicht beurteilen — sie werden nur als Summe über die Region ausgewertet. Die Verspätungszahlen der Region, in der die Linie fährt, nenne ich, wenn Sie die Region angeben (Bundesland, Stadt oder Kreis, z. B. "Köln").'
         : 'Punctuality (line RB33): individual lines, trips or stops cannot be judged from the delay figures — they are evaluated as a region-wide total only. Name the region the line runs in (a Bundesland, city or Kreis, for example "Köln") and I give that region\'s delay figures.');

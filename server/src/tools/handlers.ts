@@ -11,9 +11,9 @@ import { log } from "../log.js";
 import { SID_REGISTER_ID } from "../source-exceptions.js";
 import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
-import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
+import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, placeCreditsOf, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
 import { afterYes, conditionNoteOf, isSidOffer, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../sid-consent.js";
-import { atParam, bool, isResult, looksLikeHouseNumber, num, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
+import { atParam, bool, isResult, looksLikeHouseNumber, num, OPTIONAL_READ_MS, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
@@ -25,6 +25,7 @@ import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
 import { findChargingStation } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
+import { cityTrafficStructured, cityTrafficText, jamMeasured, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
@@ -42,7 +43,7 @@ import { describeLocation, haversineM } from "./location.js";
 import { roadGapLine, roadGapOf, type RoadGap } from "./road-gaps.js";
 import { findDisabledBays } from "./parking-bays.js";
 import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking-gaps.js";
-import { isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
+import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { addressAnswer, normalizeName } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
@@ -466,7 +467,7 @@ function roadStatusRows(d: RoadRows, limit: number | undefined, detail: boolean)
   return { all, rows: all.slice(0, limit ?? 20) };
 }
 
-function roadStatusBody(d: RoadRows, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false, place = false, gap?: RoadGap, unread?: number | null, searched?: string): string {
+function roadStatusBody(d: RoadRows, language: Language, limit: number | undefined, what: string, detail = false, hasMore = false, place = false, gap?: RoadGap, unread?: number | null, searched?: string, jamThere = false): string {
   const looked = searched === undefined ? "" : ` ${searched}`;
   const { all, rows } = roadStatusRows(d, limit, detail);
   // Where no source of the town or Land is held, the road classes without one are named (#253); the jam sentence
@@ -485,7 +486,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
     ...(left > 0 ? [place ? unlistedHere(left, language) : unlistedLine(left, language)] : []),
     ...(unread === null ? [] : [place ? unreadHere(unread, language) : unreadLine(unread, false, language)]),
   ];
-  if (!detail) return [`${jamHeadline(d, all, language)}${looked}`, ...cover, ...rows.map((s) => situationLine(s, language)), ...beside, ...machineNote([...rows, ...nearest].some((s) => machineSaid(s, language)), language)].join("\n");
+  if (!detail) return [`${jamHeadline(d, all, language, jamThere)}${looked}`, ...cover, ...rows.map((s) => situationLine(s, language)), ...beside, ...machineNote([...rows, ...nearest].some((s) => machineSaid(s, language)), language)].join("\n");
   // A motorway asked by its number: today's counts head, one entry per event with its provider text, and the rest counted.
   // The road's own reports by reason; a source's limited sight and the DWD's warnings are no road event.
   const counts = (d.lampReasons ?? []).filter((r) => r.count > 0 && r.reason !== "limited_sight" && !WEATHER_REASONS.has(r.reason));
@@ -1004,13 +1005,15 @@ export function jamPlace(s: T.RoadSituation, language: Language): string | null 
  * three are named with place and delay, "place not given" where the source gives neither. With no lamp reasons
  * from the API only the listed reports are known, and the line says so.
  */
-export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampReason">, rows: readonly T.RoadSituation[], language: Language): string {
+export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampReason">, rows: readonly T.RoadSituation[], language: Language, jamThere = false): string {
   const jams = rows.filter(isJam);
   const counted = d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0);
   const total = Math.max(counted ?? 0, jams.length);
   if (total === 0 && counted === undefined && (d.lampReason === "jam" || d.lampReason === "long_jam")) {
     return pick(language, { de: "Ein Stau ist gemeldet, steht aber nicht unter den gelisteten Meldungen.", en: "A jam is reported, but it is not among the listed entries.", ru: `Пробка сообщена, но её нет среди перечисленных сообщений.`, bg: `Съобщено е задръстване, но то не е сред изброените съобщения.`, uk: `Затор повідомлено, але його немає серед перелічених повідомлень.`, ro: `Este raportat un ambuteiaj, dar nu se află printre intrările listate.`, tr: `Bir trafik sıkışıklığı bildirildi, ancak listelenen kayıtlar arasında değil.` });
   }
+  // A jam is measured in the city's own traffic, said just before: only the messages hold none.
+  if (total === 0 && jamThere) return pick(language, { de: "In den Verkehrsmeldungen steht kein Stau.", en: "There is no jam in the traffic messages.", ru: "В дорожных сообщениях пробок нет.", bg: "В пътните съобщения няма задръстване.", uk: "У дорожніх повідомленнях заторів немає.", ro: "În mesajele de trafic nu apare niciun ambuteiaj.", tr: "Trafik mesajlarında sıkışıklık yok." });
   if (total === 0) return counted === undefined ? pick(language, { de: "Kein Stau unter den gelisteten Meldungen.", en: "No jam among the listed reports.", ru: `Среди перечисленных сообщений пробок нет.`, bg: `Сред изброените съобщения няма задръстване.`, uk: `Серед перелічених повідомлень заторів немає.`, ro: `Niciun ambuteiaj printre raportările listate.`, tr: `Listelenen bildirimler arasında trafik sıkışıklığı yok.` }) : pick(language, { de: "Kein Stau gemeldet.", en: "No jam reported.", ru: `Пробок не сообщено.`, bg: `Не е съобщено задръстване.`, uk: `Заторів не повідомлено.`, ro: `Niciun ambuteiaj raportat.`, tr: `Trafik sıkışıklığı bildirilmedi.` });
   const said = jams.slice(0, 3).map((s) => {
     const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
@@ -1362,7 +1365,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   const horizon = num(args["horizon_days"]);
   const vehicle = str(args["vehicle"]);
   const place = str(args["place"]);
-  let land: { code: string; name: string } | undefined;
+  let land: ReturnType<typeof landOf>;
   const metas: DataMeta[] = [];
   let body: string;
   let structured: Record<string, unknown>;
@@ -1370,6 +1373,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   let undated = false;
   let lorryAround = false;
   let context: RoadContextRead | undefined;
+  let city: CityTrafficRead | undefined;
   const asked = road?.replace(/\s/g, "").toUpperCase();
   // A motorway asked by its number alone: its road status; with a place or a point, the place's situations on it
   // (the narrowing the "… more" line offers: road and place together).
@@ -1385,7 +1389,8 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     structured = roadStatusStructured(language, null, code, r.data, r.meta, limit, true);
     const status = r.data.roadStatus ?? null;
     const said = status === null ? null : roadStatusOf(status, r.meta, language);
-    if (said !== null) structured = { ...structured, ...roadStatusData(said, language) };
+    // The list the text gives is the status's: more than it holds, whatever the read itself listed.
+    if (said !== null) structured = { ...structured, more: said.hidden > 0, ...roadStatusData(said, language) };
     body = said === null ? roadStatusBody(r.data, language, limit, code, true, r.meta.page?.hasMore === true) : roadStatusText(code, said, language);
   } else if (asked !== undefined && /^[BLS]\d{1,4}$/u.test(asked) && args["place"] === undefined && args["lat"] === undefined) {
     // A federal or Land road asked by its number alone: the API reads the situations naming it (a Kreisstraße is no reference).
@@ -1396,12 +1401,13 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   } else if (place !== undefined && args["lat"] === undefined && vehicle === undefined && (land = landOf(place, language)) !== undefined) {
     // A Land asked as the place: its situations, as today's server reads a Land (by its key, not a circle).
     // A lorry question keeps the place's point: its rules are read around a position.
-    const r = await areaRoads("listStateRoadConditions", { state: land.code, horizon_days: horizon }, limit, asked, ctx);
+    const [r, measured] = await Promise.all([areaRoads("listStateRoadConditions", { state: land.code, horizon_days: horizon }, limit, asked, ctx), asked === undefined ? cityTrafficOfLand(land, args, ctx) : undefined]);
+    city = measured;
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
     const gap = roadGapOf({ code: land.code }, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
     structured = { ...roadStatusStructured(language, land.name, asked ?? null, r.data, r.meta, limit), ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
-    body = roadStatusBody(r.data, language, limit, asked === undefined ? land.name : pick(language, { de: `${asked} in ${land.name}`, en: `${asked} in ${land.name}`, ru: `${asked} в ${land.name}`, bg: `${asked} в ${land.name}`, uk: `${asked} у ${land.name}`, ro: `${asked} în ${land.name}`, tr: `${asked} (${land.name})` }), false, false, false, gap, asked === undefined ? undefined : r.unread);
+    body = roadStatusBody(r.data, language, limit, asked === undefined ? land.name : pick(language, { de: `${asked} in ${land.name}`, en: `${asked} in ${land.name}`, ru: `${asked} в ${land.name}`, bg: `${asked} в ${land.name}`, uk: `${asked} у ${land.name}`, ro: `${asked} în ${land.name}`, tr: `${asked} (${land.name})` }), false, false, false, gap, asked === undefined ? undefined : r.unread, undefined, city !== undefined && jamMeasured(city));
   } else {
     // A lorry question is today's lorry answer (check_road_status.lorry.ts), which words a place it cannot find
     // in its own sentence.
@@ -1412,17 +1418,19 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const around = aroundText(pos.label, pos.at);
     const radiusKm = roadReachKm(pos, ctx.api.config.roadReachKm);
     // The place itself asked: also what its road authorities publish there. One road or a lorry's rules is another question.
-    const [r, beside] = await Promise.all([
+    const [r, beside, measured] = await Promise.all([
       areaRoads("listRoadConditions", { at, radius_m: radiusKm * 1000, horizon_days: horizon }, limit, asked, ctx),
       asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx, undefined, askedStreet(args["lat"] === undefined ? place : undefined, pos.kind === "municipality" ? pos.name : undefined)) : undefined,
+      asked === undefined && vehicle === undefined ? readCityTraffic(pos.at, pos.label, ctx) : undefined,
     ]);
     context = beside;
+    city = measured;
     const readKm = kmRead(r.data, radiusKm);
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
     const gap = roadGapOf(pos, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
     structured = { ...roadStatusStructured(language, around, asked ?? null, r.data, r.meta, limit, false, true), radiusKm: readKm, ...(gap === undefined ? {} : { uncoveredRoadClasses: gap.classes }) };
-    body = roadStatusBody(r.data, language, limit, asked === undefined ? aroundText(pos.label, pos.at) : pick(language, { de: `${asked} bei ${aroundText(pos.label, pos.at)}`, en: `${asked} near ${aroundText(pos.label, pos.at)}`, ru: `${asked} у ${aroundText(pos.label, pos.at)}`, bg: `${asked} при ${aroundText(pos.label, pos.at)}`, uk: `${asked} біля ${aroundText(pos.label, pos.at)}`, ro: `${asked} lângă ${aroundText(pos.label, pos.at)}`, tr: `${asked}, ${aroundText(pos.label, pos.at)} yakınında` }), false, false, asked === undefined, gap, r.unread, searchedLine(readKm, around, language));
+    body = roadStatusBody(r.data, language, limit, asked === undefined ? aroundText(pos.label, pos.at) : pick(language, { de: `${asked} bei ${aroundText(pos.label, pos.at)}`, en: `${asked} near ${aroundText(pos.label, pos.at)}`, ru: `${asked} у ${aroundText(pos.label, pos.at)}`, bg: `${asked} при ${aroundText(pos.label, pos.at)}`, uk: `${asked} біля ${aroundText(pos.label, pos.at)}`, ro: `${asked} lângă ${aroundText(pos.label, pos.at)}`, tr: `${asked}, ${aroundText(pos.label, pos.at)} yakınında` }), false, false, asked === undefined, gap, r.unread, searchedLine(readKm, around, language), city !== undefined && jamMeasured(city));
   }
   if (vehicle === "lorry" || vehicle === "long_lorry") {
     const rules = await ctx.api.get<T.LorryRule[]>("listLorryRules", { vehicle, road, at, radius_m: lorryAround ? lorryReachKm(vehicle) * 1000 : undefined });
@@ -1432,10 +1440,14 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     if (lines.length === 0 && lorryAround) body += `\n\n${noLorryRule(lorryReachKm(vehicle), language)}`;
     if (lines.length > 0) body += `\n\n${pick(language, { de: "Lkw-Regeln:", en: "Lorry rules:", ru: `Правила для грузовиков:`, bg: `Правила за камиони:`, uk: `Правила для вантажівок:`, ro: `Reguli pentru camioane:`, tr: `Kamyon kuralları:` })}\n${lines.slice(0, 10).join("\n")}`;
   }
-  if (context !== undefined) {
-    // Its entries carry their own time: the answer's stays the messages'.
+  if (context !== undefined || city !== undefined) {
+    // Their entries carry their own time: the answer's stays the messages'.
     const asOf = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort()[0] ?? metas[0]?.generatedAt;
-    return toolResult(`${body}\n\n${roadContextText(context, language)}`, [...roadWeatherCredits(metas, null), context.meta], language, { structured: { ...structured, roadContext: roadContextStructured(context) }, ...(asOf === undefined ? {} : { asOf }) });
+    // A jam measured there comes before the messages, whose first line may be "no jam reported".
+    const messages = city === undefined ? [body] : jamMeasured(city) ? [cityTrafficText(city, language), body] : [body, cityTrafficText(city, language)];
+    const blocks = [...messages, ...(context === undefined ? [] : [roadContextText(context, language)])];
+    const beside = [...(city === undefined ? [] : [city.meta]), ...(context === undefined ? [] : [context.meta])];
+    return toolResult(blocks.join("\n\n"), [...roadWeatherCredits(metas, null), ...beside], language, { structured: { ...structured, ...(city === undefined ? {} : { cityTraffic: cityTrafficStructured(city) }), ...(context === undefined ? {} : { roadContext: roadContextStructured(context) }) }, ...(asOf === undefined ? {} : { asOf }) });
   }
   // One road's rows in an area whose sources' time is unknown: no time is said, never the time of the read (rowsMeta).
   return toolResult(body, roadWeatherCredits(metas, null), language, { structured, ...(undated ? { asOf: null } : {}) });
@@ -1444,6 +1456,18 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
   return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until };
+}
+
+/** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */
+async function cityTrafficOfLand(land: { town: boolean }, args: Args, ctx: ToolContext): Promise<CityTrafficRead | undefined> {
+  if (!land.town) return undefined;
+  const api = ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS);
+  const { result, credits } = await placeCreditsOf(async () => {
+    const pos = await position({ place: args["place"] }, { ...ctx, api }).catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
+    return pos === undefined || isResult(pos) ? undefined : readCityTraffic(pos.at, pos.label, ctx);
+  });
+  if (result !== undefined) creditPlace(credits);
+  return result;
 }
 
 /**
@@ -1466,7 +1490,7 @@ function roadStatusStructured(language: Language, place: string | null, road: st
     place, road, radiusKm: radiusM === null ? null : radiusM / 1000, lamp: d.lamp, lampReason: d.lampReason,
     ...(around ? { nearest: nearestUnlisted(all, rows.length).map(event), notListed: more ? null : all.length - rows.length } : {}),
     counts: more ? null : { jams: Math.max(jams, lampJams), closed, restricted: all.length - jams - closed, entries: all.length },
-    more,
+    more: more || all.length > rows.length,
     events: rows.map(event),
   };
 }
@@ -1741,7 +1765,9 @@ const findParking: Handler = async (args, ctx) => {
     // A question with a filter is about sites that pass it: no bay does.
     if (kind === undefined && common.free_min === undefined && common.facilities === undefined) loadingAt = pos.at;
   }
-  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
+  // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
+  const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
+  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}) }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
   const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
@@ -1827,6 +1853,7 @@ function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean,
         distanceM: p.distanceM ?? null, distanceKm: p.distanceM === null || p.distanceM === undefined ? null : Math.round(p.distanceM / 100) / 10,
         spacesFree: o?.free ?? null, spacesTotal: o?.total ?? null, occupancyPercent: o?.percent ?? null, occupancyState: o?.state ?? null, occupancyObservedAt: o?.observedAt ?? null,
         occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired,
+        ...(p.forecast === null || p.forecast === undefined || forecastStretches(p.forecast, now).length === 0 ? {} : { publisherForecast: { hours: forecastStretches(p.forecast, now), editionValidFrom: p.forecast.validFrom, source: p.forecast.sourceFamily } }),
       };
     }),
     facilitiesInScope: total, withoutOccupancy: counted ?? (whole ? r.data.filter((p) => !(withheld && p.termsRequired) && !share(p) && (p.occupancy === null || p.occupancy.free === null)).length : null),

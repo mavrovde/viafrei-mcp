@@ -1,0 +1,10 @@
+2 km içinde ölçülen trafik durumu, veri zamanı 01:56 — kesimler: 1 × sıkışık trafik:
+- Schönhauser Allee — sıkışık trafik, 120 m
+Kaynak serbest akan kesimleri ayrıca yayımlamaz — kaydı olmayan bir kesim serbest akıyordur ya da ölçülmemiştir.
+Yakında sayılan trafik:
+- Zählstelle Nord — 111 m: 15 dakika içinde 64 taşıt (01:30–01:45); olağan değer için karşılaştırılabilir gün sayısı çok az
+Bir sayım, çeyrek saatlik bir hacimdir; trafik sıkışıklığı ya da akıcı trafik hakkında bir ifade değildir.
+
+Trafik mesajlarında sıkışıklık yok. Aranan alan: 52.520, 13.405 çevresinde 25 km.
+Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
+- A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
