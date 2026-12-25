@@ -42,6 +42,14 @@ export function quoted(detail: string | null, language: Language): string | null
   }) + cut;
 }
 
+/** A loading bay's length, and that it is kept for vehicles without emissions (API 2.26.0's length_m, emission_free_only). */
+export const loadingBayWords = (language: Language): { length: string; emissionFree: string } => pick(language, {
+  de: { length: "{m} m lang", emissionFree: "nur für emissionsfreie Fahrzeuge" }, en: { length: "{m} m long", emissionFree: "only for zero-emission vehicles" },
+  ru: { length: "длина {m} м", emissionFree: "только для автомобилей без выбросов" }, bg: { length: "дължина {m} м", emissionFree: "само за превозни средства без емисии" },
+  uk: { length: "довжина {m} м", emissionFree: "лише для автомобілів без викидів" }, ro: { length: "lungime {m} m", emissionFree: "numai pentru vehicule fără emisii" },
+  tr: { length: "{m} m uzunluğunda", emissionFree: "yalnızca emisyonsuz araçlar için" },
+});
+
 /**
  * What a list of on-street bays leaves out: a line names some bays of its street, and the API answers no bay whose first
  * rule bans or restricts stopping, is reserved for one person or is unclear. It does not say in which street it held one back.

@@ -7,8 +7,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { decimalMark, localDay, pick, toolResult, type Language } from "../presentation.js";
+import { decimalMark, pick, toolResult, type Language } from "../presentation.js";
+import { calendarDay } from "./calendar-day.js";
 import { atParam, isResult, num, position, type Handler } from "./context.js";
+import { countsText, reasonText, rowPage, speedListNotes } from "./speed-facts.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 
@@ -123,13 +125,6 @@ const COPY = {
   },
 } as const;
 
-/** A calendar day in the answer's language: "22.11.2026", "2026-11-22". */
-export function calendarDay(day: string, language: Language): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return day;
-  if (language === "de") return `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
-  return language === "en" ? day : localDay(`${day}T12:00:00Z`, language, true);
-}
-
 /** The Berlin calendar day of an instant, as `calendarDay` says it. */
 const berlinDay = (iso: string, language: Language): string =>
   calendarDay(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)), language);
@@ -201,6 +196,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags });
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const km = radiusText(radiusKm, language);
+  const pageOf = rowPage(r.data.official);
   const line = (x: T.SpeedCamera): string => {
     const place = [x.street ?? x.locationLabel ?? coordText(x) ?? c.unnamed, ...(x.municipality === null ? [] : [x.municipality])].join(", ");
     const parts = [
@@ -210,6 +206,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
       ...(x.direction === null ? [] : [`${c.direction} ${x.direction}`]),
       ...(x.kind === "mobile_announced" && (x.firstDay !== null || x.lastDay !== null) ? [c.dates(x.firstDay, x.lastDay)] : []),
       ...(x.staleYear === null ? [] : [c.stale(x.staleYear)]),
+      ...[countsText(x.counts, language), reasonText(x.reason, language), pageOf(x, language)].filter((p) => p !== null),
     ];
     return `- ${place} — ${parts.join(" · ")}`;
   };
@@ -226,6 +223,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
     }
     const unplaced = official.filter((x) => x.location === null).length;
     if (unplaced > 0) text.push(noPointLine(language, unplaced));
+    text.push(...speedListNotes(official, language));
     if (r.data.officialTotal > official.length) text.push(c.more(r.data.officialTotal - official.length));
     if (osm.length > 0) {
       text.push(`${KIND_WORDS()[language]["fixed"]} (OpenStreetMap):`);
@@ -258,6 +256,11 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
     validTo: x.lastDay,
     dataAsOf: x.dataAsOf,
     staleYear: x.staleYear,
+    basis: x.basis ?? null,
+    reason: x.reason ?? null,
+    counts: x.counts ?? null,
+    office: x.office ?? null,
+    publisherUrl: x.publisherUrl ?? null,
     lat: x.location?.lat ?? null,
     lon: x.location?.lon ?? null,
     source: x.sourceFamily,

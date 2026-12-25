@@ -1033,6 +1033,10 @@
           "headlineTranslation": {
             "$ref": "#/components/schemas/HeadlineWord",
             "description": "A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works description is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when description is of the whole works: then validity's from and until are its times."
           }
         }
       },
@@ -2166,6 +2170,166 @@
           "usualVehicles"
         ],
         "type": "object"
+      },
+      "WordsPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "The start of the phase; null when the publisher states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "The phase at the time of the answer. not_begun: the works are between two phases, or all of them are ahead, and the words tell the next one; ended: the last phase is over. Words of a phase not in force say nothing about the road now.",
+            "enum": [
+              "in_force",
+              "not_begun",
+              "ended"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "The end of the phase; null when the publisher states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "state"
+        ],
+        "type": "object"
+      },
+      "RoadStatusItem": {
+        "properties": {
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then from and to are its times."
+          }
+        }
+      },
+      "SpeedCamera": {
+        "properties": {
+          "reason": {
+            "description": "Why the town checks there, in its own words (a school, noise); null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counts": {
+            "additionalProperties": false,
+            "description": "What the town counted at this place, always with its period; null when nothing is published. It tells of that period alone and does not say that a camera stands there now.",
+            "properties": {
+              "cases": {
+                "description": "Cases opened in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "checks": {
+                "description": "Checks made in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "from": {
+                "description": "The first day of the period: the first check, else the first day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "description": "The last day of the period: the last check, else the last day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "vehicles": {
+                "description": "Vehicles measured in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "violations": {
+                "description": "Violations found in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "cases",
+              "checks",
+              "vehicles",
+              "violations"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "office": {
+            "additionalProperties": false,
+            "description": "The office of the town that answers questions about the location; null when not published. The locations of one list often name the same one: show it once.",
+            "properties": {
+              "email": {
+                "description": "Its e-mail address as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "description": "Its telephone number as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "phone",
+              "email"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "publisherUrl": {
+            "description": "The publisher's page about its checks; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "basis": {
+            "description": "What the row rests on: list, a list kept up to date; yearly_statistic, the statistic of a past year, which does not say that the place is checked today; check_log, the record of checks made; announcement, a check announced for a time. Open enumeration.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          }
+        }
       }
     }
   },

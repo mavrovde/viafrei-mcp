@@ -1,0 +1,49 @@
+de
+  Fälle: 5.000 (2024)
+  Kontrollen: 79, gemessene Fahrzeuge: 20.000, Verstöße: 2.000 (26.01.2026 – 26.11.2026)
+  Grund laut Stadt: „Lärmschutz“
+  Einträge mit Zahlen sind Orte, an denen die Stadt im genannten Zeitraum gemessen hat; das heißt nicht, dass dort jetzt ein Messgerät steht.
+  Seite der Stadt (Bottrop): https://alpha.example/a
+  Auskunft der Stadt (Bottrop): 0000/1, p@alpha.example
+en
+  cases: 5,000 (2024)
+  checks: 79, vehicles measured: 20,000, violations: 2,000 (2026-01-26 – 2026-11-26)
+  the town's reason, in German: "Lärmschutz"
+  Entries with figures are places where the town measured in the period named; that does not mean a camera stands there now.
+  The town's page (Bottrop): https://alpha.example/a
+  The town's office for questions (Bottrop): 0000/1, p@alpha.example
+ru
+  дел о нарушениях: 5 000 (2024)
+  проверок: 79, измерено автомобилей: 20 000, нарушений: 2 000 (26.01.2026 – 26.11.2026)
+  причина, указанная городом, на немецком: «Lärmschutz»
+  Записи с цифрами — это места, где город проводил измерения в указанный период; это не значит, что камера стоит там сейчас.
+  Страница города (Bottrop): https://alpha.example/a
+  Справки в администрации города (Bottrop): 0000/1, p@alpha.example
+bg
+  образувани случаи: 5000 (2024)
+  проверки: 79, измерени превозни средства: 20 000, нарушения: 2000 (26.01.2026 г. – 26.11.2026 г.)
+  причина според града, на немски: „Lärmschutz“
+  Записите с числа са места, на които градът е измервал през посочения период; това не означава, че там сега има камера.
+  Страница на града (Bottrop): https://alpha.example/a
+  Справки в общината (Bottrop): 0000/1, p@alpha.example
+uk
+  справ про порушення: 5 000 (2024)
+  перевірок: 79, виміряно автомобілів: 20 000, порушень: 2 000 (26.01.2026 – 26.11.2026)
+  причина, вказана містом, німецькою: «Lärmschutz»
+  Записи з числами — це місця, де місто проводило вимірювання у вказаний період; це не означає, що камера стоїть там зараз.
+  Сторінка міста (Bottrop): https://alpha.example/a
+  Довідки в адміністрації міста (Bottrop): 0000/1, p@alpha.example
+ro
+  cazuri: 5.000 (2024)
+  controale: 79, vehicule măsurate: 20.000, încălcări: 2.000 (26.01.2026 – 26.11.2026)
+  motivul indicat de oraș, în germană: „Lärmschutz”
+  Înregistrările cu cifre sunt locuri în care orașul a măsurat în perioada indicată; asta nu înseamnă că acolo se află acum un radar.
+  Pagina orașului (Bottrop): https://alpha.example/a
+  Informații de la primărie (Bottrop): 0000/1, p@alpha.example
+tr
+  işlem açılan olay: 5.000 (2024)
+  denetim: 79, ölçülen araç: 20.000, ihlal: 2.000 (26.01.2026 – 26.11.2026)
+  şehrin belirttiği neden, Almanca: "Lärmschutz"
+  Rakam içeren kayıtlar, şehrin belirtilen dönemde ölçüm yaptığı yerlerdir; bu, orada şu anda radar olduğu anlamına gelmez.
+  Şehrin sayfası (Bottrop): https://alpha.example/a
+  Şehrin bilgi birimi (Bottrop): 0000/1, p@alpha.example

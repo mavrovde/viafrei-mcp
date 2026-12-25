@@ -9,7 +9,7 @@ import type { DataMeta, Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localeOf, localDay, standTime, type Language } from "../presentation.js";
 import { cityListName, cityListWords } from "./city-list-words.js";
-import { bayCoverage, bayRules, bayRulesText, bayVehicles, bayVehiclesText, publisherText, quoted } from "./bay-terms.js";
+import { bayCoverage, bayRules, bayRulesText, bayVehicles, bayVehiclesText, loadingBayWords, publisherText, quoted } from "./bay-terms.js";
 import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { streetKey } from "./asked-street.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
@@ -55,7 +55,17 @@ export function distance(m: number, language: Language): string {
 }
 const figure = (facts: T.ContextFacts, key: string): number | null => (typeof facts?.[key] === "number" ? facts[key] : null);
 const short = (s: string): string => (s.length <= NAME_CHARS ? s : `${s.slice(0, NAME_CHARS).replace(/\s+\S*$/u, "")} …`);
-export const nameOf = (x: { name: string | null; ref?: string | null; detail?: string | null }): string => short([x.ref, x.name].filter((s) => s !== null && s !== undefined && s !== "").join(" ") || x.detail || "–");
+/**
+ * An entry's name without its own detail at the end: a city that calls a loading bay by its kind and its rule, and gives
+ * the rule as the detail too, would have it said twice.
+ */
+function ownName({ name, detail }: { name: string | null; detail?: string | null }): string | null {
+  const said = detail?.trim() ?? "";
+  if (name?.endsWith(said) !== true) return name;
+  const rest = name.slice(0, -said.length).replace(/[\s:,;–-]+$/u, "");
+  return rest === "" ? name : rest;
+}
+export const nameOf = (x: { name: string | null; ref?: string | null; detail?: string | null }): string => short([x.ref, ownName(x)].filter((s) => s !== null && s !== undefined && s !== "").join(" ") || x.detail || "–");
 /** A phrase of the word list as a sentence of its own. */
 const sentence = (s: string, language: Language): string => `${s.slice(0, 1).toLocaleUpperCase(localeOf(language))}${s.slice(1).replace(/\.$/u, "")}.`;
 export const line = (name: string, parts: readonly (string | null)[]): string => `- ${name} — ${parts.filter((p) => p !== null && p !== "").join(", ")}`;
@@ -98,7 +108,7 @@ function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, langua
       say("extra_km", w.longer, "km", true), say("extra_min", w.minutes, "min"), say("max_height_m", w.height, "m"), say("max_weight_t", w.weight, "t"),
       x.validTo === null ? null : fill(w.until, { date: localDay(`${x.validTo}T12:00:00Z`, language, true) }),
     ];
-    case "loading_zone": return [w.use[x.variant ?? ""] ?? w.use.other ?? null, words(x, language)];
+    case "loading_zone": return [w.use[x.variant ?? ""] ?? w.use.other ?? null, words(x, language), say("length_m", loadingBayWords(language).length, "m"), x.facts?.["emission_free_only"] === true ? loadingBayWords(language).emissionFree : null];
     case "pedestrian_zone_access": return [w.sign[x.variant ?? ""] ?? null];
     case "traffic_signal": return [x.variant === "acoustic" ? w.acoustic : null];
     case "border_crossing": return [x.variant === "ferry" ? w.ferry : null, typeof x.facts?.["far_side"] === "string" ? `→ ${x.facts["far_side"]}` : null];
@@ -299,7 +309,7 @@ export function parkingContextStructured(items: readonly T.ParkingContextItem[],
       radiusM: BAY_RADIUS_M, total: bays[0]!.kindTotal, rules: bays[0]!.kindVariants, occupancyPublished: false, note: `${bayCoverage(language)} ${note}`,
       entries: bays.map((x) => ({ name: own(x), kind: x.kind, rule: x.variant, certainTimesOnly: typeof x.facts?.["when_1"] === "string", rules: bayRules(x, language), maxMinutes: figure(x.facts, "max_minutes"), vehicles: bayVehicles(x.facts), ...entry(x) })),
     } }),
-    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, ...publisherText(x.detail), ...entry(x) })) })) } }),
+    ...(zones.length === 0 ? {} : { loadingBays: { asOf: loading?.meta.asOf ?? null, note, kinds: zones.map((k) => ({ kind: k.kind, radiusM: k.radiusM, total: k.total, entries: k.items.slice(0, SHOWN).map((x) => ({ name: own(x), use: x.variant, ...publisherText(x.detail), lengthM: figure(x.facts, "length_m"), emissionFreeOnly: typeof x.facts?.["emission_free_only"] === "boolean" ? x.facts["emission_free_only"] : null, ...entry(x) })) })) } }),
     ...(lists.length === 0 ? {} : { cityLists: Object.fromEntries(lists.map((k) => [k.kind, { radiusM: k.radiusM, total: k.total, entries: k.items.map(contextEntry) }])) }),
   };
 }

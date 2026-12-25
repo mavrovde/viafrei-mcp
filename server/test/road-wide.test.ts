@@ -3,6 +3,7 @@
  * road-wide headline (today's headline, policeCountsText, measuredLine), and the
  * page's last line.
  */
+import { LANGUAGES } from "../src/presentation.js";
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { autobahnLine as autobahnLineOf, factWords, HANDLERS, jamWords, lampText, phaseEndWords, plannedNowLines, roadWideLine, stampText } from "../src/tools/handlers.js";
@@ -33,7 +34,7 @@ describe("the lamp's folded reasons", () => {
 
 describe("the road-wide headline", () => {
   it("the road's counts, the police/Land messages, the announced ones from their time, the Stand", () => {
-    expect(roadWideLine("A9", wide(), "en", now)).toBe("A9, road-wide: 0 jams, 2 closures, 23 roadworks sites; plus police/Land messages: 1 roadworks site, 1 report; announced from 15:00: 22 roadworks sites — As of 11:06.");
+    expect(roadWideLine("A9", wide(), "en", now)).toBe("A9, road-wide: 0 jams; counted, in force and planned: 2 closures, 23 roadworks sites; plus police/Land messages: 1 roadworks site, 1 report; announced from 15:00: 22 roadworks sites — As of 11:06.");
   });
   it("in German, the warnings beside the jams, every police kind, NRW's measured state", () => {
     const w = wide({
@@ -42,16 +43,16 @@ describe("the road-wide headline", () => {
       announced: { from: null, closures: 16, roadworks: 1, reports: 1 },
       measured: { sites: 71, standstill: 2, slow: 1, heavy: 1, free: 67, laneSites: 1, near: ["Köln-Nord"], measuredAt: "2026-03-30T09:24:00Z" },
     });
-    expect(roadWideLine("A1", w, "de", now)).toBe("A1, gesamte Strecke: 4 Staus, 1 Warnmeldung (Unfall, Gefahr u. a.), 1 Sperrung, 1 Baustelle; dazu Polizei-/Landesmeldungen: 1 Stau, 1 Sperrung, 7 Einschränkungen, 18 Baustellen, 3 Meldungen; angekündigt: 16 Sperrungen, 1 Baustelle, 1 Meldung — Stand 11:06. Verkehrslage an 71 Messstellen (NRW, Stand 11:24): 2 Stillstand, 1 zähfließend, 1 dicht, 67 frei; Stillstand oder zähfließend bei Köln-Nord; davon 1 ohne aktuellen Querschnittswert, nach dem langsamsten Fahrstreifen gezählt.");
+    expect(roadWideLine("A1", w, "de", now)).toBe("A1, gesamte Strecke: 4 Staus, 1 Warnmeldung (Unfall, Gefahr u. a.); gezählt, in Kraft und geplant: 1 Sperrung, 1 Baustelle; dazu Polizei-/Landesmeldungen: 1 Stau, 1 Sperrung, 7 Einschränkungen, 18 Baustellen, 3 Meldungen; angekündigt: 16 Sperrungen, 1 Baustelle, 1 Meldung — Stand 11:06. Verkehrslage an 71 Messstellen (NRW, Stand 11:24): 2 Stillstand, 1 zähfließend, 1 dicht, 67 frei; Stillstand oder zähfließend bei Köln-Nord; davon 1 ohne aktuellen Querschnittswert, nach dem langsamsten Fahrstreifen gezählt.");
   });
   it("in English: one site, singular words, no police or announced part when none", () => {
     const w = wide({
       jams: 1, warnings: 3, closures: 1, roadworks: 1, police: { jams: 0, closures: 0, restrictions: 1, roadworks: 0, reports: 0 }, announced: { from: null, closures: 1, roadworks: 0, reports: 2 },
       measured: { sites: 1, standstill: 0, slow: 0, heavy: 0, free: 1, laneSites: 0, near: [], measuredAt: null },
     });
-    expect(roadWideLine("A3", w, "en", now)).toBe("A3, road-wide: 1 jam, 2 warnings (accident, hazard etc.), 1 closure, 1 roadworks site; plus police/Land messages: 1 restriction; announced: 1 closure, 2 reports — As of 11:06. Traffic state at 1 measuring site (NRW): 1 free-flowing.");
+    expect(roadWideLine("A3", w, "en", now)).toBe("A3, road-wide: 1 jam, 2 warnings (accident, hazard etc.); counted, in force and planned: 1 closure, 1 roadworks site; plus police/Land messages: 1 restriction; announced: 1 closure, 2 reports — As of 11:06. Traffic state at 1 measuring site (NRW): 1 free-flowing.");
     expect(roadWideLine("A3", wide({ police: { jams: 0, closures: 0, restrictions: 0, roadworks: 0, reports: 0 }, announced: { from: null, closures: 0, roadworks: 0, reports: 0 } }), "de", now))
-      .toBe("A3, gesamte Strecke: 0 Staus, 2 Sperrungen, 23 Baustellen — Stand 11:06.");
+      .toBe("A3, gesamte Strecke: 0 Staus; gezählt, in Kraft und geplant: 2 Sperrungen, 23 Baustellen — Stand 11:06.");
     expect(roadWideLine("A3", wide({ police: { jams: 0, closures: 0, restrictions: 1, roadworks: 0, reports: 0 } }), "de", now)).toMatch(/; dazu Polizei-\/Landesmeldungen: 1 Einschränkung;/u);
   });
   it("English measured words, near and lanes", () => {
@@ -185,4 +186,13 @@ describe("a jam's detail and its traffic type", () => {
     expect(autobahnLine({ ...s, trafficType: "NEW_TYPE", jam: null }, "de", now)).not.toMatch(/^• (Stau|Verkehrsstörung)/u);
     expect(autobahnLine({ ...s, trafficType: null, jam: null }, "de", now)).not.toMatch(/^• (Stau|Verkehrsstörung)/u);
   });
+});
+
+it("a list with no closure in force: nothing in force is reported, in every language its own words", () => {
+  const green = { lamp: "green", lampReason: null } as const;
+  const said = LANGUAGES.map((l) => lampText(green, l, true));
+  expect(new Set([...said, ...LANGUAGES.map((l) => lampText(green, l))]).size).toBe(14);
+  for (const x of said) expect(x).toMatch(/^.+: .*Autobahn GmbH.*DWD.* — /u);
+  expect(said[0]).toBe("Ampel Grün: von Autobahn GmbH, Polizei/Ländern und DWD nichts in Kraft gemeldet — keine Garantie für freie Fahrt");
+  expect(lampText({ lamp: "amber", lampReason: "jam" }, "de", true)).toBe("Ampel Gelb: Stau");
 });

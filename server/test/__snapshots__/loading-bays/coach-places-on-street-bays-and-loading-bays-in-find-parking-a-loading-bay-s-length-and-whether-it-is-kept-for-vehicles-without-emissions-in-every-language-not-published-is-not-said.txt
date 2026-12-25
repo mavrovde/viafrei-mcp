@@ -1,0 +1,7 @@
+de: - Ladezone Marktstraße — Laden und Liefern, 12,5 m lang, nur für emissionsfreie Fahrzeuge, 240 m
+en: - Ladezone Marktstraße — loading and deliveries, 12.5 m long, only for zero-emission vehicles, 240 m
+ru: - Ladezone Marktstraße — погрузка и доставка, длина 12,5 м, только для автомобилей без выбросов, 240 м
+bg: - Ladezone Marktstraße — товарене и доставка, дължина 12,5 м, само за превозни средства без емисии, 240 м
+uk: - Ladezone Marktstraße — завантаження та доставка, довжина 12,5 м, лише для автомобілів без викидів, 240 м
+ro: - Ladezone Marktstraße — încărcare și livrare, lungime 12,5 m, numai pentru vehicule fără emisii, 240 m
+tr: - Ladezone Marktstraße — yükleme ve teslimat, 12,5 m uzunluğunda, yalnızca emisyonsuz araçlar için, 240 m

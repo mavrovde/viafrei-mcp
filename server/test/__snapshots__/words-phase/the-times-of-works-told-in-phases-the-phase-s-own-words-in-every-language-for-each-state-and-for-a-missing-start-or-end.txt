@@ -1,0 +1,63 @@
+de
+  diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, Ende dieser Bauphase erreicht, die nächste ist noch nicht gelesen
+  diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft
+  diese Bauphase: 10.01.2027, 08:00 – 20.01.2027, 18:00, noch nicht begonnen
+  diese Bauphase: 02.12.2026, 08:00 – 10.12.2026, 18:00, beendet
+  diese Bauphase: ab 10.01.2027, 08:00, noch nicht begonnen
+  diese Bauphase: bis 28.12.2026, 18:00, läuft
+  diese Bauphase: läuft
+  diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft; gesamte Arbeiten: X
+en
+  this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, end of this phase reached, the next one has not been read yet
+  this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force
+  this phase of the works: 10/01/2027, 08:00 – 20/01/2027, 18:00, not begun yet
+  this phase of the works: 02/12/2026, 08:00 – 10/12/2026, 18:00, over
+  this phase of the works: from 10/01/2027, 08:00, not begun yet
+  this phase of the works: until 28/12/2026, 18:00, in force
+  this phase of the works: in force
+  this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force; the whole works: X
+ru
+  этот этап работ: 20.12.2026, 08:00 – 28.12.2026, 18:00, срок этого этапа истёк, следующий ещё не прочитан
+  этот этап работ: 20.12.2026, 08:00 – 28.12.2026, 18:00, действует
+  этот этап работ: 10.01.2027, 08:00 – 20.01.2027, 18:00, ещё не начался
+  этот этап работ: 02.12.2026, 08:00 – 10.12.2026, 18:00, завершён
+  этот этап работ: с 10.01.2027, 08:00, ещё не начался
+  этот этап работ: до 28.12.2026, 18:00, действует
+  этот этап работ: действует
+  этот этап работ: 20.12.2026, 08:00 – 28.12.2026, 18:00, действует; все работы: X
+bg
+  този етап от ремонта: 20.12.2026 г., 08:00 – 28.12.2026 г., 18:00, краят на този етап е достигнат, следващият още не е прочетен
+  този етап от ремонта: 20.12.2026 г., 08:00 – 28.12.2026 г., 18:00, в сила
+  този етап от ремонта: 10.01.2027 г., 08:00 – 20.01.2027 г., 18:00, още не е започнал
+  този етап от ремонта: 02.12.2026 г., 08:00 – 10.12.2026 г., 18:00, приключил
+  този етап от ремонта: от 10.01.2027 г., 08:00, още не е започнал
+  този етап от ремонта: до 28.12.2026 г., 18:00, в сила
+  този етап от ремонта: в сила
+  този етап от ремонта: 20.12.2026 г., 08:00 – 28.12.2026 г., 18:00, в сила; целият ремонт: X
+uk
+  цей етап робіт: 20.12.2026, 08:00 – 28.12.2026, 18:00, строк цього етапу минув, наступний ще не прочитано
+  цей етап робіт: 20.12.2026, 08:00 – 28.12.2026, 18:00, діє
+  цей етап робіт: 10.01.2027, 08:00 – 20.01.2027, 18:00, ще не почався
+  цей етап робіт: 02.12.2026, 08:00 – 10.12.2026, 18:00, завершений
+  цей етап робіт: з 10.01.2027, 08:00, ще не почався
+  цей етап робіт: до 28.12.2026, 18:00, діє
+  цей етап робіт: діє
+  цей етап робіт: 20.12.2026, 08:00 – 28.12.2026, 18:00, діє; усі роботи: X
+ro
+  această fază a lucrărilor: 20.12.2026, 08:00 – 28.12.2026, 18:00, sfârșitul acestei faze a fost atins, următoarea nu a fost încă citită
+  această fază a lucrărilor: 20.12.2026, 08:00 – 28.12.2026, 18:00, în vigoare
+  această fază a lucrărilor: 10.01.2027, 08:00 – 20.01.2027, 18:00, încă neîncepută
+  această fază a lucrărilor: 02.12.2026, 08:00 – 10.12.2026, 18:00, încheiată
+  această fază a lucrărilor: de la 10.01.2027, 08:00, încă neîncepută
+  această fază a lucrărilor: până la 28.12.2026, 18:00, în vigoare
+  această fază a lucrărilor: în vigoare
+  această fază a lucrărilor: 20.12.2026, 08:00 – 28.12.2026, 18:00, în vigoare; toate lucrările: X
+tr
+  çalışmanın bu aşaması: 20.12.2026 08:00 – 28.12.2026 18:00, bu aşamanın sonuna gelindi, bir sonraki henüz okunmadı
+  çalışmanın bu aşaması: 20.12.2026 08:00 – 28.12.2026 18:00, yürürlükte
+  çalışmanın bu aşaması: 10.01.2027 08:00 – 20.01.2027 18:00, henüz başlamadı
+  çalışmanın bu aşaması: 02.12.2026 08:00 – 10.12.2026 18:00, sona erdi
+  çalışmanın bu aşaması: 10.01.2027 08:00 itibarıyla, henüz başlamadı
+  çalışmanın bu aşaması: 28.12.2026 18:00 tarihine kadar, yürürlükte
+  çalışmanın bu aşaması: yürürlükte
+  çalışmanın bu aşaması: 20.12.2026 08:00 – 28.12.2026 18:00, yürürlükte; çalışmanın tamamı: X
