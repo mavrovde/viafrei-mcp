@@ -9,9 +9,9 @@
 // never judged one is a refusal and not a pass.
 //
 //   node scripts/mutation.mjs full [DIR]              the whole scope on this machine, floor 70 % (npm run mutation)
-//   node scripts/mutation.mjs plan OUT.json [BASE]    the shards: since the tag BASE, or of everything; writes count=,
-//                                                     mode=, parallel=, beside= and shards= (a JSON list) to
-//                                                     $GITHUB_OUTPUT
+//   node scripts/mutation.mjs plan OUT.json [BASE]    the shards: since the tag BASE, or, without it, of everything (the
+//                                                     nightly run); writes mode=, count=, parallel= and shards= (a JSON
+//                                                     list) to $GITHUB_OUTPUT
 //   node scripts/mutation.mjs shard K PLAN.json DIR   judge shard K; DIR gets mutation.json
 //   node scripts/mutation.mjs gather PLAN.json DIR OUT.md
 //                                                     score DIR's shard directories as one run: exit 1 when the score is
