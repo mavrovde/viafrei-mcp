@@ -39,6 +39,8 @@ const isOneOf = (kinds: readonly string[], kind: string): boolean => kinds.inclu
 const ONE_WAY = "one_way_street";
 /** The kind of the streets the winter service clears. */
 const WINTER = "winter_service";
+/** A kind with its entries; `radiusM` is null where the read it came with states none. */
+type ListedKind = Omit<T.RoadContextKind, "radiusM"> & { radiusM: number | null };
 /** What was read around a place, and of the street asked where the question names one. */
 export type RoadContextRead = Envelope<T.RoadContextData> & { readonly street?: AskedStreet; readonly oneWay?: AskedStreet };
 
@@ -110,7 +112,7 @@ function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, langua
  * The sentences a kind needs beside its entries: what a detour is, by the state the API gives each entry, so a kind of
  * detour not known here is not taken for a closure either; and that the signs on site decide.
  */
-function cautions({ kind, items }: T.RoadContextKind, w: RoadContextWords, language: Language): string[] {
+function cautions({ kind, items }: ListedKind, w: RoadContextWords, language: Language): string[] {
   const byKind = kind === "detour" ? w.planned : kind === "motorway_detour" ? w.standby : kind === "loading_zone" || kind === "pedestrian_zone_access" ? w.onSite : null;
   if (kind === "residents_parking") return [cityListWords(language).residents];
   if (kind === "motorhome_parking") return [w.noOccupancy, w.onSite];
@@ -121,7 +123,8 @@ function cautions({ kind, items }: T.RoadContextKind, w: RoadContextWords, langu
 }
 
 /** A kind's own counted phrase; else our name for a city's list, or its source's, with the radius and the count. */
-function kindHead(k: T.RoadContextKind, w: RoadContextWords, language: Language): string {
+function kindHead(k: ListedKind, w: RoadContextWords, language: Language): string {
+  if (k.radiusM === null) return `${cityListName(k.kind, language) ?? k.kind} (${number(k.total, language)})`;
   const d = distance(k.radiusM, language);
   const own = k.name ?? "";
   const name = cityListName(k.kind, language) ?? (own === "" ? undefined : `${own.slice(0, 1).toLocaleUpperCase("de")}${own.slice(1)}`);
@@ -134,7 +137,7 @@ const away = (kind: string, x: T.RoadContextItem, language: Language): string =>
   x.distanceM === 0 && isOneOf(ZONES, kind) ? cityListWords(language).inside : distance(x.distanceM, language);
 
 /** One kind: its count and radius, its nearest entries with their dates, and what a reader must know of it. */
-export function kindLines(k: T.RoadContextKind, language: Language): string[] {
+export function kindLines(k: ListedKind, language: Language): string[] {
   const w = roadContextWords(language);
   const items = k.items.slice(0, SHOWN);
   const stamps = stampsOf(items, language);
@@ -236,10 +239,20 @@ export function creditedBy(meta: DataMeta, families: ReadonlySet<string>): DataM
   return [...families].every((f) => all.some((a) => a.family === f)) ? { ...meta, attribution: all.filter((a) => families.has(a.family)) } : meta;
 }
 
+/** The cities' lists of the parking read that the lists' own read did not give, the nearest entry of each. */
+function listsBeside(items: readonly T.ParkingContextItem[], loading: T.RoadContextData | undefined): ListedKind[] {
+  const read = new Set(loading?.kinds.map((k) => k.kind));
+  const kinds = [...new Set(items.map((x) => x.kind))].filter((k) => cityListName(k, "en") !== undefined && !read.has(k));
+  return kinds.map((kind) => {
+    const own = items.filter((x) => x.kind === kind);
+    return { kind, radiusM: null, total: own[0]!.kindTotal, items: own.slice(0, 1).map((x) => ({ ...x, detourState: null, validTo: null })) };
+  });
+}
+
 /**
  * The blocks in find_parking: the town's coach places and its on-street bays, as listParkingOptions gives them, and the
- * lists of PARKING_LISTS; each with its dates (`stampsOf`). listParkingOptions may name further kinds: those are read from
- * the lists, and never taken for a bay.
+ * lists of PARKING_LISTS; each with its dates (`stampsOf`). listParkingOptions may name some of those lists too: they are
+ * said from the lists' own read, and from this one where that failed or had none (`listsBeside`); never taken for a bay.
  */
 export function parkingContextLines(items: readonly T.ParkingContextItem[], loading: T.RoadContextData | undefined, language: Language): string[] {
   const w = roadContextWords(language);
@@ -264,7 +277,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
       return line(nameOf(x), [...bayRulesText(x, w, language), max === null ? null : fill(w.maxStay, { min: max }), bayVehiclesText(x.facts, language), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.noOccupancy, language), bayCoverage(language), sentence(w.onSite, language));
   }
-  for (const k of loading?.kinds ?? []) out.push(...kindLines(k, language));
+  for (const k of [...(loading?.kinds ?? []), ...listsBeside(items, loading)]) out.push(...kindLines(k, language));
   return out;
 }
 
@@ -279,7 +292,7 @@ export function parkingContextStructured(items: readonly T.ParkingContextItem[],
   const coaches = items.filter((x) => x.kind === "coach_parking");
   const bays = items.filter((x) => isBay(x));
   const zones = (loading?.data.kinds ?? []).filter((k) => k.kind === "loading_zone");
-  const lists = (loading?.data.kinds ?? []).filter((k) => k.kind !== "loading_zone");
+  const lists = [...(loading?.data.kinds ?? []).filter((k) => k.kind !== "loading_zone"), ...listsBeside(items, loading?.data)];
   return {
     ...(coaches.length === 0 ? {} : { coachPlaces: { radiusM: COACH_PLACE_RADIUS_M, total: coaches[0]!.kindTotal, note, entries: coaches.map((x) => ({ name: own(x), use: x.variant, coaches: figure(x.facts, "coaches"), ...publisherText(x.detail), ...entry(x) })) } }),
     ...(bays.length === 0 ? {} : { streetBays: {

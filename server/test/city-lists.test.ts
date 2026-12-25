@@ -104,9 +104,21 @@ describe("find_parking", () => {
     expect(structured(r)["cityLists"]).toMatchObject({ residents_parking: { radiusM: 500, total: 1, entries: [{ name: "Zone K", distanceM: 0, source: "list_a", providerUpdatedAt: null, lastReadAt: "2026-03-28T04:00:00Z" }] }, parking_ticket: { entries: [{}, {}, {}] }, bike_parking: { total: 3, entries: [{}] } });
     expect(structured(r)).not.toHaveProperty("loadingBays");
   });
-  it("a motorhome place the API names beside its car parks is no on-street bay", () => {
-    const item = { ...entry({ name: "Hafen" }), kind: "motorhome_parking", kindTotal: 1, kindVariants: null } as unknown as T.ParkingContextItem;
-    expect(parkingContextLines([item, { ...item, kind: "bike_parking" }], undefined, "de")).toEqual([]);
+  const beside = (k: string, o: Partial<T.RoadContextItem> = {}, kindTotal = 2) => ({ ...entry(o), kind: k, kindTotal, kindVariants: null }) as unknown as T.ParkingContextItem;
+  it.each(LANGUAGES)("%s: the motorhome places and bicycle parking of the parking read are said where the lists' read fails", async (language) => {
+    refuse();
+    park([beside("motorhome_parking", { name: "Hafen", detail: "Stellplätze: 9" }), beside("motorhome_parking", { name: "Wiese" }), beside("bike_parking", { name: "Bügel" }, 7)]);
+    const r = await ask("find_parking", { ...at, language });
+    for (const x of [`${cityListName("motorhome_parking", language)!} (2)`, "Hafen", "Stellplätze: 9", `${cityListName("bike_parking", language)!} (7)`, "Bügel"]) expect(textOf(r)).toContain(x);
+    expect(textOf(r)).not.toContain("Wiese");
+    expect(structured(r)["cityLists"]).toMatchObject({ motorhome_parking: { radiusM: null, total: 2, entries: [{ name: "Hafen" }] }, bike_parking: { radiusM: null, total: 7, entries: [{ name: "Bügel" }] } });
+    expect(structured(r)).not.toHaveProperty("streetBays");
+  });
+  it("where the lists' own read has them they are said once, with its radius", () => {
+    const lists = { kinds: [kind("motorhome_parking", [entry({ name: "Hafen" })])], cameras };
+    const lines = parkingContextLines([beside("motorhome_parking", { name: "Hafen" }), beside("bike_parking", { name: "Bügel" })], lists, "de");
+    expect(lines.filter((l) => l.startsWith("Wohnmobilstellplätze"))).toEqual(["Wohnmobilstellplätze im Umkreis von 500 m (1) (gelesen am 28.03.2026):"]);
+    expect(lines).toContain("Fahrradabstellplätze (2) (gelesen am 28.03.2026):");
   });
   it.each([["motorhome", "motorhome_parking"], ["bicycle", "bike_parking"]] as const)("kind %s answers from the cities' lists alone", async (asked, listed) => {
     serve(kind(listed, three));
