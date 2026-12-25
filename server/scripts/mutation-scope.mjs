@@ -7,13 +7,12 @@
 //   - a statement of a test file that changed, was removed, or uses a changed name of a test helper names it: a weaker
 //     test may let its mutants live.
 // The changed ones are always judged; the other two as far as one wave of shards holds them (planOf). Every statement is
-// judged without a base only: the full run beside a release, a run by hand and a first release.
+// judged without a base only: the nightly run (mutation-nightly.yml) and a first release.
 //
-// The full run beside a release judges the rest, and the next release waits for it (scripts/full-run-green.sh). Every
-// X.Y.0 release starts it, and so does any other one that left something to it: statements the wave did not hold, or a
-// changed runner (RUNNER, another version of a package of RUNNER_PACKAGES in the lockfile), which may move any mutant.
-// NOT seen, and left to the next full run without a word: a user of a user, a changed test that reaches a source only through the whole server,
-// another version of any other package, and catalogue.json.
+// The nightly run judges the rest; no release starts it. The report names what a release leaves to it: statements the
+// wave did not hold, and a changed runner (RUNNER, another version of a package of RUNNER_PACKAGES in the lockfile),
+// which may move any mutant. NOT seen, and left to it without a word: a user of a user, a changed test that reaches a
+// source only through the whole server, another version of any other package, and catalogue.json.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -184,7 +183,7 @@ export function runnerPackages(before, now) {
   return RUNNER_PACKAGES.filter((n) => version(before, n) !== version(now, n));
 }
 
-/** What of the runner changed, so that the full run beside the release is needed; null when nothing did. */
+/** What of the runner changed, so that the nightly run is needed; null when nothing did. */
 export function runnerChanged({ changed, before, now }) {
   const runner = RUNNER.filter((f) => changed.has(f));
   if (changed.has("package-lock.json")) runner.push(...runnerPackages(before("package-lock.json") ?? "{}", now("package-lock.json") ?? "{}"));

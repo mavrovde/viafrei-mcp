@@ -54,13 +54,18 @@ kill. The scope is every `.ts` file under `server/src` except the generated ones
 | Run | When | Red |
 |---|---|---|
 | changed | every release, before anything is published (`publish.yml` calls `mutation.yml` on the tag) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
-| full | started by a X.Y.0 release once it is out, or by hand (`gh workflow run mutation.yml --ref main`) | below 70 %; the next release waits until it is green (`scripts/full-run-green.sh`) |
+| full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; above it a survivor is listed and turns nothing red. A red night opens one issue or comments it, and no release goes on while it is open (`scripts/mutation-night.sh`) |
+
+The release gate also refuses when the newest completed full run on `main` is
+older than 48 hours or there is none, and when it did not succeed and its report
+job did not either. Before the first night, and after nights that did not run,
+start one by hand; the refusal says how.
 
 A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed
 test names (`server/scripts/mutation-scope.mjs`, whose head also says what it
 cannot see). A change of the runner judges everything. The plan deals the
-statements over at most 14 shards at a time by what they cost
+statements over at most 18 shards at a time (8 at night) by what they cost
 (`server/scripts/mutation-costs.json`) and counts the mutants of each; the
 **Mutation testing** job refuses a report that does not hold exactly those, so a
 shard that skipped or lost one is red. The job summary holds the score per file
@@ -157,7 +162,8 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
 4. **Release** (`publish.yml`, named `Release`; the file name stays because npm's
    trusted publisher is bound to it). The gate first: an annotated tag of `main`,
    both versions equal to it, CI green on its commit (`scripts/release-gate.sh`),
-   the last full mutation run green. CI has tested exactly these files, so its
+   no issue of a red night open (`scripts/mutation-night.sh clear`).
+   CI has tested exactly these files, so its
    tests are not repeated. Then, side by side, the mutants of the change and the
    server against the real API. Only when both have succeeded, again side by side:
    `npm` (audit, the leak sweep over every ref, the pack, the gate on that exact
@@ -166,8 +172,7 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
    smoke, Trivy, push by digest, cosign, provenance, SBOM, each verified, then the
    tags; dispatched rather than called so its signing identity stays
    `image.yml@refs/tags/vX.Y.Z`). `release-page` fills release-please's draft from
-   the CHANGELOG block once npm serves the version, and a X.Y.0 release then
-   starts the full mutation run.
+   the CHANGELOG block once npm serves the version.
 5. **Deploy** - outside this repository. It pins the image by digest.
 6. **Listings** (`gh workflow run version-sync.yml`, after the deploy). It reads the live server's `serverInfo.version`, npm's latest
    and versions, the tags and the last successful run of each listing, and
@@ -200,8 +205,9 @@ reports it and judges only the newest tag.
   `gh workflow run publish.yml --ref vX.Y.Z`.
 - *Image or release page failed*: `gh workflow run image.yml --ref vX.Y.Z`, or
   `gh workflow run release-page.yml -f tag=vX.Y.Z`.
-- *Full mutation run red or missing*: repair the test on `main`, run
-  `gh workflow run mutation.yml --ref main` until it is green, then release.
+- *Nightly mutation run red*: the gate refuses with the number of
+  its issue. Repair the test on `main`, close the issue, and re-run the failed
+  job; no second full run is needed.
 - *A listing failed*: dispatch it with `version`, or dispatch Version sync again.
 - *Version sync red, STUCK*: the newest tag is not on npm; the message names the
   command above.

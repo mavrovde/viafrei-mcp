@@ -115,46 +115,8 @@ console.log('release-gate.sh: an annotated tag of main with both versions and gr
         check(`${label}: no`, ask('v1.2.3', good, { runs }).code === 1);
     }
 
-    console.log('full-run-green.sh: every mutant after each release that asked for it');
-    git(repo, 'checkout', '-q', '-B', 'main', aside);
-    git(repo, 'tag', '-a', 'v1.0.0', '-m', 'x', good);
-    mkdirSync(join(repo, 'server', 'scripts'), { recursive: true });
-    writeFileSync(join(repo, 'server', 'scripts', 'mutation-scope.mjs'), '');
-    const at = {};
-    for (const v of ['1.3.0', '1.3.1', '1.3.2']) {
-        at[v] = commit(v);
-        git(repo, 'tag', '-a', `v${v}`, '-m', 'x');
-    }
-    const STARTED = 'success Mutation / Mutation testing\nsuccess Start the full mutation run';
-    const NONE = 'success Mutation / Mutation testing\nskipped Start the full mutation run';
-    // the release runs of 1.3.0 and 1.3.1: the jobs of the one that succeeded, '' where none did
-    const full = (tag, releases, { runs = '', minor = STARTED, patch = STARTED } = {}) => run('full-run-green.sh', [tag], { cwd: repo, gh: {
-        'releases?per_page': releases, 'mutation.yml/runs': runs,
-        'publish.yml/runs?branch=v1.3.0': minor === '' ? '' : '5', 'actions/runs/5/jobs': minor,
-        'publish.yml/runs?branch=v1.3.1': patch === '' ? '' : '6', 'actions/runs/6/jobs': patch,
-    } }).code;
-    const line = (v, o, day = 2) => `2026-01-0${String(day)}T00:00:00Z ${at[v]} ${o}`;
-    const green = line('1.3.0', 'completed success');
-    check('no release published before: yes', full('v1.3.1', '') === 0);
-    check('the release before judged every mutant itself (before this script): yes', full('v1.3.0', 'v1.0.0') === 0);
-    check('the full run of the X.Y.0 before passed: yes', full('v1.3.1', 'v1.3.0\nv1.0.0', { runs: green }) === 0);
-    for (const o of ['completed failure', 'completed cancelled', 'in_progress null']) check(`its full run ${o}: no`, full('v1.3.1', 'v1.3.0', { runs: line('1.3.0', o) }) === 1);
-    check('a red run under a newer green one: yes', full('v1.3.1', 'v1.3.0', { runs: `${line('1.3.0', 'completed failure')}\n${line('1.3.0', 'completed success', 3)}` }) === 0);
-    check('no full run: no', full('v1.3.1', 'v1.3.0') === 1);
-    check('no full run, because the X.Y.0 judged every mutant: yes', full('v1.3.1', 'v1.3.0', { minor: NONE }) === 0);
-    check('the runs cannot be read: no', full('v1.3.1', 'v1.3.0', { runs: null }) === 1);
-    check('the jobs of the release cannot be read: no', full('v1.3.1', 'v1.3.0', { minor: null }) === 1);
-    const both = 'v1.3.1\nv1.3.0\nv1.0.0';
-    // A X.Y.0 that was never published hides nothing: 1.3.1 stands after 1.0.0 and left mutants of its own.
-    const skipped = 'v1.3.1\nv1.0.0';
-    check('a patch that left mutants after a X.Y.0 never published, its run red: no', full('v1.3.2', skipped, { runs: line('1.3.1', 'completed failure') }) === 1);
-    check('its run still going: no', full('v1.3.2', skipped, { runs: line('1.3.1', 'in_progress null') }) === 1);
-    check('its run green: yes', full('v1.3.2', skipped, { runs: line('1.3.1', 'completed success') }) === 0);
-    check('a patch that left mutants and never started its run, over the green one of its X.Y.0: no', full('v1.3.2', both, { runs: green }) === 1);
-    check('and where its release run failed on that: no', full('v1.3.2', both, { runs: green, patch: '' }) === 1);
-    check('a patch that left nothing, over a green X.Y.0: yes', full('v1.3.2', both, { runs: green, patch: NONE }) === 0);
-    check('over a red one: no', full('v1.3.2', both, { runs: line('1.3.0', 'completed failure'), patch: NONE }) === 1);
-    check('a full run on a later commit answers for all before it: yes', full('v1.3.2', both, { runs: `${line('1.3.0', 'completed failure')}\n${line('1.3.2', 'completed success', 3)}` }) === 0);
+    console.log('mutation-night.sh: every mutant once a night, and one issue for a red one');
+    check('its self-test passes', run('mutation-night.test.sh', []).code === 0);
 }
 
 rmSync(work, { recursive: true, force: true });

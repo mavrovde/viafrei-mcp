@@ -3,17 +3,15 @@
 # pushes starts it too, and so does gh workflow run publish.yml --ref vX.Y.Z.
 #
 #   1. gate: an annotated tag of main, both versions equal to it, CI green on its
-#      commit (scripts/release-gate.sh), and the last full mutation run green
-#      (scripts/full-run-green.sh). CI has tested exactly these files, the image
+#      commit (scripts/release-gate.sh), and no issue of a red night open
+#      (scripts/mutation-night.sh clear). CI has tested exactly these files, the image
 #      included, so nothing of it is repeated here;
 #   2. mutation and server-e2e-api, at once: the mutants the change can have moved,
 #      and the server against the real API;
 #   3. publish (npm) and image (image.yml on the tag), at once, and only after both:
 #      a job of 2 that failed, was skipped or cancelled stops them;
-#   4. release-page, once npm serves the version;
-#   5. full-mutation: a X.Y.0 release starts the run of every mutant, and so does one
-#      whose own mutants were not all the change can have moved. It waits for
-#      nothing, but the next release waits for it.
+#   4. release-page, once npm serves the version.
+# Every mutant is judged once a night (mutation-nightly.yml), and by no release.
 # The MCP Registry and Smithery list the LIVE server, so they follow the deploy
 # (version-sync.yml).
 #
@@ -67,7 +65,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # CI's runs on the commit, and the full mutation run
+      actions: read # CI's runs on the commit, and the newest night on main
+      issues: read # the issue of a red night
     outputs:
       version: ${{ steps.gate.outputs.version }}
       commit: ${{ steps.gate.outputs.commit }}
@@ -83,11 +82,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: scripts/release-gate.sh
-      - name: The last full mutation run is green
+      - name: No red night is open
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: scripts/full-run-green.sh "$GITHUB_REF_NAME"
+        run: scripts/mutation-night.sh clear
 
   mutation:
     name: Mutation
@@ -328,17 +327,3 @@ jobs:
     uses: ./.github/workflows/release-page.yml
     with:
       tag: ${{ github.ref_name }}
-
-  full-mutation:
-    name: Start the full mutation run
-    needs: [mutation, release-page]
-    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(github.ref_name, '.0') || needs.mutation.outputs.beside == 'true') && needs.mutation.outputs.mode != 'full' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write # dispatches mutation.yml
-    steps:
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run mutation.yml --ref "$GITHUB_REF_NAME"
