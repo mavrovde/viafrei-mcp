@@ -48,7 +48,7 @@ export const PIECE_S = 120;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite). Over
  * the bound the gather refuses the run and names the file: build its table in a function. static-mutants.mjs counts
- * them without a test run on every pull request. STATIC_CEILING holds the files over it today, each at its count: lower
+ * them without a test run on every pull request, static-suite.mjs those a test file causes, by one run of the suite. STATIC_CEILING holds the files over it today, each at its count: lower
  * a ceiling when a file sheds static mutants, never raise one to pass.
  */
 export const STATIC_MAX = 40;
