@@ -27,7 +27,7 @@ describe("regionAnswer (check_transit_disruption) on API 2.1's figures", () => {
     expect(lines[4]).toContain("The source reports changes only");
     expect(lines[5]).toContain("its licence permits region-wide totals only");
     expect(lines[6]).toBe("");
-    expect(lines[7]).toBe("Published service alerts for Berlin (diversions, closed stops): none in force now. That does not mean services there run without disruption: I do not know whether the local transport operators give their alerts to the sources I read. Check with the operator.");
+    expect(lines[7]).toBe("Published service alerts for Berlin (diversions, closed stops): none in force now. Whether the local operators report to these sources I do not know; check with the operator.");
     expect(lines).toHaveLength(8);
   });
   it("in German, with its own number and percent forms", () => {
@@ -36,7 +36,7 @@ describe("regionAnswer (check_transit_disruption) on API 2.1's figures", () => {
     expect(lines[1]).toBe("Median der größten Verspätung je Fahrt: 3 min; neueste gezählte Meldung 04:20.");
     expect(lines[2]).toBe("Gezählt werden Fahrten, nicht Meldungen: eine Fahrt zählt als verspätet, wenn sie im Zeitfenster mindestens einmal mehr als 5 Minuten zu spät gemeldet wurde — auch wenn sie danach wieder aufgeholt hat.");
     expect(lines[3]).toBe("Trend: etwa wie in den 60 Minuten davor (23 %).");
-    expect(lines[7]).toBe("Veröffentlichte Störungsmeldungen für Berlin (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft. Das heißt nicht, dass der Verkehr dort störungsfrei läuft: Ob die örtlichen Verkehrsbetriebe ihre Meldungen an die Quellen geben, die ich lese, weiß ich nicht. Bitte beim Betreiber nachsehen.");
+    expect(lines[7]).toBe("Veröffentlichte Störungsmeldungen für Berlin (Umleitungen, gesperrte Haltestellen): derzeit keine in Kraft. Ob die örtlichen Verkehrsbetriebe an diese Quellen melden, weiß ich nicht; bitte beim Betreiber nachsehen.");
   });
   it("one of each, no skip, no stop count, a sub-minute median, untimed trips, no time", () => {
     const lines = regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 40, late: 40, stopsReporting: 0, tripsSkippingStops: 0, medianWorstDelaySeconds: 40, untimed: 1, observedAt: null }) })).split("\n");
@@ -59,11 +59,12 @@ describe("regionAnswer (check_transit_disruption) on API 2.1's figures", () => {
     const none = regionAnswer("en", "B", "B", data({ punctuality: null, windowMin: 30 })).split("\n");
     expect(none[0]).toBe("B: no public-transport realtime reports from this region.");
     expect(regionAnswer("de", "B", "B", data({ punctuality: null, windowMin: 30 })).split("\n")[0]).toBe("B: keine Echtzeitmeldungen aus dem Nahverkehr dieser Region.");
-    expect(none.at(-1)).toMatch(/^Published service alerts for B \(diversions, closed stops\): none in force now\. That does not mean services there run without disruption: /u);
-    expect(regionAnswer("en", "B", "B", data({ alertsCoverage: null })).split("\n").at(-1)).toBe("Published service alerts for B (diversions, closed stops): none in force now.");
+    expect(none.at(-1)).toMatch(/^Published service alerts for B \(diversions, closed stops\): none in force now\. Whether the local operators /u);
+    expect(regionAnswer("en", "B", "B", data({ alertsCoverage: null })).split("\n").at(-1)).toBe(none.at(-1));
     // What "none" does not say is said in every language.
-    const said = (l: Language, o: Partial<T.DisruptionData>) => regionAnswer(l, "B", "B", data(o)).split("\n").at(-1)!.length;
-    for (const l of LANGUAGES) expect(said(l, {}) - said(l, { alertsCoverage: null }), l).toBeGreaterThan(100);
+    const ends = LANGUAGES.map((l) => regionAnswer(l, "B", "B", data()).split("\n").at(-1)!);
+    for (const x of ends) expect(x).toMatch(/[.] [^.;]+; [^.;]+[.]$/u);
+    expect(new Set(ends.map((x) => x.split(". ").at(-1))).size).toBe(LANGUAGES.length);
     // Nothing at all arrived, with a punctuality row: still "no realtime reports".
     expect(regionAnswer("en", "B", "B", data({ punctuality: p({ observed: 0, late: 0, untimed: 0, stopsReporting: 0 }) })).split("\n")[0]).toBe("B: no public-transport realtime reports from this region in the last 60 minutes.");
   });
@@ -99,7 +100,7 @@ describe("the alerts", () => {
     expect(noAlertBlock("de", "B", data({ alertsCoverage: { covered: false, lookbackDays: 14, lands: lands(null, "2026-11-01T23:30:00Z", "2026-10-01T10:00:00Z") } }))).toContain("in den letzten 14 Tagen eine Meldung für dieses Gebiet veröffentlicht — die letzte kam am 02.11.2026. Dass keine");
     expect(noAlertBlock("en", "B", data({ alertsCoverage: { covered: false, lookbackDays: 7, lands: lands("2026-11-01T23:30:00Z") } }))).toContain("in the last 7 days — the last one arrived on 2026-11-02, so");
     expect(noAlertBlock("en", "B", data({ alertsCoverage: { covered: false, lookbackDays: 14, lands: lands(null) } }))).toContain("no alert source I read has ever reported a disruption for this area, so \"none in force\" means nothing here");
-    expect(noAlertBlock("en", "B", data({ alertsCoverage: null }))).toBe("Published service alerts for B (diversions, closed stops): none in force now.");
+    expect(noAlertBlock("en", "B", data({ alertsCoverage: null }))).toBe("Published service alerts for B (diversions, closed stops): none in force now. Whether the local operators report to these sources I do not know; check with the operator.");
     expect(noAlertBlock("en", "B", data({ alerts: [alert()] }))).toBeUndefined();
   });
 });

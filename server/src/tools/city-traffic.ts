@@ -29,6 +29,9 @@ export async function readCityTraffic(at: LatLon, label: string | null, ctx: Too
   return { data: r.data, meta: creditedBy(r.meta, families), at: label };
 }
 
+/** Whether a source measures a jam there now. */
+export const jamMeasured = (r: CityTrafficRead): boolean => r.data.states.some((s) => s.counts.some((c) => c.level === "congested" || c.level === "standstill"));
+
 /** A state in the answer's words: the publisher's where it says more than the five levels, else the level's; its German for a level not known. */
 const stateWord = (x: { level: string; word: string }, w: CityTrafficWords): string => w.own[x.word] ?? w.levels[x.level] ?? x.word;
 

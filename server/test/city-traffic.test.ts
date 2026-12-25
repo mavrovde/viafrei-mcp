@@ -120,11 +120,11 @@ describe("check_road_status for a place", () => {
     const ex = exampleOf<Envelope>("listCityTraffic");
     mockServer.use(offering(offered), handlerFor("listCityTraffic", () => HttpResponse.json({ ...ex, data: d, meta: { ...ex.meta, asOf: "2026-03-30T08:15:00Z", attribution: credits } })));
   };
-  it("says the measured traffic after the messages, credits its sources alone, and gives it as data", async () => {
+  it("says the measured traffic, credits its sources alone, and gives it as data", async () => {
     serve();
     const r = await ask("check_road_status", { ...at, language: "ru" });
     expect(queries("listCityTraffic")).toEqual([{ at: "53.55,9.99", limit: "5", lang: "de" }]);
-    expect(textOf(r)).toContain(`\n\n${cityTrafficText({ ...read(data) }, "ru")}`);
+    expect(textOf(r)).toContain(`${cityTrafficText(read(data), "ru")}\n\n`);
     for (const f of ["city_a", "count_a"]) expect(textOf(r)).toContain(`Credit ${f}`);
     expect(textOf(r)).not.toContain("Credit count_b");
     expect(structured(r)["cityTraffic"]).toMatchObject({
@@ -133,6 +133,14 @@ describe("check_road_status for a place", () => {
       countingSites: [{ name: "Zählstelle Nord", vehicles: 64, usual: null, usualMissing: "too_little_history", sources: ["count_a"] }],
     });
     expect(structured(r)).not.toHaveProperty("roadContext");
+  });
+  it("a measured jam comes before the messages, whose first line may be that none is reported; anything less after them", async () => {
+    const before = async (level: string) => {
+      serve({ ...data, states: [state({ counts: [{ level, word: "x", count: 1 }] })] });
+      const text = textOf(await ask("check_road_status", { ...at, language: "en" }));
+      return text.indexOf("Measured traffic") < text.indexOf("No jam reported");
+    };
+    for (const [level, first] of [["standstill", true], ["congested", true], ["heavy", false], ["free", false]] as const) expect(await before(level), level).toBe(first);
   });
   it("nothing measured there, not offered or failed: no block and no word of it", async () => {
     for (const arrange of [() => serve({ ...data, states: [], counts: [] }), () => serve(data, []), () => mockServer.use(offering(["listCityTraffic"]), handlerFor("listCityTraffic", () => problem(503, "unavailable")))]) {
@@ -153,14 +161,27 @@ describe("check_road_status for a place", () => {
     serve();
     const place = (name: string) => handlerFor("resolvePlace", () => {
       const ex = exampleOf<Envelope>("resolvePlace");
-      return HttpResponse.json({ ...ex, data: { ...ex.data, name, label: name, kind: "municipality", location: at } });
+      return HttpResponse.json({ ...ex, data: { ...ex.data, name, label: name, kind: "municipality", location: at }, meta: { ...ex.meta, attribution: [{ family: "places", text: "Credit places", licence: "CC0-1.0", licenceUrl: null }] } });
     });
     mockServer.use(place("Hamburg"));
     const town = await ask("check_road_status", { place: "Hamburg", language: "en" });
     expect(textOf(town)).toContain("Measured traffic state within 2 km (Hamburg)");
     expect(structured(town)["cityTraffic"]).toMatchObject({ around: "Hamburg" });
-    mockServer.use(place("Brandenburg an der Havel"));
-    expect(textOf(await ask("check_road_status", { place: "Brandenburg", language: "en" }))).not.toContain("Measured traffic");
+    expect(textOf(town)).toContain("Credit places");
+    // Any other Land is no place to look up: neither asked, measured nor credited, whatever the search would answer.
+    for (const name of ["Hessen", "Brandenburg"]) {
+      calls.length = 0;
+      mockServer.use(place(name));
+      const land = await ask("check_road_status", { place: name, language: "en" });
+      for (const x of ["Measured traffic", "Credit places"]) expect(textOf(land), name).not.toContain(x);
+      expect([queries("resolvePlace"), queries("listCityTraffic")], name).toEqual([[], []]);
+    }
+    // A town nothing is measured in: its place was looked up, but is not said, so it is not credited.
+    serve({ ...data, states: [], counts: [] });
+    mockServer.use(place("Bremen"));
+    const none = await ask("check_road_status", { place: "Bremen", language: "en" });
+    expect(queries("resolvePlace")).toHaveLength(1);
+    expect(textOf(none)).not.toContain("Credit places");
     mockServer.use(handlerFor("resolvePlace", () => problem(503, "unavailable")));
     const failed = await ask("check_road_status", { place: "Hamburg", language: "en" });
     expect([failed.isError ?? false, textOf(failed).includes("Measured traffic")]).toEqual([false, false]);
@@ -201,7 +222,8 @@ describe("the publisher's forecast of a car park", () => {
   const serve = (offered: string[]) => {
     const ex = exampleOf<{ data: Record<string, unknown>[]; meta: Record<string, unknown> }>("listParkingOptions");
     mockServer.use(offering(offered), handlerFor("listParkingOptions", (url) => HttpResponse.json({
-      ...ex, data: ex.data.map((p, i) => (i === 0 && url.searchParams.get("include") === "forecast" ? { ...p, forecast: forecast(band("green", "10:00", "11:00")) } : p)),
+      ...ex, meta: { ...ex.meta, attribution: [...(ex.meta["attribution"] as object[]), ...(url.searchParams.get("include") === "forecast" ? [{ family: "forecast_a", text: "Credit forecast_a", licence: "CC0-1.0", licenceUrl: null }] : [])] },
+      data: ex.data.map((p, i) => (i === 0 && url.searchParams.get("include") === "forecast" ? { ...p, forecast: forecast(band("green", "10:00", "11:00")) } : p)),
     })));
   };
   it("find_parking asks for it where the API takes the question, and says it under the site's own figures", async () => {
@@ -209,6 +231,7 @@ describe("the publisher's forecast of a car park", () => {
     const r = await ask("find_parking", { ...at, language: "en" });
     expect(queries("listParkingOptions")[0]).toMatchObject({ include: "forecast" });
     expect(textOf(r).split("\n")).toContain("   Publisher’s forecast for 10:00–11:00: usually free – not a measurement, edition of 01/02/2026");
+    expect(textOf(r).split("\n\n").at(-1)).toContain("Credit forecast_a");
     const [first, ...rest] = structured(r)["facilities"] as Record<string, unknown>[];
     expect(first!["publisherForecast"]).toEqual({ hours: [{ class: "green", from: "10:00", to: "11:00" }], editionValidFrom: "2026-02-01", source: "forecast_a" });
     for (const x of rest) expect(x).not.toHaveProperty("publisherForecast");

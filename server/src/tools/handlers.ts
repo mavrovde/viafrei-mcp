@@ -11,7 +11,7 @@ import { log } from "../log.js";
 import { SID_REGISTER_ID } from "../source-exceptions.js";
 import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
-import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
+import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, placeCreditsOf, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
 import { afterYes, conditionNoteOf, isSidOffer, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, OPTIONAL_READ_MS, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
@@ -25,7 +25,7 @@ import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
 import { findChargingStation } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
-import { cityTrafficStructured, cityTrafficText, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
+import { cityTrafficStructured, cityTrafficText, jamMeasured, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
@@ -1363,7 +1363,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   const horizon = num(args["horizon_days"]);
   const vehicle = str(args["vehicle"]);
   const place = str(args["place"]);
-  let land: { code: string; name: string } | undefined;
+  let land: ReturnType<typeof landOf>;
   const metas: DataMeta[] = [];
   let body: string;
   let structured: Record<string, unknown>;
@@ -1441,7 +1441,9 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   if (context !== undefined || city !== undefined) {
     // Their entries carry their own time: the answer's stays the messages'.
     const asOf = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort()[0] ?? metas[0]?.generatedAt;
-    const blocks = [body, ...(city === undefined ? [] : [cityTrafficText(city, language)]), ...(context === undefined ? [] : [roadContextText(context, language)])];
+    // A jam measured there comes before the messages, whose first line may be "no jam reported".
+    const messages = city === undefined ? [body] : jamMeasured(city) ? [cityTrafficText(city, language), body] : [body, cityTrafficText(city, language)];
+    const blocks = [...messages, ...(context === undefined ? [] : [roadContextText(context, language)])];
     const beside = [...(city === undefined ? [] : [city.meta]), ...(context === undefined ? [] : [context.meta])];
     return toolResult(blocks.join("\n\n"), [...roadWeatherCredits(metas, null), ...beside], language, { structured: { ...structured, ...(city === undefined ? {} : { cityTraffic: cityTrafficStructured(city) }), ...(context === undefined ? {} : { roadContext: roadContextStructured(context) }) }, ...(asOf === undefined ? {} : { asOf }) });
   }
@@ -1454,12 +1456,16 @@ function eventData(x: T.RoadSituation, language: Language): Record<string, unkno
   return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until };
 }
 
-/** The measured city traffic of a Land that is itself a town (its name is a town's), around its centre; undefined for any other. */
-async function cityTrafficOfLand(land: { code: string }, args: Args, ctx: ToolContext): Promise<CityTrafficRead | undefined> {
+/** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */
+async function cityTrafficOfLand(land: { town: boolean }, args: Args, ctx: ToolContext): Promise<CityTrafficRead | undefined> {
+  if (!land.town) return undefined;
   const api = ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS);
-  const pos = await position({ place: args["place"] }, { ...ctx, api }).catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
-  if (pos === undefined || isResult(pos) || landOf(pos.name ?? "", ctx.language)?.code !== land.code) return undefined;
-  return readCityTraffic(pos.at, pos.label, ctx);
+  const { result, credits } = await placeCreditsOf(async () => {
+    const pos = await position({ place: args["place"] }, { ...ctx, api }).catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
+    return pos === undefined || isResult(pos) ? undefined : readCityTraffic(pos.at, pos.label, ctx);
+  });
+  if (result !== undefined) creditPlace(credits);
+  return result;
 }
 
 /**

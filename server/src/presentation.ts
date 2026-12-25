@@ -149,6 +149,11 @@ export const eur = (v: number, language: Language): string => `${v.toFixed(3).re
  */
 const placeCredits = new AsyncLocalStorage<Attribution[]>();
 export const withPlaceCredits = <R>(fn: () => Promise<R>): Promise<R> => placeCredits.run([], fn);
+/** The same for a lookup whose place may not be said: its credits, to be given on (creditPlace) only when it is. */
+export async function placeCreditsOf<R>(fn: () => Promise<R>): Promise<{ result: R; credits: readonly Attribution[] }> {
+  const credits: Attribution[] = [];
+  return { result: await placeCredits.run(credits, fn), credits };
+}
 export function creditPlace(list: readonly Attribution[] | undefined): void {
   placeCredits.getStore()?.push(...(list ?? []));
 }
