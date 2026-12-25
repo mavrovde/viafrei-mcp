@@ -272,7 +272,9 @@ const isGermany = (part: string): boolean => ["deutschland", "germany", "гер�
  * What a text says beside its town, the towns it may name, the likeliest first, and the Land it says they lie in.
  * After a comma stands the town ("Leipziger Straße 1, 36037 Fulda"; the other way round, "Fulda, Hauptstraße 5", it is
  * the part without a number); without one, what follows the house number does. A Land or the country at its side says
- * where the town lies and is never the town itself ("Hauptstraße 5, Fulda, Hessen"). None where the text has neither.
+ * where the town lies and is not the town itself ("Hauptstraße 5, Fulda, Hessen"); beside a street alone the Land's
+ * word may be a town in that Land ("Hauptstraße 5, Brandenburg": Brandenburg an der Havel), and is asked last. None
+ * where the text has neither.
  */
 export function namedTowns(q: string): { towns: { town: string; thing: string }[]; land?: string } {
   const all = q.split(",").map((p) => p.trim()).filter((p) => p !== "");
@@ -283,7 +285,10 @@ export function namedTowns(q: string): { towns: { town: string; thing: string }[
   if (said.length < 2 && all.length < 2) return { towns: [] };
   const towns = said.map((p, i) => ({ town: p.replace(/\b\d{5}\b/u, "").trim(), thing: said.filter((_, k) => k !== i).join(", ") }))
     .filter((r) => r.town !== "" && !/\d/u.test(r.town)).reverse().slice(0, TOWN_READINGS);
-  return { towns, ...(land === undefined ? {} : { land }) };
+  if (land === undefined) return { towns };
+  const word = all.find((p) => landNamed(p) === land)!;
+  const alone = said.length > 0 && towns.every((r) => STREET_WORD.test(r.town));
+  return { towns: alone ? [...towns, { town: word, thing: said.join(", ") }] : towns, land };
 }
 
 /** A word that makes a part of a text a street or a square, never a town. */

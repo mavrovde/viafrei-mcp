@@ -1936,8 +1936,21 @@ describe("a town and a thing the place search does not hold", () => {
       expect(namedTowns("Hauptstraße 5, Leipzig, Sachsen")).toEqual({ towns: [{ town: "Leipzig", thing: "Hauptstraße 5" }], land: "14" });
       expect(namedTowns("36037 Fulda, Hessen, Deutschland")).toEqual({ towns: [{ town: "Fulda", thing: "" }], land: "06" });
       expect(namedTowns("Hauptstraße 5 Fulda, Germany")).toEqual({ towns: [{ town: "Fulda", thing: "Hauptstraße 5" }] });
-      expect(namedTowns("Hauptstraße 5, Saxony")).toEqual({ towns: [], land: "14" });
+      expect(namedTowns("Germany, Saxony")).toEqual({ towns: [], land: "14" });
+      expect(namedTowns("Hauptstraße, Leipzig, Sachsen").towns.map((t) => t.town)).toEqual(["Leipzig", "Hauptstraße"]);
       for (const city of ["Berlin", "Hamburg", "Bremen"]) expect(namedTowns(`Hauptstraße 5, ${city}`)).toEqual({ towns: [{ town: city, thing: "Hauptstraße 5" }] });
+    });
+    it("a Land's name beside a street alone is a town in that Land, or nothing", async () => {
+      expect(namedTowns("Hauptstraße 5, Brandenburg")).toEqual({ towns: [{ town: "Brandenburg", thing: "Hauptstraße 5" }], land: "12" });
+      expect(namedTowns("Hauptstraße, Brandenburg").towns.at(-1)).toEqual({ town: "Brandenburg", thing: "Hauptstraße" });
+      held([row("Brandenburg an der Havel", "municipality", 52.41)]);
+      const r = await call("check_weather_warnings", { place: "Hauptstraße 5, Brandenburg", language: "en" });
+      expect(at()).toEqual(["52.41,9.4"]);
+      expect(body(r)).toContain('Brandenburg an der Havel (measured from the town centre — I found no "Hauptstraße 5" there)');
+      expect(query("listPlaces").at(-1)).toMatchObject({ q: "Brandenburg", kind: "municipality", state: "12" });
+      held([]);
+      expect((await call("check_weather_warnings", { place: "Hauptstraße 5, Sachsen", language: "en" })).isError).toBe(true);
+      expect(query("listPlaces")).toContainEqual(expect.objectContaining({ q: "Sachsen", state: "14" }));
     });
     it("the town of a text with its Land, not a town called like the Land", async () => {
       const rows = [row("Sachsen b.Ansbach", "municipality", 49.29), row("Brandenburg an der Havel", "municipality", 52.41), row("Leipzig", "municipality", 51.34), row("Cottbus", "municipality", 51.76)];
