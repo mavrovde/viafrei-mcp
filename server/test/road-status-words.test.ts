@@ -81,7 +81,7 @@ describe("the rest, the sources, the guidance, the by-road note", () => {
     expect(guidanceLine(g, "en")).toBe("• Traffic guidance by the Autobahn GmbH (strategic routing, switched on): \"Improved routing\" — \"A7.South\" (the Autobahn GmbH's own words). The Autobahn GmbH's recommendation, not a route of ViaFrei's.");
     expect(guidanceLine({ ...g, words: "optimierte Zielführung", from: "Alpha", to: "Beta", via: "A9", until: "2026-11-25T05:00:00Z" }, "de"))
       .toBe("• Verkehrslenkung der Autobahn GmbH (strategisches Routing, geschaltet bis 06:00) bei Alpha – Beta: über A9: „optimierte Zielführung“. Empfehlung der Autobahn GmbH, keine Routenempfehlung von ViaFrei.");
-    expect(guidanceLine({ ...g, title: null, titleEn: " ", wordsEn: null, from: "Alpha", to: " ", until: "2026-11-25T05:00:00Z", via: "A9" }, "en"))
+    expect(guidanceLine({ ...g, title: null, titleEn: " ", words: null, wordsEn: null, from: "Alpha", to: " ", until: "2026-11-25T05:00:00Z", via: "A9" }, "en"))
       .toBe("• Traffic guidance by the Autobahn GmbH (strategic routing, switched on until 06:00) at Alpha: via A9. The Autobahn GmbH's recommendation, not a route of ViaFrei's.");
   });
   it("the whole answer: the sources with their Stand, the by-road note", () => {
@@ -247,7 +247,11 @@ describe.each([
     if (language === "en") {
       expect(said).toContain(`"Improved routing" — "Detour advised" (${guidanceOwn})`);
       expect(guided({ ...own, wordsEnglish: " ", ...t })).toContain(`"Improved routing" — "T-WORDS" (${guidanceMachine})`);
-      expect(guided(own)).toContain(guidanceOwn);
+      expect(guided(own)).toContain(`(${guidanceOwn})`);
+      // No English of the operator's and no translation yet: its German, marked, never nothing.
+      expect(guided({ wordsTranslation: pending(language) })).toContain('"Netzbeeinflussung" — "Umleitung empfohlen" (the Autobahn GmbH\'s own words, in German)');
+      expect(guided({ titleEnglish: "Improved routing", wordsTranslation: pending(language) })).toContain('"Netzbeeinflussung" — "Umleitung empfohlen" (the Autobahn GmbH\'s own words, in German)');
+      expect(roadStatusData(read([], [g]), language).guidance[0]).toMatchObject({ title: "Netzbeeinflussung", words: "Umleitung empfohlen" });
     } else {
       expect(said).toContain("T-TITLE");
       expect(said).not.toContain("Improved routing");

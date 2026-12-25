@@ -70,6 +70,23 @@ the only vehicles the bay is for; null means that the publisher names none.
 which bays are not listed; read it with every entry. `publisherText` of a coach
 place or loading bay is the publisher's own German text, quoted as data: fees,
 hours, restrictions. `publisherTextCut` `true` says that it was longer.
+`find_roadworks_ahead` gives the asked `road` or `place`, the days `from` and `to`,
+and in `events` the sites the text lists. `more` `true` says that the list leaves
+sites out; `counts.entries` is how many the days hold, and `counts` is null where
+no exact number is known.
+`check_road_status` for a motorway by its number gives the text's lines as
+`entries` (`label`, `road`, `text`, `from`, `until`) and the operator's traffic
+guidance as `guidance` (`title`, `words`, `from`, `to`, `via`, `until`).
+`check_station_facilities` gives `units`, `describe_station` gives `lifts`: the
+lifts and escalators the text lists, each with its `position` and `state`.
+A publisher's text that is said translated has the German beside it, and only
+then: `headlineOriginal` and `textOriginal` of an entry of `events` or `entries`,
+`titleOriginal` and `wordsOriginal` of `guidance`, `positionOriginal` of a lift.
+`headlineMachineTranslated`, `textMachineTranslated`, `positionMachineTranslated`
+and, of `guidance`, `machineTranslated` say whether a machine translated it.
+`textOriginal` is null where the German is too long and may not be shown in part.
+`check_transit_disruption` lists such alerts in `translatedAlerts`, each with
+`headline`, `headlineOriginal` and `headlineMachineTranslated`.
 `check_transit_disruption` gives `alertsCovered`: `false` where no
 source read had a service alert for the region lately, so an empty list says
 nothing about disruptions there.

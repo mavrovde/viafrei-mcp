@@ -25,9 +25,9 @@ import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
 import { findChargingStation } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
-import { facilitiesText } from "./facilities.js";
+import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
-import { pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
+import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
 import { byMachine, machineNote, translated, translatedQuote } from "./translations.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
@@ -766,24 +766,9 @@ function windowSites(d: T.RoadConditionsData, limit: number | undefined, window:
   return { near, rows };
 }
 
-/** Those sites as data, in the text's order. */
-function sitesData(d: T.RoadConditionsData, language: Language, limit: number | undefined, window: { from: string; to: string }, local?: LocalEntries): { structured: Record<string, unknown> } {
-  return { structured: { from: window.from, to: window.to, events: windowSites(d, limit, window, local).rows.map((s) => eventData(s, language)) } };
-}
-
-/**
- * find_roadworks_ahead's answer: the lamp, then how many sites the window holds and how many are listed, then one
- * line per site with where and when (roadworksLine). The total is the API's page total where it sends one, else
- * "at least" the listed where more exist.
- */
-function situationsBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }, local?: LocalEntries, searched?: string): string {
-  // Only sites overlapping the window are said (#290 AC 4, 5): one that ends at its start, or starts at its end
-  // (the Berlin midnight after its last day), is outside. The API filters the same; a row it let through is not
-  // listed and not counted.
+/** How many sites the window holds: `total` null when unknown, then at least `floor`; with `atMost` the total is a ceiling. */
+function sitesCount(d: T.RoadConditionsData, rows: readonly T.RoadSituation[], page: DataMeta["page"], window: { from: string; to: string }): { total: number | null; floor: number; atMost: boolean } {
   const kept = d.situations.filter((s) => overlapsWindow(s, window));
-  const { near, rows } = windowSites(d, limit, window, local);
-  const head = lampLine(d, language, new Date());
-  const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
   const dropped = d.situations.length - kept.length;
   // The API counts the whole filtered set per family (data.counts, the window and kinds applied as for the list),
   // past the limit too: their sum, less the rows this page set aside, is the total said where no page total comes
@@ -797,6 +782,36 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
   // More beyond this page and the page's total said: its rows outside the window were not checked here, so the total
   // is a ceiling; the counts are the API's own filtered set, said as a count.
   const atMost = page?.hasMore === true && page.total !== undefined;
+  return { total, floor, atMost };
+}
+
+/**
+ * Those sites as data, in the text's order, with what was asked. `more`: sites the list leaves out; `counts`: how many
+ * the window holds, null where the answer knows no exact number.
+ */
+function sitesData(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }, asked: { place: string | null; road: string | null }, local?: LocalEntries): { structured: Record<string, unknown> } {
+  const { rows } = windowSites(d, limit, window, local);
+  const { total, atMost } = sitesCount(d, rows, page, window);
+  const exact = total === null || (atMost && total > rows.length) ? null : total;
+  return { structured: {
+    ...asked, from: window.from, to: window.to, counts: exact === null ? null : { entries: exact }, more: exact === null || exact > rows.length,
+    events: rows.map((s) => eventData(s, language)),
+  } };
+}
+
+/**
+ * find_roadworks_ahead's answer: the lamp, then how many sites the window holds and how many are listed, then one
+ * line per site with where and when (roadworksLine). The total is the API's page total where it sends one, else
+ * "at least" the listed where more exist.
+ */
+function situationsBody(d: T.RoadConditionsData, language: Language, limit: number | undefined, page: DataMeta["page"], window: { from: string; to: string }, local?: LocalEntries, searched?: string): string {
+  // Only sites overlapping the window are said (#290 AC 4, 5): one that ends at its start, or starts at its end
+  // (the Berlin midnight after its last day), is outside. The API filters the same; a row it let through is not
+  // listed and not counted.
+  const { near, rows } = windowSites(d, limit, window, local);
+  const head = lampLine(d, language, new Date());
+  const span = `${dayText(window.from, language)}–${dayText(window.to, language)}`;
+  const { total, floor, atMost } = sitesCount(d, rows, page, window);
   const count = rows.length === 0
     ? pick(language, { de: `Im Zeitraum ${span} ist keine Baustelle gemeldet.`, en: `No roadworks are reported for ${span}.`, ru: `За период ${span} дорожных работ не сообщено.`, bg: `За периода ${span} не са съобщени ремонтни работи.`, uk: `За період ${span} дорожніх робіт не повідомлено.`, ro: `Nu sunt raportate lucrări pentru ${span}.`, tr: `${span} için yol çalışması bildirilmedi.` })
     : total === null
@@ -1489,7 +1504,7 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
       const registered = (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road);
       return toolError(unknownMotorwaySentence(language, code, nearestMotorways(code, registered)), "not_found");
     }
-    if (str(args["place"]) === undefined) return toolResult(situationsBody(r.data, language, limit, r.meta.page, window), [r.meta], language, sitesData(r.data, language, limit, window));
+    if (str(args["place"]) === undefined) return toolResult(situationsBody(r.data, language, limit, r.meta.page, window), [r.meta], language, sitesData(r.data, language, limit, r.meta.page, window, { place: null, road: code }));
     // The road with a place: its sites around the place, read with their distance, lead the road's list.
     const pos = await position({ place: args["place"] }, ctx);
     if (isResult(pos)) return pos;
@@ -1498,13 +1513,13 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
     // the A3's sites at Frankfurt and the answer said none were there (prod 2026-12-01).
     const near = await roadSitesNear(code, window, pos.at, ctx);
     const local = { ...localEntries(code, near.items, pos.label ?? str(args["place"]) ?? null, ROADWORKS_NEAR_KM), partial: near.unread !== null, ...(near.unread === null ? {} : { read: near.unread }) };
-    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta, ...near.metas], language, sitesData(r.data, language, limit, window, local));
+    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, local), [r.meta, ...near.metas], language, sitesData(r.data, language, limit, r.meta.page, window, { place: local.label, road: code }, local));
   }
   // A Land asked as the place is read by its key, as check_road_status reads one: no circle holds it.
   const land = landOf(str(args["place"]) ?? "", language);
   if (land !== undefined) {
     const r = await ctx.api.get<T.RoadConditionsData>("listStateRoadConditions", { state: land.code, kinds: ["roadworks"], from: window.from, to: window.to, limit: limit ?? 20 });
-    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, undefined, searchedLand(land.name, language)), [r.meta], language, sitesData(r.data, language, limit, window));
+    return toolResult(situationsBody(r.data, language, limit, r.meta.page, window, undefined, searchedLand(land.name, language)), [r.meta], language, sitesData(r.data, language, limit, r.meta.page, window, { place: land.name, road: null }));
   }
   // `from` and `to` are the window's days (YYYY-MM-DD, the schema's pattern), never a place.
   const pos = await position({ place: args["place"] }, ctx);
@@ -1516,8 +1531,10 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
   const near = situations.map((s, i) => ({ s, i })).sort((a, b) => (a.s.distanceM ?? Infinity) - (b.s.distanceM ?? Infinity) || a.i - b.i).map((x) => x.s);
   // A read to the end counts its own rows; the API's per-family counts stand only where it was cut.
   const { counts, ...read } = first;
-  const text = situationsBody({ ...read, ...(unread === null || counts === undefined ? {} : { counts }), situations: near }, language, limit, { limit: ROAD_READ, hasMore: unread !== null }, window, undefined, searchedLine(kmRead(first, radiusKm), aroundText(pos.label, pos.at), language));
-  return toolResult(unread === null ? text : `${text}\n${unreadHere(unread, language)}`, [pagesMeta(metas, unread !== null)], language, sitesData({ ...first, situations: near }, language, limit, window));
+  const sites = { ...read, ...(unread === null || counts === undefined ? {} : { counts }), situations: near };
+  const page = { limit: ROAD_READ, hasMore: unread !== null };
+  const text = situationsBody(sites, language, limit, page, window, undefined, searchedLine(kmRead(first, radiusKm), aroundText(pos.label, pos.at), language));
+  return toolResult(unread === null ? text : `${text}\n${unreadHere(unread, language)}`, [pagesMeta(metas, unread !== null)], language, sitesData(sites, language, limit, page, window, { place: pos.label ?? str(args["place"]) ?? null, road: null }));
 };
 
 /** The question about an offer's terms, for the assistant to ask, and the value that says the person accepted them. */
@@ -2338,7 +2355,7 @@ const checkStationFacilities: Handler = async (args, ctx) => {
     const own = await ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: stop.id, kind, limit })
       .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
     if (own !== null && own.data.counts.active + own.data.counts.inactive + own.data.counts.unknown > 0) {
-      return toolResult(facilitiesText(language, own.data, kind, limit, [], own.meta.attribution), [own.meta], language);
+      return toolResult(facilitiesText(language, own.data, kind, limit, [], own.meta.attribution), [own.meta], language, { structured: facilitiesData(language, own.data, limit) });
     }
     return toolError(pick(language, { de: `„${asked}“ kenne ich als Haltestelle, aber nicht als Bahnhof der DB, und für diese Haltestelle wird kein Zustand von Aufzügen und Fahrtreppen veröffentlicht. Ihre stufenfreien Steige, wo erhoben: describe_station.`, en: `I know "${asked}" as a stop, but not as a DB station, and no lift or escalator status is published for this stop. Its step-free platforms, where surveyed: describe_station.`, ru: `«${asked}» мне известна как остановка, но не как вокзал DB, и для этой остановки состояние лифтов и эскалаторов не публикуется. Её платформы без ступеней, где обследованы: describe_station.`, bg: `Познавам „${asked}“ като спирка, но не като гара на DB, и за тази спирка не се публикува състояние на асансьори и ескалатори. Пероните ѝ без стъпала, където са проучени: describe_station.`, uk: `«${asked}» мені відома як зупинка, але не як вокзал DB, і для цієї зупинки стан ліфтів та ескалаторів не публікується. Її платформи без сходинок, де обстежено: describe_station.`, ro: `Cunosc „${asked}” ca stație, dar nu ca gară DB, iar pentru această stație nu se publică starea lifturilor și scărilor rulante. Peroanele ei fără trepte, unde au fost inventariate: describe_station.`, tr: `"${asked}" adını durak olarak biliyorum, ama bir DB istasyonu olarak değil; bu durak için asansör ve yürüyen merdiven durumu yayımlanmıyor. Basamaksız peronları, incelendiği yerlerde: describe_station.` }), "out_of_coverage");
   }
@@ -2349,7 +2366,7 @@ const checkStationFacilities: Handler = async (args, ctx) => {
   const others = kind !== undefined && empty ? await ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: station.id, limit: 50 }) : null;
   // Credited as today: the facilities read names its own sources (DB's station data among them); the station
   // lookup only found the id the read is keyed by, and none of its timetable data is said.
-  return toolResult(facilitiesText(language, d, kind, limit, others?.data.facilities ?? [], r.meta.attribution), [r.meta, ...(others === null ? [] : [others.meta])], language);
+  return toolResult(facilitiesText(language, d, kind, limit, others?.data.facilities ?? [], r.meta.attribution), [r.meta, ...(others === null ? [] : [others.meta])], language, { structured: facilitiesData(language, d, limit) });
 };
 
 /** Today's DEFAULT_STATION_DEPARTURES (BOARD_MIN_ROWS), the catalogue's default: as many as the station page shows. */
@@ -2385,7 +2402,7 @@ const describeStation: Handler = async (args, ctx) => {
   const page = read === undefined || n > 0 ? read : { ...read, data: { ...read.data, sections: read.data.sections.filter((s) => s.id !== "departures") } };
   if (page !== undefined) {
     const subject = shareAlikeSubjectOf(page.data, language, page.meta.attribution ?? []);
-    return toolResult(stationPageSectionsText(page.data, language, new Date()), [page.meta], language, subject === undefined ? {} : { shareAlikeSubject: subject });
+    return toolResult(stationPageSectionsText(page.data, language, new Date()), [page.meta], language, { ...liftsData(page.data, language), ...(subject === undefined ? {} : { shareAlikeSubject: subject }) });
   }
   const [fac, board] = await Promise.all([
     ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: station.id }),

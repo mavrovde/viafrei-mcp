@@ -14,9 +14,9 @@ import type * as T from "../src/api/types.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { autobahnLine as autobahnLineOf, headlineWords, roadEventLine as roadEventLineOf, roadworksLine as roadworksLineOf, situationLine as situationLineOf } from "../src/tools/handlers.js";
 import { alertLines } from "../src/tools/transit-words.js";
-import { facilitiesText } from "../src/tools/facilities.js";
+import { facilitiesData, facilitiesText } from "../src/tools/facilities.js";
 import { notesOnce } from "../src/presentation.js";
-import { pageFromApi, stationPageSectionsText } from "../src/tools/station-sections.js";
+import { liftsData, pageFromApi, stationPageSectionsText } from "../src/tools/station-sections.js";
 import { machineNote, translated, translatedQuote } from "../src/tools/translations.js";
 
 const autobahnLine = credited(autobahnLineOf);
@@ -205,6 +205,29 @@ describe("where a lift is", () => {
     expect(say("ru", done("ru", null, { state: "pending" }))).toBe(say("ru"));
     expect(say("ru")).toContain("«zu Gleis 2/3 (Halle Nord)», по-немецки");
     expect(say("de", done("ru", "x"))).toContain("zu Gleis 2/3 (Halle Nord)");
+  });
+});
+
+describe("where a lift is, as data", () => {
+  const lift = (id: string, state: "active" | "inactive", t?: T.MessageTranslation) => ({ id, kind: "elevator", position: `Halle ${id}`, state, equipmentNo: null, ...(t === undefined ? {} : { positionTranslation: t }) });
+  const lifts = (n: number, t?: T.MessageTranslation) => liftsData(pageFromApi({ pageUrl: null, sections: [{ id: "lifts", asOf: null, sources: [], lifts: Array.from({ length: n }, (_, i) => lift(String(i), "active", t)) }] }, "Musterstadt"), "ru");
+  const units = (list: ReturnType<typeof lift>[], total: number, limit: number) => facilitiesData("ru", { station: { name: "Musterstadt" }, counts: { active: total, inactive: 0, unknown: 0 }, facilities: list } as unknown as T.StationFacilitiesData, limit);
+  it("a translated position has the operator's German beside it, any other has none", () => {
+    const said = { position: "зал", positionOriginal: "Halle 0", positionMachineTranslated: true };
+    expect(units([lift("0", "active", done("ru", "зал"))], 1, 5)["units"]).toEqual([{ id: "0", kind: "elevator", state: "active", ...said }]);
+    expect(lifts(1, done("ru", "зал")).structured).toEqual({ lifts: [{ kind: "elevator", state: "active", ...said }], moreLifts: false });
+    expect(units([lift("0", "active", done("ru", "зал", { machine: false }))], 1, 5)["units"]).toEqual([expect.objectContaining({ positionMachineTranslated: false })]);
+    expect(units([lift("0", "active")], 1, 5)["units"]).toEqual([{ id: "0", kind: "elevator", state: "active", position: "Halle 0" }]);
+    expect(units([{ ...lift("0", "active", done("ru", "зал")), position: null as never }], 1, 5)["units"]).toEqual([{ id: "0", kind: "elevator", state: "active", position: null }]);
+  });
+  it("in the text's order, up to its limit, and says when units are left out", () => {
+    const d = units([lift("1", "active"), lift("2", "active"), lift("3", "inactive")], 3, 2);
+    expect(d).toMatchObject({ station: "Musterstadt", counts: { active: 3 }, more: true, units: [{ id: "3" }, { id: "1" }] });
+    expect(units([lift("1", "active")], 1, 1)["more"]).toBe(false);
+    expect(lifts(0)).toEqual({});
+    expect(lifts(20).structured).toMatchObject({ moreLifts: false });
+    expect(lifts(21).structured).toMatchObject({ moreLifts: true });
+    expect(lifts(21).structured!["lifts"]).toHaveLength(20);
   });
 });
 

@@ -69,7 +69,8 @@ export function roadStatusMore(hidden: number, closures: number, canRaise: boole
 }
 
 /** Whose words a guidance is quoted in: the operator's own, or a translation of them. */
-function guidanceBy(by: "machine" | "table" | undefined, language: Language): string {
+function guidanceBy(by: "machine" | "table" | "german" | undefined, language: Language): string {
+  if (by === "german" && language === "en") return "the Autobahn GmbH's own words, in German";
   if (by === "machine") return pick(language, { de: "maschinelle Übersetzung der Worte der Autobahn GmbH", en: "machine translation of the Autobahn GmbH's German words", ru: "машинный перевод слов Autobahn GmbH с немецкого", bg: "машинен превод на думите на Autobahn GmbH от немски", uk: "машинний переклад слів Autobahn GmbH з німецької", ro: "traducere automată din germană a cuvintelor Autobahn GmbH", tr: "Autobahn GmbH'nin Almanca ifadesinin makine çevirisi" });
   if (by === "table") return pick(language, { de: "Übersetzung der Worte der Autobahn GmbH", en: "the Autobahn GmbH's German words, translated", ru: "слова Autobahn GmbH, перевод с немецкого", bg: "думите на Autobahn GmbH, превод от немски", uk: "слова Autobahn GmbH, переклад з німецької", ro: "cuvintele Autobahn GmbH, traduse din germană", tr: "Autobahn GmbH'nin ifadesi, Almancadan çeviri" });
   return pick(language, { de: "Worte der Autobahn GmbH", en: "the Autobahn GmbH's own words", ru: "слова Autobahn GmbH на немецком", bg: "думите на Autobahn GmbH на немски", uk: "слова Autobahn GmbH німецькою", ro: "cuvintele Autobahn GmbH, în germană", tr: "Autobahn GmbH'nin Almanca ifadesi" });
@@ -77,11 +78,12 @@ function guidanceBy(by: "machine" | "table" | undefined, language: Language): st
 
 /**
  * A guidance's title and words in one language: on an English answer the operator's own English, and in any language but
- * German the API's translation for what is left, only when nothing stays German beside it; else the operator's own (its
- * English alone on an English answer, its German on any other). `by`: who translated, undefined for the operator's own.
+ * German the API's translation for what is left, only when nothing stays German beside it; else the operator's German as
+ * a whole, so that no word is lost. `by`: who translated, "german" for the German on an answer in another language,
+ * undefined for the operator's own words in the answer's language.
  */
-export function guidanceWords(g: T.RoadGuidance, language: Language): { title: string | null; words: string | null; by?: "machine" | "table" } {
-  const own = { title: language === "en" ? g.titleEn : g.title, words: language === "en" ? g.wordsEn : g.words };
+export function guidanceWords(g: T.RoadGuidance, language: Language): { title: string | null; words: string | null; by?: "machine" | "table" | "german" } {
+  if (language === "de") return { title: g.title, words: g.words };
   const stated = (x: string | null): x is string => x !== null && x.trim() !== "";
   const part = (german: string | null, english: string | null, t: T.MessageTranslation | undefined): { text: string | null; by?: "machine" | "table" } | undefined => {
     if (language === "en" && stated(english)) return { text: english };
@@ -91,9 +93,9 @@ export function guidanceWords(g: T.RoadGuidance, language: Language): { title: s
   };
   const title = part(g.title, g.titleEn, g.titleTranslation);
   const words = part(g.words, g.wordsEn, g.wordsTranslation);
-  if (title === undefined || words === undefined) return own;
+  if (title === undefined || words === undefined) return { title: g.title, words: g.words, by: "german" };
   const by = [title.by, words.by].includes("machine") ? "machine" : title.by ?? words.by;
-  return by === undefined ? own : { title: title.text, words: words.text, by };
+  return { title: title.text, words: words.text, ...(by === undefined ? {} : { by }) };
 }
 
 /** Today's strategyLine for guidance: the publisher's title and words, its own English on an English answer. */
@@ -193,7 +195,7 @@ export function roadStatusData(s: T.RoadStatus, language: Language): { entries: 
     })),
     guidance: s.guidance.map((g) => {
       const { title, words, by } = guidanceWords(g, language);
-      return { title, words, ...(by === undefined ? {} : { titleOriginal: g.title, wordsOriginal: g.words, machineTranslated: by === "machine" }), from: g.from, to: g.to, via: g.via, until: g.until };
+      return { title, words, ...(by === undefined || by === "german" ? {} : { titleOriginal: g.title, wordsOriginal: g.words, machineTranslated: by === "machine" }), from: g.from, to: g.to, via: g.via, until: g.until };
     }),
   };
 }

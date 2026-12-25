@@ -8,7 +8,7 @@ import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
 import { liveShareAlikeSubject, namesList } from "./departure-words.js";
-import { unitPlace } from "./facilities.js";
+import { placeData, unitPlace } from "./facilities.js";
 import { alertHead } from "./transit-words.js";
 import { byMachine, machineNote } from "./translations.js";
 
@@ -231,6 +231,13 @@ export function pageFromApi(page: NonNullable<T.ApiStationPage>, stationName: st
 }
 
 /** The page's sections in today's words, in the page's order. */
+/** The lifts the text lists, as data; nothing where the page has none. */
+export function liftsData(page: NonNullable<T.StationPage>, language: Language): { structured?: Record<string, unknown> } {
+  const units = page.sections.flatMap((s) => (s.id === "lifts" ? s.units ?? [] : []));
+  if (units.length === 0) return {};
+  return { structured: { lifts: units.slice(0, LIST_SHOWN).map((u) => ({ kind: u.kind, ...placeData(language, u.description, u.descriptionTranslation), state: u.state })), moreLifts: units.length > LIST_SHOWN } };
+}
+
 export function stationPageSectionsText(page: NonNullable<T.StationPage>, language: Language, now: Date): string {
   const w = W()[language];
   const out: string[] = [];
