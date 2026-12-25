@@ -6,11 +6,13 @@
 //     direct users, one step;
 //   - a statement of a test file that changed, was removed, or uses a changed name of a test helper names it: a weaker
 //     test may let its mutants live.
-// Every statement is judged when the runner changed (RUNNER, another version of a package of RUNNER_PACKAGES in the
-// lockfile) and without a base: a first release, a X.Y.0 release's own full run and a run by hand.
+// The changed ones are always judged; the other two as far as one wave of shards holds them (planOf). Every statement is
+// judged without a base only: the full run beside a release, a run by hand and a first release.
 //
-// NOT seen, and left to the full run every X.Y.0 release starts, which the next release waits for
-// (scripts/full-run-green.sh): a user of a user, a changed test that reaches a source only through the whole server,
+// The full run beside a release judges the rest, and the next release waits for it (scripts/full-run-green.sh). Every
+// X.Y.0 release starts it, and so does any other one that left something to it: statements the wave did not hold, or a
+// changed runner (RUNNER, another version of a package of RUNNER_PACKAGES in the lockfile), which may move any mutant.
+// NOT seen, and left to the next full run without a word: a user of a user, a changed test that reaches a source only through the whole server,
 // another version of any other package, and catalogue.json.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -21,7 +23,7 @@ import { GENERATED, SERVER, inScope } from "./mutation-files.mjs";
 export { GENERATED, SERVER, inScope };
 
 /** The files that decide how a mutant is judged, relative to server/. */
-export const RUNNER = ["stryker.config.mjs", "vitest.stryker.config.ts", "vitest.config.ts", "test/fresh-modules.ts", "scripts/mutation.mjs", "scripts/mutation-scope.mjs", "scripts/mutation-files.mjs"];
+export const RUNNER = ["stryker.config.mjs", "vitest.stryker.config.ts", "vitest.config.ts", "test/fresh-modules.ts", "scripts/mutation.mjs", "scripts/mutation-scope.mjs", "scripts/mutation-files.mjs", "scripts/mutation-skip.mjs"];
 /** The packages that make, run or judge a mutant. */
 export const RUNNER_PACKAGES = ["@stryker-mutator/core", "@stryker-mutator/instrumenter", "@stryker-mutator/vitest-runner", "vitest", "typescript", "msw"];
 /** What a statement's mutants cost and what a file scored, from the last full run (scripts/mutation-costs.mjs). */
@@ -36,6 +38,19 @@ function weightOf(node) {
   let w = 1;
   ts.forEachChild(node, (c) => { w += weightOf(c); });
   return w;
+}
+
+/** The syntax nodes that begin on each line (1 the first), by which a statement is cut (cutStatement in mutation.mjs). */
+function weightByLine(src) {
+  const out = [];
+  const visit = (node) => {
+    if (ts.isTypeNode(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isImportDeclaration(node)) return;
+    const { line } = src.getLineAndCharacterOfPosition(node.getStart(src));
+    out[line + 1] = (out[line + 1] ?? 0) + 1;
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(src, visit);
+  return out;
 }
 
 /** The names a statement declares. */
@@ -76,13 +91,14 @@ export function importsOf(file, text) {
  */
 export function statementsOf(file, text) {
   const src = parse(file, text);
+  const lines = weightByLine(src);
   const lineOf = (pos) => src.getLineAndCharacterOfPosition(pos).line + 1;
   const out = [];
   for (const [i, st] of src.statements.entries()) {
     const names = declared(st);
     const one = {
       file, key: `${file}#${names[0] ?? `(${i})`}`, start: lineOf(st.getStart(src)), end: lineOf(st.getEnd()), weight: weightOf(st),
-      isImport: ts.isImportDeclaration(st), names, uses: identifiers(st), text: printer.printNode(ts.EmitHint.Unspecified, st, src),
+      lines, isImport: ts.isImportDeclaration(st), names, uses: identifiers(st), text: printer.printNode(ts.EmitHint.Unspecified, st, src),
     };
     const last = out.at(-1);
     if (last === undefined || one.start > last.end) out.push(one);
@@ -168,8 +184,8 @@ export function runnerPackages(before, now) {
   return RUNNER_PACKAGES.filter((n) => version(before, n) !== version(now, n));
 }
 
-/** Why every mutant is judged, or null when the change alone decides. */
-export function wholeBecause({ changed, before, now }) {
+/** What of the runner changed, so that the full run beside the release is needed; null when nothing did. */
+export function runnerChanged({ changed, before, now }) {
   const runner = RUNNER.filter((f) => changed.has(f));
   if (changed.has("package-lock.json")) runner.push(...runnerPackages(before("package-lock.json") ?? "{}", now("package-lock.json") ?? "{}"));
   return runner.length > 0 ? `${runner.join(", ")} changed` : null;
@@ -186,6 +202,5 @@ export function scopeSince(base, root = SERVER) {
   const there = new Set(git("ls-tree", "-r", "--name-only", base, "--", ".").split("\n"));
   const before = (f) => (there.has(f) ? git("show", `${base}:./${f}`) : null);
   const tests = git("ls-files", "--", "test").split("\n").filter((f) => f.endsWith(".ts"));
-  const whole = wholeBecause({ changed, before, now });
-  return whole === null ? { mode: "changed", why: `the change since ${base}`, scores: scoresAt(before(COSTS_FILE)), chosen: affected({ scope, changed, tests, before, now }) } : all(whole);
+  return { mode: "changed", why: `the change since ${base}`, scores: scoresAt(before(COSTS_FILE)), runner: runnerChanged({ changed, before, now }), chosen: affected({ scope, changed, tests, before, now }) };
 }

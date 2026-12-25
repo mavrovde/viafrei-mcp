@@ -11,7 +11,8 @@
 #   3. publish (npm) and image (image.yml on the tag), at once, and only after both:
 #      a job of 2 that failed, was skipped or cancelled stops them;
 #   4. release-page, once npm serves the version;
-#   5. full-mutation: a X.Y.0 release starts the run of every mutant. It waits for
+#   5. full-mutation: a X.Y.0 release starts the run of every mutant, and so does one
+#      whose own mutants were not all the change can have moved. It waits for
 #      nothing, but the next release waits for it.
 # The MCP Registry and Smithery list the LIVE server, so they follow the deploy
 # (version-sync.yml).
@@ -331,7 +332,7 @@ jobs:
   full-mutation:
     name: Start the full mutation run
     needs: [mutation, release-page]
-    if: ${{ !cancelled() && needs.release-page.result == 'success' && endsWith(github.ref_name, '.0') && needs.mutation.outputs.mode != 'full' }}
+    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(github.ref_name, '.0') || needs.mutation.outputs.beside == 'true') && needs.mutation.outputs.mode != 'full' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

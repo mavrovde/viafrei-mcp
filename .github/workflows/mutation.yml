@@ -4,13 +4,15 @@
 #     mutants the change since the last PUBLISHED release can have moved
 #     (server/scripts/mutation-scope.mjs), so every changed line has its mutants
 #     judged;
-#   - publish.yml starts it on the tag of a X.Y.0 release once that is out, and a
-#     maintainer starts it on main: every mutant. A red full run stops the next
+#   - publish.yml starts it on the tag of a X.Y.0 release once that is out, and of
+#     any other release that left mutants to it (output beside: a changed runner, or
+#     more than one wave of shards holds), and a maintainer starts it on main: every
+#     mutant. A red full run stops the next
 #     release (scripts/full-run-green.sh) until the test is repaired on main and
 #     a full run there is green (gh workflow run mutation.yml --ref main).
 # The plan counts the mutants of every shard and the gate holds the reports to it,
-# so none is lost or skipped. At most fourteen shards run at a time: the account's
-# runners are shared. No pull request, push or schedule runs it.
+# so none is lost or skipped. The account runs 20 jobs at a time: a release takes at
+# most 18 of them for its shards, a full run 14 (PARALLEL, server/scripts/mutation.mjs). No pull request, push or schedule runs it.
 name: Mutation
 
 on:
@@ -24,6 +26,9 @@ on:
       mode:
         description: changed, or full when every mutant was judged
         value: ${{ jobs.plan.outputs.mode }}
+      beside:
+        description: true when the run of every mutant must be started beside this release
+        value: ${{ jobs.plan.outputs.beside }}
   workflow_dispatch:
 
 permissions:
@@ -36,6 +41,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
+      beside: ${{ steps.plan.outputs.beside }}
+      parallel: ${{ steps.plan.outputs.parallel }}
       count: ${{ steps.plan.outputs.count }}
       shards: ${{ steps.plan.outputs.shards }}
     steps:
@@ -83,7 +90,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false # one run reports every failing shard
-      max-parallel: 14
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
