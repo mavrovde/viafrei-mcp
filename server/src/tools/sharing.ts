@@ -4,6 +4,7 @@
  * One sentence is not given: today's "no station within 100 km either" needs a read past the API's 5 km
  * radius; within 5 km the nearest station is named as today names it.
  */
+import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
@@ -149,6 +150,8 @@ async function coveredSystems(ctx: ToolContext): Promise<string[]> {
   return [...new Set(names)].sort((a, b) => b.localeCompare(a, "de"));
 }
 
+const MOBILITY = "mobility_station";
+
 export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
   const c = SHARING_WORDS[language];
@@ -157,10 +160,11 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
   const radiusKm = num(args["radius_km"]) ?? DEFAULT_RADIUS_KM;
   const only = bool(args["only_available"]);
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
-  const r = await ctx.api.get<T.SharingData>("listSharingOptions", {
+  // The cities' mobility stations, where bikes and cars are shared at one place, stand beside the stations of the systems.
+  const [r, mobility] = await Promise.all([ctx.api.get<T.SharingData>("listSharingOptions", {
     at: atParam(pos.at), radius_m: args["radius_km"] === undefined ? undefined : Math.round(radiusKm * 1000), limit: num(args["limit"]),
     only_available: only === undefined ? undefined : String(only),
-  });
+  }), readCityLists(pos.at, [MOBILITY], ctx)]);
   const { stations, vehicles, stationsInRadius } = r.data;
   // Nothing listed is nothing credited (today's server): only the place search, and the nearest station's publisher.
   const metas = stations.length === 0 && vehicles.count === 0 ? [] : [r.meta];
@@ -188,9 +192,15 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
     if (stations.length === 0 && stationsInRadius > 0 && availableOnly) text.push(c.noneAvailable(stationsInRadius));
     if (vehicles.count > 0) text.push(c.floating(vehicles.count, vehicles.atLeast, kmText(vehicles.nearest[0]?.distanceM ?? 0, language), vehicles.electric));
   }
+  const stationsHeld = mobility !== undefined && mobility.data.kinds.length > 0;
+  const asOf = metas.length === 0 ? { asOf: r.meta.generatedAt } : stationsHeld ? { asOf: r.meta.asOf ?? r.meta.generatedAt } : {};
+  if (stationsHeld) {
+    text.push("", ...cityListLines([MOBILITY], mobility, language));
+    metas.push(mobility.meta);
+  }
   const credit = (family: string): string | null => r.meta.attribution?.find((a: Attribution) => a.family === family)?.text ?? null;
   return toolResult(text.join("\n"), metas, language, {
-    ...(metas.length === 0 ? { asOf: r.meta.generatedAt } : {}),
+    ...asOf,
     structured: {
       place: where,
       radiusKm,
@@ -200,6 +210,7 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
         isVirtual: s.virtual === true, isRenting: s.renting, countedAt: s.countedAt === null ? null : new Date(s.countedAt).toISOString(),
         stale: s.bikes === null ? null : !s.current, attribution: credit(s.sourceFamily),
       })),
+      ...(stationsHeld ? { cityLists: cityListsStructured([MOBILITY], mobility) } : {}),
       freeFloating: {
         count: vehicles.count, atLeast: vehicles.atLeast, electric: vehicles.electric,
         nearest: vehicles.nearest.map((v) => ({ distanceM: v.distanceM, formFactor: v.vehicleType, propulsion: v.propulsion, rangeM: v.rangeLeftM, attribution: credit(v.sourceFamily) })),

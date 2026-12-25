@@ -373,8 +373,10 @@ and Lower Saxony's NLStBV switch on, as their recommendation and only while swit
 streets are covered only by the measured traffic state and counts where a city publishes
 them, never by a closure or a roadworks site. Street detail around a place
 (signed detours, signal installations, on-street bays, loading bays, border
-crossings, winter service, pedestrian-zone entrances) exists only where a city or
-Land publishes it, and the answer names which. Lorry restrictions by place cover
+crossings, winter service, pedestrian-zone entrances, one-way streets, residents' and ticket parking
+zones, motorhome places, bicycle parking and services, taxi ranks, mobility stations) exists only where a city or
+Land publishes it, and the answer names which; such a list is searched only within a short
+distance of the place (usually 500 m), which `radius_km` does not widen. Lorry restrictions by place cover
 North Rhine-Westphalia's towns (SEVAS), Köln, Dresden, the Frankfurt RheinMain
 region (ivm) and Bremen; elsewhere the answer says it holds no data, which is never
 a clearance, and the long-lorry network covers the whole country. Departures cover
@@ -2365,9 +2367,9 @@ Restart the client and ask one of the questions above.
 | tool | what it answers |
 |---|---|
 | [`check_autobahn_traffic`](API.md#check_autobahn_traffic--autobahn-traffic) — Autobahn traffic | Per motorway (≤ 5), or one Bundesland's motorways with land: the jams first (count, place, delay), then an Ampel, closures, roadworks in force, with place/speed/map. |
-| [`check_road_status`](API.md#check_road_status--road-status-and-closures) — Road status and closures | If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where a city publishes them, detours, cameras; lorry limits, Lang-Lkw (vehicle). |
+| [`check_road_status`](API.md#check_road_status--road-status-and-closures) — Road status and closures | If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where published, detours, cameras, one-way streets; lorry limits, Lang-Lkw (vehicle). |
 | [`find_roadworks_ahead`](API.md#find_roadworks_ahead--planned-roadworks) — Planned roadworks | Returns roadworks PLANNED on one motorway, one Bundes-/Landesstraße in NI, NW, HE, BW, MV, SN or TH (BY: B only), or city streets by place, in a date window: where, impact, dates, map links. |
-| [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place, a coordinate or along one motorway: lorry, coach and car parks, P+R, disabled-badge and loading bays, with spaces, stated amenities (WC), published free spaces, the publisher's forecast. |
+| [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with spaces, amenities (WC), published free spaces and forecast. |
 | [`find_speed_cameras`](API.md#find_speed_cameras--speed-enforcement-locations-planning) — Speed enforcement locations (planning) | A town's published speed-enforcement locations (fixed, red-light, section control, announced mobile checks, measuring sites) by kind and street plus OpenStreetMap's fixed cameras. |
 
 #### 🚆 Public transport
@@ -2396,14 +2398,14 @@ Restart the client and ask one of the questions above.
 | [`find_place`](API.md#find_place--look-up-a-place) — Look up a place | Looks up a place name and returns every match, each with its kind, population, English name and coordinate; the official key (AGS/RS) only in the structured result. |
 | [`find_poi`](API.md#find_poi--find-a-named-place) — Find a named place | Finds a business or landmark by name or kind — company, shop, clinic, hotel, hostel — with address, category and coordinate. |
 | [`find_address`](API.md#find_address--look-up-a-street-address) — Look up a street address | Looks up a street address: its coordinate, and the named OpenStreetMap objects at it (company, shop, office) or that none are. |
-| [`describe_location`](API.md#describe_location--describe-a-coordinate) — Describe a coordinate | Turns a coordinate into words: the nearest address, settlement and motorway junction with their distances, and the Gemeinde, Kreis and Land the point lies in; also any low-emission zone. |
-| [`find_nearby`](API.md#find_nearby--what-is-nearby) — What is nearby | Overview of what is around a place or coordinate: fuel, EV charging, parking, nearest railway station and motorway junction, with distances; everyday places (shop, pharmacy, cash, food, hotel, workshop, police) only when named in categories. |
+| [`describe_location`](API.md#describe_location--describe-a-coordinate) — Describe a coordinate | Turns a coordinate into words: the nearest address, settlement and motorway junction with their distances, and the Gemeinde, Kreis and Land the point lies in; also any low-emission zone or one-way street. |
+| [`find_nearby`](API.md#find_nearby--what-is-nearby) — What is nearby | What is around a place or coordinate: fuel, EV charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. |
 
 #### 🚲 Sharing
 
 | tool | what it answers |
 |---|---|
-| [`find_sharing`](API.md#find_sharing--shared-bikes-nearby) — Shared bikes nearby | Returns rentable shared bikes near a place or coordinate: bike-sharing stations with bikes and free docks now, and free-floating bikes around, with distance and data age; each station names its system. |
+| [`find_sharing`](API.md#find_sharing--shared-bikes-nearby) — Shared bikes nearby | Returns rentable shared bikes near a place or coordinate: bike-sharing stations with bikes and free docks now, and free-floating bikes around, with distance and data age; each station names its system; also cities' mobility stations (hvv switch). |
 
 #### 🌦️ Weather and rules
 

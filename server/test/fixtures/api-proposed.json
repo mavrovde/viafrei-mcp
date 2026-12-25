@@ -1418,7 +1418,7 @@
             ]
           },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -1451,6 +1451,19 @@
           },
           "variant": {
             "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing. Open; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastReadAt": {
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
+            "format": "date-time",
             "type": [
               "string",
               "null"
@@ -1518,6 +1531,20 @@
             "description": "total by variant, a route or street under the variant of its item; null when the kind has none.",
             "type": [
               "object",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What the kind is called in one entry's words (a taxi rank), as a source of the entries names it: in the language asked, else in that of the answer's own texts (meta.language), else in German; null when none names it, as for the kinds listed under kind.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nameLanguage": {
+            "description": "The language of name (BCP 47), which may be another than the one asked; null when name is.",
+            "type": [
+              "string",
               "null"
             ]
           }

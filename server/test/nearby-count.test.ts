@@ -95,13 +95,15 @@ describe("find_nearby pharmacy and cash_machine at Köln Hbf (#294 B3, round Q81
 });
 
 describe("find_nearby's categories against the pinned API contract (#294 B3)", () => {
-  it("every category the tool offers is one the API release api.pin names takes, pharmacy and cash_machine among them", () => {
+  it("every category the tool offers is one the API release api.pin names takes, but for the cities' own lists (listRoadContext), pharmacy and cash_machine among them", () => {
     const contract = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as { paths: Record<string, Record<string, { operationId?: string; parameters?: { name: string; schema?: { items?: { enum?: string[] } } }[] }>> };
     const op = Object.values(contract.paths).flatMap((item) => Object.values(item)).find((o) => o.operationId === "listNearby");
     const taken = op?.parameters?.find((x) => x.name === "categories")?.schema?.items?.enum ?? [];
     const catalogue = JSON.parse(readFileSync(new URL("../catalogue/catalogue.json", import.meta.url), "utf8")) as { tools: { name: string; inputSchema: { properties: { categories?: { items: { enum: string[] } } } } }[] };
     const offered = catalogue.tools.find((t) => t.name === "find_nearby")!.inputSchema.properties.categories!.items.enum;
     expect(offered).toEqual(expect.arrayContaining(["pharmacy", "cash_machine"]));
-    expect(taken).toEqual(expect.arrayContaining(offered));
+    const lists = ["taxi", "mobility_station", "bike_parking", "bike_service"];
+    expect(offered).toEqual(expect.arrayContaining(lists));
+    expect(taken).toEqual(expect.arrayContaining(offered.filter((c) => !lists.includes(c))));
   });
 });

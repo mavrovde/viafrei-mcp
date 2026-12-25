@@ -15,6 +15,7 @@ import { askedStreet, streetKey } from "../src/tools/asked-street.js";
 import { bayCoverage } from "../src/tools/bay-terms.js";
 import { loadCatalogue } from "../src/catalogue.js";
 import { cityTrafficWords } from "../src/tools/city-traffic-words.js";
+import { PARKING_LISTS } from "../src/tools/road-context.js";
 import { roadContextWords } from "../src/tools/road-context-words.js";
 import { noPointLine } from "../src/tools/speed-cameras.js";
 
@@ -196,7 +197,7 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
       { attribution: [credit("town_loading", "Lieferzonen: Stadt B"), credit("town_cameras", "Kameras: Stadt C")] });
   };
   golden("Wo kann mein Reisebus parken, und gibt es Ladezonen?", "find_parking", at, () => { zones(); park(sites, items); }, (a) => {
-    expect(query("listRoadContext")[0]).toMatchObject({ kinds: "loading_zone" });
+    expect(query("listRoadContext")[0]).toMatchObject({ kinds: PARKING_LISTS.join(",") });
     for (const x of ["Zirkusweg, Ecke Reeperbahn", "Brooktorkai", "Rehhoffstraße", "Akazienallee", "180 ", "Ladezone Marktstraße", "240 "]) expect(a.said).toContain(x);
     // Every source whose entry is said is credited; the cameras, not asked, are neither said nor credited.
     for (const x of ["Reisebusse: Stadt A", "Parkraum: Stadt A", "Lieferzonen: Stadt B"]) expect(a.text).toContain(x);
@@ -597,10 +598,10 @@ describe("measured city traffic and a car park's forecast, asked as people ask t
   });
   it("the catalogue sends these questions to the tools that answer them, and a neighbour no longer turns them away", () => {
     const said = Object.fromEntries(loadCatalogue().tools.map((t) => [t.name, t.description ?? ""]));
-    expect(said["check_road_status"]).toContain("measured city traffic and counts where a city publishes them");
+    expect(said["check_road_status"]).toContain("measured city traffic and counts where published");
     expect(said["check_road_status"]).toContain("one city street's closure: not held, no call");
     expect(said["check_autobahn_traffic"]).toContain("a town or city street, no motorway — check_road_status");
-    expect(said["find_parking"]).toContain("the publisher's forecast");
+    expect(said["find_parking"]).toContain("published free spaces and forecast");
     // No longer than each was before: every description is read by the model on every turn.
     for (const [name, most] of [["check_road_status", 636], ["check_autobahn_traffic", 626], ["find_parking", 600]] as const) expect(said[name]!.length, name).toBeLessThanOrEqual(most);
   });

@@ -18,7 +18,7 @@ import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { askedStreet } from "./asked-street.js";
-import { parkingContextLines, parkingContextStructured, readRoadContext, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
+import { parkingContextLines, parkingContextStructured, PARKING_ASIDE, PARKING_LISTS, readRoadContext, ROAD_ASIDE, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
 import { roadStatusData, roadStatusOf, roadStatusText } from "./road-status-words.js";
 import { findPlace, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
@@ -39,6 +39,7 @@ import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } fr
 import { landOf, regionOf } from "./region.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
+import { findCityParking } from "./city-lists.js";
 import { describeLocation, haversineM } from "./location.js";
 import { roadGapLine, roadGapOf, type RoadGap } from "./road-gaps.js";
 import { findDisabledBays } from "./parking-bays.js";
@@ -100,7 +101,9 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const where = [s.road ?? "", s.directionText ?? ""].filter((x) => x.trim() !== "").join(" ");
   // A situation with no road starts with its words.
   const what = headlineWords(s, language);
-  const closed = closedWord(s, what, language);
+  const word = KIND()[language]["recommendation"]!;
+  // Said to be a recommendation whatever its headline says, so it is not read as a rule.
+  const closed = isRecommendation(s) && what !== word ? word : closedWord(s, what, language);
   return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${streetOf(s, language)}${delay}${until}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
@@ -505,12 +508,16 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
 /** A situation's kind in words, the German term beside the English one as today's answer names it. */
 export function KIND(): Record<Language, Record<string, string>> {
   return {
-  de: { closure: "Sperrung", roadworks: "Baustelle", jam: "Stau", accident: "Unfall", hazard: "Gefahr", restriction: "Einschränkung", weather: "Wetter", other: "Meldung" },
-  en: { closure: "Closure (Sperrung)", roadworks: "Roadworks (Baustelle)", jam: "Jam (Stau)", accident: "Accident (Unfall)", hazard: "Hazard (Gefahr)", restriction: "Restriction (Einschränkung)", weather: "Weather (Wetter)", other: "Report (Meldung)" }, ru: { closure: "Перекрытие (Sperrung)", roadworks: "Дорожные работы (Baustelle)", jam: "Пробка (Stau)", accident: "Авария (Unfall)", hazard: "Опасность (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Погода (Wetter)", other: "Сообщение (Meldung)" }, bg: { closure: "Затваряне (Sperrung)", roadworks: "Ремонт (Baustelle)", jam: "Задръстване (Stau)", accident: "Катастрофа (Unfall)", hazard: "Опасност (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Време (Wetter)", other: "Съобщение (Meldung)" }, uk: { closure: "Перекриття (Sperrung)", roadworks: "Дорожні роботи (Baustelle)", jam: "Затор (Stau)", accident: "Аварія (Unfall)", hazard: "Небезпека (Gefahr)", restriction: "Обмеження (Einschränkung)", weather: "Погода (Wetter)", other: "Повідомлення (Meldung)" }, ro: { closure: "Închidere (Sperrung)", roadworks: "Lucrări (Baustelle)", jam: "Ambuteiaj (Stau)", accident: "Accident (Unfall)", hazard: "Pericol (Gefahr)", restriction: "Restricție (Einschränkung)", weather: "Vreme (Wetter)", other: "Raportare (Meldung)" }, tr: { closure: "Kapanma (Sperrung)", roadworks: "Yol çalışması (Baustelle)", jam: "Trafik sıkışıklığı (Stau)", accident: "Kaza (Unfall)", hazard: "Tehlike (Gefahr)", restriction: "Kısıtlama (Einschränkung)", weather: "Hava (Wetter)", other: "Bildirim (Meldung)" },
+  de: { closure: "Sperrung", roadworks: "Baustelle", jam: "Stau", accident: "Unfall", hazard: "Gefahr", restriction: "Einschränkung", weather: "Wetter", recommendation: "Empfehlung des Herausgebers", other: "Meldung" },
+  en: { closure: "Closure (Sperrung)", roadworks: "Roadworks (Baustelle)", jam: "Jam (Stau)", accident: "Accident (Unfall)", hazard: "Hazard (Gefahr)", restriction: "Restriction (Einschränkung)", weather: "Weather (Wetter)", recommendation: "Recommendation by the publisher (Empfehlung)", other: "Report (Meldung)" }, ru: { closure: "Перекрытие (Sperrung)", roadworks: "Дорожные работы (Baustelle)", jam: "Пробка (Stau)", accident: "Авария (Unfall)", hazard: "Опасность (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендация издателя (Empfehlung)", other: "Сообщение (Meldung)" }, bg: { closure: "Затваряне (Sperrung)", roadworks: "Ремонт (Baustelle)", jam: "Задръстване (Stau)", accident: "Катастрофа (Unfall)", hazard: "Опасност (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Време (Wetter)", recommendation: "Препоръка на издателя (Empfehlung)", other: "Съобщение (Meldung)" }, uk: { closure: "Перекриття (Sperrung)", roadworks: "Дорожні роботи (Baustelle)", jam: "Затор (Stau)", accident: "Аварія (Unfall)", hazard: "Небезпека (Gefahr)", restriction: "Обмеження (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендація видавця (Empfehlung)", other: "Повідомлення (Meldung)" }, ro: { closure: "Închidere (Sperrung)", roadworks: "Lucrări (Baustelle)", jam: "Ambuteiaj (Stau)", accident: "Accident (Unfall)", hazard: "Pericol (Gefahr)", restriction: "Restricție (Einschränkung)", weather: "Vreme (Wetter)", recommendation: "Recomandare a editorului (Empfehlung)", other: "Raportare (Meldung)" }, tr: { closure: "Kapanma (Sperrung)", roadworks: "Yol çalışması (Baustelle)", jam: "Trafik sıkışıklığı (Stau)", accident: "Kaza (Unfall)", hazard: "Tehlike (Gefahr)", restriction: "Kısıtlama (Einschränkung)", weather: "Hava (Wetter)", recommendation: "Yayıncının önerisi (Empfehlung)", other: "Bildirim (Meldung)" },
 };
 }
 
-const isClosure = (s: T.RoadSituation): boolean => s.kind === "closure" || s.severity === "road_closed";
+/** A strategy its publisher switched: a recommendation of a route, which closes, restricts and signals nothing. */
+function isRecommendation(s: T.RoadSituation): boolean {
+  return s.kind === "recommendation";
+}
+const isClosure = (s: T.RoadSituation): boolean => !isRecommendation(s) && (s.kind === "closure" || s.severity === "road_closed");
 
 /**
  * What a closure closes (#289, round Q2: "Ampel Rot: Vollsperrung – A8 <bridge works> · AS <junction>" over
@@ -1200,7 +1207,8 @@ function saysDanger(s: T.RoadSituation): boolean {
  * The lamp's reason one entry gives, by the API's rule: a message is a danger by its words whatever its kind; the
  * motorway operator's closures, works and jams are what their kind says, only its other events a danger by their words.
  */
-function lampReasonOf(s: T.RoadSituation): string {
+function lampReasonOf(s: T.RoadSituation): string | null {
+  if (isRecommendation(s)) return null;
   const works = s.kind === "roadworks" || s.kind === "restriction";
   // Only an entry of the road operator names the list it was published in.
   const operator = typeof s.autobahnList === "string";
@@ -1420,7 +1428,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     // The place itself asked: also what its road authorities publish there. One road or a lorry's rules is another question.
     const [r, beside, measured] = await Promise.all([
       areaRoads("listRoadConditions", { at, radius_m: radiusKm * 1000, horizon_days: horizon }, limit, asked, ctx),
-      asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx, undefined, askedStreet(args["lat"] === undefined ? place : undefined, pos.kind === "municipality" ? pos.name : undefined)) : undefined,
+      asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx, undefined, ROAD_ASIDE, askedStreet(args["lat"] === undefined ? place : undefined, pos.kind === "municipality" ? pos.name : undefined)) : undefined,
       asked === undefined && vehicle === undefined ? readCityTraffic(pos.at, pos.label, ctx) : undefined,
     ]);
     context = beside;
@@ -1474,7 +1482,7 @@ async function cityTrafficOfLand(land: { town: boolean }, args: Args, ctx: ToolC
  * check_road_status' structured result, from the rows its text reads (roadStatusRows; `d` already kept to the
  * asked road by areaRoads): the events the text lists, in its order and up to its limit; the entries read counted
  * as the text counts them (jams as the jam headline does, the lamp's jam reasons included; closures; every other
- * entry, whatever its time, as restricted), null when the read had more pages (`more`), as a page is no count;
+ * entry, whatever its time, as restricted, a recommendation as one), null when the read had more pages (`more`), as a page is no count;
  * and the radius the API read around a point (null for a road or a Land). Around a point also the nearest entries the
  * list leaves out, as the text names them, and how many it leaves out (null when not every page was read).
  */
@@ -1484,12 +1492,13 @@ function roadStatusStructured(language: Language, place: string | null, road: st
   const jams = all.filter(isJam).length;
   const lampJams = d.lampReasons?.filter((r) => r.reason === "jam" || r.reason === "long_jam").reduce((sum, r) => sum + r.count, 0) ?? 0;
   const closed = all.filter((x) => !isJam(x) && isClosure(x)).length;
+  const recommended = all.filter((x) => !isJam(x) && isRecommendation(x)).length;
   const radiusM = d.area?.radiusM ?? null;
   const more = meta.page?.hasMore === true;
   return {
     place, road, radiusKm: radiusM === null ? null : radiusM / 1000, lamp: d.lamp, lampReason: d.lampReason,
     ...(around ? { nearest: nearestUnlisted(all, rows.length).map(event), notListed: more ? null : all.length - rows.length } : {}),
-    counts: more ? null : { jams: Math.max(jams, lampJams), closed, restricted: all.length - jams - closed, entries: all.length },
+    counts: more ? null : { jams: Math.max(jams, lampJams), closed, restricted: all.length - jams - closed - recommended, ...(recommended === 0 ? {} : { recommended }), entries: all.length },
     more: more || all.length > rows.length,
     events: rows.map(event),
   };
@@ -1737,6 +1746,7 @@ const findParking: Handler = async (args, ctx) => {
   // Today's server asks for the place before it looks at the kind.
   if (str(args["road"]) === undefined && str(args["place"]) === undefined && (num(args["lat"]) === undefined || num(args["lon"]) === undefined)) return placeMissing(ctx);
   if (kindArg === "disabled_badge") return findDisabledBays(args, ctx);
+  if (kindArg === "motorhome" || kindArg === "bicycle") return findCityParking(kindArg, args, ctx);
   const lorryOccupancy = bool(args["lorry_occupancy"]) === true;
   // How full lorry parks are is a question about lorry parks, whatever else the call left open.
   const kind = kindArg === undefined || kindArg === "any" ? (lorryOccupancy ? "truck" : undefined) : kindArg;
@@ -1767,7 +1777,7 @@ const findParking: Handler = async (args, ctx) => {
   }
   // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
   const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
-  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}) }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
+  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}) }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE)]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
   const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
