@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // Mutation testing of the server, StrykerJS over stryker.config.mjs (.github/workflows/mutation.yml). A release judges,
-// before it publishes, the mutants its change can have moved (scripts/mutation-scope.mjs); a X.Y.0 release then starts
-// the full run, and the next release waits for that to be green (scripts/full-run-green.sh of the repository).
+// before it publishes, the mutants its change can have moved (scripts/mutation-scope.mjs); a X.Y.0 release, and one that
+// left something to it, then starts the full run beside it, and the next release waits for that to be green
+// (scripts/full-run-green.sh of the repository).
 //
-// The plan names, for every shard, the line ranges of its statements and how many mutants Stryker makes of them. The
+// The plan names, for every shard, the line ranges of its statements and how many mutants Stryker makes of them. A dear
+// statement is cut by its lines (cutStatement): its first piece is the whole of it without the lines of the others. The
 // gather holds the reports to it: every planned mutant has exactly one final verdict, so a shard that skipped, lost or
 // never judged one is a refusal and not a pass.
 //
 //   node scripts/mutation.mjs full [DIR]              the whole scope on this machine, floor 70 % (npm run mutation)
 //   node scripts/mutation.mjs plan OUT.json [BASE]    the shards: since the tag BASE, or of everything; writes count=,
-//                                                     mode= and shards= (a JSON list) to $GITHUB_OUTPUT
+//                                                     mode=, parallel=, beside= and shards= (a JSON list) to
+//                                                     $GITHUB_OUTPUT
 //   node scripts/mutation.mjs shard K PLAN.json DIR   judge shard K; DIR gets mutation.json
 //   node scripts/mutation.mjs gather PLAN.json DIR OUT.md
 //                                                     score DIR's shard directories as one run: exit 1 when the score is
@@ -21,20 +24,27 @@ import { fileURLToPath } from "node:url";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
 import { FLOOR, SERVER, inScope } from "./mutation-files.mjs";
 import { scopeSince, secondsOf } from "./mutation-scope.mjs";
+import { SKIPPED, skipLines } from "./mutation-skip.mjs";
 
 /** How far a changed run may lie below what its files scored in the last full run: a part of a file is not its average. */
 export const MARGIN = 5;
 /** A changed statement with this many scored mutants and not one detected fails a changed run: nothing tests it. */
 export const UNTESTED = 10;
-/** The shards that run at once (mutation.yml's max-parallel): the account's runners are shared. */
-export const PARALLEL = 14;
 /**
- * What a shard holds at most, in seconds: FAST_S while fewer than PARALLEL shards are enough; up to FULL_S with all of
- * them, for one shard more would wait for a whole second wave; and BUDGET_S when there are several waves anyway.
+ * The shards that run at once (mutation.yml's max-parallel). The account has 20 jobs at a time: a release leaves two, for
+ * its other check and a pull request, and a full run, which holds nothing up, leaves six.
  */
-export const FAST_S = 5 * 60;
-export const FULL_S = 11 * 60;
-export const BUDGET_S = 9 * 60;
+export const PARALLEL = 18;
+export const PARALLEL_FULL = 14;
+/**
+ * What a shard holds at most, in seconds of GitHub's faster runner. The slower one, which a third of the shards of run
+ * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant: at SHARD_S it ends within ten
+ * minutes there too. A change that WAVE_S holds in one wave is judged with its users and tests, a larger one alone.
+ */
+export const WAVE_S = 170;
+export const SHARD_S = 240;
+/** A statement is cut into pieces of about this many seconds. */
+export const PIECE_S = 120;
 /**
  * The static mutants a file may carry (Stryker's `static`: hit outside any test, so each runs the whole suite). Over
  * the bound the gather refuses the run and names the file: build its table in a function. static-mutants.mjs counts
@@ -59,17 +69,42 @@ export function deal(statements, n) {
     const best = shards.reduce((x, s) => (s.seconds < x.seconds ? s : x));
     best.seconds += st.seconds;
     best.ranges.push(st.range);
+    if (st.skip !== undefined) (best.skip ??= []).push(...st.skip);
   }
+  // a piece that came to the shard of its statement's first one is judged there
+  for (const s of shards) if (s.skip !== undefined) s.skip = s.skip.filter((r) => !s.ranges.includes(r)).sort();
   return shards;
 }
 
-/** The fewest shards that hold their budget: FAST_S, else PARALLEL of them within FULL_S, else as many as BUDGET_S needs. */
+/**
+ * A statement as the pieces it is dealt in: itself, or, where its mutants take much longer than PIECE_S, runs of its
+ * lines of about that weight. A piece holds the mutants that lie within its lines; the first is the whole statement and
+ * skips the lines of the others, so it also holds every mutant that spans two pieces (a function's whole body) and none
+ * is lost or judged twice.
+ */
+export function cutStatement(st, seconds) {
+  const n = Math.min(Math.round(seconds / PIECE_S), st.end - st.start + 1);
+  if (n < 2) return [{ range: rangeOf(st), seconds }];
+  const weights = Array.from({ length: st.end - st.start + 1 }, (_, i) => st.lines?.[st.start + i] ?? 0);
+  const all = weights.reduce((a, b) => a + b, 0);
+  const pieces = [{ start: st.start, weight: 0 }];
+  for (const [i, w] of weights.entries()) {
+    const piece = pieces.at(-1);
+    if (piece.weight > 0 && w > 0 && piece.weight + w / 2 > all / n) pieces.push({ start: st.start + i, weight: w });
+    else piece.weight += w;
+  }
+  const cost = (p) => (seconds * p.weight) / all;
+  const rest = pieces.slice(1).map((p, i) => ({ range: `${st.file}:${p.start}-${(pieces[i + 2]?.start ?? st.end + 1) - 1}`, seconds: cost(p) }));
+  return [{ range: rangeOf(st), seconds: cost(pieces[0]), ...(rest.length === 0 ? {} : { skip: rest.map((p) => p.range) }) }, ...rest];
+}
+
+/** The fewest shards that hold their budget: up to PARALLEL of WAVE_S, else as many as SHARD_S needs. */
 export function shardsFor(statements) {
   if (statements.length === 0) return [];
   const longest = (shards) => Math.max(...shards.map((s) => s.seconds));
-  // one statement is never cut, so the dearest one may be longer than any budget
+  // a piece of one line is never cut, so the dearest one may be longer than any budget
   const dearest = Math.max(...statements.map((s) => s.seconds));
-  for (const [from, to, budget] of [[1, PARALLEL, FAST_S], [PARALLEL, PARALLEL, FULL_S], [PARALLEL + 1, statements.length, BUDGET_S]]) {
+  for (const [from, to, budget] of [[1, PARALLEL, WAVE_S], [PARALLEL, statements.length, SHARD_S]]) {
     for (let n = Math.min(from, statements.length); n <= Math.min(to, statements.length); n++) {
       const shards = deal(statements, n);
       if (longest(shards) <= Math.max(budget, dearest)) return shards;
@@ -80,16 +115,16 @@ export function shardsFor(statements) {
 
 const quiet = { isDebugEnabled: () => false, isTraceEnabled: () => false, isInfoEnabled: () => false, debug() {}, trace() {}, info() {}, warn() {}, error() {}, fatal() {} };
 
-/** The mutants Stryker makes of line ranges, each with its file and line: its own instrumenter, no test is run. */
-export async function mutantsOf(ranges, root = SERVER) {
+/** The mutants Stryker makes of line ranges without those of `skip`, each with its file and line: its own instrumenter, no test is run. */
+export async function mutantsOf(ranges, root = SERVER, skip = []) {
   const byFile = new Map();
   for (const { file, start, end } of ranges.map(parseRange)) {
     const lines = { start: { line: start - 1, column: 0 }, end: { line: end - 1, column: Number.MAX_SAFE_INTEGER } };
     byFile.set(file, [...(byFile.get(file) ?? []), lines]);
   }
   const input = [...byFile].map(([name, mutate]) => ({ name, mutate, content: readFileSync(join(root, name), "utf8") }));
-  const { mutants } = await new Instrumenter(quiet).instrument(input, { plugins: null, excludedMutations: [], ignorers: [] });
-  return mutants.map((m) => ({ file: m.fileName, line: m.location.start.line, column: m.location.start.column, name: m.mutatorName, replacement: m.replacement }));
+  const { mutants } = await new Instrumenter(quiet).instrument(input, { plugins: null, excludedMutations: [], ignorers: [skipLines(skip)] });
+  return mutants.filter((m) => m.ignoreReason !== SKIPPED && m.status !== "Ignored").map((m) => ({ file: m.fileName, line: m.location.start.line, column: m.location.start.column, name: m.mutatorName, replacement: m.replacement }));
 }
 
 /** The file and the lines of a range. */
@@ -99,12 +134,27 @@ export function parseRange(id) {
   return { file: m[1], start: Number(m[2]), end: Number(m[3]) };
 }
 
-/** The plan of a run: its shards, each with its ranges and its number of mutants, the ranges that changed, and the scores its files had at the base. */
-export async function planOf({ mode, why, chosen, scores = {} }, root = SERVER) {
-  const statements = chosen.map(({ st }) => ({ range: rangeOf(st), seconds: secondsOf(st) }));
+/** What a run judges now, and how many statements it leaves to the full run: of a change larger than one wave the changed ones alone. */
+export function judgedNow({ mode, chosen }) {
+  const seconds = chosen.reduce((n, { st }) => n + secondsOf(st), 0);
+  if (mode === "full" || seconds <= PARALLEL * WAVE_S) return { now: chosen, left: 0 };
+  const now = chosen.filter((c) => c.why === "changed");
+  return { now, left: chosen.length - now.length };
+}
+
+/**
+ * The plan of a run: its shards, each with its ranges, the lines of them it skips and its number of mutants; the ranges
+ * that changed; the scores its files had at the base; and why the full run must be started beside it, if it must.
+ */
+export async function planOf({ mode, why, chosen, scores = {}, runner = null }, root = SERVER) {
+  const { now, left } = judgedNow({ mode, chosen });
   const shards = [];
-  for (const s of shardsFor(statements)) shards.push({ ranges: s.ranges.sort(), seconds: Math.round(s.seconds), mutants: (await mutantsOf(s.ranges, root)).length });
-  return { mode, why, shards, scores, changed: chosen.filter((c) => c.why === "changed").map((c) => rangeOf(c.st)) };
+  for (const s of shardsFor(now.flatMap(({ st }) => cutStatement(st, secondsOf(st))))) {
+    const skip = s.skip ?? [];
+    shards.push({ ranges: s.ranges.sort(), ...(skip.length === 0 ? {} : { skip }), seconds: Math.round(s.seconds), mutants: (await mutantsOf(s.ranges, root, skip)).length });
+  }
+  const beside = [runner, left === 0 ? null : `${left} statements that use what changed or whose tests changed are left to the full run`].filter((x) => x !== null);
+  return { mode, why, shards, scores, changed: now.filter((c) => c.why === "changed").map((c) => rangeOf(c.st)), beside };
 }
 
 const DETECTED = new Set(["Killed", "Timeout"]);
@@ -121,12 +171,13 @@ function shardReport(k, shard, dir) {
   let judged = 0;
   for (const [f, { mutants = [] }] of Object.entries(files)) {
     const own = ranges.filter((r) => r.file === f);
-    for (const m of mutants) {
+    files[f].mutants = mutants.filter((m) => m.statusReason !== SKIPPED);
+    for (const m of files[f].mutants) {
       const line = m.location?.start?.line;
       if (!own.some((r) => line >= r.start && line <= r.end)) throw new Refusal(`shard ${k} reports ${f} mutant ${m.id} at line ${line}, outside its plan`);
       if (!DETECTED.has(m.status) && !UNDETECTED.has(m.status) && !UNSCORED.has(m.status)) throw new Refusal(`${f} mutant ${m.id} ended '${m.status}', not a final status`);
     }
-    judged += mutants.length;
+    judged += files[f].mutants.length;
   }
   if (judged !== shard.mutants) throw new Refusal(`shard ${k} judged ${judged} mutants and its plan has ${shard.mutants}`);
   return files;
@@ -171,6 +222,7 @@ function report(plan, { all, rows, need, pass, untested, missed }) {
     `## Mutation testing (${plan.mode === "full" ? "every mutant" : plan.why}): ${pct(all.score)}, needed ${need.toFixed(2)} % — ${pass ? "pass" : "FAIL"}`,
     "",
     `${plan.shards.length} shards, ${rows.length} files, ${all.killed + all.timeout} of ${all.scored} scored mutants detected (${all.unscored} not scored: compile or runtime errors, ignored).`,
+    ...(plan.beside ?? []).map((x) => `\nThe full run beside this release is needed: ${x}.`),
     ...untested.map((id) => `\nNothing tests ${id}, which changed: none of its mutants was detected.`),
     "",
     "| File | Score | Killed | Timeout | Survived | No coverage |",
@@ -237,7 +289,8 @@ async function planCommand(out, base) {
   writeFileSync(resolve(out), JSON.stringify(plan));
   const mutants = plan.shards.reduce((n, s) => n + s.mutants, 0);
   console.log(`${plan.mode === "full" ? "every mutant" : "the mutants of a change"} (${plan.why}): ${mutants} mutants of ${scope.chosen.length} statements in ${plan.shards.length} shard(s) of ${plan.shards.map((s) => s.seconds).join(", ")} s`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\ncount=${plan.shards.length}\nshards=${JSON.stringify(plan.shards.map((_, i) => i + 1))}\n`);
+  for (const x of plan.beside) console.log(`the full run beside this release is needed: ${x}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\ncount=${plan.shards.length}\nparallel=${plan.mode === "full" ? PARALLEL_FULL : PARALLEL}\nbeside=${plan.beside.length > 0}\nshards=${JSON.stringify(plan.shards.map((_, i) => i + 1))}\n`);
   return 0;
 }
 
@@ -252,7 +305,7 @@ function shardCommand(k, planFile, out) {
     writeFileSync(join(dir, "mutation.json"), JSON.stringify({ files: {} }));
     return 0;
   }
-  return stryker({ MUTATION_FILES: shard.ranges.join("\n"), MUTATION_REPORT_DIR: relative(SERVER, dir), MUTATION_BREAK: "none" });
+  return stryker({ MUTATION_FILES: shard.ranges.join("\n"), MUTATION_SKIP: (shard.skip ?? []).join("\n"), MUTATION_REPORT_DIR: relative(SERVER, dir), MUTATION_BREAK: "none" });
 }
 
 function gatherCommand(planFile, dir, out) {

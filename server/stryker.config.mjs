@@ -24,6 +24,9 @@ export default {
   disableTypeChecks: false,
   checkers: [],
   coverageAnalysis: "perTest",
+  // The lines of a cut statement another shard judges (scripts/mutation-skip.mjs).
+  plugins: ["@stryker-mutator/*", "./scripts/mutation-skip.mjs"],
+  ignorers: ["skip-lines"],
   thresholds: { high: 85, low: FLOOR, break: floor },
   reporters: ["clear-text", "progress", "html", "json"],
   htmlReporter: { fileName: `${reportDir}/mutation.html` },
