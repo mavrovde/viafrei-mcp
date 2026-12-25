@@ -30,7 +30,7 @@ import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
 import { byMachine, machineNote, translated, translatedQuote } from "./translations.js";
-import { forVehicle, limitsUnsaid, sectionsData, sectionsText, worksNow, workFactsData, workFactsMachine, workFactsText } from "./work-facts.js";
+import { forVehicle, limitsUnsaid, nearestM, sectionsData, sectionsText, worksNow, workFactsData, workFactsMachine, workFactsText } from "./work-facts.js";
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
@@ -125,7 +125,7 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const word = KIND()[language]["recommendation"]!;
   // Said to be a recommendation whatever its headline says, so it is not read as a rule.
   const closed = isRecommendation(s) && what !== word ? word : closedWord(s, what, language);
-  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${[streetOf(s, language), ...worksSaid(s, language, now)].join(" · ")}${delay}${s.wordsPhase === undefined ? `${planned}${until}` : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${[streetOf(s, language), ...worksSaid(s, language, now)].join(" · ")}${delay}${s.wordsPhase === undefined ? `${planned}${until}` : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(nearestM(s)!, language)}`}`;
 }
 
 /**
@@ -530,8 +530,8 @@ const NEAREST_MOST = 10;
 
 /** The entries around a place that the list leaves out and are nearest to it, nearest first; none for a read without distances. */
 function nearestUnlisted(all: readonly T.RoadSituation[], listed: number): T.RoadSituation[] {
-  const left = all.slice(listed).filter((s) => typeof s.distanceM === "number").map((s, i) => ({ s, i })).sort((a, b) => a.s.distanceM! - b.s.distanceM! || a.i - b.i).map((x) => x.s);
-  return left.filter((s, i) => i < NEAREST_NAMED || (i < NEAREST_MOST && s.distanceM! <= AT_THE_PLACE_M));
+  const left = all.slice(listed).flatMap((s, i) => { const m = nearestM(s); return m === undefined ? [] : [{ s, i, m }]; }).sort((a, b) => a.m - b.m || a.i - b.i);
+  return left.filter((x, i) => i < NEAREST_NAMED || (i < NEAREST_MOST && x.m <= AT_THE_PLACE_M)).map((x) => x.s);
 }
 
 /** The entries check_road_status' text reads (`all`, one per event for a motorway's detail) and lists (`rows`, up to the limit). */
@@ -770,7 +770,7 @@ export function roadEventLine(s: T.RoadSituation, language: Language): string {
     : from !== null ? pick(language, { de: ` (ab ${from})`, en: ` (from ${from})`, ru: ` (с ${from})`, bg: ` (от ${from})`, uk: ` (з ${from})`, ro: ` (de la ${from})`, tr: ` (${from} itibarıyla)` })
     : until !== null ? pick(language, { de: ` (bis ${until})`, en: ` (until ${until})`, ru: ` (до ${until})`, bg: ` (до ${until})`, uk: ` (до ${until})`, ro: ` (până la ${until})`, tr: ` (${until} tarihine kadar)` }) : "";
   const delay = s.delayMin === null ? "" : ` (+${s.delayMin} min)`;
-  return `• ${kind}${s.road ? ` ${s.road}` : ""}:${quoted}${dir}${delay}${s.wordsPhase === undefined ? when : ` (${withPhase(s, when.replace(/^ \(|\)$/gu, ""), language)})`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `• ${kind}${s.road ? ` ${s.road}` : ""}:${quoted}${dir}${delay}${s.wordsPhase === undefined ? when : ` (${withPhase(s, when.replace(/^ \(|\)$/gu, ""), language)})`}${s.distanceM === undefined ? "" : ` · ${km(nearestM(s)!, language)}`}`;
 }
 
 /**
@@ -790,7 +790,7 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
     : from !== null ? pick(language, { de: `ab ${from}, Ende nicht angegeben`, en: `from ${from}, end not given`, ru: `с ${from}, окончание не указано`, bg: `от ${from}, краят не е посочен`, uk: `з ${from}, закінчення не вказано`, ro: `de la ${from}, sfârșit neindicat`, tr: `${from} itibarıyla, bitiş belirtilmemiş` })
     : until !== null ? pick(language, { de: `Beginn nicht angegeben, bis ${until}`, en: `start not given, until ${until}`, ru: `начало не указано, до ${until}`, bg: `началото не е посочено, до ${until}`, uk: `початок не вказано, до ${until}`, ro: `început neindicat, până la ${until}`, tr: `başlangıç belirtilmemiş, ${until} tarihine kadar` })
     : pick(language, { de: "ohne Zeitangabe", en: "no dates given", ru: `без указания времени`, bg: `без посочено време`, uk: `без зазначення часу`, ro: `fără date indicate`, tr: `tarih belirtilmemiş` });
-  return `- ${road === "" ? "" : `${road}: `}${[what, where, ...worksSaid(s, language, new Date())].join(" · ")} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${road === "" ? "" : `${road}: `}${[what, where, ...worksSaid(s, language, new Date())].join(" · ")} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(nearestM(s)!, language)}`}`;
 }
 
 /**
@@ -1118,7 +1118,7 @@ function roadKey(road: string | null | undefined): string {
 
 /** The road's entries within the radius of the asked position, nearest first (#289 AC 7). */
 export function localEntries(road: string, near: readonly T.RoadSituation[], label: string | null, radiusKm: number): LocalEntries {
-  const items = near.filter((s) => roadKey(s.road) === roadKey(road)).sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity));
+  const items = near.filter((s) => roadKey(s.road) === roadKey(road)).sort((a, b) => (nearestM(a) ?? Infinity) - (nearestM(b) ?? Infinity));
   return { label, radiusKm, items };
 }
 
@@ -1539,7 +1539,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
-  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
+  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: nearestM(x) ?? null, from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
 }
 
 /** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */
@@ -1637,7 +1637,7 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
   // The API lists by severity, then distance: every page is read before the nearest are kept.
   const { first, metas, situations, unread } = await areaPages("listRoadConditions", { at: atParam(pos.at), radius_m: radiusKm * 1000, kinds: ["roadworks"], from: window.from, to: window.to }, ctx);
   // A place's sites nearest first, the same distance in the API's order.
-  const near = situations.map((s, i) => ({ s, i })).sort((a, b) => (a.s.distanceM ?? Infinity) - (b.s.distanceM ?? Infinity) || a.i - b.i).map((x) => x.s);
+  const near = situations.map((s, i) => ({ s, i })).sort((a, b) => (nearestM(a.s) ?? Infinity) - (nearestM(b.s) ?? Infinity) || a.i - b.i).map((x) => x.s);
   // A read to the end counts its own rows; the API's per-family counts stand only where it was cut.
   const { counts, ...read } = first;
   const sites = { ...read, ...(unread === null || counts === undefined ? {} : { counts }), situations: near };

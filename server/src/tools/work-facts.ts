@@ -129,11 +129,16 @@ export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "
 
 type Sectioned = Pick<T.RoadSituation, "sections" | "kind" | "validity">;
 
+/** How far works lie from the asked place: the nearest of their sections; undefined for a read without distances. */
+export function nearestM(s: Pick<T.RoadSituation, "sections" | "distanceM">): number | undefined {
+  return typeof s.distanceM === "number" ? Math.min(s.distanceM, ...(s.sections ?? []).map((x) => x.distanceM)) : undefined;
+}
+
 /**
- * Works their publisher states in several sections, told once: how many, and each with what differs (whether it is
- * closed, its facts, its times where they are not the entry's own, how far it is). Sections of which all that is alike,
- * such as the two directions of one stretch, are said together with their number. `when` words a section's times,
- * `far` its distance. Nothing for works of one row.
+ * Works their publisher states in several sections, told once: how many, what is alike in all of them (their place,
+ * facts and times) once, and then each with only what differs and how far it is. Sections of which all that is alike,
+ * such as the two directions of one stretch, are said together with their number. `when` words a section's times where
+ * they are not the entry's own, `far` its distance. Nothing for works of one row.
  */
 export function sectionsText(s: Sectioned, language: Language, now: Date, when: (v: T.RoadSection["validity"]) => string, far: (m: number) => string): string[] {
   const sections = s.sections ?? [];
@@ -141,17 +146,24 @@ export function sectionsText(s: Sectioned, language: Language, now: Date, when: 
   const mixed = sections.some((x) => x.kind !== sections[0]!.kind);
   const shut = pick(language, { de: "gesperrt", en: "closed", ru: "закрыто", bg: "затворено", uk: "закрито", ro: "închis", tr: "kapalı" });
   const open = pick(language, { de: "nicht voll gesperrt", en: "not fully closed", ru: "закрыто не полностью", bg: "не е изцяло затворено", uk: "закрито не повністю", ro: "nu este închis complet", tr: "tamamen kapalı değil" });
+  const onePlace = sections.every((x) => x.place !== null && x.place === sections[0]!.place);
+  const each = sections.map((x) => [
+    // a section with no length says its place, which else repeats it; a place they all share is said once
+    ...(x.place !== null && (onePlace || x.lengthM === null) ? [x.place] : []),
+    ...(mixed ? [x.kind === "closure" ? shut : open] : []),
+    ...workFactsText(x, language, worksNow(x, now)),
+    ...(factsOf(x) === null ? lengthOf(x, language) : []),
+    ...(x.validity.from === s.validity.from && x.validity.until === s.validity.until ? [] : [when(x.validity)]),
+  ]);
+  const alike = each[0]!.filter((w) => each.every((words) => words.includes(w)));
   const said = new Map<string, number>();
-  for (const x of sections) {
-    const timed = x.validity.from === s.validity.from && x.validity.until === s.validity.until ? [] : [when(x.validity)];
-    // a section with no length says its place, which else repeats it
-    const place = x.lengthM === null && x.place !== null ? [x.place] : [];
-    const words = [...place, ...(mixed ? [x.kind === "closure" ? shut : open] : []), ...workFactsText(x, language, worksNow(x, now)), ...(factsOf(x) === null ? lengthOf(x, language) : []), ...timed, far(x.distanceM)].join(", ");
+  sections.forEach((x, i) => {
+    const words = [...each[i]!.filter((w) => !alike.includes(w)), far(x.distanceM)].join(", ");
     said.set(words, (said.get(words) ?? 0) + 1);
-  }
-  const list = [...said].map(([words, n]) => (n === 1 ? words : `${n} × ${words}`)).join("; ");
+  });
+  const list = `${alike.length === 0 ? "" : ` (${pick(language, { de: "alle", en: "all", ru: "все", bg: "всички", uk: "усі", ro: "toate", tr: "tümü" })}: ${alike.join(", ")})`}: ${[...said].map(([words, n]) => (n === 1 ? words : `${n} × ${words}`)).join("; ")}`;
   const n = sections.length;
-  return [pick(language, { de: `${n} Abschnitte: ${list}`, en: `${n} sections: ${list}`, ru: `участков: ${n}: ${list}`, bg: `участъци: ${n}: ${list}`, uk: `ділянок: ${n}: ${list}`, ro: `${n} tronsoane: ${list}`, tr: `${n} kesim: ${list}` })];
+  return [pick(language, { de: `${n} Abschnitte${list}`, en: `${n} sections${list}`, ru: `участков: ${n}${list}`, bg: `участъци: ${n}${list}`, uk: `ділянок: ${n}${list}`, ro: `${n} tronsoane${list}`, tr: `${n} kesim${list}` })];
 }
 
 /** The sections as data, each whole; nothing for works of one row. */

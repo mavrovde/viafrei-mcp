@@ -4,6 +4,7 @@
  * in `_meta`, and the model-actionable errors. Every answer starts from the API contract's v0.3.0 example
  * (test/fixtures/api-openapi.json), changed only in the fields a case is about.
  */
+import { LANGUAGES } from "../src/presentation.js";
 import { namedTowns } from "../src/tools/context.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { HttpResponse } from "msw";
@@ -1931,10 +1932,54 @@ describe("a town and a thing the place search does not hold", () => {
       const r = await call("get_departures", { place: "Ecke, Neustadt", language: "en" });
       expect(r.structuredContent).toMatchObject({ ambiguous: true, query: "Neustadt" });
     });
+    it("a Land or the country beside the town is where it lies, never the town", () => {
+      expect(namedTowns("Hauptstraße 5, Leipzig, Sachsen")).toEqual({ towns: [{ town: "Leipzig", thing: "Hauptstraße 5" }], land: "14" });
+      expect(namedTowns("36037 Fulda, Hessen, Deutschland")).toEqual({ towns: [{ town: "Fulda", thing: "" }], land: "06" });
+      expect(namedTowns("Hauptstraße 5 Fulda, Germany")).toEqual({ towns: [{ town: "Fulda", thing: "Hauptstraße 5" }] });
+      expect(namedTowns("Hauptstraße 5, Saxony")).toEqual({ towns: [], land: "14" });
+      for (const city of ["Berlin", "Hamburg", "Bremen"]) expect(namedTowns(`Hauptstraße 5, ${city}`)).toEqual({ towns: [{ town: city, thing: "Hauptstraße 5" }] });
+    });
+    it("the town of a text with its Land, not a town called like the Land", async () => {
+      const rows = [row("Sachsen b.Ansbach", "municipality", 49.29), row("Brandenburg an der Havel", "municipality", 52.41), row("Leipzig", "municipality", 51.34), row("Cottbus", "municipality", 51.76)];
+      held(rows);
+      const r = await call("check_weather_warnings", { place: "Leipziger Straße 1, Leipzig, Sachsen", language: "en" });
+      expect(body(r)).toContain('Leipzig (measured from the town centre — I found no "Leipziger Straße 1" there)');
+      expect(query("listPlaces").at(-1)).toMatchObject({ q: "Leipzig", kind: "municipality", state: "14" });
+      const c = await call("check_weather_warnings", { place: "36037 Cottbus, Brandenburg", language: "en" });
+      expect(at()).toEqual(["51.34,9.4", "51.76,9.4"]);
+      expect(body(c)).not.toContain("town centre");
+    });
+    it("the resolver's town in another Land than the one named is not taken", async () => {
+      held([], wendel);
+      expect((await call("check_weather_warnings", { place: "Leipziger Straße 1, St. Wendel, Hessen", language: "en" })).isError).toBe(true);
+      held([], wendel);
+      await call("check_weather_warnings", { place: "Leipziger Straße 1, St. Wendel, Saarland", language: "en" });
+      expect(at()).toEqual(["49.468,7.173"]);
+    });
+    it("a town of exactly the name goes before one whose name goes on", async () => {
+      held([row("Halle an der Saale", "municipality", 51.48), row("Halle", "municipality", 52.06)]);
+      await call("check_weather_warnings", { place: "Leipziger Straße 1, Halle", language: "en" });
+      expect(at()).toEqual(["52.06,9.4"]);
+    });
+    it("two towns and no street: the far larger one, else the question which", async () => {
+      held([{ ...row("Köln", "municipality", 50.94), population: 1000000 }, { ...row("Burg", "municipality", 52.27), population: 20000 }, { ...row("Neuburg", "municipality", 48.73), population: 30000 }]);
+      const r = await call("check_weather_warnings", { place: "Köln, Burg", language: "en" });
+      expect(at()).toEqual(["50.94,9.4"]);
+      expect(body(r)).toContain('Köln (measured from the town centre — I found no "Burg" there)');
+      const said = await Promise.all(LANGUAGES.map((language) => call("check_weather_warnings", { place: "Neuburg, Burg", language })));
+      expect(at()).toHaveLength(1);
+      for (const a of said) expect(a.structuredContent).toMatchObject({ ambiguous: true, query: "Neuburg, Burg", candidates: [{ name: "Burg" }, { name: "Neuburg" }] });
+      expect(new Set(said.map((a) => body(a).split("\n")[0])).size).toBe(LANGUAGES.length);
+      expect(body(said[LANGUAGES.indexOf("en")]!)).toContain('"Neuburg, Burg" names several places');
+    });
+    it("a town and a thing that is no town: the town", async () => {
+      held([row("Köln", "municipality", 50.94)]);
+      expect(body(await call("check_weather_warnings", { place: "Köln, Hbf", language: "en" }))).toContain('Köln (measured from the town centre — I found no "Hbf" there)');
+    });
     it("a lone name has no town beside it; of many parts the last three are read", () => {
-      expect(["Hamburg", "36037", "Hauptstraße 5", "36037, "].map((q) => namedTowns(q))).toEqual([[], [], [], []]);
-      expect(namedTowns("A 7 Hamburg")).toEqual([{ town: "Hamburg", thing: "A 7" }]);
-      expect(namedTowns("a, b, c, d")).toEqual([{ town: "d", thing: "a, b, c" }, { town: "c", thing: "a, b, d" }, { town: "b", thing: "a, c, d" }]);
+      expect(["Hamburg", "36037", "Hauptstraße 5", "36037, "].map((q) => namedTowns(q))).toEqual([{ towns: [] }, { towns: [] }, { towns: [] }, { towns: [] }]);
+      expect(namedTowns("A 7 Hamburg")).toEqual({ towns: [{ town: "Hamburg", thing: "A 7" }] });
+      expect(namedTowns("a, b, c, d")).toEqual({ towns: [{ town: "d", thing: "a, b, c" }, { town: "c", thing: "a, b, d" }, { town: "b", thing: "a, c, d" }] });
     });
   });
 });
@@ -1944,13 +1989,13 @@ describe("works their publisher states in several sections (viafrei-api #546)", 
     const own = { from: "2026-03-15T23:00:00Z", until: "2026-12-31T23:00:00Z" };
     const sec = (id: string, o: object = {}) => ({ id, kind: "closure", severity: "road_closed", validity: own, location: { lat: 52.5, lon: 12.3 }, distanceM: 600, place: "L96, 761 m", lanes: { closed: 1, total: 1 }, lengthM: 761, ...o });
     const base = ex<{ situations: Record<string, unknown>[] }>("listRoadConditions");
-    const work = { ...base.situations[0], id: "roadworks:x:1", kind: "closure", severity: "road_closed", road: "L96", directionText: null, headline: "Straßenbau", subtitle: null, description: "Vollsperrung im Ort", delayMin: null, distanceM: 0, validity: own, lengthM: 761, lanes: { closed: 1, total: 1 }, workFacts: undefined, wordsPhase: undefined, sections: [sec("roadworks:x:1", { distanceM: 0 }), sec("roadworks:x:2"), sec("roadworks:x:3", { validity: { ...own, until: null } })] };
+    const work = { ...base.situations[0], id: "roadworks:x:1", kind: "closure", severity: "road_closed", road: "L96", directionText: null, headline: "Straßenbau", subtitle: null, description: "Vollsperrung im Ort", delayMin: null, distanceM: 600, validity: own, lengthM: 761, lanes: { closed: 1, total: 1 }, workFacts: undefined, wordsPhase: undefined, sections: [sec("roadworks:x:1", { distanceM: 200 }), sec("roadworks:x:2"), sec("roadworks:x:3", { validity: { ...own, until: null } })] };
     serve("listRoadConditions", { ...base, situations: [work] });
     const r = await call("check_road_status", { lat: 52.5, lon: 12.3, language: "en" });
     const line = body(r).split("\n").find((l) => l.includes("L96"))!;
-    expect(line).toContain("3 sections: lanes closed: 1 of 1, 761 m long, 0 m; lanes closed: 1 of 1, 761 m long, 600 m; lanes closed: 1 of 1, 761 m long, 16/03/2026, 00:00 – ?, 600 m");
-    expect(body(r).match(/L96/gu)).toHaveLength(1);
-    expect(r.structuredContent).toMatchObject({ counts: { closed: 1 }, events: [{ sections: [{ id: "roadworks:x:1" }, { id: "roadworks:x:2", lanesClosed: 1 }, { id: "roadworks:x:3", until: null }] }] });
+    expect(line).toContain("3 sections (all: L96, 761 m, lanes closed: 1 of 1, 761 m long): 200 m; 600 m; 16/03/2026, 00:00 – ?, 600 m");
+    expect(line).toMatch(/ · 200 m$/u);
+    expect(r.structuredContent).toMatchObject({ counts: { closed: 1 }, events: [{ distanceM: 200, sections: [{ id: "roadworks:x:1" }, { id: "roadworks:x:2", lanesClosed: 1 }, { id: "roadworks:x:3", until: null }] }] });
   });
 });
 
