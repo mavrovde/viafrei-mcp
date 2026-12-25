@@ -29,12 +29,12 @@ const WINTER = "winter_service";
 /** What was read around a place, and of the street asked where the question names one. */
 export type RoadContextRead = Envelope<T.RoadContextData> & { readonly street?: AskedStreet };
 
-const fill = (s: string, v: Readonly<Record<string, string | number>>): string => s.replace(/\{(\w+)\}/gu, (_, k: string) => String(v[k]));
-const counted = (p: Plural, n: number, language: Language, v: Readonly<Record<string, string | number>> = {}): string =>
+export const fill = (s: string, v: Readonly<Record<string, string | number>>): string => s.replace(/\{(\w+)\}/gu, (_, k: string) => String(v[k]));
+export const counted = (p: Plural, n: number, language: Language, v: Readonly<Record<string, string | number>> = {}): string =>
   fill(p[new Intl.PluralRules(localeOf(language)).select(n)] ?? p.other, { n: number(n, language), ...v });
-const number = (n: number, language: Language): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 1 }).format(n);
+export const number = (n: number, language: Language): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 1 }).format(n);
 /** "240 m", "1,3 km"; a whole kilometre without its zero; the units in the answer's script. */
-function distance(m: number, language: Language): string {
+export function distance(m: number, language: Language): string {
   const cyrillic = language === "ru" || language === "bg" || language === "uk";
   return m < 1000 ? `${Math.round(m)} ${cyrillic ? "м" : "m"}` : `${number(m / 1000, language)} ${cyrillic ? "км" : "km"}`;
 }
@@ -43,7 +43,7 @@ const short = (s: string): string => (s.length <= NAME_CHARS ? s : `${s.slice(0,
 const nameOf = (x: { name: string | null; ref?: string | null; detail?: string | null }): string => short([x.ref, x.name].filter((s) => s !== null && s !== undefined && s !== "").join(" ") || x.detail || "–");
 /** A phrase of the word list as a sentence of its own. */
 const sentence = (s: string, language: Language): string => `${s.slice(0, 1).toLocaleUpperCase(localeOf(language))}${s.slice(1).replace(/\.$/u, "")}.`;
-const line = (name: string, parts: readonly (string | null)[]): string => `- ${name} — ${parts.filter((p) => p !== null && p !== "").join(", ")}`;
+export const line = (name: string, parts: readonly (string | null)[]): string => `- ${name} — ${parts.filter((p) => p !== null && p !== "").join(", ")}`;
 
 /**
  * The day a list's entries were last read from their source, as the list says it: once behind its head (`all`) where every
@@ -154,7 +154,7 @@ function ofStreet(name: string, kinds: readonly T.RoadContextKind[]): AskedStree
 }
 
 /** The credits of the families answered; every one where a family has none of its own, so none is ever lost. */
-function creditedBy(meta: DataMeta, families: ReadonlySet<string>): DataMeta {
+export function creditedBy(meta: DataMeta, families: ReadonlySet<string>): DataMeta {
   const all = meta.attribution ?? [];
   return [...families].every((f) => all.some((a) => a.family === f)) ? { ...meta, attribution: all.filter((a) => families.has(a.family)) } : meta;
 }

@@ -72,7 +72,8 @@ describe.each([["a Land", LAND], ["a place", POINT]])("a road in %s", (_name, ar
     expect(textOf(r)).not.toContain(NO_REPORT.de);
     expect(textOf(r)).toContain("\n… 1 weitere Meldung zu dieser Straße, hier nicht gelistet.");
     expect(sc(r).events.map((e) => e.id)).toEqual(["b27"]);
-    expect(sc(r)).toMatchObject({ more: false, counts: { jams: 0, closed: 0, restricted: 2, entries: 2 } });
+    expect(sc(r)).toMatchObject({ more: true, counts: { jams: 0, closed: 0, restricted: 2, entries: 2 } });
+    expect(sc(await ask(args))).toMatchObject({ more: false, counts: { entries: 2 } });
   });
 
   it("speaks of the road's rows in its lamp, counts, time and credits, not of the area's", async () => {

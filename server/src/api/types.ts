@@ -102,6 +102,26 @@ export type ParkingSite = {
   occupancy: { free: number | null; total: number | null; percent?: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
   /** The family of the site's own source; its credit is in meta.attribution. */
   sourceFamily?: string;
+  /** With include=forecast: how full the site's publisher forecasts it to be, by the hours of the day; never a count of now. */
+  forecast?: ParkingForecast | null;
+};
+/** ParkingForecast: its bands (local times; toTime earlier than fromTime runs over midnight) from the current hour on, and the day its edition is valid from. */
+export type ParkingForecast = { bands: { class: string; fromTime: string; toTime: string }[]; validFrom: string; sourceFamily: string };
+/** CityTrafficData (listCityTraffic): the measured state of a city's streets around a point, and its counting sites. */
+export type CityTrafficData = { radiusM: number; states: CityTrafficState[]; counts: CityCount[]; countsTotal: number };
+export type CityTrafficState = {
+  sourceFamily: string; measuredUtc: string;
+  /** False: the source lists only what does not flow; a segment it leaves out is flowing or not measured. */
+  listsAll: boolean;
+  counts: { level: string; word: string; count: number }[]; notFlowing: number;
+  segments: { level: string; word: string; speed: number | null; since: string | null; street: string | null; streetClass: string | null; streetClassCode: string | null; distanceM: number }[];
+};
+export type CityCount = {
+  sourceFamilies: string[]; name: string; street: string | null; distanceM: number; countedFrom: string | null; countedTo: string | null;
+  vehicles: number | null; heavyVehicles: number | null;
+  directions: { direction: string | null; directionCode: string | null; vehicles: number | null; usualVehicles: number | null }[];
+  usual: { vehicles: number; basis: string; dayKind: string; fromTime: string; toTime: string; days: number; month: string | null } | null;
+  usualMissing: string | null; percentOfUsual: number | null;
 };
 /** SpeedData */
 export type SpeedCamera = { id: string; kind: string; enforces: string | null; street: string | null; locationLabel: string | null; municipality: string | null; direction: string | null; limitKmh: number | null; lorryLimitKmh: number | null; firstDay: string | null; lastDay: string | null; dataAsOf: string | null; staleYear: number | null; location: LatLon | null; sourceFamily: string };

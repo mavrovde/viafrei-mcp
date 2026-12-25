@@ -23,7 +23,7 @@ type Spec = {
 /** The API's own document, as the API serves it at /v1/openapi.json. */
 const API_SPEC = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as Spec;
 /** The proposed operations (x-proposed): in no released API yet. */
-const PROPOSED = JSON.parse(readFileSync(new URL("./fixtures/api-proposed.json", import.meta.url), "utf8")) as Pick<Spec, "paths">;
+const PROPOSED = JSON.parse(readFileSync(new URL("./fixtures/api-proposed.json", import.meta.url), "utf8")) as Pick<Spec, "paths"> & { parameters: Record<string, Param[]> };
 /** The contract the mock answers: the API's document with the proposed operations merged in, as gen-operations.mjs merges them. */
 export const SPEC: Spec = { ...API_SPEC, paths: { ...API_SPEC.paths, ...PROPOSED.paths } };
 
@@ -38,7 +38,7 @@ export const OPS: Op[] = Object.entries(SPEC.paths).flatMap(([path, item]) =>
       const content = op.responses?.[String(status)]?.content?.["application/json"];
       const example = content?.example ?? (content?.examples === undefined ? undefined : Object.values(content.examples)[0]?.value);
       const shared = (item as { parameters?: Param[] }).parameters;
-      return { operationId: op.operationId!, method, path, status, example, responses: op.responses ?? {}, query: queryOf(shared, op.parameters), proposed: (op as { "x-proposed"?: boolean })["x-proposed"] === true };
+      return { operationId: op.operationId!, method, path, status, example, responses: op.responses ?? {}, query: queryOf(shared, op.parameters, PROPOSED.parameters[op.operationId!]), proposed: (op as { "x-proposed"?: boolean })["x-proposed"] === true };
     }),
 );
 
@@ -75,10 +75,17 @@ export function offering(offered: readonly string[] = [], respond?: () => Respon
   });
 }
 
-/** The API's /v1/openapi.json answer: its own document, with the proposed operations `offered` as a later API would list them. */
+/**
+ * The API's /v1/openapi.json answer: its own document, with the proposed operations `offered` as a later API would list
+ * them; `id?name` offers a proposed parameter of a released operation.
+ */
 export function apiDocument(offered: readonly string[]): Response {
   const proposed = Object.fromEntries(Object.entries(PROPOSED.paths).filter(([, item]) => Object.values(item).some((op) => offered.includes(op.operationId ?? ""))));
-  return HttpResponse.json({ ...API_SPEC, paths: { ...API_SPEC.paths, ...proposed } }, { headers: { "content-type": "application/vnd.oai.openapi+json;version=3.1" } });
+  const released = Object.fromEntries(Object.entries(API_SPEC.paths).map(([path, item]) => [path, Object.fromEntries(Object.entries(item).map(([method, op]) => {
+    const gained = (PROPOSED.parameters[op.operationId ?? ""] ?? []).filter((p) => offered.includes(`${op.operationId!}?${p.name!}`));
+    return [method, gained.length === 0 ? op : { ...op, parameters: [...(op.parameters ?? []), ...gained] }];
+  }))]));
+  return HttpResponse.json({ ...API_SPEC, paths: { ...released, ...proposed } }, { headers: { "content-type": "application/vnd.oai.openapi+json;version=3.1" } });
 }
 
 /**

@@ -141,6 +141,16 @@ describe("check_road_status", () => {
     expect(sc(await call("check_road_status", at))["counts"]).toEqual({ jams: 3, closed: 2, restricted: 1, entries: 4 });
   });
 
+  it("more: true when the limit leaves entries out, though the counts are whole", async () => {
+    serve("listRoadConditions", (d) => ({ ...d, situations: ["a", "b", "c"].map((id) => situation({ id })) }));
+    expect(sc(await call("check_road_status", { ...at, limit: 2 }))).toMatchObject({ more: true, counts: { entries: 3 } });
+    expect(sc(await call("check_road_status", { ...at, limit: 3 }))).toMatchObject({ more: false, counts: { entries: 3 } });
+    for (const hidden of [4, 0]) {
+      serve("getMotorwayConditions", (d) => ({ ...d, roadStatus: { windowEnd: "2026-03-31T00:00:00Z", counts: { closed: 0, restricted: 5, planned: 0, programme: 0, current: 0, total: 5, currentFamilies: [] }, items: [], hidden, hiddenClosures: 0, canRaise: false, sourcesAnswered: [], guidance: [], plannedWorksHaveNoCoordinates: false } }));
+      expect(sc(await call("check_road_status", { road: "A8" }))["more"]).toBe(hidden > 0);
+    }
+  });
+
   it("a Land and a motorway carry no radius", async () => {
     expect(sc(await call("check_road_status", { place: "Bayern" }))).toMatchObject({ place: "Bayern", road: null, radiusKm: null });
     expect(sc(await call("check_road_status", { road: "A8" }))).toMatchObject({ place: null, road: "A8", radiusKm: null });

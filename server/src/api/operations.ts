@@ -283,7 +283,11 @@ export const OPERATIONS = {
       "free_min",
       "kind",
       "facilities",
-      "lang"
+      "lang",
+      "include"
+    ],
+    "proposedQuery": [
+      "include"
     ],
     "required": [
       "at"
@@ -676,6 +680,21 @@ export const OPERATIONS = {
     "query": [
       "at",
       "kinds",
+      "limit",
+      "lang"
+    ],
+    "required": [
+      "at"
+    ],
+    "proposed": true
+  },
+  "listCityTraffic": {
+    "method": "GET",
+    "path": "/v1/city-traffic",
+    "pathParams": [],
+    "query": [
+      "at",
+      "radius_m",
       "limit",
       "lang"
     ],

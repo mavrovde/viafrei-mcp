@@ -13,7 +13,7 @@ import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, standTime, toolError, toolResult, type Language, type Words, pick } from "../presentation.js";
 import { afterYes, conditionNoteOf, isSidOffer, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../sid-consent.js";
-import { atParam, bool, isResult, looksLikeHouseNumber, num, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
+import { atParam, bool, isResult, looksLikeHouseNumber, num, OPTIONAL_READ_MS, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
@@ -25,6 +25,7 @@ import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
 import { findChargingStation } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
+import { cityTrafficStructured, cityTrafficText, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
@@ -42,7 +43,7 @@ import { describeLocation, haversineM } from "./location.js";
 import { roadGapLine, roadGapOf, type RoadGap } from "./road-gaps.js";
 import { findDisabledBays } from "./parking-bays.js";
 import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking-gaps.js";
-import { isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
+import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { addressAnswer, normalizeName } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
@@ -1370,6 +1371,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   let undated = false;
   let lorryAround = false;
   let context: RoadContextRead | undefined;
+  let city: CityTrafficRead | undefined;
   const asked = road?.replace(/\s/g, "").toUpperCase();
   // A motorway asked by its number alone: its road status; with a place or a point, the place's situations on it
   // (the narrowing the "… more" line offers: road and place together).
@@ -1385,7 +1387,8 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     structured = roadStatusStructured(language, null, code, r.data, r.meta, limit, true);
     const status = r.data.roadStatus ?? null;
     const said = status === null ? null : roadStatusOf(status, r.meta, language);
-    if (said !== null) structured = { ...structured, ...roadStatusData(said, language) };
+    // The list the text gives is the status's: more than it holds, whatever the read itself listed.
+    if (said !== null) structured = { ...structured, more: said.hidden > 0, ...roadStatusData(said, language) };
     body = said === null ? roadStatusBody(r.data, language, limit, code, true, r.meta.page?.hasMore === true) : roadStatusText(code, said, language);
   } else if (asked !== undefined && /^[BLS]\d{1,4}$/u.test(asked) && args["place"] === undefined && args["lat"] === undefined) {
     // A federal or Land road asked by its number alone: the API reads the situations naming it (a Kreisstraße is no reference).
@@ -1396,7 +1399,8 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   } else if (place !== undefined && args["lat"] === undefined && vehicle === undefined && (land = landOf(place, language)) !== undefined) {
     // A Land asked as the place: its situations, as today's server reads a Land (by its key, not a circle).
     // A lorry question keeps the place's point: its rules are read around a position.
-    const r = await areaRoads("listStateRoadConditions", { state: land.code, horizon_days: horizon }, limit, asked, ctx);
+    const [r, measured] = await Promise.all([areaRoads("listStateRoadConditions", { state: land.code, horizon_days: horizon }, limit, asked, ctx), asked === undefined ? cityTrafficOfLand(land, args, ctx) : undefined]);
+    city = measured;
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
     const gap = roadGapOf({ code: land.code }, asked, language, { situations: r.data.situations, credits: r.meta.attribution ?? [] });
@@ -1412,11 +1416,13 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     const around = aroundText(pos.label, pos.at);
     const radiusKm = roadReachKm(pos, ctx.api.config.roadReachKm);
     // The place itself asked: also what its road authorities publish there. One road or a lorry's rules is another question.
-    const [r, beside] = await Promise.all([
+    const [r, beside, measured] = await Promise.all([
       areaRoads("listRoadConditions", { at, radius_m: radiusKm * 1000, horizon_days: horizon }, limit, asked, ctx),
       asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx, undefined, askedStreet(args["lat"] === undefined ? place : undefined, pos.kind === "municipality" ? pos.name : undefined)) : undefined,
+      asked === undefined && vehicle === undefined ? readCityTraffic(pos.at, pos.label, ctx) : undefined,
     ]);
     context = beside;
+    city = measured;
     const readKm = kmRead(r.data, radiusKm);
     metas.push(r.meta);
     undated = asked !== undefined && r.meta.asOf === null;
@@ -1432,10 +1438,12 @@ const checkRoadStatus: Handler = async (args, ctx) => {
     if (lines.length === 0 && lorryAround) body += `\n\n${noLorryRule(lorryReachKm(vehicle), language)}`;
     if (lines.length > 0) body += `\n\n${pick(language, { de: "Lkw-Regeln:", en: "Lorry rules:", ru: `Правила для грузовиков:`, bg: `Правила за камиони:`, uk: `Правила для вантажівок:`, ro: `Reguli pentru camioane:`, tr: `Kamyon kuralları:` })}\n${lines.slice(0, 10).join("\n")}`;
   }
-  if (context !== undefined) {
-    // Its entries carry their own time: the answer's stays the messages'.
+  if (context !== undefined || city !== undefined) {
+    // Their entries carry their own time: the answer's stays the messages'.
     const asOf = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort()[0] ?? metas[0]?.generatedAt;
-    return toolResult(`${body}\n\n${roadContextText(context, language)}`, [...roadWeatherCredits(metas, null), context.meta], language, { structured: { ...structured, roadContext: roadContextStructured(context) }, ...(asOf === undefined ? {} : { asOf }) });
+    const blocks = [body, ...(city === undefined ? [] : [cityTrafficText(city, language)]), ...(context === undefined ? [] : [roadContextText(context, language)])];
+    const beside = [...(city === undefined ? [] : [city.meta]), ...(context === undefined ? [] : [context.meta])];
+    return toolResult(blocks.join("\n\n"), [...roadWeatherCredits(metas, null), ...beside], language, { structured: { ...structured, ...(city === undefined ? {} : { cityTraffic: cityTrafficStructured(city) }), ...(context === undefined ? {} : { roadContext: roadContextStructured(context) }) }, ...(asOf === undefined ? {} : { asOf }) });
   }
   // One road's rows in an area whose sources' time is unknown: no time is said, never the time of the read (rowsMeta).
   return toolResult(body, roadWeatherCredits(metas, null), language, { structured, ...(undated ? { asOf: null } : {}) });
@@ -1444,6 +1452,14 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
   return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until };
+}
+
+/** The measured city traffic of a Land that is itself a town (its name is a town's), around its centre; undefined for any other. */
+async function cityTrafficOfLand(land: { code: string }, args: Args, ctx: ToolContext): Promise<CityTrafficRead | undefined> {
+  const api = ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS);
+  const pos = await position({ place: args["place"] }, { ...ctx, api }).catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
+  if (pos === undefined || isResult(pos) || landOf(pos.name ?? "", ctx.language)?.code !== land.code) return undefined;
+  return readCityTraffic(pos.at, pos.label, ctx);
 }
 
 /**
@@ -1466,7 +1482,7 @@ function roadStatusStructured(language: Language, place: string | null, road: st
     place, road, radiusKm: radiusM === null ? null : radiusM / 1000, lamp: d.lamp, lampReason: d.lampReason,
     ...(around ? { nearest: nearestUnlisted(all, rows.length).map(event), notListed: more ? null : all.length - rows.length } : {}),
     counts: more ? null : { jams: Math.max(jams, lampJams), closed, restricted: all.length - jams - closed, entries: all.length },
-    more,
+    more: more || all.length > rows.length,
     events: rows.map(event),
   };
 }
@@ -1741,7 +1757,9 @@ const findParking: Handler = async (args, ctx) => {
     // A question with a filter is about sites that pass it: no bay does.
     if (kind === undefined && common.free_min === undefined && common.facilities === undefined) loadingAt = pos.at;
   }
-  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
+  // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
+  const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
+  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}) }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, ["loading_zone"])]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
   const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
@@ -1827,6 +1845,7 @@ function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean,
         distanceM: p.distanceM ?? null, distanceKm: p.distanceM === null || p.distanceM === undefined ? null : Math.round(p.distanceM / 100) / 10,
         spacesFree: o?.free ?? null, spacesTotal: o?.total ?? null, occupancyPercent: o?.percent ?? null, occupancyState: o?.state ?? null, occupancyObservedAt: o?.observedAt ?? null,
         occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired,
+        ...(p.forecast === null || p.forecast === undefined || forecastStretches(p.forecast, now).length === 0 ? {} : { publisherForecast: { hours: forecastStretches(p.forecast, now), editionValidFrom: p.forecast.validFrom, source: p.forecast.sourceFamily } }),
       };
     }),
     facilitiesInScope: total, withoutOccupancy: counted ?? (whole ? r.data.filter((p) => !(withheld && p.termsRequired) && !share(p) && (p.occupancy === null || p.occupancy.free === null)).length : null),

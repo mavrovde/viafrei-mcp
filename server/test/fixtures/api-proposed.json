@@ -1,6 +1,6 @@
 {
   "x-source": {
-    "comment": "Proposed operations, not in a released API: the paths this branch asks the API for, each marked x-proposed. They are merged into the contract fixture (api-openapi.json, the API's own document) by scripts/gen-operations.mjs and test/api-mock.ts; the MCP sends a request to one only once the API's own OpenAPI document lists it. components.schemas holds the members a released schema gains, copied from the API's document of the change; they leave with the pin of the release that carries them."
+    "comment": "Proposed operations, not in a released API: the paths this branch asks the API for, each marked x-proposed. They are merged into the contract fixture (api-openapi.json, the API's own document) by scripts/gen-operations.mjs and test/api-mock.ts; the MCP sends a request to one only once the API's own OpenAPI document lists it. parameters holds the query parameters a released operation gains, sent only once that document declares them. components.schemas holds the members a released schema gains, copied from the API's document of the change; they leave with the pin of the release that carries them."
   },
   "paths": {
     "/v1/coach-departures": {
@@ -679,6 +679,334 @@
         "x-example-request": "/v1/road-context?at=48.388,7.521&kinds=detour,winter_service&limit=2",
         "x-required-scope": "roads"
       }
+    },
+    "/v1/city-traffic": {
+      "get": {
+        "x-proposed": true,
+        "description": "Where a city measures its streets: the published state of the street segments around the position, counted by state with the nearest that are not flowing, and the newest vehicle counts of the counting sites nearby beside the usual count of the same interval, with what \"usual\" rests on. With too little history the answer says so and compares nothing. A state older than roads.city_state_max_age and a count older than roads.city_count_max_age are not answered. Needs the scope roads.",
+        "operationId": "listCityTraffic",
+        "parameters": [
+          {
+            "description": "The position: lat,lon in decimal degrees (WGS 84).",
+            "explode": false,
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "description": "The position: lat,lon in decimal degrees (WGS 84).",
+              "examples": [
+                "52.52,13.405"
+              ],
+              "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How far from the position, in metres, the street segments are counted and listed (100 to 3000). Default roads.city_state_radius_m, 2000. The counting sites have a radius of their own, roads.city_count_radius_m.",
+            "explode": false,
+            "in": "query",
+            "name": "radius_m",
+            "schema": {
+              "description": "How far from the position, in metres, the street segments are counted and listed (100 to 3000). Default roads.city_state_radius_m, 2000. The counting sites have a radius of their own, roads.city_count_radius_m.",
+              "format": "int64",
+              "maximum": 3000,
+              "minimum": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Most segments that are not flowing listed per source, nearest first (1 to 50). Default roads.city_state_limit, 10. The counts cover every segment in the radius.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most segments that are not flowing listed per source, nearest first (1 to 50). Default roads.city_state_limit, 10. The counts cover every segment in the radius.",
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "City traffic measured around a position",
+                    "value": {
+                      "data": {
+                        "location": {
+                          "lat": 48.388,
+                          "lon": 7.521
+                        },
+                        "radiusM": 1000,
+                        "states": [
+                          {
+                            "sourceFamily": "hh_verkehrslage",
+                            "measuredUtc": "2026-03-29T23:56:00Z",
+                            "measuredLocal": "2026-03-30T01:56:00+02:00",
+                            "listsAll": false,
+                            "counts": [
+                              {
+                                "level": "heavy",
+                                "word": "dicht",
+                                "count": 1
+                              },
+                              {
+                                "level": "congested",
+                                "word": "zäh",
+                                "count": 1
+                              }
+                            ],
+                            "notFlowing": 2,
+                            "segments": [
+                              {
+                                "id": "990001",
+                                "level": "heavy",
+                                "word": "dicht",
+                                "speed": null,
+                                "since": "2026-03-29T23:40:00Z",
+                                "street": null,
+                                "streetClass": "Hauptverkehrsstraße",
+                                "streetClassCode": "main_road",
+                                "location": {
+                                  "lat": 48.39,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 222
+                              },
+                              {
+                                "id": "990002",
+                                "level": "congested",
+                                "word": "zäh",
+                                "speed": null,
+                                "since": "2026-03-29T23:51:00Z",
+                                "street": null,
+                                "streetClass": "Sammelstraße",
+                                "streetClassCode": null,
+                                "location": {
+                                  "lat": 48.392,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 445
+                              }
+                            ]
+                          }
+                        ],
+                        "counts": [
+                          {
+                            "id": "ex:1",
+                            "sourceFamilies": [
+                              "hh_verkehrszaehlstellen",
+                              "hh_verkehrszaehlung"
+                            ],
+                            "name": "Zählstelle Sausneskamp",
+                            "street": null,
+                            "location": {
+                              "lat": 48.389,
+                              "lon": 7.521
+                            },
+                            "distanceM": 111,
+                            "countedFrom": "2026-03-29T23:30:00Z",
+                            "countedTo": "2026-03-29T23:45:00Z",
+                            "vehicles": 64,
+                            "summed": false,
+                            "heavyVehicles": 5,
+                            "directions": [
+                              {
+                                "direction": "Nord nach Süd",
+                                "directionCode": "south",
+                                "towards": null,
+                                "vehicles": 29,
+                                "heavyVehicles": null,
+                                "usualVehicles": 50
+                              },
+                              {
+                                "direction": "Süd nach Nord",
+                                "directionCode": "north",
+                                "towards": null,
+                                "vehicles": 35,
+                                "heavyVehicles": null,
+                                "usualVehicles": 50
+                              }
+                            ],
+                            "usual": {
+                              "vehicles": 95,
+                              "basis": "recorded_counts",
+                              "dayKind": "workday",
+                              "holidays": "nationwide",
+                              "fromTime": "01:30",
+                              "toTime": "01:45",
+                              "days": 5,
+                              "month": null,
+                              "firstDay": "2026-03-23",
+                              "lastDay": "2026-03-27"
+                            },
+                            "usualMissing": null,
+                            "percentOfUsual": 67
+                          }
+                        ],
+                        "countsTotal": 1
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "hh_verkehrslage",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlstellen",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlung",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "hh_verkehrslage",
+                            "domain": "roads",
+                            "publisher": "Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "text": "Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://licences.example/dl-de-by-2-0",
+                            "sourceUrl": "https://licences.example/dl-de-by-2-0"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlstellen",
+                            "domain": "roads",
+                            "publisher": "Zählstellen",
+                            "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlung",
+                            "domain": "roads",
+                            "publisher": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "withheld",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/city-traffic"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CityTrafficEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Measured traffic on the city streets around a position",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "The states and the counts come from the source families of the roads domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/city-traffic?at=48.388,7.521&radius_m=1000&limit=2\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/city-traffic?at=48.388,7.521&radius_m=1000&limit=2",
+        "x-required-scope": "roads"
+      }
     }
   },
   "components": {
@@ -1202,7 +1530,639 @@
           "items"
         ],
         "type": "object"
+      },
+      "ParkingForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "bands": {
+            "description": "The bands from now on, never empty: the first always holds the Berlin clock hour of meta.generatedAt, the later ones follow in the same forecast day. A site with no band for that hour has no forecast (null). An answer with a forecast is fresh until the next full hour at most (max-age).",
+            "items": {
+              "$ref": "#/components/schemas/ParkingForecastBand"
+            },
+            "type": "array"
+          },
+          "class": {
+            "description": "The class of the hour asked: green (spaces likely), yellow (few), red (likely full). A forecast, never a count of now: occupancy is the live report. Open enumeration.",
+            "enum": [
+              "green",
+              "yellow",
+              "red"
+            ],
+            "type": "string"
+          },
+          "dayType": {
+            "description": "The type of day it is the forecast for. A forecast day runs from 06:00 to 06:00 of the next morning; a public holiday is no type of its own.",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          },
+          "sourceFamily": {
+            "description": "The source family of the forecast; its attribution is in meta.attribution.",
+            "type": "string"
+          },
+          "validFrom": {
+            "description": "The day the publisher's edition is valid from.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "dayType",
+          "bands",
+          "validFrom",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "ParkingForecastBand": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "description": "How full the publisher forecasts the site to be: green (spaces likely), yellow (few), red (likely full). Open enumeration.",
+            "enum": [
+              "green",
+              "yellow",
+              "red"
+            ],
+            "type": "string"
+          },
+          "fromTime": {
+            "description": "Its start, local time.",
+            "examples": [
+              "09:00"
+            ],
+            "type": "string"
+          },
+          "toTime": {
+            "description": "Its end, local time; earlier than fromTime when it runs over midnight.",
+            "examples": [
+              "10:00"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "fromTime",
+          "toTime"
+        ],
+        "type": "object"
+      },
+      "CityTrafficEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CityTrafficData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "CityTrafficData": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "description": "The cross-sections of counting sites within roads.city_count_radius_m that are counted now or have a monthly profile, nearest first, at most roads.city_count_sections. Two cross-sections are never added together: one vehicle passes several.",
+            "items": {
+              "$ref": "#/components/schemas/CityCount"
+            },
+            "type": "array"
+          },
+          "countsTotal": {
+            "description": "How many such cross-sections lie in that radius.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The position asked."
+          },
+          "radiusM": {
+            "description": "The radius of states.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "states": {
+            "description": "One entry per source that measures a street within the radius and measured it within roads.city_state_max_age; empty where none does, which says nothing about the traffic.",
+            "items": {
+              "$ref": "#/components/schemas/CityTrafficState"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "location",
+          "radiusM",
+          "states",
+          "counts",
+          "countsTotal"
+        ],
+        "type": "object"
+      },
+      "CityTrafficState": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "description": "The segments listed within the radius by state, the most frequent first. Empty when the source measures the streets here and lists none now.",
+            "items": {
+              "$ref": "#/components/schemas/CityTrafficLevel"
+            },
+            "type": "array"
+          },
+          "listsAll": {
+            "description": "True when the source lists every segment it measures. False when it lists only those that are not flowing: a segment it does not list is then flowing or not measured, and no count of free segments is given.",
+            "type": "boolean"
+          },
+          "measuredLocal": {
+            "description": "measuredUtc in Europe/Berlin.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "measuredUtc": {
+            "description": "When the publisher measured the state, by its own stamp (UTC).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "notFlowing": {
+            "description": "The segments within the radius that are heavy, congested or at a standstill, before the limit.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "segments": {
+            "description": "The nearest of them, at most the limit.",
+            "items": {
+              "$ref": "#/components/schemas/CityTrafficSegment"
+            },
+            "type": "array"
+          },
+          "sourceFamily": {
+            "description": "The source family; its credit is in meta.attribution.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "measuredUtc",
+          "measuredLocal",
+          "listsAll",
+          "counts",
+          "notFlowing",
+          "segments"
+        ],
+        "type": "object"
+      },
+      "CityTrafficSegment": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The segment's id, stable while the publisher keeps the segment.",
+            "type": "string"
+          },
+          "level": {
+            "description": "Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "heavy",
+              "congested",
+              "standstill"
+            ],
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The segment's point nearest the asked position."
+          },
+          "since": {
+            "description": "Since when the segment has this state without a break, by the readings held; null when not known.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "speed": {
+            "description": "The measured speed in km/h; null where the publisher states none.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "street": {
+            "description": "The street's name; null where the publisher names none: the segment is then placed by streetClass and location alone, never by a name taken from another source.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "streetClass": {
+            "description": "The publisher's class of the street, verbatim in German (Hauptverkehrsstraße); null when not published, or when the publisher says it is not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "streetClassCode": {
+            "description": "streetClass as a code; null when it is null, or a word without a code. Open enumeration.",
+            "enum": [
+              "motorway",
+              "main_road",
+              "connecting_road",
+              "residents_road",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "word": {
+            "description": "The publisher's own word for the state, verbatim in German.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "word",
+          "speed",
+          "since",
+          "street",
+          "streetClass",
+          "streetClassCode",
+          "location",
+          "distanceM"
+        ],
+        "type": "object"
+      },
+      "CityTrafficLevel": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "level": {
+            "description": "The state as one of five: free, heavy (dense, not a jam), congested and standstill (a jam), unknown (the publisher says it cannot be measured now). Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "free",
+              "heavy",
+              "congested",
+              "standstill",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "word": {
+            "description": "The publisher's own word for the state, verbatim in German.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "word",
+          "count"
+        ],
+        "type": "object"
+      },
+      "CityCount": {
+        "additionalProperties": false,
+        "properties": {
+          "countedFrom": {
+            "description": "The start of the newest counted interval (UTC); null when nothing is counted now.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "countedTo": {
+            "description": "Its end (UTC); null when nothing is counted now.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "directions": {
+            "description": "Its directions; never added to vehicles, which holds them.",
+            "items": {
+              "$ref": "#/components/schemas/CityCountDirection"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "description": "The distance of its nearest site.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "heavyVehicles": {
+            "description": "The lorries and buses among them; null when not counted apart.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The publisher's id of the cross-section.",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "description": "The site's name as published.",
+            "type": "string"
+          },
+          "percentOfUsual": {
+            "description": "vehicles in per cent of usual.vehicles, whole per cent; null without either.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sourceFamilies": {
+            "description": "The source families it is read from; their credits are in meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "street": {
+            "description": "The street, as the publisher of the site names it; null when it names none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summed": {
+            "description": "True when the figures over the whole cross-section are the sum of its directions, false when its own site counts it.",
+            "type": "boolean"
+          },
+          "usual": {
+            "additionalProperties": false,
+            "description": "The usual count of the interval; null without one, and usualMissing says why.",
+            "properties": {
+              "basis": {
+                "description": "recorded_counts: the median of the counts of the same interval on earlier days of the same kind (days, firstDay, lastDay). monthly_profile: the publisher's archive of one month, the median of that hour over the month's days of the same kind (month, days). Open enumeration.",
+                "enum": [
+                  "recorded_counts",
+                  "monthly_profile"
+                ],
+                "type": "string"
+              },
+              "dayKind": {
+                "description": "The kind of day it is the usual count of: Monday to Friday, Saturday, or a Sunday or public holiday.",
+                "enum": [
+                  "workday",
+                  "saturday",
+                  "sunday_holiday"
+                ],
+                "type": "string"
+              },
+              "days": {
+                "description": "How many days it is the median of (the fewest of its sites').",
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "firstDay": {
+                "description": "With recorded_counts: the earliest day used; null otherwise.",
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fromTime": {
+                "description": "The interval's start, local time.",
+                "examples": [
+                  "07:15"
+                ],
+                "type": "string"
+              },
+              "holidays": {
+                "description": "Which public holidays dayKind knows: land = every one of the Land, nationwide = those of all Germany and only some of the Land's own: another holiday of that Land counts as an ordinary day.",
+                "enum": [
+                  "land",
+                  "nationwide"
+                ],
+                "type": "string"
+              },
+              "lastDay": {
+                "description": "With recorded_counts: the latest day used; null otherwise.",
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "month": {
+                "description": "With monthly_profile: the month measured; null otherwise.",
+                "examples": [
+                  "2025-06"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "toTime": {
+                "description": "The interval's end, local time.",
+                "examples": [
+                  "07:30"
+                ],
+                "type": "string"
+              },
+              "vehicles": {
+                "description": "The usual count over the whole cross-section; null when only its directions have one.",
+                "format": "int64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "vehicles",
+              "basis",
+              "dayKind",
+              "holidays",
+              "fromTime",
+              "toTime",
+              "days",
+              "month",
+              "firstDay",
+              "lastDay"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "usualMissing": {
+            "description": "Why there is no usual count: too few days of the same kind recorded (roads.city_usual_min_days), a monthly profile measured too long ago (roads.city_profile_max_age_months), or none for this hour. Null with a usual count. Open enumeration.",
+            "enum": [
+              "too_little_history",
+              "too_old",
+              "no_value_for_hour",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicles": {
+            "description": "The vehicles counted over the whole cross-section in that interval; null when it is not known (a direction is missing, or nothing is counted now). A count is no speed and no statement about a jam.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sourceFamilies",
+          "name",
+          "street",
+          "location",
+          "distanceM",
+          "countedFrom",
+          "countedTo",
+          "vehicles",
+          "summed",
+          "heavyVehicles",
+          "directions",
+          "usual",
+          "usualMissing",
+          "percentOfUsual"
+        ],
+        "type": "object"
+      },
+      "CityCountDirection": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "description": "The direction in the publisher's words (Nord nach Süd), verbatim in German; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "directionCode": {
+            "description": "The compass direction the traffic heads to, read from direction (Nord nach Süd: south); null when direction is null, or in words without a code.",
+            "enum": [
+              "north",
+              "northeast",
+              "east",
+              "southeast",
+              "south",
+              "southwest",
+              "west",
+              "northwest",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heavyVehicles": {
+            "description": "The lorries and buses among them; null when not counted apart.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "towards": {
+            "description": "Where it leads, in the publisher's words; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usualVehicles": {
+            "description": "The usual count of the direction, on the basis usual states; null without one.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vehicles": {
+            "description": "The vehicles counted in the interval; null without a count.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "directionCode",
+          "towards",
+          "vehicles",
+          "heavyVehicles",
+          "usualVehicles"
+        ],
+        "type": "object"
       }
     }
+  },
+  "parameters": {
+    "listParkingOptions": [
+      {
+        "description": "What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution), forecast (data[].forecast: how full the site's publisher forecasts it to be at this hour, where one does; its family credited in meta.attribution).",
+        "explode": false,
+        "in": "query",
+        "name": "include",
+        "schema": {
+          "description": "What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution), forecast (data[].forecast: how full the site's publisher forecasts it to be at this hour, where one does; its family credited in meta.attribution).",
+          "items": {
+            "enum": [
+              "disabled_bays",
+              "nearest_charging",
+              "forecast"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      }
+    ]
   }
 }

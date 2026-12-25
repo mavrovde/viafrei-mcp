@@ -10,8 +10,9 @@
  * is left out, never invented.
  */
 import type * as T from "../api/types.js";
-import { standTime, type Language, type Words, pick } from "../presentation.js";
+import { berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
 import { kmText } from "./nearby.js";
+import { fill } from "./road-context.js";
 
 /** The API's kinds as today's terms (presentation/language.ts TERMS): the English term carries the German sign word. */
 function KIND_TERM(): Record<string, Words> {
@@ -120,6 +121,62 @@ export function notFullNote(language: Language, sites: readonly T.ParkingSite[])
   });
 }
 
+/** The publisher's own forecast of how full a car park is, in the site's words: never a measurement, and from which edition. */
+function FORECAST_WORDS(language: Language) {
+  return pick(language, { de: {
+    line: "Prognose des Herausgebers für {band}: {cls} – keine Messung, Ausgabe vom {stand}",
+    cls: { green: "meist frei", yellow: "meist teilweise belegt", red: "meist voll" },
+  }, en: {
+    line: "Publisher’s forecast for {band}: {cls} – not a measurement, edition of {stand}",
+    cls: { green: "usually free", yellow: "usually partly occupied", red: "usually full" },
+  }, ru: {
+    line: "Прогноз издателя данных на {band}: {cls} – не измерение, версия от {stand}",
+    cls: { green: "обычно свободно", yellow: "обычно частично занято", red: "обычно заполнено" },
+  }, bg: {
+    line: "Прогноза на издателя на данните за {band}: {cls} – не е измерване, версия от {stand}",
+    cls: { green: "обикновено свободно", yellow: "обикновено частично заето", red: "обикновено пълно" },
+  }, uk: {
+    line: "Прогноз видавця даних на {band}: {cls} – не вимірювання, версія від {stand}",
+    cls: { green: "зазвичай вільно", yellow: "зазвичай частково зайнято", red: "зазвичай заповнено" },
+  }, ro: {
+    line: "Prognoza publicatorului datelor pentru {band}: {cls} – nu este o măsurătoare, ediția din {stand}",
+    cls: { green: "de obicei liber", yellow: "de obicei parțial ocupat", red: "de obicei plin" },
+  }, tr: {
+    line: "Veri yayımcısının {band} için tahmini: {cls} – ölçüm değildir, sürüm: {stand}",
+    cls: { green: "genellikle boş", yellow: "genellikle kısmen dolu", red: "genellikle dolu" },
+  } });
+}
+
+const DAY_MIN = 1440;
+const minuteOf = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+
+/**
+ * The forecast's hours from the band `now` lies in: neighbours of one class are one stretch, the current one and the next.
+ * Empty when no band holds `now` (an edition or an answer that is not of this hour).
+ */
+export function forecastStretches(f: T.ParkingForecast, now: Date): { class: string; from: string; to: string }[] {
+  const at = minuteOf(berlinTime(now.toISOString()));
+  const first = f.bands.findIndex((b) => (at - minuteOf(b.fromTime) + DAY_MIN) % DAY_MIN < ((minuteOf(b.toTime) - minuteOf(b.fromTime) + DAY_MIN) % DAY_MIN || DAY_MIN));
+  const out: { class: string; from: string; to: string }[] = [];
+  for (const b of first < 0 ? [] : f.bands.slice(first)) {
+    const last = out.at(-1);
+    if (last !== undefined && minuteOf(last.to) % DAY_MIN !== minuteOf(b.fromTime)) break;
+    if (last?.class === b.class) last.to = b.toTime;
+    else out.push({ class: b.class, from: b.fromTime, to: b.toTime });
+  }
+  return out.slice(0, 2);
+}
+
+/** "Publisher's forecast for 20:00–06:00: usually free – not a measurement, edition of 2025-09-01"; null without one for this hour. */
+export function forecastLine(f: T.ParkingForecast | null | undefined, language: Language, now: Date): string | null {
+  const [here, next] = f === null || f === undefined ? [] : forecastStretches(f, now);
+  const w = FORECAST_WORDS(language);
+  const cls = (c: string): string | undefined => (w.cls as Readonly<Record<string, string>>)[c];
+  if (here === undefined || cls(here.class) === undefined) return null;
+  const later = next === undefined || cls(next.class) === undefined ? "" : `; ${next.from}–${next.to}: ${cls(next.class)!}`;
+  return fill(w.line, { band: `${here.from}–${here.to}`, cls: `${cls(here.class)!}${later}`, stand: localDay(`${f!.validFrom}T12:00:00Z`, language, true) });
+}
+
 /** One site: "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
 export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date()): string {
   const de = language === "de";
@@ -137,7 +194,8 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
     spaces,
     p.termsRequired && p.occupancy === null ? occupancyHeldBack(language) : parkingOccupancyText(p.occupancy, language, now),
   ].filter((x): x is string => x !== null);
-  return `${i + 1}. ${name ?? kind} — ${parts.join(", ")}`;
+  const forecast = forecastLine(p.forecast, language, now);
+  return `${i + 1}. ${name ?? kind} — ${parts.join(", ")}${forecast === null ? "" : `\n   ${forecast}`}`;
 }
 
 /** The list's head line, as today's: a place is nearest first, a road list is in its own order. */
