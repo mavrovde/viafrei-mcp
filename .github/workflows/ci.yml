@@ -167,6 +167,8 @@ jobs:
       - run: npm run test:e2e:mock
       - name: The mutation run loses no mutant, and no file has too many static ones
         run: npm run test:mutation
+      - name: No test file makes a table static, by one run of the suite
+        run: npm run check:static
 
   # The image a release would publish: built, run as a deployment runs it, and scanned.
   image:

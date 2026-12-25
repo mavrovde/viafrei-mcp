@@ -5,7 +5,7 @@
 // minutes; this counts the same in seconds, on every pull request (mutation.test.mjs).
 // Checked on the 2.14.1 run (51344813303): 44 of its 52 files with static mutants count the same, handlers.ts's 109
 // among them. Its limit: what a test file calls outside a test (a hook, a describe) is static to Stryker too and is
-// not seen here (validate.ts: 40 there, none here), so the gather keeps its own check.
+// not seen here (validate.ts: 40 there, none here): static-suite.mjs counts those, by one run of the suite.
 //
 //   node scripts/static-mutants.mjs [server directory]   prints `<count> <file>` per file, exit 1 when one is over
 import { existsSync, readFileSync, realpathSync } from "node:fs";
