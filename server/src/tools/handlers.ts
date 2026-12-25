@@ -108,7 +108,7 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const word = KIND()[language]["recommendation"]!;
   // Said to be a recommendation whatever its headline says, so it is not read as a rule.
   const closed = isRecommendation(s) && what !== word ? word : closedWord(s, what, language);
-  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${streetOf(s, language)}${delay}${s.wordsPhase === undefined ? until : ` · ${withPhase(s.wordsPhase, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${streetOf(s, language)}${delay}${s.wordsPhase === undefined ? until : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -180,8 +180,12 @@ function REASON(): Record<Language, Record<string, string>> {
 };
 }
 
-export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal">, language: Language): string {
+export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal">, language: Language, listed = false): string {
   const lamp = lampWords(language)[d.lamp] ?? d.lamp;
+  // `listed`: closures stand in the list and none is in force, so the sentence says "in force", never that nothing is reported.
+  if (listed && d.lamp === "green") {
+    return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts in Kraft gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing in force reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD нет сообщений о действующих событиях — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD не е съобщено нищо в сила — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD немає повідомлень про чинні події — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic în vigoare raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD yürürlükte bir şey bildirmedi — yolun açık olduğunun garantisi değil` });
+  }
   if (d.lampReason === null || d.lamp === "green") {
     return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD ничего не сообщено — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD нищо не е съобщено — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD нічого не повідомлено — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD hiçbir şey bildirmedi — yolun açık olduğunun garantisi değil` });
   }
@@ -241,7 +245,7 @@ export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp"
 export function lampLine(d: LampOf, language: Language, now: Date): string {
   const l = lampNow(d, now);
   const at = l.plannedFrom === undefined ? null : standTime(l.plannedFrom, language, now);
-  if (at === null) return `${lampText(l, language)}${l.lamp === "red" && l.lampReason === "road_closed" ? redClosureWords(d.situations, language, now) : ""}.`;
+  if (at === null) return `${lampText(l, language, d.situations.some((s) => isClosure(s) && !inForce(s, now)))}${l.lamp === "red" && l.lampReason === "road_closed" ? redClosureWords(d.situations, language, now) : ""}.`;
   const planned = pick(language, { de: `Vollsperrung geplant ab ${at}, jetzt nicht in Kraft`, en: `full closure planned from ${at}, not in force now`, ru: `полное перекрытие запланировано с ${at}, сейчас не действует`, bg: `пълно затваряне, планирано от ${at}, сега не е в сила`, uk: `повне перекриття заплановано з ${at}, зараз не діє`, ro: `închidere totală planificată de la ${at}, nu este în vigoare acum`, tr: `${at} itibarıyla tam kapanma planlandı, şu anda yürürlükte değil` });
   if (l.lamp === "green") return pick(language, { de: `Ampel Grün: nichts in Kraft gemeldet; ${planned}.`, en: `traffic light green: nothing in force reported; ${planned}.`, ru: `светофор зелёный: о действующих событиях не сообщено; ${planned}.`, bg: `светофар зелено: нищо в сила не е съобщено; ${planned}.`, uk: `світлофор зелений: про чинні події не повідомлено; ${planned}.`, ro: `semafor verde: nimic în vigoare raportat; ${planned}.`, tr: `trafik ışığı yeşil: yürürlükte bir şey bildirilmedi; ${planned}.` });
   return `${lampText(l, language)}; ${planned}.`;
@@ -352,7 +356,9 @@ function nWords(): Record<Language, Record<"jams" | "warnings" | "closures" | "r
 export function roadWideLine(road: string, w: T.RoadWide, language: Language, now: Date = new Date()): string {
   const n = nWords()[language];
   const extra = w.warnings - w.jams;
-  const counts = `${n.jams(w.jams)}${extra > 0 ? `, ${n.warnings(extra)}` : ""}, ${n.closures(w.closures)}, ${n.roadworks(w.roadworks)}`;
+  // The API counts closures and works by the whole works' time, whatever phase runs now: said as the Land's count is.
+  const counted = pick(language, { de: "gezählt, in Kraft und geplant", en: "counted, in force and planned", ru: "посчитано, действующие и запланированные", bg: "преброени, действащи и планирани", uk: "пораховано, чинні та заплановані", ro: "numărate, în vigoare și planificate", tr: "sayılan, yürürlükte ve planlanan" });
+  const counts = `${n.jams(w.jams)}${extra > 0 ? `, ${n.warnings(extra)}` : ""}; ${counted}: ${n.closures(w.closures)}, ${n.roadworks(w.roadworks)}`;
   const p = w.police;
   const police = [p.jams > 0 ? n.jams(p.jams) : null, p.closures > 0 ? n.closures(p.closures) : null, p.restrictions > 0 ? n.restrictions(p.restrictions) : null,
     p.roadworks > 0 ? n.roadworks(p.roadworks) : null, p.reports > 0 ? n.reports(p.reports) : null].filter((x): x is string => x !== null);
@@ -710,7 +716,7 @@ export function roadEventLine(s: T.RoadSituation, language: Language): string {
     : from !== null ? pick(language, { de: ` (ab ${from})`, en: ` (from ${from})`, ru: ` (с ${from})`, bg: ` (от ${from})`, uk: ` (з ${from})`, ro: ` (de la ${from})`, tr: ` (${from} itibarıyla)` })
     : until !== null ? pick(language, { de: ` (bis ${until})`, en: ` (until ${until})`, ru: ` (до ${until})`, bg: ` (до ${until})`, uk: ` (до ${until})`, ro: ` (până la ${until})`, tr: ` (${until} tarihine kadar)` }) : "";
   const delay = s.delayMin === null ? "" : ` (+${s.delayMin} min)`;
-  return `• ${kind}${s.road ? ` ${s.road}` : ""}:${quoted}${dir}${delay}${s.wordsPhase === undefined ? when : ` (${withPhase(s.wordsPhase, when.replace(/^ \(|\)$/gu, ""), language)})`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `• ${kind}${s.road ? ` ${s.road}` : ""}:${quoted}${dir}${delay}${s.wordsPhase === undefined ? when : ` (${withPhase(s, when.replace(/^ \(|\)$/gu, ""), language)})`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -730,7 +736,7 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
     : from !== null ? pick(language, { de: `ab ${from}, Ende nicht angegeben`, en: `from ${from}, end not given`, ru: `с ${from}, окончание не указано`, bg: `от ${from}, краят не е посочен`, uk: `з ${from}, закінчення не вказано`, ro: `de la ${from}, sfârșit neindicat`, tr: `${from} itibarıyla, bitiş belirtilmemiş` })
     : until !== null ? pick(language, { de: `Beginn nicht angegeben, bis ${until}`, en: `start not given, until ${until}`, ru: `начало не указано, до ${until}`, bg: `началото не е посочено, до ${until}`, uk: `початок не вказано, до ${until}`, ro: `început neindicat, până la ${until}`, tr: `başlangıç belirtilmemiş, ${until} tarihine kadar` })
     : pick(language, { de: "ohne Zeitangabe", en: "no dates given", ru: `без указания времени`, bg: `без посочено време`, uk: `без зазначення часу`, ro: `fără date indicate`, tr: `tarih belirtilmemiş` });
-  return `- ${road === "" ? "" : `${road}: `}${what} · ${where} · ${withPhase(s.wordsPhase, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${road === "" ? "" : `${road}: `}${what} · ${where} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -990,7 +996,7 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
     // A jam is said with where it is; the source giving no place is said, not left out (#289 AC 6).
     ownPlace ?? (isJam(s) && jamPlace(s, language) === null ? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` }) : null),
     jam,
-    ...(s.wordsPhase === undefined ? times : [withPhase(s.wordsPhase, times.filter((x) => x !== null && x !== "").join(", "), language, now)]),
+    ...(s.wordsPhase === undefined ? times : [withPhase(s, times.filter((x) => x !== null && x !== "").join(", "), language, now)]),
     s.delayMin === null || s.delayMin <= 0 ? null : `+${s.delayMin} min`,
     s.lengthM === null || s.lengthM === undefined || s.lengthM <= 0 ? null : pick(language, { de: `auf ${kmText(s.lengthM, language)}`, en: `over ${kmText(s.lengthM, language)}`, ru: `на протяжении ${kmText(s.lengthM, language)}`, bg: `на ${kmText(s.lengthM, language)}`, uk: `на протязі ${kmText(s.lengthM, language)}`, ro: `pe ${kmText(s.lengthM, language)}`, tr: `${kmText(s.lengthM, language)} boyunca` }),
     s.distanceM === undefined ? null : pick(language, { de: `ca. ${kmText(s.distanceM, language)} entfernt`, en: `about ${kmText(s.distanceM, language)} away`, ru: `примерно в ${kmText(s.distanceM, language)}`, bg: `на около ${kmText(s.distanceM, language)}`, uk: `приблизно за ${kmText(s.distanceM, language)}`, ro: `la aproximativ ${kmText(s.distanceM, language)}`, tr: `yaklaşık ${kmText(s.distanceM, language)} uzaklıkta` }),

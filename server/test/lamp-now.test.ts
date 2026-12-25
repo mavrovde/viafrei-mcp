@@ -39,7 +39,7 @@ describe("lampNow (#289 A)", () => {
   it("a closure ended a minute ago does not hold red; with nothing else the lamp is green, not blank", () => {
     const d = red([closure(null, "2026-11-27T10:59:00Z")]);
     expect(lampNow(d, NOW)).toEqual({ lamp: "green", lampReason: null });
-    expect(lampLine(d, "en", NOW)).toMatch(/^traffic light green: nothing reported/u);
+    expect(lampLine(d, "en", NOW)).toMatch(/^traffic light green: nothing in force reported/u);
   });
   it("only planned closures: green, the planned start said", () => {
     const d = red([closure("2026-12-03T19:00:00Z", null)]);

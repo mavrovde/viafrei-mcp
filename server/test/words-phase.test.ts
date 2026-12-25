@@ -22,11 +22,12 @@ afterAll(() => { vi.useRealTimers(); });
 describe("the times of works told in phases", () => {
   it("the phase's own words in every language, for each state and for a missing start or end", async () => {
     const open = [RUNS, NEXT, OVER, { ...NEXT, until: null }, { ...RUNS, from: null }, { from: null, until: null, state: "in_force" as const }];
-    await pinned("words-phase", LANGUAGES.map((l) => [`${l}`, ...open.map((p) => `  ${phaseWords(p, l, NOW)}`), `  ${withPhase(RUNS, "X", l, NOW)}`].join("\n")).join("\n"));
+    const reached = new Date("2026-12-29T00:00:00Z");
+    await pinned("words-phase", LANGUAGES.map((l) => [`${l}`, `  ${phaseWords(RUNS, WHOLE.until, l, reached)}`, ...open.map((p) => `  ${phaseWords(p, WHOLE.until, l, NOW)}`), `  ${withPhase(work(RUNS), "X", l, NOW)}`].join("\n")).join("\n"));
   });
   it("works told as a whole keep their one time, and say no phase", () => {
-    expect(withPhase(undefined, "bis 1.1.", "de")).toBe("bis 1.1.");
-    expect(withPhase(RUNS, "", "en", NOW)).toBe(phaseWords(RUNS, "en", NOW));
+    expect(withPhase(work(), "bis 1.1.", "de")).toBe("bis 1.1.");
+    expect(withPhase(work(RUNS), "", "en", NOW)).toBe(phaseWords(RUNS, WHOLE.until, "en", NOW));
     expect(phaseData(work())).toEqual({});
     expect(phaseData(work(NEXT), NOW)).toEqual({ wordsPhase: NEXT });
     expect(wordsStart(work())).toBe(WHOLE.from);
@@ -71,22 +72,56 @@ describe("a phase that begins or ends while its answer is kept", () => {
     const now = new Date(`2026-12-25T${at}:00Z`);
     const s = work(kept);
     const runs = state === "in_force";
-    expect(phaseState(kept, now)).toBe(state);
+    expect(phaseState(kept, WHOLE.until, now)).toBe(state);
     expect(phaseData(s, now)).toEqual({ wordsPhase: { ...kept, state } });
     expect(inForce(s, now)).toBe(runs);
     expect(wordsToCome(s, now)).toBe(state === "not_begun");
     expect(closedWord(s, "Baustelle", "de", now)).toBe(runs ? "gesperrt" : state === "ended" ? undefined : "gesperrt ab 25.12.2026, 07:00");
     expect(lampNow(lampOf("green", kept, { lampReasonsTotal: 1 }), now)).toMatchObject(runs ? { lamp: "red", lampReason: "road_closed", lampReasonsTotal: 2 } : { lamp: "green", lampReason: null, lampReasonsTotal: 1 });
-    expect(phaseWords(kept, "en", now)).toContain({ not_begun: "not begun yet", in_force: "in force", ended: "over" }[state]);
+    expect(phaseWords(kept, WHOLE.until, "en", now)).toContain({ not_begun: "not begun yet", in_force: "in force", ended: "over" }[state]);
     expect(autobahnOrder([s, work(undefined, { id: "w", kind: "roadworks", severity: "low" })], now)[0]!.id).toBe(state === "not_begun" ? "w" : "1");
   });
-  it("read while it ran, asked after its end: over; a state the times do not decide is the API's", () => {
+  // At a phase's end the next one may start that minute: only the next reading knows, so nothing read as in force is taken out.
+  it.each([["07:59", "runs"], ["08:00", "reached"], ["08:02", "reached"], ["20:00", "over"]] as const)("read while it ran, asked at %s: %s", (at, is) => {
+    const now = new Date(`2026-12-25T${at}:00Z`);
+    const wordsPhase = { ...kept, state: "in_force" as const };
+    const s = work(wordsPhase, { validity: { from: WHOLE.from, until: "2026-12-25T20:00:00Z" } });
+    const over = is === "over";
+    expect(phaseState(wordsPhase, s.validity.until, now)).toBe(over ? "ended" : "in_force");
+    expect(phaseData(s, now)).toEqual({ wordsPhase: { ...kept, state: over ? "ended" : "in_force", ...(is === "reached" ? { nextPhaseUnread: true } : {}) } });
+    expect(inForce(s, now)).toBe(!over);
+    expect(phaseIdle(s, now)).toBe(over);
+    expect(closedWord(s, "Baustelle", "de", now)).toBe(over ? undefined : "gesperrt");
+    const line = lampLine({ ...(lampOf("red", wordsPhase) as object), lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }], situations: [s] } as never, "de", now);
+    expect(line).toMatch(over ? /^Ampel Grün: .* nichts in Kraft gemeldet/u : /^Ampel Rot/u);
+    const said = withPhase(s, "", "de", now);
+    expect([said.endsWith(", läuft"), said.endsWith(", Ende dieser Bauphase erreicht, die nächste ist noch nicht gelesen"), said.endsWith(", beendet")]).toEqual([is === "runs", is === "reached", over]);
+  });
+  it("nothing in force is said only over a list with a closure that is not in force", () => {
+    const now = new Date("2026-12-25T06:05:00Z");
+    const said = (...situations: T.RoadSituation[]): string => lampLine({ ...(lampOf("green", OVER) as object), situations } as never, "de", now);
+    const works = work(undefined, { kind: "roadworks", severity: "low" });
+    for (const rows of [[work(OVER)], [works, work(OVER)]]) expect(said(...rows)).toContain("nichts in Kraft gemeldet");
+    for (const rows of [[], [works], [work(OVER, { kind: "roadworks", severity: "low" })], [work(RUNS, { closureScope: "ramp" })]]) expect(said(...rows)).toContain("DWD nichts gemeldet");
+  });
+  it("a listed item: the whole works end with its measure, else with itself", () => {
+    const item = { label: "Arbeitsstelle", road: "A7", namedRoad: true, shown: "x", facts: null, from: WHOLE.from, to: END, measureTo: null, wordsPhase: { ...kept, state: "in_force" as const } };
+    vi.setSystemTime(new Date(END));
+    expect(roadStatusItem(item, "de")).toContain("beendet");
+    expect(roadStatusItem({ ...item, measureTo: WHOLE.until }, "de")).toContain("Ende dieser Bauphase erreicht");
+    vi.setSystemTime(NOW);
+  });
+  it("a state the times do not decide is the API's; what was read as in force stands, whatever its own times", () => {
     const after = new Date(END);
-    expect(phaseState({ ...kept, state: "in_force" }, after)).toBe("ended");
-    expect(phaseState({ from: START, until: null, state: "ended" }, after)).toBe("ended");
-    expect(phaseState({ from: START, until: null, state: "not_begun" }, after)).toBe("in_force");
-    expect(phaseState({ from: START, until: "2026-12-26T00:00:00Z", state: "ended" }, after)).toBe("in_force");
-    for (const state of ["not_begun", "in_force", "ended"] as const) expect(phaseState({ from: null, until: null, state }, after)).toBe(state);
+    const at = (p: T.WordsPhase, until: string | null = null): string => phaseState(p, until, after);
+    expect(at({ from: START, until: null, state: "ended" })).toBe("ended");
+    expect(at({ from: START, until: null, state: "not_begun" })).toBe("in_force");
+    expect(at({ from: START, until: "2026-12-26T00:00:00Z", state: "ended" })).toBe("in_force");
+    expect(at({ from: "2026-12-26T00:00:00Z", until: null, state: "in_force" })).toBe("in_force");
+    for (const state of ["not_begun", "in_force", "ended"] as const) {
+      expect(at({ from: null, until: null, state })).toBe(state);
+      expect(at({ from: START, until: null, state }, END)).toBe("ended");
+    }
   });
   it("only a closure of the carriageway that the API read as still to come turns the lamp red", () => {
     const now = new Date("2026-12-25T06:05:00Z");
