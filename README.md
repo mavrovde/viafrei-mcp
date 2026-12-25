@@ -2715,9 +2715,8 @@ one thing we cannot get any other way.
 The MCP server lives in [`server/`](server/): Streamable HTTP on `/mcp`, the
 legacy HTTP+SSE pair on `/sse` + `/messages`, and stdio. Every answer it gives
 comes from the ViaFrei API; it holds no data of its own. Each release is also a
-container image, `ghcr.io/mavrovde/viafrei-mcp:<version>`, for linux/amd64 and
-linux/arm64, signed keyless with cosign and carrying SLSA provenance and an SPDX
-SBOM. It runs as uid 10001 with a read-only root file system.
+container image, `ghcr.io/mavrovde/viafrei-mcp:<version>`, for linux/amd64,
+signed keyless with cosign and carrying SLSA provenance and an SPDX SBOM. It runs as uid 10001 with a read-only root file system.
 
 Both ways below need `VIAFREI_API_KEY`, a key for the ViaFrei API. No key is
 issued while the API is in its private preview, so a self-hosted copy cannot

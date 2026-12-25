@@ -12,8 +12,8 @@
  *
  *   node scripts/ci-gate.mjs <sha> <owner/repo> < runs.json     exit 0 green, 1 red, 2 bad input
  *
- * The server's own tests are not read here: image.yml calls server.yml on the same
- * commit as a job of its own run, so they run whatever paths the commit touched.
+ * A green CI run means that every job passed, or that a green run has tested exactly the same tree before: its last job
+ * ("CI result") is red for a job that was skipped or cancelled for any other reason.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

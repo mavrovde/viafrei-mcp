@@ -6,11 +6,10 @@
 #   tag           scripts/ci-gate.mjs checks the release commit's CI result
 #                 again, the annotated tag vX.Y.Z is created on the release
 #                 commit and pushed, and publish.yml is started on that tag
-#                 as a run of its own (workflow_dispatch, --ref vX.Y.Z,
-#                 dry_run=false). That run is the release: Snyk, the full
-#                 mutation run and the e2e against the real API before
-#                 anything is packed, then npm, then the image and the
-#                 release page.
+#                 as a run of its own (workflow_dispatch, --ref vX.Y.Z). That run
+#                 is the release: the mutants of the change and the e2e against
+#                 the real API before anything is packed, then npm, the image
+#                 and the release page.
 #   pull-request  release-please opens or updates the next release pull
 #                 request. It runs after tag, so the version it proposes is
 #                 computed from the tag just pushed; after a failed tag job it
@@ -107,7 +106,7 @@ jobs:
         run: |
           [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::release-please produced tag '$TAG', not vX.Y.Z"; exit 1; }
           if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-            echo "::error::tag $TAG exists already; tags are never moved. If it is on $SHA, start the release by hand: gh workflow run publish.yml --ref $TAG -f dry_run=false"
+            echo "::error::tag $TAG exists already; tags are never moved. If it is on $SHA, start the release by hand: gh workflow run publish.yml --ref $TAG"
             exit 1
           fi
           git config user.name "github-actions[bot]"
@@ -116,14 +115,15 @@ jobs:
           git push origin "refs/tags/$TAG"
       # GITHUB_TOKEN may send a workflow_dispatch (the one event of its own
       # that starts a workflow). On the tag, so the run is what a tag push
-      # would have started; dry_run=false, because its default is a rehearsal.
+      # would have started.
       - name: Start publish.yml on the tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag }}
         run: |
-          gh workflow run publish.yml --ref "$TAG" -f dry_run=false | tee -a "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          gh workflow run publish.yml --ref "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "publish.yml dispatched on $TAG: $GITHUB_SERVER_URL/$GH_REPO/actions/workflows/publish.yml" | tee -a "$GITHUB_STEP_SUMMARY"
 
   pull-request:

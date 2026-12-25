@@ -160,6 +160,8 @@ const hostExpression = /\bhttps?:\/\/([A-Za-z0-9._-]+)/gu;
  */
 const RESIDUE = new Map(RULES.historyNumberResidue.map(entry => [entry.blob, entry]));
 const residueSeen = new Map();
+/** The lines read once and found clean, for every file of this run: they are all read with one ruleset (scanFile). */
+const cleanLines = new Set();
 
 function scan(label, text, checkHosts, blob) {
     const residue = blob === undefined ? undefined : RESIDUE.get(blob);
@@ -173,6 +175,7 @@ function scan(label, text, checkHosts, blob) {
         text,
         patterns: RULES.repositoryPatterns,
         rules: RULES,
+        cleanLines,
         onFinding: finding => {
             // The `number` rule only, and only for a blob that is named in the
             // residue list. Every other kind of finding in the same blob is a
@@ -215,6 +218,51 @@ function scan(label, text, checkHosts, blob) {
 
 function isProbablyText(buffer) {
     return !buffer.includes(0);
+}
+
+/** The blobs one `git cat-file` process reads: enough that starting git costs nothing, few enough for its buffer. */
+const BLOBS_AT_ONCE = 100;
+
+/** Every (blob, path) pair of the commits' trees once, in the order of `revisions`, with the commit that brought it. */
+function pairsOf(revisions) {
+    const out = runGit(['diff-tree', '--stdin', '-r', '-m', '--root', '--no-renames', '--no-abbrev', '-z'], {
+        encoding: 'utf8',
+        input: `${revisions.join('\n')}\n`,
+        maxBuffer: 512 * 1024 * 1024
+    }).split('\0');
+    const seen = new Set();
+    const pairs = [];
+    let revision;
+    for (let at = 0; at < out.length; at += 1) {
+        if (!out[at].startsWith(':')) {
+            revision = out[at].trim().slice(0, 40);
+            continue;
+        }
+        const [, , , sha, status] = out[at].split(' ');
+        at += 1;
+        const pair = `${sha}\t${out[at]}`;
+        if (status !== 'D' && !seen.has(pair)) {
+            seen.add(pair);
+            pairs.push({ revision, sha, path: out[at] });
+        }
+    }
+    return pairs;
+}
+
+/** The contents of the blobs, in order; an object that is not here, or is no blob, is a refusal. */
+function blobsOf(shas) {
+    const out = runGit(['cat-file', '--batch'], { input: `${shas.join('\n')}\n`, maxBuffer: 512 * 1024 * 1024 });
+    let at = 0;
+    return shas.map(sha => {
+        const end = out.indexOf(10, at);
+        const [name, type, size] = out.toString('utf8', at, end).split(' ');
+        if (name !== sha || type !== 'blob') {
+            refuse(`object ${sha.slice(0, 12)} of the history could not be read as a blob`);
+        }
+        const from = end + 1;
+        at = from + Number(size) + 1;
+        return out.subarray(from, from + Number(size));
+    });
 }
 
 const withHistory = process.argv.includes('--history');
@@ -348,19 +396,17 @@ if (withHistory) {
     // process each, for under 1 300 distinct pairs, and on 2026-11-13 that
     // pushed a CI job past its 15-minute ceiling and a publish job to 14 min 25 s
     // of its 15. A finding is labelled with the newest commit that carries it.
-    const seenPairs = new Set();
+    // The pairs come from ONE git process, and the blobs from a few: a pair that is in any commit's tree was brought
+    // there by a commit that differs from one of its parents in it (a root commit from nothing; a merge is compared
+    // with each parent), so the differences of all commits name every pair. One process per commit and per blob took
+    // nearly five minutes of a CI job, most of it starting git. A finding is labelled with the newest commit that brought it.
+    const pairs = pairsOf(revisions);
     let blobs = 0;
-    for (const revision of revisions) {
-        const entries = git(['ls-tree', '-r', '-z', revision]).split('\0').filter(entry => entry !== '');
-        for (const entry of entries) {
-            const [meta, path] = entry.split('\t');
-            const sha = meta.split(' ')[2];
-            const pair = `${sha}\t${path}`;
-            if (seenPairs.has(pair)) {
-                continue;
-            }
-            seenPairs.add(pair);
-            const buffer = runGit(['cat-file', 'blob', sha]);
+    for (let at = 0; at < pairs.length; at += BLOBS_AT_ONCE) {
+        const some = pairs.slice(at, at + BLOBS_AT_ONCE);
+        const contents = blobsOf(some.map(({ sha }) => sha));
+        for (const [index, { revision, path, sha }] of some.entries()) {
+            const buffer = contents[index];
             if (!isProbablyText(buffer)) {
                 continue;
             }

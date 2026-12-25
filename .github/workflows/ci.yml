@@ -1,42 +1,62 @@
+# Every check of a change, in jobs that run at once and end within five minutes.
+# Nothing here contacts the public MCP endpoint or any data provider: the tests
+# start their own stubs.
+#
+# On a pull request all of it runs. On main the first job asks whether a CI run
+# has passed on exactly the same tree already (scripts/tree-green.sh), which a
+# merged pull request usually leaves behind; then nothing is tested twice. "CI
+# result" is red for every job that did not end the way it had to.
 name: CI
 
-# Build, offline tests, and the checks that keep this repository and the
-# published tarball free of anything belonging to the closed platform --
-# including the self-tests of those checks, which are the only thing standing
-# between a gate and a gate that has quietly stopped reading anything.
-#
-# Nothing here contacts the public MCP endpoint or any data provider. The tests
-# start their own stub server; the network is not part of the contract.
-
 on:
-  # `main` on push, everything else through its pull request. Both triggers used to fire
-  # for a branch with an open PR, so one push ran the whole matrix TWICE (#23).
-  #
-  # The cost of this shape, named rather than discovered later: a branch pushed with no
-  # pull request gets no CI. That is the right trade here - this repository's flow is
-  # push-then-open-immediately, the reviewer reads local commits before the push, and
-  # the publish workflow re-runs every gate against the tag regardless.
   push:
     branches: [main]
+  # Into main only: a pull request of another base that is turned to main then has no green run of the other base to show.
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces its running checks; main's are never cancelled.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
-    # Pinned, not `ubuntu-latest`. That label becomes Ubuntu 26 from 2026-10-19, and a
-    # runner image that changes under a workflow is a change nobody reviewed. publish.yml
-    # already pins this image, so pinning here also stops the push gate and the publish
-    # gate drifting onto different operating systems.
+  tree:
+    name: Tested already?
     runs-on: ubuntu-24.04
-    # Observed: a successful build-and-test job is ~100 s. Fifteen minutes is nine
-    # times that, so it never fires on a slow-but-working run - and it ends a HUNG
-    # one in minutes. On 2026-09-28 the Node 24 job of this workflow stopped
-    # returning inside the gate self-test and ran 1 h 49 min before being cancelled
-    # by hand, because GitHub's default is six hours (#25).
-    timeout-minutes: 15
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the CI runs that wrote a green tree
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+      green: ${{ steps.green.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - id: green
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TREE: ${{ steps.tree.outputs.tree }}
+        run: scripts/tree-green.sh "$TREE"
+
+  # The package on both Node versions it promises to run on.
+  build-and-test:
+    needs: tree
+    if: needs.tree.outputs.green != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -44,214 +64,149 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The leak sweep reads history; a shallow clone cannot answer what is
-          # in it, and a check that cannot run has not passed.
-          fetch-depth: 0
-
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-
-      # --ignore-scripts: no dependency's install hook runs in a job that can
-      # build or publish this package. The gate refuses a lifecycle script in
-      # OUR manifest; this is the same rule applied to everyone else's.
+      # --ignore-scripts, here and everywhere: no dependency's install hook runs.
       - run: npm ci --ignore-scripts
-
-      # FIRST, because `npm ci` above does not compare the root `version` field and
-      # nothing else here reads that pair (#18). Its home is this workflow rather than
-      # only publish.yml so the drift surfaces on the push that introduces it, not at
-      # the tag - when the only remedy is a new version.
       - name: Manifest and lockfile versions agree
         run: npm run check:versions
-
-      - name: Build
-        run: npm run build
-
-      - name: Offline tests
+      - name: Build and offline tests
         run: npm test
-
       - name: Publish-hygiene gate (built tarball)
         run: npm run check:tarball
-
-      - name: Publish-hygiene gate self-test (poisoned tarballs)
-        run: npm run test:gate
-
-      - name: Repository leak sweep (working tree and history)
-        run: node scripts/check-leaks.mjs --history
-
-      - name: Leak-sweep scope self-test
-        run: npm run test:leaks
-
-      # Also the sweep that keeps every spawned program coming from
-      # scripts/tools.mjs rather than from $PATH (javascript:S4036).
-      - name: Tool-resolution self-test
-        run: npm run test:tools
-
-      # API.md is generated from catalogue.json. This fails if either was edited
-      # without the other, which is the only drift a gate can catch here - the
-      # snapshot ageing against the live server is a dated fact, not a defect.
-      - name: API reference matches the catalogue snapshot
-        run: npm run check:docs
-
-      # The drift check above compares the document to the snapshot. This one checks
-      # the GENERATOR's own claims against inputs the snapshot does not contain -
-      # which is where its whitespace bug lived, invisible to a byte comparison.
-      - name: API-reference generator self-test
-        run: npm run test:docs
-
-      # The README's tool, prompt and resource tables are rendered from the same
-      # snapshot, between two markers, so the published README cannot carry a
-      # hand-typed catalogue that rots inside the tarball.
-      - name: README catalogue matches the catalogue snapshot
-        run: npm run check:readme
-
-      - name: README catalogue generator self-test
-        run: npm run test:readme
-
-      # SOURCES.md states counts ABOUT THE SERVER - how many tools, how many read-only,
-      # which are fuel and therefore excluded from its spot check. Nothing compared them
-      # with the snapshot, and the page spent two releases describing a server it no
-      # longer matched. The unnamed fuel tool was the serious half: that exclusion is an
-      # MTS-K licence condition, not a convenience (#32).
-      #
-      # Offline on purpose. Both files already ship together, so this needs no network
-      # and belongs on every push rather than at the cut. The snapshot's currency against
-      # the RUNNING server is the other half and cannot be a CI step (#33).
-      - name: Sources page agrees with the catalogue snapshot
-        run: npm run check:sources
-
-      # And the proof it can say no, including the three defects it exists for - a stale
-      # count, an unnamed fuel tool, and a derived call count that disagrees with
-      # read-only minus the excluded tools.
-      - name: Sources-consistency self-test
-        run: npm run test:sources
-
-      # The server lists no source: which there are and how each is credited comes from the API at run time, so a new
-      # one appears in the answers without a release. A source's id or name written into the code would undo that.
-      - name: No source is named in the code
-        run: npm run check:source-names
-      - name: Source-names self-test
-        run: npm run test:source-names
-
-      # The cut-time probe compares the snapshot with the RUNNING server, so it is the
-      # one script here that makes a network call and it is deliberately NOT a CI step
-      # (#33) - this repository's whole test posture is that CI reaches nothing.
-      #
-      # Its SELF-TEST is offline: every case runs against a local stub on loopback, so
-      # the thing CI can check is that the probe can still say no - and in particular
-      # that it tells a snapshot that is WRONG about the server from one that is merely
-      # DATED, which are the two real histories and need different remedies.
-      - name: Cut-time probe self-test (offline, against a local stub)
-        run: npm run test:probe
-
-      # The freshness probe runs on a SCHEDULE, not here - it asks prod, and a
-      # contributor's push must not depend on the service being up. What belongs here
-      # is its self-test, which is hermetic: a STALE payload the healthy endpoint
-      # cannot produce, so this is the only place the staleness verdict is ever
-      # exercised. A monitor whose verdict is never proved reports success about a
-      # dead service just as convincingly as about a live one.
-      - name: Freshness probe self-test (offline, against a local stub)
-        run: npm run test:freshness
-
-      # Version sync's decisions (scripts/release-state.mjs): the newest tag is judged,
-      # an older unpublished one is abandoned and never stuck, a listing is dispatched
-      # only when the live server serves the newest tag. Offline: pure inputs.
-      - name: Release-state self-test (offline)
-        run: npm run test:release-state
-
-      # The release pull request's held runs are approved by this script; its
-      # self-test runs it against a stub gh (offline).
-      - name: Release-run approval self-test (offline, stub gh)
-        run: bash scripts/approve-release-runs.test.sh
-
-      # The version gate above compares three fields. This proves it can say NO, with
-      # the mutant #18 asks for, and that "could not read the lockfile" (exit 2) never
-      # looks like "read it and was satisfied" (exit 0).
-      - name: Version-gate self-test
-        run: npm run test:versions
-
-      # The publish verifier proves a release landed; this proves it can say NO for
-      # each property it asserts, and that every read defeats both caches. Offline.
-      - name: Publish-verifier self-test (offline)
-        run: npm run test:verify
-
-      # The same for the Smithery listing verifier: each comparison can say NO,
-      # a non-200 or non-JSON answer is never a match, every read defeats both caches.
-      - name: Smithery-listing verifier self-test (offline)
-        run: npm run test:verify-smithery
-
-      # The release page's body, title and Latest come out of CHANGELOG.md through
-      # scripts/release-notes.mjs. This proves a missing or empty block is a refusal
-      # naming the tag, that 1.7.1 never reads 1.7.10's block, and that this tree's
-      # own CHANGELOG can back a page for the version it carries. Offline.
-      - name: Release-notes extractor self-test (offline)
-        run: npm run test:release-notes
-
-      # Snyk runs weekly on main and once per release (snyk.yml, called by the npm
-      # workflow before it publishes), never on a pull request or a push. This
-      # proves the wiring offline: the triggers, the scan, the secret, that publish
-      # needs it, and the guard step run under bash; each planted fault is reported.
-      - name: Snyk wiring self-test (offline)
-        run: npm run test:snyk
-
-      # Mutation testing runs once per release (8 shards gathered into one
-      # 70 % gate, called by the npm workflow before it publishes), never on a
-      # pull request or a push. This proves the wiring offline: the triggers, the
-      # matrix, the gate, that publish needs it, the shards of the real scope
-      # disjoint and complete, and the gather's exit codes on planted reports.
-      - name: Mutation wiring self-test (offline)
-        run: npm run test:mutation-wiring
-
-      # Every GitHub job here ends within 15 minutes (owner 2026-11-22): a job with
-      # no timeout-minutes, or one above 15, fails this; longer work is split into
-      # parallel jobs or shards. The self-test proves the gate can say no.
-      - name: Every job is bounded at 15 minutes
-        run: npm run check:timeouts
-
-      - name: Job-timeout gate self-test
-        run: npm run test:timeouts
-
-      # The container image release (image.yml, server/Dockerfile, the smoke and the CI
-      # gate): every action pinned by full SHA, the job order gate, server tests, scan,
-      # push by digest, sign, verify, tag, and each refusal proved.
-      - name: Image release self-test
-        run: npm run test:image
-
-      # The parity attribution: a row gets a gap only if masking that gap makes it identical.
-      - name: Parity attribution self-test
-        run: npm run test:parity-attribute
-
-      # The public endpoint may be *asserted about* - one test checks that the
-      # default really is it - but it may never be handed to something that
-      # connects. Any occurrence outside an assertion fails the build.
+      # The one mention of the public endpoint in test/ is the assertion that it is the default.
       - name: No test may connect to the public endpoint
         run: |
-          set -u
-          # The directory has to exist and the grep has to run. Without this,
-          # an empty or renamed test/ - or a grep that errors - reaches the
-          # `|| true` below and reports success having read nothing, which is
-          # the failure every other check here refuses.
-          if [ ! -d test ]; then
-            echo "test/ does not exist, so this check read nothing" >&2
-            exit 2
-          fi
-          hits="$(grep -rn 'mcp\.viafrei\.de' test/ || true)"
-          count="$(printf '%s' "$hits" | grep -c . || true)"
-          echo "occurrences in test/: ${count}"
-          echo "${hits:-  (none)}"
-          # Exactly one occurrence is legitimate: the assertion that the
-          # default URL really is the public endpoint. Zero means the
-          # assertion was deleted or this check stopped finding it - either
-          # way it is no longer checking what it claims to.
-          if [ "$count" -lt 1 ]; then
-            echo "expected the one assertion about the default URL and found none - this check has read nothing" >&2
-            exit 2
-          fi
-          offenders="$(printf '%s\n' "$hits" | grep -v 'assert' | grep -v '^$' || true)"
-          if [ -n "$offenders" ]; then
-            echo "The public endpoint appears outside an assertion:" >&2
-            echo "$offenders" >&2
-            exit 1
-          fi
-          echo "OK: ${count} occurrence(s), every one an assertion about the default."
+          set -euo pipefail
+          hits=$(grep -rn 'mcp\.viafrei\.de' test/) || { echo "::error::test/ holds no assertion about the default URL, so this check read nothing"; exit 1; }
+          echo "$hits"
+          if grep -v assert <<<"$hits"; then echo "::error::the public endpoint appears outside an assertion"; exit 1; fi
+
+  # Nothing private in the files, in the history or in the package, and the proof that the gates can say no.
+  hygiene:
+    name: Leak sweep and package gate
+    needs: tree
+    if: needs.tree.outputs.green != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the sweep reads the history
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Repository leak sweep (working tree and history)
+        run: node scripts/check-leaks.mjs --history
+      - name: Leak-sweep self-test
+        run: npm run test:leaks
+      - name: Package gate self-test (poisoned tarballs)
+        run: npm run test:gate
+
+  # The documents agree with the catalogue, and every script that judges something can say no.
+  scripts:
+    name: Documents and script tests
+    needs: tree
+    if: needs.tree.outputs.green != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the gates' self-tests read the tags
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: API.md, README.md and SOURCES.md agree with the catalogue; no source is named in the code
+        run: |
+          npm run check:docs
+          npm run check:readme
+          npm run check:sources
+          npm run check:source-names
+      - name: Every job is bounded
+        run: npm run check:timeouts
+      - name: No known hole in what is shipped (high or critical)
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm --prefix server audit --omit=dev --audit-level=high
+      - name: Script tests
+        run: npm run test:scripts
+
+  server:
+    name: Server tests
+    needs: tree
+    if: needs.tree.outputs.green != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run check:operations
+      - run: npm test
+      # Every tool over Streamable HTTP, the API mocked from its contract.
+      - run: npm run test:e2e:mock
+      - name: The mutation run loses no mutant, and no file has too many static ones
+        run: npm run test:mutation
+
+  # The image a release would publish: built, run as a deployment runs it, and scanned.
+  image:
+    name: Image
+    needs: tree
+    if: needs.tree.outputs.green != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --platform linux/amd64 -t viafrei-mcp:check server
+      - run: IMAGE=viafrei-mcp:check scripts/image-smoke.sh
+      - run: scripts/image-scan.sh viafrei-mcp:check
+
+  result:
+    name: CI result
+    needs: [tree, build-and-test, hygiene, scripts, server, image]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every job ended the way it had to
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GREEN: ${{ needs.tree.outputs.green }}
+        run: scripts/needs-green.sh
+      - name: This tree is green
+        if: needs.tree.outputs.green != 'true'
+        env:
+          TREE: ${{ needs.tree.outputs.tree }}
+        run: echo "$TREE" > green-tree
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.tree.outputs.green != 'true'
+        with:
+          name: green-${{ needs.tree.outputs.tree }}
+          path: green-tree
+          retention-days: 30
+          overwrite: true

@@ -1,11 +1,7 @@
-// Mutation testing of the server (StrykerJS, vitest runner): once per release,
-// never per pull request. publish.yml calls .github/workflows/mutation.yml on the
-// commit about to be published; it runs 8 shards and gathers them into one
-// gate that stops the publish below 70 %. scripts/mutation.mjs drives every run
-// (`npm run mutation` is the full run for a maintainer) and sets the variables
-// read below; a bare `npx stryker run` is the full run with the floor.
+// Mutation testing of the server (StrykerJS, vitest runner): scripts/mutation.mjs drives every run and sets the
+// variables read below; a bare `npx stryker run` is the full run with the floor.
 // @ts-check
-import { FLOOR, inScope } from "./scripts/mutation.mjs";
+import { FLOOR, inScope } from "./scripts/mutation-files.mjs";
 
 const env = process.env;
 const reportDir = env.MUTATION_REPORT_DIR ?? "reports/mutation";
@@ -16,10 +12,9 @@ const floor = env.MUTATION_BREAK === "none" ? null : FLOOR;
 export default {
   testRunner: "vitest",
   // Worker threads (Stryker's default) on vitest.stryker.config.ts: the suite
-  // without --expose-gc, which a worker thread refuses (it failed every dry run
-  // in 2.7.0); forks took that flag but cost each mutant more (2.7.1).
+  // without --expose-gc, which a worker thread refuses, and in one shared module graph.
   vitest: { configFile: "vitest.stryker.config.ts" },
-  // A shard's files (newline-separated), else the whole scope: every source
+  // A shard's line ranges (newline-separated), else the whole scope: every source
   // file of the server; tests live under test/, and the generated operation
   // table (scripts/gen-operations.mjs) is pinned by check:operations, not by tests.
   mutate: env.MUTATION_FILES ? env.MUTATION_FILES.split("\n").filter(Boolean) : inScope(),
@@ -41,4 +36,8 @@ export default {
   tempDirName: ".stryker-tmp",
   cleanTempDir: "always",
   timeoutMS: 10000,
+  // The limit of a mutant is measured in the first run, when nothing else runs; the mutants run three at a time. With
+  // the default (1.5) a quarter of the static mutants, which run the whole suite, reached it and counted as detected
+  // although no test fails on them. An endless loop is stopped by Stryker's hit counter long before.
+  timeoutFactor: 4,
 };

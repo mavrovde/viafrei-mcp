@@ -38,7 +38,7 @@ console.log('release-state: stuck, with the recovery');
     const r = j({ live: '2.7.9', npmLatest: '2.7.8', npmVersions: ['2.7.7', '2.7.8'] });
     check('the newest unpublished tag is stuck, exit 1', r.state === 'stuck' && r.exit === 1, JSON.stringify(r));
     check('it names v2.7.10, not v2.7.9', /STUCK - v2\.7\.10 is tagged/u.test(said(r)) && !/STUCK - v2\.7\.9/u.test(said(r)), said(r));
-    check('it says how to recover', said(r).includes('gh workflow run publish.yml --ref v2.7.10 -f dry_run=false'));
+    check('it says how to recover', said(r).includes('gh workflow run publish.yml --ref v2.7.10'));
     check('2.7.9 is abandoned beside it, not stuck', /v2\.7\.9: tagged, never published, superseded by v2\.7\.10 - abandoned/u.test(said(r)));
     check('nothing is dispatched while stuck', r.dispatch.length === 0);
     const lag = j({ npmLatest: '2.7.8' });

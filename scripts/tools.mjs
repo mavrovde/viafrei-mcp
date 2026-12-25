@@ -252,8 +252,13 @@ function startWitness(limit) {
  * to utf8. Pass `encoding` and they agree.
  */
 export function runToolAsync(file, args = [], options = {}) {
+    const { witness: wanted = false, ...execOptions } = options;
+    const limit = execOptions.timeout ?? TOOL_TIMEOUT_MS;
+    const watch = wanted ? startWitness(limit) : undefined;
     return new Promise((resolve, reject) => {
-        execFile(file, args, { timeout: TOOL_TIMEOUT_MS, killSignal: 'SIGKILL', ...options }, (error, stdout, stderr) => {
+        execFile(file, args, { timeout: TOOL_TIMEOUT_MS, killSignal: 'SIGKILL', ...execOptions }, (error, stdout, stderr) => {
+            const seen = watch !== undefined && error?.killed === true ? `\n${watch.report()}` : '';
+            watch?.stop();
             if (error === null) {
                 resolve(stdout);
                 return;
@@ -271,11 +276,10 @@ export function runToolAsync(file, args = [], options = {}) {
                 reject(error);
                 return;
             }
-            const limit = options.timeout ?? TOOL_TIMEOUT_MS;
             reject(new ToolError(
                 `timed out after ${limit} ms and was killed: ${file} ${args.join(' ')}. ` +
                 'This is a hang, not a failing assertion - see issue #25. Raise VF_TOOL_TIMEOUT_MS only ' +
-                'if the machine is genuinely that slow.',
+                `if the machine is genuinely that slow.${seen}`,
                 { stdout: decoded(stdout), stderr: decoded(stderr) }
             ));
         });

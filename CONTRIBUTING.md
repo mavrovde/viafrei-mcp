@@ -43,42 +43,39 @@ operation only once the API's own `/v1/openapi.json` lists it.
 `npm run check:operations` fails when the generated operation table is stale. The pre-release job in `publish.yml` runs the same
 end-to-end checks against the real API release `server/api.pin` names.
 
-#### Mutation testing: once per release, never per pull request
+#### Mutation testing: every release, never per pull request
 
 Coverage shows which lines ran, not whether a test would notice a wrong
-answer. StrykerJS (vitest runner,
-`server/stryker.config.mjs`) changes one thing at a time in `server/src` (a
-negated condition, a moved boundary, an emptied string, ...), runs the tests,
-and reports every mutant they do not kill. The scope is every `.ts` file under
-`server/src` except the generated operation table.
+answer. StrykerJS (vitest runner, `server/stryker.config.mjs`) changes one
+thing at a time in `server/src` (a negated condition, a moved boundary, an
+emptied string, ...), runs the tests, and reports every mutant they do not
+kill. The scope is every `.ts` file under `server/src` except the generated ones.
 
-| Run | When | Fails |
+| Run | When | Red |
 |---|---|---|
-| full | once per release: `publish.yml` calls `mutation.yml` on the tagged commit, and the publish job needs it next to Snyk, so a red run stops the publish; or a manual run of `mutation.yml` | below 70 % |
+| changed | every release, before anything is published (`publish.yml` calls `mutation.yml` on the tag) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
+| full | started by a X.Y.0 release once it is out, or by hand (`gh workflow run mutation.yml --ref main`) | below 70 %; the next release waits until it is green (`scripts/full-run-green.sh`) |
 
-No pull request and no push runs it. Every GitHub job ends within 15 minutes
-(`npm run check:timeouts` in CI; the one exception is the mutation shards at 20,
-so the whole run ends within the 30 minutes a viafrei-mcp pipeline may take), so the full run is cut into 35 parallel
-shards of pieces: a piece is a run of one file's top-level statements, given to
-Stryker as a line range, so a large file is spread over several shards; the
-pieces are dealt by their measured seconds (`server/scripts/mutation-weights.json`), slowest first to the fastest shard. The **Mutation testing**
-job gathers the 35 reports into one score. It fails when a shard did not finish
-green, when a piece has no report or two, when a mutant lies outside its
-shard's pieces, and below 70 %. The job summary holds the score per file and
-every mutant not detected; the reports are the run's artefacts.
-`npm run test:mutation-wiring` (in CI) holds the workflows to this and proves
-the 35 shards of the real scope disjoint and complete; `npm run
-test:mutation-pieces` (in `server/`, in the server workflow) runs Stryker's
-instrumenter over the scope whole and shard by shard and proves that no mutant
-is lost or counted twice.
+A changed run judges the top-level statements that changed since the last
+published release, those that use a changed one by name, and those a changed
+test names (`server/scripts/mutation-scope.mjs`, whose head also says what it
+cannot see). A change of the runner judges everything. The plan deals the
+statements over at most 14 shards at a time by what they cost
+(`server/scripts/mutation-costs.json`) and counts the mutants of each; the
+**Mutation testing** job refuses a report that does not hold exactly those, so a
+shard that skipped or lost one is red. The job summary holds the score per file
+and every mutant not detected. A full run also writes the next costs file into
+its artefact `mutation-report`: commit it with the next change.
+`npm run test:mutation` (in `server/`, in CI) proves that the plan of the real
+scope holds every mutant once.
 
 A maintainer run, from `server/`:
 
 ```sh
-npm run mutation                                 # the full run, floor 70 %; report in reports/mutation/
-node scripts/mutation.mjs plan 8                 # the 8 shards and their pieces
-node scripts/mutation.mjs shard 2/8 mut/shard-2  # one shard, no floor
-node scripts/mutation.mjs gather mut out.md      # score the shard directories as one run
+npm run mutation                                          # every mutant, floor 70 %; report in reports/mutation/
+node scripts/mutation.mjs plan plan.json v2.16.0          # the shards of the change since that release
+node scripts/mutation.mjs shard 1 plan.json mut/mutation-shard-1
+node scripts/mutation.mjs gather plan.json mut report.md  # score the shards as one run
 ```
 
 Stryker mutates the files in place (a test reads the repository's
@@ -103,8 +100,8 @@ Streamable-HTTP MCP server:
 node dist/cli.js --url http://127.0.0.1:3000/mcp
 ```
 
-More checks exist, and CI runs every one of them (the list of steps is
-`.github/workflows/ci.yml`; none of them needs the network):
+More checks exist, and CI runs every one of them (`.github/workflows/ci.yml`;
+only the audit asks the npm registry):
 
 ```bash
 npm run check:versions  # package.json and package-lock.json agree on the version
@@ -112,20 +109,18 @@ npm run check:tarball   # what npm pack would publish, unpacked and read
 npm run test:gate       # poisons that tarball once per rule, and mutates the ruleset once per refusal
 npm run check:leaks     # the repository itself (CI adds -- --history for every commit)
 npm run test:leaks      # the sweep's own history scope, on a throwaway repository
-npm run test:tools      # every spawned program comes from scripts/tools.mjs, not from $PATH
 npm run check:docs      # API.md matches catalogue.json
 npm run check:readme    # the README's catalogue section matches catalogue.json
 npm run check:sources   # the counts SOURCES.md states agree with catalogue.json
 npm run check:source-names  # no source is named in the code (scripts/source-names-exceptions.json says what may)
+npm run test:scripts    # every self-test beside the scripts (scripts/*.test.*); one alone: node scripts/<name>.test.mjs
 ```
 
-Each `check:*` above that renders or reads a document has a `test:*` self-test
-beside it (`test:docs`, `test:readme`, `test:sources`, `test:versions`), and the
-release tooling has more that run against local stubs, injected fetches or
-fixture files (`test:probe`, `test:freshness`, `test:release-state` for Version
-sync's decisions, the two release verifiers, `test:verify` for npm
-and `test:verify-smithery` for the Smithery listing, and `test:release-notes` for
-the release page).
+On a pull request every job of CI runs. On `main` CI first asks whether a green
+run has tested exactly the same tree already, which a merged pull request usually
+leaves behind (`scripts/tree-green.sh`), and then tests nothing twice. The job
+**CI result** is red for every job that was skipped or cancelled for any other
+reason (`scripts/needs-green.sh`).
 
 ### How a release happens
 
@@ -153,29 +148,28 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
 3. **Tag.** On that merge's CI success, release-please writes a draft release,
    and the `tag` job checks CI passed on the release commit
    (`scripts/ci-gate.mjs`), pushes the annotated tag `vX.Y.Z` on it, and
-   dispatches `publish.yml` **on the tag** with `dry_run=false`. A tag pushed with
+   dispatches `publish.yml` **on the tag**. A tag pushed with
    `GITHUB_TOKEN` starts no workflow, so the dispatch is what starts the release;
    it runs on the tag (viafrei-api dispatches on `main`) so npm provenance and the
    image's cosign identity name the tag exactly as a tag push would. Tag only a
    commit whose CI on `main` has completed: every gate below refuses a run still
    going instead of waiting for it.
 4. **Release** (`publish.yml`, named `Release`; the file name stays because npm's
-   trusted publisher is bound to it). Before anything is packed, on the tagged
-   commit: Snyk (`snyk.yml`), the full mutation run (`mutation.yml`, 35 shards,
-   70 % floor) and the server e2e against the real API. Then the `npm` job: the
-   tag equals the manifest, the versions agree, the commit is on `main`, CI passed
-   on it, the build, the offline tests, the sources page, the leak sweep and its
-   scope self-test, the publish-hygiene gate's self-test, the pack, the gate on
-   that exact tarball, `npm publish --provenance`, and the read-back
-   (`scripts/verify-published.mjs`). Then, side by side: `image` dispatches
-   `image.yml` on the tag (its own gate, the server tests, Trivy, push by digest,
-   cosign, SBOM, verify, then the tags; dispatched rather than called so its
-   signing identity stays `image.yml@refs/tags/vX.Y.Z`), and `release-page`
-   (`release-page.yml`) fills release-please's draft from the CHANGELOG block
-   and publishes it.
+   trusted publisher is bound to it). The gate first: an annotated tag of `main`,
+   both versions equal to it, CI green on its commit (`scripts/release-gate.sh`),
+   the last full mutation run green. CI has tested exactly these files, so its
+   tests are not repeated. Then, side by side, the mutants of the change and the
+   server against the real API. Only when both have succeeded, again side by side:
+   `npm` (audit, the leak sweep over every ref, the pack, the gate on that exact
+   tarball, `npm publish --provenance`, the read-back) and `image`, which
+   dispatches `image.yml` on the tag (its own gate, the build for linux/amd64, the
+   smoke, Trivy, push by digest, cosign, provenance, SBOM, each verified, then the
+   tags; dispatched rather than called so its signing identity stays
+   `image.yml@refs/tags/vX.Y.Z`). `release-page` fills release-please's draft from
+   the CHANGELOG block once npm serves the version, and a X.Y.0 release then
+   starts the full mutation run.
 5. **Deploy** - outside this repository. It pins the image by digest.
-6. **Listings** (`version-sync.yml`, daily at 06:30 UTC, or dispatched right
-   after a deploy). It reads the live server's `serverInfo.version`, npm's latest
+6. **Listings** (`gh workflow run version-sync.yml`, after the deploy). It reads the live server's `serverInfo.version`, npm's latest
    and versions, the tags and the last successful run of each listing, and
    `scripts/release-state.mjs` decides. When the live server serves the newest
    tag, it dispatches `mcp-registry.yml` and `smithery.yml` (input `version`) for
@@ -199,33 +193,22 @@ reports it and judges only the newest tag.
 - *CI still running or red on the release commit* (`tag`, `npm` or `image`
   gate): once CI on that commit has finished green, re-run the failed job
   (`gh run rerun <run id> --failed`).
-- *Snyk, mutation or e2e red* (nothing packed): an outage is re-run; a real
+- *Mutation or e2e red* (nothing packed): an outage is re-run; a real
   finding is fixed on `main`, which makes the next release pull request. The
   stopped tag is then abandoned.
 - *npm failed after its checks*: re-run the failed jobs of that Release run, or
-  `gh workflow run publish.yml --ref vX.Y.Z -f dry_run=false`.
+  `gh workflow run publish.yml --ref vX.Y.Z`.
 - *Image or release page failed*: `gh workflow run image.yml --ref vX.Y.Z`, or
   `gh workflow run release-page.yml -f tag=vX.Y.Z`.
-- *A listing failed*: dispatch it with `version`, or let the next Version sync
-  dispatch it.
+- *Full mutation run red or missing*: repair the test on `main`, run
+  `gh workflow run mutation.yml --ref main` until it is green, then release.
+- *A listing failed*: dispatch it with `version`, or dispatch Version sync again.
 - *Version sync red, STUCK*: the newest tag is not on npm; the message names the
   command above.
 
-**Snyk.** `.github/workflows/snyk.yml` runs Snyk Open Source over the npm
-dependencies once a week on `main` (Mondays 05:17 UTC; a dispatch on `main`
-too) and once per release, called by `publish.yml` on the tagged commit before
-anything is packed: `publish` needs it, so a high or critical advisory stops
-the release. It never runs on a pull request or a push. In `publish.yml` the
-scan runs on a tag only; a `workflow_dispatch` on a branch is the dry-run
-rehearsal, which skips the scan and publishes nothing. It needs the Actions
-repository secret `SNYK_TOKEN`, handed on by name. `npm run test:snyk` pins
-this wiring. An exhausted free-plan monthly test quota fails like an
-advisory, and is not forced through. When Snyk itself cannot run for a while
-(an expired `SNYK_TOKEN`), the repository variable `SNYK_DISABLED` set to
-`true` switches it off for every run, weekly and per release, until it is
-unset: the scan is skipped, `publish` proceeds on that skip alone, and the run's
-warning and the release page say Snyk was skipped by the switch. A Snyk job
-that runs and fails still stops the release.
+**Known holes in dependencies.** `npm audit` (what ships, high and critical) and
+Trivy on the image run on every change and again in the release, before anything is
+published.
 
 ### Release pages are written from the CHANGELOG
 
@@ -267,7 +250,7 @@ that tag (or creates the page, for a tag a maintainer pushed) and publishes it:
 - **Never destructive:** a published page for the tag is left unchanged and the run
   says so; only release-please's draft is filled. To change a page, edit it on GitHub.
 
-`scripts/release-notes.mjs` holds those rules and `npm run test:release-notes` pins
+`scripts/release-notes.mjs` holds those rules and its self-test pins
 them. To see what a tag's page would say before tagging:
 
 ```bash
