@@ -7,6 +7,23 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.18.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.17.0...v2.18.0) (2026-12-25)
+
+
+### Added
+
+* city lists by name, from motorhome places to taxi ranks, and route recommendations as the publisher's own ([7c30c84](https://github.com/mavrovde/viafrei-mcp/commit/7c30c84fd6ceb696e5c4982b83ea611bed68dd6b))
+* **places:** the lists cities publish themselves are named and answered where a person asks ([4c3c017](https://github.com/mavrovde/viafrei-mcp/commit/4c3c0178b58221bb7898e1c48f329d61a3b2c6ec))
+
+
+### Fixed
+
+* **ci:** a release judges the mutants of its change alone, and no mutation shard outlives its job ([725effc](https://github.com/mavrovde/viafrei-mcp/commit/725effc76c283dcca23a0cc559438075c80e292c))
+* **ci:** a release judges the mutants of its change alone, and the next release waits for the full run ([7e471bb](https://github.com/mavrovde/viafrei-mcp/commit/7e471bbbdfe412b72e21a500a633a6c085f93fee))
+* **ci:** a release waits for the full mutation run of every release before it that asked for one ([58ef39b](https://github.com/mavrovde/viafrei-mcp/commit/58ef39bd7573a7935a8b6afb866f6495c8315a5a))
+* **tools:** an empty city list says how far it was searched, and that radius_km does not widen it ([0f8a681](https://github.com/mavrovde/viafrei-mcp/commit/0f8a681100a3bf35165833498e32e16065b490c0))
+* **tools:** find_parking keeps the motorhome places and bicycle parking of the parking read ([9d40db3](https://github.com/mavrovde/viafrei-mcp/commit/9d40db30e2eee9d33d2ccf4e0ed326802ce2a5a1))
+
 ## [2.17.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.16.1...v2.17.0) (2026-12-25)
 
 
