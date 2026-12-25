@@ -117,10 +117,14 @@ describe.each([["a Land", LAND], ["a place", POINT]])("a road in %s", (_name, ar
     expect(textOf(failed)).toContain("nur die ersten 2; ");
     expect(sc(failed)).toMatchObject({ more: true, counts: null, lamp: "amber" });
     vi.useRealTimers();
-    pages(op, [[other, b27], [], []], false, async (at) => { if (at === 1) await new Promise((r) => setTimeout(r, 600)); return undefined; });
+    // The later page is held until the answer is there, so only the deadline can have ended the read, however slow the machine.
+    let release = (): void => undefined;
+    const held = new Promise<void>((r) => { release = r; });
+    pages(op, [[other, b27], [], []], false, async (at) => { if (at === 1) await held; return undefined; });
     const t0 = Date.now();
-    const late = await ask(args, "slow");
-    expect(Date.now() - t0).toBeLessThan(500);
+    const late = await ask(args, "slow").finally(release);
+    // The setting's deadline, not the 8 s an answer has without one.
+    expect(Date.now() - t0).toBeLessThan(5_000);
     expect(textOf(late)).toContain("Fahrbahnerneuerung");
     expect(textOf(late)).toContain("nur die ersten 2; ");
   });
