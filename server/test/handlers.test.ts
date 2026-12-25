@@ -1943,6 +1943,7 @@ describe("a town and a thing the place search does not hold", () => {
     it("a Land's name beside a street alone is a town in that Land, or nothing", async () => {
       expect(namedTowns("Hauptstraße 5, Brandenburg")).toEqual({ towns: [{ town: "Brandenburg", thing: "Hauptstraße 5" }], land: "12" });
       expect(namedTowns("Hauptstraße, Brandenburg").towns.at(-1)).toEqual({ town: "Brandenburg", thing: "Hauptstraße" });
+      for (const q of ["Hauptstraße 5, 36037, Brandenburg", "A 10, Brandenburg", "B1, Brandenburg"]) expect(namedTowns(q)).toEqual({ towns: [], land: "12" });
       held([row("Brandenburg an der Havel", "municipality", 52.41)]);
       const r = await call("check_weather_warnings", { place: "Hauptstraße 5, Brandenburg", language: "en" });
       expect(at()).toEqual(["52.41,9.4"]);

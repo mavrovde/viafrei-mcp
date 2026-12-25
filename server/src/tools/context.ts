@@ -273,8 +273,8 @@ const isGermany = (part: string): boolean => ["deutschland", "germany", "гер�
  * After a comma stands the town ("Leipziger Straße 1, 36037 Fulda"; the other way round, "Fulda, Hauptstraße 5", it is
  * the part without a number); without one, what follows the house number does. A Land or the country at its side says
  * where the town lies and is not the town itself ("Hauptstraße 5, Fulda, Hessen"); beside a street alone the Land's
- * word may be a town in that Land ("Hauptstraße 5, Brandenburg": Brandenburg an der Havel), and is asked last. None
- * where the text has neither.
+ * word may be a town in that Land ("Hauptstraße 5, Brandenburg": Brandenburg an der Havel), and is asked last; a
+ * postcode or a road's number beside it ("A 10, Brandenburg") is no street. None where the text has neither.
  */
 export function namedTowns(q: string): { towns: { town: string; thing: string }[]; land?: string } {
   const all = q.split(",").map((p) => p.trim()).filter((p) => p !== "");
@@ -287,7 +287,7 @@ export function namedTowns(q: string): { towns: { town: string; thing: string }[
     .filter((r) => r.town !== "" && !/\d/u.test(r.town)).reverse().slice(0, TOWN_READINGS);
   if (land === undefined) return { towns };
   const word = all.find((p) => landNamed(p) === land)!;
-  const alone = said.length > 0 && towns.every((r) => STREET_WORD.test(r.town));
+  const alone = said.length > 0 && towns.every((r) => STREET_WORD.test(r.town)) && !said.some((p) => /\b\d{5}\b|^(?:A|B|L|K|St|E)\s?\d/iu.test(p));
   return { towns: alone ? [...towns, { town: word, thing: said.join(", ") }] : towns, land };
 }
 
