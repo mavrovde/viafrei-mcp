@@ -43,8 +43,8 @@ console.log("the shards");
   const st = (n, seconds) => Array.from({ length: n }, (_, i) => ({ range: `src/a.ts:${i + 1}-${i + 1}`, seconds }));
   check("no statement, no shard", shardsFor([]).length === 0);
   check("a small change is one shard", shardsFor(st(5, 10)).length === 1);
-  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(400, 10)).length === PARALLEL);
-  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 63 && shardsFor(st(1500, 10)).every((s) => s.seconds <= SHARD_S));
+  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(300, 10)).length === PARALLEL);
+  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 75 && shardsFor(st(1500, 10)).every((s) => s.seconds <= SHARD_S));
   check("a long piece of one line does not stop the plan", shardsFor([...st(3, 10), { range: "src/b.ts:1-9", seconds: 4000 }]).length === 2);
 }
 

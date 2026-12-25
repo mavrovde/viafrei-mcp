@@ -38,11 +38,13 @@ export const PARALLEL = 18;
 export const PARALLEL_FULL = 8;
 /**
  * What a shard holds at most, in seconds of GitHub's faster runner. The slower one, which a third of the shards of run
- * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant: at SHARD_S it ends within ten
- * minutes there too. A change that WAVE_S holds in one wave is judged with its users and tests, a larger one alone.
+ * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant. A mutant that hangs costs its
+ * whole time limit, which no figure here knows: at 240 s one shard of 83 ran into the job's 15 minutes, twice (run
+ * 51817235637), and the others took up to 11. A change that WAVE_S holds in one wave is judged with its users and tests,
+ * a larger one alone.
  */
 export const WAVE_S = 170;
-export const SHARD_S = 240;
+export const SHARD_S = 205;
 /** A statement is cut into pieces of about this many seconds. */
 export const PIECE_S = 120;
 /**
