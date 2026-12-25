@@ -81,9 +81,25 @@ export function worksNow(s: Phased, now: Date): WorksState {
   return phaseIdle(s, now) || Date.parse(s.validity.until ?? "") <= now.getTime() ? "over" : "now";
 }
 
-/** The facts of a row of works, in the order a driver needs them; none where the publisher states none. */
+/** A published length in words; none where it is not published. */
+function lengthOf(s: { lengthM: number | null }, language: Language): string[] {
+  if (s.lengthM === null || s.lengthM <= 0) return [];
+  const v = new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(s.lengthM);
+  return [pick(language, { de: `${v} m lang`, en: `${v} m long`, ru: `длина ${v} м`, bg: `дължина ${v} м`, uk: `довжина ${v} м`, ro: `lungime ${v} m`, tr: `${v} m uzunluğunda` })];
+}
+
+/** What a row states no fact of. */
+const NO_FACTS = (): T.WorkFacts => ({ remainingWidthM: null, maxWeightT: null, speedLimitKmh: null, hoursText: null, from: null, to: null, closedPaths: null, explanation: null, publisherPage: null });
+
+/** A row's facts; those of a row that states its closed lanes alone are none but these. */
+const factsOf = (s: Pick<T.RoadSituation, "workFacts" | "lanes">): T.WorkFacts | null => s.workFacts ?? (typeof s.lanes?.closed === "number" ? NO_FACTS() : null);
+
+/**
+ * The facts of a row of works, in the order a driver needs them; none where the publisher states none. A publisher that
+ * states the lanes and nothing else is heard too (2026-12-25: a closed lane on the L96 was never named).
+ */
 export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "lengthM">, language: Language, state: WorksState = "now"): string[] {
-  const f = s.workFacts ?? null;
+  const f = factsOf(s);
   if (f === null) return [];
   const n = (x: number): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(x);
   const figure = (x: number | null | undefined, say: (v: string) => string): string[] => (typeof x === "number" && x > 0 ? [say(n(x))] : []);
@@ -103,7 +119,7 @@ export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "
       ? pick(language, { de: `gesperrte Fahrstreifen: ${v}`, en: `lanes closed: ${v}`, ru: `закрыто полос: ${v}`, bg: `затворени ленти: ${v}`, uk: `закрито смуг: ${v}`, ro: `benzi închise: ${v}`, tr: `kapalı şerit: ${v}` })
       : pick(language, { de: `gesperrte Fahrstreifen: ${v} von ${total}`, en: `lanes closed: ${v} of ${total}`, ru: `закрыто полос: ${v} из ${total}`, bg: `затворени ленти: ${v} от ${total}`, uk: `закрито смуг: ${v} з ${total}`, ro: `benzi închise: ${v} din ${total}`, tr: `kapalı şerit: ${v} / ${total}` }))),
     ...(state === "over" ? [] : (f.closedPaths ?? [])).flatMap((p) => paths[p] ?? []),
-    ...figure(s.lengthM, (v) => pick(language, { de: `${v} m lang`, en: `${v} m long`, ru: `длина ${v} м`, bg: `дължина ${v} м`, uk: `довжина ${v} м`, ro: `lungime ${v} m`, tr: `${v} m uzunluğunda` })),
+    ...lengthOf(s, language),
     ...(one === "" ? [] : [stretch]),
     ...own(pick(language, { de: "Arbeitszeiten laut Herausgeber", en: "hours of work as published", ru: "часы работ по данным источника", bg: "часове на работа според източника", uk: "години робіт за даними джерела", ro: "programul lucrărilor conform sursei", tr: "kaynağa göre çalışma saatleri" }), f.hoursText, f.hoursTextTranslation, language, (x) => x),
     ...own(pick(language, { de: "Erläuterung", en: "explanation", ru: "пояснение", bg: "обяснение", uk: "пояснення", ro: "explicație", tr: "açıklama" }), f.explanation, f.explanationTranslation, language, cut),
@@ -111,12 +127,58 @@ export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "
   ];
 }
 
+type Sectioned = Pick<T.RoadSituation, "sections" | "kind" | "validity">;
+
+/** How far works lie from the asked place: the nearest of their sections; undefined for a read without distances. */
+export function nearestM(s: Pick<T.RoadSituation, "sections" | "distanceM">): number | undefined {
+  return typeof s.distanceM === "number" ? Math.min(s.distanceM, ...(s.sections ?? []).map((x) => x.distanceM)) : undefined;
+}
+
+/**
+ * Works their publisher states in several sections, told once: how many, what is alike in all of them (their place,
+ * facts and times) once, and then each with only what differs and how far it is. Sections of which all that is alike,
+ * such as the two directions of one stretch, are said together with their number. `when` words a section's times where
+ * they are not the entry's own, `far` its distance. Nothing for works of one row.
+ */
+export function sectionsText(s: Sectioned, language: Language, now: Date, when: (v: T.RoadSection["validity"]) => string, far: (m: number) => string): string[] {
+  const sections = s.sections ?? [];
+  if (sections.length < 2) return [];
+  const mixed = sections.some((x) => x.kind !== sections[0]!.kind);
+  const shut = pick(language, { de: "gesperrt", en: "closed", ru: "закрыто", bg: "затворено", uk: "закрито", ro: "închis", tr: "kapalı" });
+  const open = pick(language, { de: "nicht voll gesperrt", en: "not fully closed", ru: "закрыто не полностью", bg: "не е изцяло затворено", uk: "закрито не повністю", ro: "nu este închis complet", tr: "tamamen kapalı değil" });
+  const onePlace = sections.every((x) => x.place !== null && x.place === sections[0]!.place);
+  const each = sections.map((x) => [
+    // a section with no length says its place, which else repeats it; a place they all share is said once
+    ...(x.place !== null && (onePlace || x.lengthM === null) ? [x.place] : []),
+    ...(mixed ? [x.kind === "closure" ? shut : open] : []),
+    ...workFactsText(x, language, worksNow(x, now)),
+    ...(factsOf(x) === null ? lengthOf(x, language) : []),
+    ...(x.validity.from === s.validity.from && x.validity.until === s.validity.until ? [] : [when(x.validity)]),
+  ]);
+  const alike = each[0]!.filter((w) => each.every((words) => words.includes(w)));
+  const said = new Map<string, number>();
+  sections.forEach((x, i) => {
+    const words = [...each[i]!.filter((w) => !alike.includes(w)), far(x.distanceM)].join(", ");
+    said.set(words, (said.get(words) ?? 0) + 1);
+  });
+  const list = `${alike.length === 0 ? "" : ` (${pick(language, { de: "alle", en: "all", ru: "все", bg: "всички", uk: "усі", ro: "toate", tr: "tümü" })}: ${alike.join(", ")})`}: ${[...said].map(([words, n]) => (n === 1 ? words : `${n} × ${words}`)).join("; ")}`;
+  const n = sections.length;
+  return [pick(language, { de: `${n} Abschnitte${list}`, en: `${n} sections${list}`, ru: `участков: ${n}${list}`, bg: `участъци: ${n}${list}`, uk: `ділянок: ${n}${list}`, ro: `${n} tronsoane${list}`, tr: `${n} kesim${list}` })];
+}
+
+/** The sections as data, each whole; nothing for works of one row. */
+export function sectionsData(s: Pick<T.RoadSituation, "sections">): Record<string, unknown> {
+  if (s.sections === undefined) return {};
+  return { sections: s.sections.map((x) => ({ id: x.id, kind: x.kind, severity: x.severity, place: x.place, from: x.validity.from, until: x.validity.until, distanceM: x.distanceM, lengthM: x.lengthM, lanesClosed: x.lanes?.closed ?? null, lanesTotal: x.lanes?.total ?? null, ...workFactsData(x) })) };
+}
+
 /** Whether a fact said is a machine's translation, which a list then says once. */
-export const workFactsMachine = (s: Pick<T.RoadSituation, "workFacts">, language: Language): boolean => byMachine(s.workFacts?.hoursTextTranslation, language) || byMachine(s.workFacts?.explanationTranslation, language);
+export const workFactsMachine = (s: Pick<T.RoadSituation, "workFacts" | "sections">, language: Language): boolean => [s, ...(s.sections ?? [])].some((x) => factsMachine(x, language));
+const factsMachine = (s: Pick<T.RoadSituation, "workFacts">, language: Language): boolean => byMachine(s.workFacts?.hoursTextTranslation, language) || byMachine(s.workFacts?.explanationTranslation, language);
 
 /** The facts as data, the publisher's words whole and in German; nothing for a row without them. */
 export function workFactsData(s: Pick<T.RoadSituation, "workFacts" | "lanes">): Record<string, unknown> {
-  const f = s.workFacts ?? null;
+  const f = factsOf(s);
   if (f === null) return {};
   return { works: {
     remainingWidthM: f.remainingWidthM, maxWeightT: f.maxWeightT, speedLimitKmh: f.speedLimitKmh, lanesClosed: s.lanes?.closed ?? null, lanesTotal: s.lanes?.total ?? null,

@@ -8,7 +8,7 @@ import { HttpResponse } from "msw";
 import type * as T from "../src/api/types.js";
 import { berlinDateTime, LANGUAGES } from "../src/presentation.js";
 import { roadworksLine, situationLine } from "../src/tools/handlers.js";
-import { forVehicle, limitsUnsaid, worksNow, workFactsData, workFactsMachine, workFactsText } from "../src/tools/work-facts.js";
+import { forVehicle, limitsUnsaid, nearestM, sectionsData, sectionsText, worksNow, workFactsData, workFactsMachine, workFactsText } from "../src/tools/work-facts.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
@@ -42,8 +42,13 @@ describe("the facts of roadworks", () => {
   });
   it("nothing published is not said, and a nought is no figure", () => {
     for (const f of [undefined, null]) {
-      expect(workFactsText(row(f), "de")).toEqual([]);
-      expect(workFactsData(row(f))).toEqual({});
+      expect(workFactsText(row(f, { lanes: null }), "de")).toEqual([]);
+      expect(workFactsText(row(f, { lanes: { closed: null, total: 2 } }), "de")).toEqual([]);
+      expect(workFactsData(row(f, { lanes: null }))).toEqual({});
+      // closed lanes are said where the publisher states nothing else
+      expect(workFactsText(row(f), "de")).toEqual(["gesperrte Fahrstreifen: 1 von 2", "909 m lang"]);
+      expect(workFactsText(row(f, { lanes: { closed: 1, total: 1 }, lengthM: 0 }), "en")).toEqual(["lanes closed: 1 of 1"]);
+      expect(workFactsData(row(f))).toMatchObject({ works: { lanesClosed: 1, lanesTotal: 2, remainingWidthM: null, publisherPage: null } });
     }
     expect(german({})).toEqual([]);
     expect(german({ remainingWidthM: 0, maxWeightT: 0, speedLimitKmh: 0, hoursText: " ", from: " ", explanation: "" }, { lanes: { closed: 0, total: 2 }, lengthM: 0 })).toEqual([]);
@@ -52,6 +57,25 @@ describe("the facts of roadworks", () => {
     expect(new Set(LANGUAGES.map((l) => workFactsText(row({ ...NONE, from: "Markt 1" }, { lanes: null, lengthM: null }), l)[0]!.replace("Markt 1", "").trim()))).toEqual(new Set(["bei", "at", "у", "при", "біля", "la", "yakınında"]));
     expect(german({ remainingWidthM: 3.256, hoursText: " nachts " })).toEqual(["Restbreite 3,26 m", "Arbeitszeiten laut Herausgeber: „nachts“"]);
     expect(workFactsText({ workFacts: NONE, lengthM: null }, "de")).toEqual([]);
+  });
+  it("sections are told once, those alike with their number, with what differs between them", () => {
+    const own = { from: "2025-05-15T22:00:00Z", until: "2027-07-31T22:00:00Z" };
+    const sec = (id: string, o: Partial<T.RoadSection> = {}): T.RoadSection => ({ id, kind: "closure", severity: "road_closed", validity: own, location: { lat: 52.5, lon: 12.3 }, distanceM: 600, place: "L96, 761 m", lanes: { closed: 1, total: 1 }, lengthM: 761, ...o });
+    const later = { from: "2025-11-23T23:00:00Z", until: own.until };
+    const sections = [sec("a"), sec("b"), sec("c", { kind: "roadworks", validity: later, lanes: { closed: 0, total: 1 }, lengthM: 232, distanceM: 900 }), sec("d", { kind: "roadworks", lanes: null, lengthM: null, place: "Mühlenstraße" }), sec("e", { kind: "roadworks", lanes: null, lengthM: 80, workFacts: null })];
+    const said = (list: T.RoadSection[] | undefined, l: "de" | "en" = "de") => sectionsText({ kind: "closure", validity: own, ...(list === undefined ? {} : { sections: list }) }, l, new Date("2026-12-25T12:00:00Z"), (v) => `T${v.from!.slice(0, 10)}`, (m) => `${m} m weg`);
+    expect(said(sections)).toEqual(["5 Abschnitte: 2 × gesperrt, gesperrte Fahrstreifen: 1 von 1, 761 m lang, 600 m weg; nicht voll gesperrt, 232 m lang, T2025-11-23, 900 m weg; Mühlenstraße, nicht voll gesperrt, 600 m weg; nicht voll gesperrt, 80 m lang, 600 m weg"]);
+    expect(said(sections.slice(0, 2), "en")).toEqual(["2 sections (all: L96, 761 m, lanes closed: 1 of 1, 761 m long): 2 × 600 m weg"]);
+    expect(said([sec("a", { validity: { ...own, until: null } }), sec("b")])[0]).toContain("T2025-05-15");
+    expect(said([sec("a"), sec("b", { place: "L96, 80 m", lengthM: 80, distanceM: 40 }), sec("c", { place: null })])).toEqual(["3 Abschnitte (alle: gesperrte Fahrstreifen: 1 von 1): 2 × 761 m lang, 600 m weg; 80 m lang, 40 m weg"]);
+    expect([nearestM({}), nearestM({ distanceM: 9 }), nearestM({ distanceM: 600, sections: [sec("a"), sec("b", { distanceM: 40 })] })]).toEqual([undefined, 9, 40]);
+    expect([said(undefined), said([sec("a")])]).toEqual([[], []]);
+    expect(new Set(LANGUAGES.map((l) => said(sections, l as "de")[0])).size).toBe(LANGUAGES.length);
+    expect(sectionsData({})).toEqual({});
+    expect(sectionsData({ sections })["sections"]).toHaveLength(5);
+    expect((sectionsData({ sections })["sections"] as unknown[])[2]).toEqual({ id: "c", kind: "roadworks", severity: "road_closed", place: "L96, 761 m", ...later, distanceM: 900, lengthM: 232, lanesClosed: 0, lanesTotal: 1, works: expect.objectContaining({ lanesClosed: 0 }) });
+    expect((sectionsData({ sections })["sections"] as unknown[])[3]).toMatchObject({ lanesClosed: null, lanesTotal: null, lengthM: null });
+    expect(workFactsMachine({ sections: [sec("a", { workFacts: { ...NONE, hoursTextTranslation: { state: "done", language: "en", text: "x", machine: true } } })] }, "en")).toBe(true);
   });
   it("a long explanation is cut in the line and whole in the data", () => {
     const explanation = `${"Wort ".repeat(39)}Wort2 Ende.`;
