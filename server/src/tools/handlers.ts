@@ -226,7 +226,8 @@ function readAt(meta: DataMeta): number {
  * An answer of road conditions as it stands at `now`: a closure of the carriageway that was still to come at the API's
  * read and has begun since, by its phase or by its own start, turns the lamp red and is counted, in the text and in the
  * structured result alike. The road-wide counts, the road operator's and those of the traffic messages beside them, leave
- * out what is only announced, so one begun since joins its own; a phase's works have begun before and are not counted twice.
+ * out what is only announced, so one begun since joins its own; the operator's leaves the announced ones, which are
+ * the operator's alone, and their earliest start, once passed, is no longer said; a phase's works have begun before and are not counted twice.
  */
 export function asNow<E extends Envelope<T.RoadConditionsData>>(r: E, now: Date): E {
   const d = r.data;
@@ -237,11 +238,14 @@ export function asNow<E extends Envelope<T.RoadConditionsData>>(r: E, now: Date)
   const uncounted = begun.filter((s) => s.wordsPhase === undefined);
   const operators = uncounted.filter((s) => typeof s.autobahnList === "string").length;
   const messages = uncounted.filter((s) => s.id.startsWith("datex:")).length;
+  const plan = d.roadWide?.announced;
+  const announced = plan === undefined || operators === 0 ? {}
+    : { announced: { ...plan, closures: Math.max(0, plan.closures - operators), from: Date.parse(String(plan.from)) <= now.getTime() ? null : plan.from } };
   return { ...r, data: {
     ...d, lamp: "red", lampReason: "road_closed",
     ...(d.lampReasons === undefined ? {} : { lampReasons: [{ reason: "road_closed", lamp: "red", count: (had?.count ?? 0) + begun.length }, ...d.lampReasons.filter((x) => x !== had)] }),
     ...(d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: d.lampReasonsTotal + (had === undefined ? 1 : 0) }),
-    ...(d.roadWide === undefined || d.roadWide === null ? {} : { roadWide: { ...d.roadWide, closures: d.roadWide.closures + operators, police: { ...d.roadWide.police, closures: d.roadWide.police.closures + messages } } }),
+    ...(d.roadWide === undefined || d.roadWide === null ? {} : { roadWide: { ...d.roadWide, closures: d.roadWide.closures + operators, police: { ...d.roadWide.police, closures: d.roadWide.police.closures + messages }, ...announced } }),
   } };
 }
 

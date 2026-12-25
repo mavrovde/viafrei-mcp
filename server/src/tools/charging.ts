@@ -158,7 +158,7 @@ export function publishedText(value: string | null | undefined, language: Langua
 function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, now: Date): string[] {
   const plugs = [...new Set(p.connectors.map((c) => c.type.trim()).filter((x) => x !== ""))];
   // all prices of one point where the API gives them; else the price per kWh, never alone where a further fee is known
-  const whole = (p.priceWithFees ?? null) === null ? null : pricesText(p.priceWithFees!, { from: p.pricesDiffer === true, feesDiffer: p.feesDiffer === true }, language, now);
+  const whole = (p.priceWithFees ?? null) === null ? null : pricesText(p.priceWithFees!, { from: p.pricesDiffer === true, feesDiffer: p.feesDiffer === true, further: p.furtherFee === true }, language, now);
   const alone = priceText(p.price, language);
   const price = whole ?? (alone !== null && p.furtherFee === true ? `${alone}, ${feesUnread(language)}` : alone);
   return [

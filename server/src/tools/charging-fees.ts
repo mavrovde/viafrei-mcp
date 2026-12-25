@@ -84,9 +84,10 @@ const perMinute = (a: T.ChargingAmount, tax: (a: T.ChargingAmount) => string, la
 /**
  * Every published price of one charge point in one text: "0,62 €/kWh inkl. USt, dazu 0,10 € je Minute ab 120 Minuten
  * nach Ladeende, höchstens 20 € (Preisstand 23.12.2026, 03:21)". `from`: other points of the place cost another price per
- * kWh; `feesDiffer`: their further fees differ. The tax stands with each amount that states another than the one before.
+ * kWh; `feesDiffer`: their further fees differ; `further`: a fee is charged beside the price per kWh, said to exist where
+ * none is named. The tax stands with each amount that states another than the one before.
  */
-export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: boolean }, language: Language, now: Date): string | null {
+export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: boolean; further?: boolean }, language: Language, now: Date): string | null {
   let last: string | null = null;
   const tax = (a: T.ChargingAmount): string => {
     if (a.tax === last) return "";
@@ -106,10 +107,11 @@ export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: 
   const differ = o.feesDiffer ? pick(language, { de: "; an anderen Ladepunkten andere Gebühren", en: "; other charge points have other fees", ru: "; на других точках другие сборы", bg: "; на други точки таксите са различни", uk: "; на інших точках інші збори", ro: "; la alte puncte taxele diferă", tr: "; diğer noktalarda ücretler farklı" }) : "";
   const at = p.updatedAt === null ? pick(language, { de: "Preisstand nicht angegeben", en: "date of the price not stated", ru: "дата цены не указана", bg: "датата на цената не е посочена", uk: "дату ціни не вказано", ro: "data prețului nu este indicată", tr: "fiyat tarihi belirtilmemiş" })
     : `${pick(language, { de: "Preisstand", en: "price as of", ru: "цена на", bg: "цена към", uk: "ціна на", ro: "preț la", tr: "fiyat tarihi" })} ${berlinDateTime(p.updatedAt, language)}`;
-  return `${kwh === null ? fees.join("; ") : [kwh, ...(fees.length === 0 ? [] : [`${plus} ${fees.join("; ")}`])].join(", ")}${differ} (${at})`;
+  const beside = fees.length > 0 ? [`${plus} ${fees.join("; ")}`] : o.further === true ? [feesUnread(language)] : [];
+  return `${kwh === null ? fees.join("; ") : [kwh, ...beside].join(", ")}${differ} (${at})`;
 }
 
-/** That further fees are charged, where the answer knows it and does not carry them: a price per kWh never stands alone then. */
+/** That further fees are charged, where the answer knows it and names none: a price per kWh never stands alone then. */
 export const feesUnread = (language: Language): string => pick(language, {
   de: "dazu weitere Gebühren des Betreibers", en: "plus further fees of the operator", ru: "плюс другие сборы оператора", bg: "плюс други такси на оператора", uk: "плюс інші збори оператора", ro: "plus alte taxe ale operatorului", tr: "ayrıca işletmecinin başka ücretleri",
 });
