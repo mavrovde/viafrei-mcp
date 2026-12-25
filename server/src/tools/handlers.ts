@@ -30,7 +30,7 @@ import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
 import { byMachine, machineNote, translated, translatedQuote } from "./translations.js";
-import { forVehicle, limitsUnsaid, worksNow, workFactsData, workFactsMachine, workFactsText } from "./work-facts.js";
+import { forVehicle, limitsUnsaid, sectionsData, sectionsText, worksNow, workFactsData, workFactsMachine, workFactsText } from "./work-facts.js";
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
@@ -105,6 +105,13 @@ function plannedFrom(from: string, language: Language): string {
   return pick(language, { de: `geplant ab ${from}`, en: `planned from ${from}`, ru: `запланировано с ${from}`, bg: `планирано от ${from}`, uk: `заплановано з ${from}`, ro: `planificat din ${from}`, tr: `${from} itibarıyla planlanıyor` });
 }
 
+/** What a publisher states of works: the entry's own facts, or those of each section where it is told once for several. */
+function worksSaid(s: T.RoadSituation, language: Language, now: Date): string[] {
+  const from = (t: string | null): string => (t === null ? "?" : berlinDateTime(t, language));
+  const sections = sectionsText(s, language, now, (v) => `${from(v.from)} – ${from(v.until)}`, (m) => km(m, language));
+  return sections.length > 0 ? sections : workFactsText(s, language, worksNow(s, now));
+}
+
 export function situationLine(s: T.RoadSituation, language: Language): string {
   const now = new Date();
   const until = s.validity.until === null ? "" : pick(language, { de: ` bis ${berlinDateTime(s.validity.until, language)}`, en: ` until ${berlinDateTime(s.validity.until, language)}`, ru: ` до ${berlinDateTime(s.validity.until, language)}`, bg: ` до ${berlinDateTime(s.validity.until, language)}`, uk: ` до ${berlinDateTime(s.validity.until, language)}`, ro: ` până la ${berlinDateTime(s.validity.until, language)}`, tr: ` ${berlinDateTime(s.validity.until, language)} tarihine kadar` });
@@ -118,7 +125,7 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const word = KIND()[language]["recommendation"]!;
   // Said to be a recommendation whatever its headline says, so it is not read as a rule.
   const closed = isRecommendation(s) && what !== word ? word : closedWord(s, what, language);
-  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${[streetOf(s, language), ...workFactsText(s, language, worksNow(s, now))].join(" · ")}${delay}${s.wordsPhase === undefined ? `${planned}${until}` : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${[streetOf(s, language), ...worksSaid(s, language, now)].join(" · ")}${delay}${s.wordsPhase === undefined ? `${planned}${until}` : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -783,7 +790,7 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
     : from !== null ? pick(language, { de: `ab ${from}, Ende nicht angegeben`, en: `from ${from}, end not given`, ru: `с ${from}, окончание не указано`, bg: `от ${from}, краят не е посочен`, uk: `з ${from}, закінчення не вказано`, ro: `de la ${from}, sfârșit neindicat`, tr: `${from} itibarıyla, bitiş belirtilmemiş` })
     : until !== null ? pick(language, { de: `Beginn nicht angegeben, bis ${until}`, en: `start not given, until ${until}`, ru: `начало не указано, до ${until}`, bg: `началото не е посочено, до ${until}`, uk: `початок не вказано, до ${until}`, ro: `început neindicat, până la ${until}`, tr: `başlangıç belirtilmemiş, ${until} tarihine kadar` })
     : pick(language, { de: "ohne Zeitangabe", en: "no dates given", ru: `без указания времени`, bg: `без посочено време`, uk: `без зазначення часу`, ro: `fără date indicate`, tr: `tarih belirtilmemiş` });
-  return `- ${road === "" ? "" : `${road}: `}${[what, where, ...workFactsText(s, language, worksNow(s, new Date()))].join(" · ")} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${road === "" ? "" : `${road}: `}${[what, where, ...worksSaid(s, language, new Date())].join(" · ")} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -1532,7 +1539,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
-  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x) };
+  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
 }
 
 /** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */

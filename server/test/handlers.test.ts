@@ -1939,6 +1939,21 @@ describe("a town and a thing the place search does not hold", () => {
   });
 });
 
+describe("works their publisher states in several sections (viafrei-api #546)", () => {
+  it("check_road_status near a place names them once, with each section", async () => {
+    const own = { from: "2026-03-15T23:00:00Z", until: "2026-12-31T23:00:00Z" };
+    const sec = (id: string, o: object = {}) => ({ id, kind: "closure", severity: "road_closed", validity: own, location: { lat: 52.5, lon: 12.3 }, distanceM: 600, place: "L96, 761 m", lanes: { closed: 1, total: 1 }, lengthM: 761, ...o });
+    const base = ex<{ situations: Record<string, unknown>[] }>("listRoadConditions");
+    const work = { ...base.situations[0], id: "roadworks:x:1", kind: "closure", severity: "road_closed", road: "L96", directionText: null, headline: "Straßenbau", subtitle: null, description: "Vollsperrung im Ort", delayMin: null, distanceM: 0, validity: own, lengthM: 761, lanes: { closed: 1, total: 1 }, workFacts: undefined, wordsPhase: undefined, sections: [sec("roadworks:x:1", { distanceM: 0 }), sec("roadworks:x:2"), sec("roadworks:x:3", { validity: { ...own, until: null } })] };
+    serve("listRoadConditions", { ...base, situations: [work] });
+    const r = await call("check_road_status", { lat: 52.5, lon: 12.3, language: "en" });
+    const line = body(r).split("\n").find((l) => l.includes("L96"))!;
+    expect(line).toContain("3 sections: lanes closed: 1 of 1, 761 m long, 0 m; lanes closed: 1 of 1, 761 m long, 600 m; lanes closed: 1 of 1, 761 m long, 16/03/2026, 00:00 – ?, 600 m");
+    expect(body(r).match(/L96/gu)).toHaveLength(1);
+    expect(r.structuredContent).toMatchObject({ counts: { closed: 1 }, events: [{ sections: [{ id: "roadworks:x:1" }, { id: "roadworks:x:2", lanesClosed: 1 }, { id: "roadworks:x:3", until: null }] }] });
+  });
+});
+
 describe("parity of four answers with today's server", () => {
   const sit = (o: Record<string, unknown>) => ({ ...ex<{ situations: Record<string, unknown>[] }>("getMotorwayConditions").situations[0], road: "A1", directionText: null, delayMin: null, distanceM: undefined, ...o });
   const mw = (situations: unknown[], lampReasons: unknown[] = [], hasMore = false) => serve("getMotorwayConditions", { ...ex<object>("getMotorwayConditions"), lampReasons, counts: [{ sourceFamily: "autobahn", situations: 300 }], situations }, { generatedAt: new Date().toISOString(), freshness: [], page: { limit: 100, hasMore } });

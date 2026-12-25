@@ -192,6 +192,11 @@ export type WorkFacts = {
 };
 /** WordsPhase (API 2.26.0): the phase of the works an entry's words are of, where the publisher tells the works in phases with their own times. */
 export type WordsPhase = { from: string | null; until: string | null; state: "in_force" | "not_begun" | "ended" };
+/** A section of roadworks its publisher states in several rows of the same words: what differs between them. */
+export type RoadSection = {
+  id: string; kind: string; severity: string; validity: { from: string | null; until: string | null }; location: LatLon; distanceM: number;
+  place: string | null; lanes: { closed: number | null; total: number | null } | null; lengthM: number | null; workFacts?: WorkFacts | null;
+};
 /** RoadSituation */
 export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
@@ -201,6 +206,8 @@ export type RoadSituation = {
   /** API 2.28.0: the facts of a city's or Land's works; absent when it states none. */
   workFacts?: WorkFacts | null;
   lanes?: { closed: number | null; total: number | null } | null;
+  /** The next API release: the sections of a city's or Land's works told once, this entry's own among them; absent for a work of one row. */
+  sections?: readonly RoadSection[];
   subtitle?: string | null; sourceFamily?: string; /** The other families that state this same situation, each to be credited; absent when one does. */ alsoFrom?: readonly string[];
   /** For an entry of the road operator, the list it published it in; null for any other source's. */
   autobahnList?: string | null;
