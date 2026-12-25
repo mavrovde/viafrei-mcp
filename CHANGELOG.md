@@ -7,6 +7,14 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.18.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.18.0...v2.18.1) (2026-12-25)
+
+
+### Fixed
+
+* weather warnings name their event in every answer language ([8c45f42](https://github.com/mavrovde/viafrei-mcp/commit/8c45f42d27731b767a612c59a00626db76e48855))
+* weather warnings name their event in every answer language ([d52e193](https://github.com/mavrovde/viafrei-mcp/commit/d52e193ae1bfaf0c36ae22b41452fcdfce27b536))
+
 ## [2.18.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.17.0...v2.18.0) (2026-12-25)
 
 
