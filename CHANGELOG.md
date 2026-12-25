@@ -7,6 +7,34 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.17.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.16.1...v2.17.0) (2026-12-25)
+
+
+### Added
+
+* **catalogue:** city traffic and the parking forecast are named where they are asked ([aeae09e](https://github.com/mavrovde/viafrei-mcp/commit/aeae09eba3b000ef515e87e7eb84c8184a63876f))
+* measured city traffic and the publisher's parking forecast in answers ([bf498c0](https://github.com/mavrovde/viafrei-mcp/commit/bf498c0f7f6c0be643a5280d074aeb25c9becd74))
+* road works and lifts answered in the reader's language, with the German beside ([b4c906c](https://github.com/mavrovde/viafrei-mcp/commit/b4c906c8d726326ec20476cd33798523340ff7d7))
+* **roads:** a city's measured traffic, and a car park's forecast by its publisher ([16c9a81](https://github.com/mavrovde/viafrei-mcp/commit/16c9a81e6b6616a213517172ac82c6e3c65771b8))
+
+
+### Fixed
+
+* **ci:** the script tests need no package of the server ([d1e1f76](https://github.com/mavrovde/viafrei-mcp/commit/d1e1f76f8979843018df2097ec69ef46034ac498))
+* **parking:** coach places and bays say the day they were read, not a date of the data ([fe585f3](https://github.com/mavrovde/viafrei-mcp/commit/fe585f3706430af2444ac843189bb4a1edab7294))
+* **road-status:** beside a measured jam, "no jam" is said of the traffic messages only ([7149d46](https://github.com/mavrovde/viafrei-mcp/commit/7149d46c34748f5f97b0a3f4cef261c73f3a0b5d))
+* **roads:** a Land is looked up as a place only where it is a town ([31ad201](https://github.com/mavrovde/viafrei-mcp/commit/31ad201066cb00742135096238ada471a152aa2d))
+* **roads:** a motorway asked by its number, and lifts, are said in the language asked ([e25f943](https://github.com/mavrovde/viafrei-mcp/commit/e25f9439c1d8a11cb111fc87e8aed1759a818184))
+* **roads:** publishers' messages are said in the reader's language ([a86e768](https://github.com/mavrovde/viafrei-mcp/commit/a86e768992d9be3f6609f9de179e4493f6576803))
+* **roads:** the roadworks list as data says what it leaves out ([4a92ed7](https://github.com/mavrovde/viafrei-mcp/commit/4a92ed7dd0ca1be81b83d4581a8b1b229c5d5d82))
+
+
+### Build and CI
+
+* a change cannot lower its own mutation bar, and a run that scored nothing is refused ([7ea8bb3](https://github.com/mavrovde/viafrei-mcp/commit/7ea8bb3badb041683de0a08bda4245f79820d7e7))
+* one test run per tree, a release judges its own change, amd64 only ([c453786](https://github.com/mavrovde/viafrei-mcp/commit/c453786a1ad17214ba28893326e7c86e86157ed8))
+* one test run per tree, a release judges the mutants of its change, amd64 only ([4a9d90d](https://github.com/mavrovde/viafrei-mcp/commit/4a9d90d0ca9ebaf18dac0f38bb8efc4d22b25484))
+
 ## [2.16.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.16.0...v2.16.1) (2026-12-24)
 
 
