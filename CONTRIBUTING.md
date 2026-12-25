@@ -54,7 +54,12 @@ kill. The scope is every `.ts` file under `server/src` except the generated ones
 | Run | When | Red |
 |---|---|---|
 | changed | every release, before anything is published (`publish.yml` calls `mutation.yml` on the tag) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
-| full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; a red night opens one issue or comments it, and no release goes on while it is open (`scripts/mutation-night.sh`) |
+| full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; above it a survivor is listed and turns nothing red. A red night opens one issue or comments it, and no release goes on while it is open (`scripts/mutation-night.sh`) |
+
+The release gate also refuses when the newest completed full run on `main` is
+older than 48 hours or there is none, and when it did not succeed and its report
+job did not either. Before the first night, and after nights that did not run,
+start one by hand; the refusal says how.
 
 A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed

@@ -99,7 +99,7 @@ function faults(files) {
 
     // The release: nothing is published before every check has succeeded.
     const pub = jobs('publish.yml');
-    if (outOfOrder(textOf('publish.yml', 'gate'), ['      issues: read ', 'scripts/release-gate.sh', 'run: scripts/mutation-night.sh clear']) !== undefined) out.push('publish.yml: the gate does not ask for the release and for a red night');
+    if (outOfOrder(textOf('publish.yml', 'gate'), ['      actions: read ', '      issues: read ', 'scripts/release-gate.sh', 'run: scripts/mutation-night.sh clear']) !== undefined) out.push('publish.yml: the gate does not ask for the release and for a red night');
     for (const id of ['mutation', 'server-e2e-api']) if (keyOf(pub.get(id) ?? [], 'needs') !== 'gate') out.push(`publish.yml: ${id} does not wait for the gate`);
     if (!textOf('publish.yml', 'mutation').includes('commit: ${{ needs.gate.outputs.commit }}')) out.push('publish.yml: the mutants are not those of the released commit');
     for (const id of ['publish', 'image']) {
@@ -134,7 +134,7 @@ function faults(files) {
     if (!textOf('mutation-nightly.yml', 'question').includes('scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"')) out.push('mutation-nightly.yml: does not ask whether main has changed');
     if (!textOf('mutation-nightly.yml', 'mutation').includes("    if: needs.question.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml")) out.push('mutation-nightly.yml: does not judge every mutant when it must');
     const red = textOf('mutation-nightly.yml', 'report');
-    if (!red.includes("    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}\n") || !red.includes('run: scripts/mutation-night.sh report')) out.push('mutation-nightly.yml: a red night opens no issue');
+    if (!red.includes("    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}\n") || !red.includes('run: scripts/mutation-night.sh report')) out.push('mutation-nightly.yml: a red night opens no issue');
     if ((night.match(/: write/gu) ?? []).length !== 1 || !red.includes('      issues: write ')) out.push('mutation-nightly.yml: more than the report may write');
     for (const [name, text] of Object.entries(files)) if (/gh workflow run mutation/u.test(text.replace(/^ *#.*$/gmu, ''))) out.push(`${name} starts the run of every mutant`);
     return out;
@@ -168,7 +168,9 @@ console.log('the wiring of CI and the release');
         ['a second time a night', 'once a night', plant('mutation-nightly.yml', '* 4-10 *', '* * *')],
         ['a night that does not ask', 'whether main has changed', plant('mutation-nightly.yml', 'mutation-night.sh needed', 'mutation-night.sh other')],
         ['a night without mutants', 'when it must', plant('mutation-nightly.yml', "outputs.run == 'true'\n", "outputs.run == 'false'\n")],
-        ['a red night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', '!cancelled() && github.ref', 'success() && github.ref')],
+        ['a red night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', 'always() && github.ref', 'success() && github.ref')],
+        ['a cancelled night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', 'always() && github.ref', '!cancelled() && github.ref')],
+        ['a gate that cannot read the nights', 'for a red night', plant('publish.yml', '      actions: read # CI', '      actions: none # CI')],
         ['a second right to write', 'more than the report', plant('mutation-nightly.yml', '  actions: read # the jobs', '  actions: write # the jobs')],
         ['the mutants started by hand past the night', 'runs by itself', plant('mutation.yml', '  workflow_call:\n', '  workflow_dispatch:\n  workflow_call:\n')],
         ['the tarball gate after the publish', 'out of order', plant('publish.yml', 'npm run check:tarball -- "${{ steps.pack.outputs.tarball }}"', 'true')],
