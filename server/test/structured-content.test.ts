@@ -148,6 +148,36 @@ describe("check_road_status", () => {
   });
 });
 
+describe("find_roadworks_ahead", () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => situation({ id: `s${i}`, kind: "roadworks", validity: { from: null, until: null }, location: { lat: 52.52, lon: 13.4 } }));
+  const list = (op: string, n: number, page: object, counts: object[] = []) => serve(op, (d) => ({ ...d, counts, situations: rows(n) }), { page });
+  const whole = { limit: 20, hasMore: false, nextCursor: null };
+  const cut = { limit: 20, hasMore: true, nextCursor: "x" };
+  it("names the asked road or place and the days, and counts what the list leaves out", async () => {
+    list("getMotorwayConditions", 3, whole);
+    const all = sc(await call("find_roadworks_ahead", { road: "a 7" }));
+    expect(all).toMatchObject({ road: "A7", place: null, counts: { entries: 3 }, more: false });
+    expect([typeof all["from"], typeof all["to"]]).toEqual(["string", "string"]);
+    const two = sc(await call("find_roadworks_ahead", { road: "A7", limit: 2 }));
+    expect(two).toMatchObject({ counts: { entries: 3 }, more: true });
+    expect(two["events"]).toHaveLength(2);
+    list("listStateRoadConditions", 1, whole);
+    expect(sc(await call("find_roadworks_ahead", { place: "Hessen" }))).toMatchObject({ road: null, place: "Hessen", counts: { entries: 1 }, more: false });
+    list("listRoadConditions", 2, whole);
+    const around = sc(await call("find_roadworks_ahead", { place: "Köln", limit: 1 }));
+    expect(around).toMatchObject({ road: null, counts: { entries: 2 }, more: true });
+    expect(around["place"]).toEqual(expect.any(String));
+  });
+  it("a read that was cut: the API's own count, no number for a ceiling or an unknown one, and always more", async () => {
+    list("getMotorwayConditions", 2, cut, [{ sourceFamily: "autobahn", situations: 30 }]);
+    expect(sc(await call("find_roadworks_ahead", { road: "A7" }))).toMatchObject({ counts: { entries: 30 }, more: true });
+    list("getMotorwayConditions", 2, cut);
+    expect(sc(await call("find_roadworks_ahead", { road: "A7" }))).toMatchObject({ counts: null, more: true });
+    list("getMotorwayConditions", 2, { ...cut, total: 30 });
+    expect(sc(await call("find_roadworks_ahead", { road: "A7" }))).toMatchObject({ counts: null, more: true });
+  });
+});
+
 describe("check_autobahn_traffic", () => {
   it("a road: its lamp, its entries; no road-wide figures and a partial page count nothing", async () => {
     const s = sc(await call("check_autobahn_traffic", { roads: ["A8"] }));

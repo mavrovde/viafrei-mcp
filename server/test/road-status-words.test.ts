@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import type { DataMeta } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { HANDLERS } from "../src/tools/handlers.js";
-import { dayText, guidanceLine, roadStatusHead, roadStatusItem, roadStatusMore, publisherOf, roadStatusOf as roadStatusOfOf, roadStatusText, sourceName } from "../src/tools/road-status-words.js";
+import { dayText, guidanceLine, roadStatusData, roadStatusHead, roadStatusItem, roadStatusMore, publisherOf, roadStatusOf as roadStatusOfOf, roadStatusText, sourceName } from "../src/tools/road-status-words.js";
 import { credited } from "./credited.js";
 
 // The lines as a tool call says them, with the credits of what it read.
@@ -81,7 +81,7 @@ describe("the rest, the sources, the guidance, the by-road note", () => {
     expect(guidanceLine(g, "en")).toBe("• Traffic guidance by the Autobahn GmbH (strategic routing, switched on): \"Improved routing\" — \"A7.South\" (the Autobahn GmbH's own words). The Autobahn GmbH's recommendation, not a route of ViaFrei's.");
     expect(guidanceLine({ ...g, words: "optimierte Zielführung", from: "Alpha", to: "Beta", via: "A9", until: "2026-11-25T05:00:00Z" }, "de"))
       .toBe("• Verkehrslenkung der Autobahn GmbH (strategisches Routing, geschaltet bis 06:00) bei Alpha – Beta: über A9: „optimierte Zielführung“. Empfehlung der Autobahn GmbH, keine Routenempfehlung von ViaFrei.");
-    expect(guidanceLine({ ...g, title: null, titleEn: " ", wordsEn: null, from: "Alpha", to: " ", until: "2026-11-25T05:00:00Z", via: "A9" }, "en"))
+    expect(guidanceLine({ ...g, title: null, titleEn: " ", words: null, wordsEn: null, from: "Alpha", to: " ", until: "2026-11-25T05:00:00Z", via: "A9" }, "en"))
       .toBe("• Traffic guidance by the Autobahn GmbH (strategic routing, switched on until 06:00) at Alpha: via A9. The Autobahn GmbH's recommendation, not a route of ViaFrei's.");
   });
   it("the whole answer: the sources with their Stand, the by-road note", () => {
@@ -171,5 +171,90 @@ describe("API 2.0.4's roadStatus, as prod sent it for the A7", () => {
   });
   it("today's list without it", async () => {
     expect((await run(null)).text.split("\n")[0]).toBe("A7: there is no report — which explicitly does not mean the road is clear.");
+  });
+});
+
+/** The API's translation of a German text, by a machine or its phrase table. */
+const done = (language: string, text: string, machine = true): T.MessageTranslation => ({ state: "done", language, text, machine });
+const pending = (language: string): T.MessageTranslation => ({ state: "pending", language, text: null, machine: false });
+
+describe.each([
+  ["ru", "Текст поставщика (машинный перевод с немецкого)", "Текст поставщика (на немецком)", "машинный перевод слов Autobahn GmbH с немецкого", "слова Autobahn GmbH на немецком"],
+  ["en", "Provider text (machine translation from German)", "Provider text (German)", "machine translation of the Autobahn GmbH's German words", "the Autobahn GmbH's own words"],
+] as const)("a motorway asked by its number, in %s", (language, machine, german, guidanceMachine, guidanceOwn) => {
+  const api = (o: Partial<T.ApiRoadStatusItem> = {}): T.ApiRoadStatusItem => ({
+    status: "restricted", term: "hazard", sourceFamily: "autobahn", road: "A7", kind: null, title: null, subtitle: null, description: [], place: null, detail: null, segments: 0, from: null, to: null, measureTo: null, ...o,
+  });
+  const read = (items: T.ApiRoadStatusItem[], guidance: T.ApiRoadStatus["guidance"] = []): T.RoadStatus => roadStatusOf(
+    { windowEnd: "", counts: { currentFamilies: [] }, items, sourcesAnswered: [], guidance } as unknown as T.ApiRoadStatus,
+    { attribution: [{ family: "autobahn", text: "Autobahn GmbH" }] } as never, language);
+  const line = (o: Partial<T.ApiRoadStatusItem>): string => roadStatusItem(read([api(o)]).items[0]!, language);
+
+  it("a message is said by its translated detail, else place, else title", () => {
+    const [d, p, t] = [done(language, "T-DETAIL"), done(language, "T-PLACE"), done(language, "T-TITLE")];
+    const all = { detail: "Detail", place: "Ort", title: "Titel", detailTranslation: d, placeTranslation: p, titleTranslation: t };
+    expect(line(all)).toContain(`${machine}: "T-DETAIL"`);
+    expect(line({ ...all, detail: null })).toContain(`${machine}: "T-PLACE"`);
+    expect(line({ ...all, detail: null, place: null })).toContain(`${machine}: "T-TITLE"`);
+    // The text shown is the detail: another part's translation is none of it.
+    expect(line({ ...all, detailTranslation: pending(language) })).toContain(german);
+    expect(line({ ...all, detailTranslation: pending(language) })).not.toContain("T-");
+    expect(line({ detail: "Detail", detailTranslation: done(language, "T-DETAIL", false) })).not.toContain(machine);
+    expect(line({ detail: "Detail", detailTranslation: done(language, "T-DETAIL", false) })).toContain("T-DETAIL");
+    expect(line({ detailTranslation: d })).not.toContain("T-DETAIL");
+  });
+  it("the road operator's entry: its title translated with the junction as published; with a description it stays German as a whole", () => {
+    const o = { segments: 2, title: "Fahrbahnerneuerung", subtitle: "AS Alpha", titleTranslation: done(language, "T-TITLE") };
+    expect(line(o)).toContain(`${machine}: "T-TITLE · AS Alpha"`);
+    expect(line({ ...o, subtitle: null })).toContain(`${machine}: "T-TITLE"`);
+    const whole = line({ ...o, description: ["Rechter Fahrstreifen gesperrt."] });
+    expect(whole).toContain("Fahrbahnerneuerung · AS Alpha — Rechter Fahrstreifen gesperrt.");
+    expect(whole).toContain(german);
+    expect(whole).not.toContain("T-TITLE");
+  });
+  it("the entries as data carry the publisher's German beside a translation, and only there", () => {
+    const s = read([api({ detail: "Detail", detailTranslation: done(language, "T-DETAIL") }), api({ detail: "Detail" }), api()]);
+    const { entries } = roadStatusData(s, language);
+    expect(entries[0]).toMatchObject({ road: "A7", text: "T-DETAIL", textOriginal: "Detail", textMachineTranslated: true });
+    expect(entries[1]).toMatchObject({ text: "Detail" });
+    expect(entries[1]).not.toHaveProperty("textOriginal");
+    expect(entries[2]).toMatchObject({ text: null });
+  });
+
+  const g = { title: "Netzbeeinflussung", titleEnglish: null, words: "Umleitung empfohlen", wordsEnglish: null, from: null, to: null, via: null, until: null };
+  const guided = (o: Partial<T.ApiRoadStatus["guidance"][number]>): string => guidanceLine(read([], [{ ...g, ...o }]).guidance[0]!, language);
+  it("the guidance is said translated, its words marked so; half translated it is the operator's own", () => {
+    const both = guided({ titleTranslation: done(language, "T-TITLE"), wordsTranslation: done(language, "T-WORDS", false) });
+    expect(both).toMatch(/T-TITLE.* — .*T-WORDS/u);
+    expect(both).toContain(`(${guidanceMachine})`);
+    expect(both).not.toContain("Umleitung");
+    const table = guided({ titleTranslation: done(language, "T-TITLE", false), wordsTranslation: done(language, "T-WORDS", false) });
+    expect(table).not.toContain(guidanceMachine);
+    expect(table).not.toContain(guidanceOwn);
+    expect(guided({ words: null, titleTranslation: done(language, "T-TITLE") })).toContain(`(${guidanceMachine})`);
+    for (const half of [{ titleTranslation: done(language, "T-TITLE"), wordsTranslation: pending(language) }, { wordsTranslation: done(language, "T-WORDS") }]) {
+      expect(guided(half)).toBe(guided({}));
+      expect(guided(half)).not.toContain("T-");
+    }
+    const [data] = roadStatusData(read([], [{ ...g, titleTranslation: done(language, "T-TITLE"), wordsTranslation: done(language, "T-WORDS") }]), language).guidance;
+    expect(data).toMatchObject({ title: "T-TITLE", words: "T-WORDS", titleOriginal: "Netzbeeinflussung", wordsOriginal: "Umleitung empfohlen", machineTranslated: true });
+    expect(roadStatusData(read([], [g]), language).guidance[0]).not.toHaveProperty("titleOriginal");
+  });
+  it("the operator's own English leads on an English answer, and a translation fills what it lacks", () => {
+    const own = { titleEnglish: "Improved routing", wordsEnglish: "Detour advised" };
+    const t = { titleTranslation: done(language, "T-TITLE"), wordsTranslation: done(language, "T-WORDS") };
+    const said = guided({ ...own, ...t });
+    if (language === "en") {
+      expect(said).toContain(`"Improved routing" — "Detour advised" (${guidanceOwn})`);
+      expect(guided({ ...own, wordsEnglish: " ", ...t })).toContain(`"Improved routing" — "T-WORDS" (${guidanceMachine})`);
+      expect(guided(own)).toContain(`(${guidanceOwn})`);
+      // No English of the operator's and no translation yet: its German, marked, never nothing.
+      expect(guided({ wordsTranslation: pending(language) })).toContain('"Netzbeeinflussung" — "Umleitung empfohlen" (the Autobahn GmbH\'s own words, in German)');
+      expect(guided({ titleEnglish: "Improved routing", wordsTranslation: pending(language) })).toContain('"Netzbeeinflussung" — "Umleitung empfohlen" (the Autobahn GmbH\'s own words, in German)');
+      expect(roadStatusData(read([], [g]), language).guidance[0]).toMatchObject({ title: "Netzbeeinflussung", words: "Umleitung empfohlen" });
+    } else {
+      expect(said).toContain("T-TITLE");
+      expect(said).not.toContain("Improved routing");
+    }
   });
 });

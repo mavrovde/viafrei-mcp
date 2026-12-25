@@ -34,7 +34,7 @@ const ROOT = join(import.meta.dirname, "..");
  * inside the function are not (handlers.ts's count words, N_WORDS: 42 arrow functions, 50 static mutants with the
  * table's object literals, ran shard 26 of the 2.10.3 run past its 20 minutes twice). Not under an `as` assertion
  * (`{ … } as const`): Stryker takes a TSAsExpression for a type and mutates nothing inside it (instrumenter
- * 10.1.1; scripts/mutation-pieces.test.mjs pins it, red when a Stryker starts mutating there).
+ * 10.1.1; scripts/mutation.test.mjs pins it, red when a Stryker starts mutating there).
  */
 function loadLiterals(n: ts.Node, inTable = false): number {
   if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return inTable ? 1 : 0;

@@ -1,16 +1,16 @@
 52.520, 13.405 çevresinde park (yarıçap 10 km), en yakını önce:
 1. Möniltal Parken — Dinlenme tesisi (Rastanlage), 39,0 km, 231 yer, son bildirilen 106 boş, doluluk %54, işletmeci durumu: boş yer var (veri zamanı 29/03 21:53, 4 h 7 min önce)
 
-Tur otobüsleri için: şehrin yakındaki yerleri (veri zamanı 20.03.2026):
+Tur otobüsleri için: şehrin yakındaki yerleri (okunma tarihi: 20.03.2026):
 - Zirkusweg, Ecke Reeperbahn — park için, 4 otobüs, 420 m
 - Brooktorkai — yalnızca duraklama için (yolcu indirme ve bindirme), 1 otobüs, 1,3 km
 Yerindeki levhalar geçerlidir.
-Yakındaki yol kenarı park yerleri (şehrin kaydı): 300 m içinde 23 park yeri (yükleme alanı: 3, park fişiyle: 20) (veri zamanı 20.03.2026)
+Yakındaki yol kenarı park yerleri (şehrin kaydı): 300 m içinde 23 park yeri (yükleme alanı: 3, park fişiyle: 20) (okunma tarihi: 20.03.2026)
 - Rehhoffstraße — park fişiyle, 90 m
 - Akazienallee — park diskiyle (her gün 09:00–20:00), en fazla 180 dk, 120 m
 Şehir doluluk yayımlamıyor — bir yerin boş olup olmadığı bilinmiyor.
 Her satır, caddesindeki park yerlerinin yalnızca bir kısmı için geçerlidir; oradaki diğerleri için daha sıkı kurallar olabilir. İlk kuralı durmayı yasaklayan veya kısıtlayan, tek bir kişiye ayrılmış ya da kuralı netleşmemiş yerler burada ne listelenir ne de sayılır.
 Yerindeki levhalar geçerlidir.
-500 m yarıçapında 7 yükleme ve teslimat alanı (veri zamanı 01.03.2026):
+500 m yarıçapında 7 yükleme ve teslimat alanı (okunma tarihi: 01.03.2026):
 - Ladezone Marktstraße — yükleme ve teslimat, 240 m
 Yerindeki levhalar geçerlidir.

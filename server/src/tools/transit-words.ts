@@ -12,6 +12,7 @@ import { totalsOnlyException } from "../source-exceptions.js";
 import { creditOf } from "../sources.js";
 import { localDay, standTime, type Language, pick } from "../presentation.js";
 import { TRANSIT_WORDS } from "./transit.js";
+import { byMachine, machineNote, translated } from "./translations.js";
 
 const count = (language: Language, n: number): string => Math.trunc(n).toString().replace(/\B(?=(\d{3})+(?!\d))/gu, pick(language, { de: ".", en: ",", ru: " ", bg: " ", uk: " ", ro: ".", tr: "." }));
 const percent = (language: Language, f: number): string => `${Math.round(f * 100)}${pick(language, { de: " %", en: "%", ru: " %", bg: " %", uk: " %", ro: " %", tr: "%" })}`;
@@ -142,9 +143,15 @@ function windowLines(language: Language, label: string, data: T.DisruptionData):
   return out;
 }
 
+/** An alert's headline: translated where the API has it, else as published; "" for none. */
+export function alertHead(a: { header: string | null; headerTranslation?: T.MessageTranslation }, language: Language): string {
+  const own = a.header?.trim() ?? "";
+  return own === "" ? "" : translated(a.headerTranslation, language) ?? own;
+}
+
 /** "- RE 1, RB 2: Bauarbeiten (until 12.12., 18:00)": an alert's lines, its headline and when it ends. */
 function alertLine(language: Language, a: T.DisruptionAlert): string {
-  const head = a.header?.trim() || pick(language, { de: "(ohne veröffentlichte Überschrift)", en: "(no headline published)", ru: `(заголовок не опубликован)`, bg: `(без публикувано заглавие)`, uk: `(заголовок не опубліковано)`, ro: `(niciun titlu publicat)`, tr: `(başlık yayımlanmadı)` });
+  const head = alertHead(a, language) || pick(language, { de: "(ohne veröffentlichte Überschrift)", en: "(no headline published)", ru: `(заголовок не опубликован)`, bg: `(без публикувано заглавие)`, uk: `(заголовок не опубліковано)`, ro: `(niciun titlu publicat)`, tr: `(başlık yayımlanmadı)` });
   const until = a.inForceUntil === null ? "" : pick(language, { de: ` (bis ${standTime(a.inForceUntil, language)})`, en: ` (until ${standTime(a.inForceUntil, language)})`, ru: ` (до ${standTime(a.inForceUntil, language)})`, bg: ` (до ${standTime(a.inForceUntil, language)})`, uk: ` (до ${standTime(a.inForceUntil, language)})`, ro: ` (până la ${standTime(a.inForceUntil, language)})`, tr: ` (${standTime(a.inForceUntil, language)} tarihine kadar)` });
   return `- ${a.lines.length > 0 ? `${a.lines.join(", ")}: ` : ""}${head}${until}`;
 }
@@ -155,7 +162,7 @@ export function alertLines(language: Language, label: string, data: T.Disruption
   if (none !== undefined) return [none];
   const total = Math.max(data.alertsTotal, data.alerts.length);
   const cut = total > data.alerts.length ? pick(language, { de: `, ${data.alerts.length} davon hier`, en: `, ${data.alerts.length} of them here`, ru: `, из них здесь: ${data.alerts.length}`, bg: `, ${data.alerts.length} от тях тук`, uk: `, з них тут: ${data.alerts.length}`, ro: `, dintre care ${data.alerts.length} aici`, tr: `, bunların ${data.alerts.length} tanesi burada` }) : "";
-  return [pick(language, { de: `${counted(language, total, "Störungsmeldung", "Störungsmeldungen")} in Kraft für ${label}${cut}:`, en: `${counted(language, total, "service alert", "service alerts")} in force for ${label}${cut}:`, ru: `Действующие сообщения о сбоях для ${label}: ${count(language, total)}${cut}:`, bg: `${counted(language, total, "съобщение за смущение", "съобщения за смущения")} в сила за ${label}${cut}:`, uk: `Чинні повідомлення про збої для ${label}: ${count(language, total)}${cut}:`, ro: `${counted(language, total, "avertizare de serviciu", "avertizări de serviciu")} în vigoare pentru ${label}${cut}:`, tr: `${label} için yürürlükte ${count(language, total)} aksaklık bildirimi${cut}:` }), ...data.alerts.map((a) => alertLine(language, a))];
+  return [pick(language, { de: `${counted(language, total, "Störungsmeldung", "Störungsmeldungen")} in Kraft für ${label}${cut}:`, en: `${counted(language, total, "service alert", "service alerts")} in force for ${label}${cut}:`, ru: `Действующие сообщения о сбоях для ${label}: ${count(language, total)}${cut}:`, bg: `${counted(language, total, "съобщение за смущение", "съобщения за смущения")} в сила за ${label}${cut}:`, uk: `Чинні повідомлення про збої для ${label}: ${count(language, total)}${cut}:`, ro: `${counted(language, total, "avertizare de serviciu", "avertizări de serviciu")} în vigoare pentru ${label}${cut}:`, tr: `${label} için yürürlükte ${count(language, total)} aksaklık bildirimi${cut}:` }), ...data.alerts.map((a) => alertLine(language, a)), ...machineNote(data.alerts.some((a) => byMachine(a.headerTranslation, language)), language)];
 }
 
 /** A region's answer: the window's figures, a blank line, then the alerts. */

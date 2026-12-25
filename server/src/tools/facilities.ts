@@ -13,6 +13,7 @@ import type * as T from "../api/types.js";
 import type { Attribution } from "../api/client.js";
 import type { Language, Words } from "../presentation.js";
 import { levelsLine, operatorsLine, otherOperators } from "./facility-cover.js";
+import { byMachine, machineNote, translated } from "./translations.js";
 
 type Facility = StationFacilitiesData["facilities"][number];
 type StationFacilitiesData = T.StationFacilitiesData;
@@ -98,6 +99,11 @@ export function facilityNameIn(language: Language, name: string): string {
   return leftover ? `Provider text (German): "${raw}"` : out;
 }
 
+/** Where a unit is: the API's translation of the operator's words, else those words (facilityNameIn). */
+export function unitPlace(language: Language, name: string, t: T.MessageTranslation | undefined): string {
+  return translated(t, language) ?? facilityNameIn(language, name);
+}
+
 /** Today's EXPLANATION: an operator's state word in the answer's language; null where it only repeats the state. */
 function EXPLANATION(): Readonly<Record<string, Words | null>> {
   return {
@@ -143,11 +149,29 @@ export function facilityLine(language: Language, f: Facility, withUnit: boolean,
   const c = COPY()[language];
   const kind = f.kind === "elevator" ? c.elevator : f.kind === "escalator" ? c.escalator : c.other;
   const unit = withUnit ? ` (${c.unit(unitNumber(f.id))})` : "";
-  const where = f.position === null ? unit : ` ${facilityNameIn(language, f.position)}${unit}`;
+  const where = f.position === null ? unit : ` ${unitPlace(language, f.position, f.positionTranslation)}${unit}`;
   const state = f.state === "active" ? c.active : f.state === "inactive" ? c.inactive : c.unknownState;
   const raw = f.stateExplanation ?? null;
   const said = raw !== null && f.state !== "active" ? explanationIn(language, raw) : null;
   return `${kind}${where}: ${state}${said === null ? "" : ` — ${ofOperator(said, [f], credits)}`}`;
+}
+
+/** The units in the text's order: out of service first, then by the operator's words of where they are. */
+function outFirst(facilities: readonly Facility[]): Facility[] {
+  return [...facilities].sort((a, b) => (STATE_ORDER[a.state] ?? 1) - (STATE_ORDER[b.state] ?? 1) || (a.position ?? "").localeCompare(b.position ?? ""));
+}
+
+/** Where a unit is, as data: as the text says it, and of a translation the operator's German beside it. */
+export function placeData(language: Language, position: string | null, t: T.MessageTranslation | undefined): Record<string, unknown> {
+  const said = position === null ? undefined : translated(t, language);
+  return { position: said ?? position, ...(said === undefined ? {} : { positionOriginal: position, positionMachineTranslated: byMachine(t, language) }) };
+}
+
+/** The units the text lists, as data. */
+export function facilitiesData(language: Language, d: StationFacilitiesData, limit: number): Record<string, unknown> {
+  const total = d.counts.active + d.counts.inactive + d.counts.unknown;
+  const units = outFirst(d.facilities).slice(0, limit);
+  return { station: d.station.name, counts: d.counts, more: total > units.length, units: units.map((f) => ({ id: f.id, kind: f.kind, ...placeData(language, f.position, f.positionTranslation), state: f.state })) };
 }
 
 /**
@@ -169,13 +193,14 @@ export function facilitiesText(language: Language, d: StationFacilitiesData, kin
   const operators = otherOperators(d.facilities, credits);
   const summary = [head, unknown > 0 ? ofOperator(c.someUnknown(unknown), d.facilities.filter((f) => f.state !== "active" && f.state !== "inactive"), credits) : "", operators.length === 0 ? c.scope : operatorsLine(language, d.facilities, operators, credits), platformsScope,
     operators.length === 0 ? c.noCityOperator : "", levelsLine(language, d.facilities, d.facilities.length >= total)].filter((x) => x !== "").join(" ");
-  const sorted = [...d.facilities].sort((a, b) => (STATE_ORDER[a.state] ?? 1) - (STATE_ORDER[b.state] ?? 1) || (a.position ?? "").localeCompare(b.position ?? ""));
+  const sorted = outFirst(d.facilities);
   const key = (f: Facility): string => `${f.kind}\u0000${f.position ?? ""}`;
   const same = new Map<string, number>();
   for (const f of sorted) same.set(key(f), (same.get(key(f)) ?? 0) + 1);
   const shown = sorted.slice(0, limit);
   const lines = [summary, ...shown.map((f) => facilityLine(language, f, f.nameShared === true || (same.get(key(f)) ?? 0) > 1, credits))];
   if (total > shown.length) lines.push(c.more(total - shown.length));
+  lines.push(...machineNote(shown.some((f) => f.position !== null && byMachine(f.positionTranslation, language)), language));
   return [lines.join("\n"), ...platforms.map((p) => platformText(language, p, s))].join("\n\n");
 }
 

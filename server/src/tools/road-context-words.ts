@@ -11,7 +11,7 @@ export type RoadContextWords = {
   title: string; near: Readonly<Record<string, Plural>> & { other: Plural }; inRadius: Plural; coachHead: string; bayHead: string;
   coach: Named; coaches: Plural; rule: Named; maxStay: string; times: string; noOccupancy: string; onSite: string;
   winter: Named; noWinter: string; noWinterRead: string; detourFor: Named; longer: string; minutes: string; weight: string; height: string; until: string;
-  planned: string; standby: string; ferry: string; acoustic: string; use: Named; sign: Named; asOf: string;
+  planned: string; standby: string; ferry: string; acoustic: string; use: Named; sign: Named; asOf: string; readOn: string;
 };
 
 /** Built per call, so its words are no module-level table. */
@@ -45,7 +45,7 @@ export function roadContextWords(language: Language): RoadContextWords {
       acoustic: "mit akustischem Signal",
       use: { load_deliver: "Laden und Liefern", load_deliver_work: "Laden, Liefern und Leisten (auch Handwerk)", alternating: "Laden und Liefern bzw. Laden, Liefern und Leisten im Wechsel", other: "Nutzung nicht angegeben" },
       sign: { pedestrian_zone: "Zeichen 242 Fußgängerzone", no_motor_vehicles: "Zeichen 260 Verbot für Kraftfahrzeuge", no_entry: "Zeichen 267 Einfahrt verboten", no_cycling: "Zeichen 254 Verbot für Radverkehr", sign_not_listed: "kein Zeichen gelistet" },
-      asOf: "Stand",
+      asOf: "Stand", readOn: "gelesen am",
     },
     en: {
       title: "More about the roads nearby",
@@ -75,7 +75,7 @@ export function roadContextWords(language: Language): RoadContextWords {
       acoustic: "with an acoustic signal",
       use: { load_deliver: "loading and deliveries", load_deliver_work: "loading, deliveries and trades' vehicles", alternating: "loading and deliveries, and trades' vehicles, in turn", other: "use not stated" },
       sign: { pedestrian_zone: "sign 242 pedestrian zone", no_motor_vehicles: "sign 260 no motor vehicles", no_entry: "sign 267 no entry", no_cycling: "sign 254 no cycling", sign_not_listed: "no sign listed" },
-      asOf: "as of",
+      asOf: "as of", readOn: "read on",
     },
     ru: {
       title: "Ещё о дорогах поблизости",
@@ -105,7 +105,7 @@ export function roadContextWords(language: Language): RoadContextWords {
       acoustic: "со звуковым сигналом",
       use: { load_deliver: "погрузка и доставка", load_deliver_work: "погрузка, доставка и транспорт ремесленников", alternating: "погрузка и доставка, а также транспорт ремесленников, попеременно", other: "назначение не указано" },
       sign: { pedestrian_zone: "знак 242 «Пешеходная зона»", no_motor_vehicles: "знак 260 «Движение механических транспортных средств запрещено»", no_entry: "знак 267 «Въезд запрещён»", no_cycling: "знак 254 «Движение на велосипедах запрещено»", sign_not_listed: "знак не указан" },
-      asOf: "по состоянию на",
+      asOf: "по состоянию на", readOn: "прочитано",
     },
     bg: bulgarian(),
     uk: ukrainian(),
@@ -145,7 +145,7 @@ function bulgarian(): RoadContextWords {
     acoustic: "със звуков сигнал",
     use: { load_deliver: "товарене и доставка", load_deliver_work: "товарене, доставка и превозни средства на занаятчии", alternating: "товарене и доставка, както и превозни средства на занаятчии, редувайки се", other: "предназначението не е посочено" },
     sign: { pedestrian_zone: "знак 242 „Пешеходна зона“", no_motor_vehicles: "знак 260 „Забранено за моторни превозни средства“", no_entry: "знак 267 „Забранено влизането“", no_cycling: "знак 254 „Забранено за велосипедисти“", sign_not_listed: "няма посочен знак" },
-    asOf: "към",
+    asOf: "към", readOn: "прочетено на",
   };
 }
 
@@ -178,7 +178,7 @@ function ukrainian(): RoadContextWords {
     acoustic: "зі звуковим сигналом",
     use: { load_deliver: "завантаження та доставка", load_deliver_work: "завантаження, доставка та транспорт ремісників", alternating: "завантаження та доставка, а також транспорт ремісників, почергово", other: "призначення не вказано" },
     sign: { pedestrian_zone: "знак 242 «Пішохідна зона»", no_motor_vehicles: "знак 260 «Рух механічних транспортних засобів заборонено»", no_entry: "знак 267 «Вʼїзд заборонено»", no_cycling: "знак 254 «Рух на велосипедах заборонено»", sign_not_listed: "знак не вказано" },
-    asOf: "станом на",
+    asOf: "станом на", readOn: "прочитано",
   };
 }
 
@@ -211,7 +211,7 @@ function romanian(): RoadContextWords {
     acoustic: "cu semnal acustic",
     use: { load_deliver: "încărcare și livrare", load_deliver_work: "încărcare, livrare și vehicule ale meseriașilor", alternating: "încărcare și livrare, precum și vehicule ale meseriașilor, alternativ", other: "utilizarea nu este precizată" },
     sign: { pedestrian_zone: "indicatorul 242 „Zonă pietonală”", no_motor_vehicles: "indicatorul 260 „Accesul interzis autovehiculelor”", no_entry: "indicatorul 267 „Accesul interzis”", no_cycling: "indicatorul 254 „Accesul interzis bicicletelor”", sign_not_listed: "niciun indicator menționat" },
-    asOf: "situația la",
+    asOf: "situația la", readOn: "citit la",
   };
 }
 
@@ -244,6 +244,6 @@ function turkish(): RoadContextWords {
     acoustic: "sesli sinyalli",
     use: { load_deliver: "yükleme ve teslimat", load_deliver_work: "yükleme, teslimat ve zanaatkâr araçları", alternating: "yükleme ve teslimat ile zanaatkâr araçları, dönüşümlü", other: "kullanım belirtilmemiş" },
     sign: { pedestrian_zone: "242 numaralı levha (yaya bölgesi)", no_motor_vehicles: "260 numaralı levha (motorlu taşıt giremez)", no_entry: "267 numaralı levha (giriş yasak)", no_cycling: "254 numaralı levha (bisiklet giremez)", sign_not_listed: "levha belirtilmemiş" },
-    asOf: "veri zamanı",
+    asOf: "veri zamanı", readOn: "okunma tarihi:",
   };
 }

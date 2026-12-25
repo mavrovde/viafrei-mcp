@@ -8,6 +8,7 @@ import type { Language } from "../presentation.js";
 import { berlinTime, localDay, pick } from "../presentation.js";
 import type * as T from "../api/types.js";
 import { cutOrWhole, factWords, inTheMessage, KIND } from "./handlers.js";
+import { translated, translatedQuote, translator } from "./translations.js";
 import type { DataMeta } from "../api/client.js";
 
 /** Today's MAX_LIMIT: one answer holds at most this many entries. */
@@ -54,7 +55,7 @@ export function roadStatusItem(i: T.RoadStatusItem, language: Language): string 
   const whole = i.measureTo === null ? "" : pick(language, { de: `Gesamtmaßnahme bis ${dayText(i.measureTo, language)}`, en: `whole measure until ${dayText(i.measureTo, language)}`, ru: `вся мера до ${dayText(i.measureTo, language)}`, bg: `цялата мярка до ${dayText(i.measureTo, language)}`, uk: `уся міра до ${dayText(i.measureTo, language)}`, ro: `întreaga măsură până la ${dayText(i.measureTo, language)}`, tr: `tüm önlem ${dayText(i.measureTo, language)} tarihine kadar` });
   const dates = [span, whole].filter((x) => x !== "").join(", ");
   const facts = language === "de" || i.facts === null ? [] : factWords(i.facts, language);
-  const shown = i.shown === "" ? (i.withheld === true ? `: ${inTheMessage(language)}` : "") : `: ${pick(language, { de: i.shown, en: `Provider text (German): "${i.shown}"`, ru: `Текст поставщика (на немецком): «${i.shown}»`, bg: `Текст на доставчика (на немски): „${i.shown}“`, uk: `Текст постачальника (німецькою): «${i.shown}»`, ro: `Textul furnizorului (în germană): „${i.shown}”`, tr: `Sağlayıcı metni (Almanca): "${i.shown}"` })}`;
+  const shown = i.shown === "" ? (i.withheld === true ? `: ${inTheMessage(language)}` : "") : i.by !== undefined ? `: ${translatedQuote(i.shown, i.by === "machine", language)}` : `: ${pick(language, { de: i.shown, en: `Provider text (German): "${i.shown}"`, ru: `Текст поставщика (на немецком): «${i.shown}»`, bg: `Текст на доставчика (на немски): „${i.shown}“`, uk: `Текст постачальника (німецькою): «${i.shown}»`, ro: `Textul furnizorului (în germană): „${i.shown}”`, tr: `Sağlayıcı metni (Almanca): "${i.shown}"` })}`;
   return `• ${i.label}${i.namedRoad ? ` ${i.road}` : ""}${shown}${facts.length === 0 ? "" : ` — ${facts.join(", ")}`}${dates === "" ? "" : ` (${dates})`}`;
 }
 
@@ -67,15 +68,45 @@ export function roadStatusMore(hidden: number, closures: number, canRaise: boole
       + (canRaise ? `ask again with a higher limit (max ${m}) or narrow it with a place (road and place together).` : `one answer holds at most ${m} — narrow it with a place (road and place together), shorten the window or ask about a single road.`), ru: `… ещё записей: ${hidden}${closures > 0 ? `, из них перекрытий: ${closures}` : ""}; ` + (canRaise ? `запросите снова с большим limit (макс. ${m}) или уточните через place (road и place вместе).` : `один ответ вмещает не более ${m} — уточните через place (road и place вместе), сократите период или спросите об одной дороге.`), bg: `… още ${hidden} ${hidden === 1 ? "запис" : "записа"}${closures > 0 ? `, от тях ${n(closures, "затваряне", "затваряния")}` : ""}; ` + (canRaise ? `попитайте отново с по-голям limit (макс. ${m}) или стеснете с place (road и place заедно).` : `един отговор побира най-много ${m} — стеснете с place (road и place заедно), скъсете периода или попитайте за един път.`), uk: `… ще записів: ${hidden}${closures > 0 ? `, з них перекриттів: ${closures}` : ""}; ` + (canRaise ? `запитайте знову з більшим limit (макс. ${m}) або уточніть через place (road і place разом).` : `одна відповідь вміщує не більше ${m} — уточніть через place (road і place разом), скоротіть період або запитайте про одну дорогу.`), ro: `… încă ${hidden} ${hidden === 1 ? "intrare" : "intrări"}${closures > 0 ? `, dintre care ${n(closures, "închidere", "închideri")}` : ""}; ` + (canRaise ? `întrebați din nou cu un limit mai mare (max ${m}) sau restrângeți cu un place (road și place împreună).` : `un răspuns cuprinde cel mult ${m} — restrângeți cu un place (road și place împreună), scurtați intervalul sau întrebați despre un singur drum.`), tr: `… ${hidden} kayıt daha${closures > 0 ? `, bunların ${closures} tanesi kapanma` : ""}; ` + (canRaise ? `daha yüksek bir limit (en fazla ${m}) ile yeniden sorun veya place ile daraltın (road ve place birlikte).` : `bir yanıt en fazla ${m} kayıt içerir — place ile daraltın (road ve place birlikte), zaman aralığını kısaltın veya tek bir yolu sorun.`) });
 }
 
+/** Whose words a guidance is quoted in: the operator's own, or a translation of them. */
+function guidanceBy(by: "machine" | "table" | "german" | undefined, language: Language): string {
+  if (by === "german" && language === "en") return "the Autobahn GmbH's own words, in German";
+  if (by === "machine") return pick(language, { de: "maschinelle Übersetzung der Worte der Autobahn GmbH", en: "machine translation of the Autobahn GmbH's German words", ru: "машинный перевод слов Autobahn GmbH с немецкого", bg: "машинен превод на думите на Autobahn GmbH от немски", uk: "машинний переклад слів Autobahn GmbH з німецької", ro: "traducere automată din germană a cuvintelor Autobahn GmbH", tr: "Autobahn GmbH'nin Almanca ifadesinin makine çevirisi" });
+  if (by === "table") return pick(language, { de: "Übersetzung der Worte der Autobahn GmbH", en: "the Autobahn GmbH's German words, translated", ru: "слова Autobahn GmbH, перевод с немецкого", bg: "думите на Autobahn GmbH, превод от немски", uk: "слова Autobahn GmbH, переклад з німецької", ro: "cuvintele Autobahn GmbH, traduse din germană", tr: "Autobahn GmbH'nin ifadesi, Almancadan çeviri" });
+  return pick(language, { de: "Worte der Autobahn GmbH", en: "the Autobahn GmbH's own words", ru: "слова Autobahn GmbH на немецком", bg: "думите на Autobahn GmbH на немски", uk: "слова Autobahn GmbH німецькою", ro: "cuvintele Autobahn GmbH, în germană", tr: "Autobahn GmbH'nin Almanca ifadesi" });
+}
+
+/**
+ * A guidance's title and words in one language: on an English answer the operator's own English, and in any language but
+ * German the API's translation for what is left, only when nothing stays German beside it; else the operator's German as
+ * a whole, so that no word is lost. `by`: who translated, "german" for the German on an answer in another language,
+ * undefined for the operator's own words in the answer's language.
+ */
+export function guidanceWords(g: T.RoadGuidance, language: Language): { title: string | null; words: string | null; by?: "machine" | "table" | "german" } {
+  if (language === "de") return { title: g.title, words: g.words };
+  const stated = (x: string | null): x is string => x !== null && x.trim() !== "";
+  const part = (german: string | null, english: string | null, t: T.MessageTranslation | undefined): { text: string | null; by?: "machine" | "table" } | undefined => {
+    if (language === "en" && stated(english)) return { text: english };
+    if (!stated(german)) return { text: null };
+    const [text, by] = [translated(t, language), translator(t, language)];
+    return text === undefined || by === undefined ? undefined : { text, by };
+  };
+  const title = part(g.title, g.titleEn, g.titleTranslation);
+  const words = part(g.words, g.wordsEn, g.wordsTranslation);
+  if (title === undefined || words === undefined) return { title: g.title, words: g.words, by: "german" };
+  const by = [title.by, words.by].includes("machine") ? "machine" : title.by ?? words.by;
+  return { title: title.text, words: words.text, ...(by === undefined ? {} : { by }) };
+}
+
 /** Today's strategyLine for guidance: the publisher's title and words, its own English on an English answer. */
 export function guidanceLine(g: T.RoadGuidance, language: Language): string {
   const until = g.until === null ? "" : pick(language, { de: ` bis ${berlinTime(g.until)}`, en: ` until ${berlinTime(g.until)}`, ru: ` до ${berlinTime(g.until)}`, bg: ` до ${berlinTime(g.until)}`, uk: ` до ${berlinTime(g.until)}`, ro: ` până la ${berlinTime(g.until)}`, tr: ` ${berlinTime(g.until)} saatine kadar` });
   const place = [g.from, g.to].filter((x): x is string => x !== null && x.trim() !== "").join(" – ");
   const where = `${until})${place === "" ? "" : pick(language, { de: ` bei ${place}`, en: ` at ${place}`, ru: ` у ${place}`, bg: ` при ${place}`, uk: ` біля ${place}`, ro: ` la ${place}`, tr: ` ${place} konumunda` })}${g.via === null ? "" : pick(language, { de: `: über ${g.via}`, en: `: via ${g.via}`, ru: `: через ${g.via}`, bg: `: през ${g.via}`, uk: `: через ${g.via}`, ro: `: prin ${g.via}`, tr: `: ${g.via} üzerinden` })}`;
-  const title = pick(language, { de: g.title, en: g.titleEn, ru: g.title, bg: g.title, uk: g.title, ro: g.title, tr: g.title });
-  const words = pick(language, { de: g.words, en: g.wordsEn, ru: g.words, bg: g.words, uk: g.words, ro: g.words, tr: g.words });
+  const { title, words, by } = guidanceWords(g, language);
   const quoted = [title, words === title ? null : words].filter((x): x is string => x !== null && x.trim() !== "").map((w) => (pick(language, { de: `„${w}“`, en: `"${w}"`, ru: `«${w}»`, bg: `„${w}“`, uk: `«${w}»`, ro: `„${w}”`, tr: `"${w}"` })));
-  return pick(language, { de: `• Verkehrslenkung der Autobahn GmbH (strategisches Routing, geschaltet${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")}`}. Empfehlung der Autobahn GmbH, keine Routenempfehlung von ViaFrei.`, en: `• Traffic guidance by the Autobahn GmbH (strategic routing, switched on${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")} (the Autobahn GmbH's own words)`}. The Autobahn GmbH's recommendation, not a route of ViaFrei's.`, ru: `• Управление движением Autobahn GmbH (стратегическая маршрутизация, включено${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")} (слова Autobahn GmbH на немецком)`}. Рекомендация Autobahn GmbH, а не маршрут ViaFrei.`, bg: `• Управление на движението от Autobahn GmbH (стратегическо пренасочване, включено${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")} (думите на Autobahn GmbH на немски)`}. Препоръка на Autobahn GmbH, не маршрут на ViaFrei.`, uk: `• Керування рухом Autobahn GmbH (стратегічна маршрутизація, увімкнено${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")} (слова Autobahn GmbH німецькою)`}. Рекомендація Autobahn GmbH, а не маршрут ViaFrei.`, ro: `• Dirijarea traficului de către Autobahn GmbH (rutare strategică, activată${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")} (cuvintele Autobahn GmbH, în germană)`}. Recomandarea Autobahn GmbH, nu o rută ViaFrei.`, tr: `• Autobahn GmbH trafik yönlendirmesi (stratejik yönlendirme, açık${where}${quoted.length === 0 ? "" : `: ${quoted.join(" — ")} (Autobahn GmbH'nin Almanca ifadesi)`}. Autobahn GmbH'nin önerisidir, ViaFrei'nin rotası değildir.` });
+  const said = quoted.length === 0 ? "" : `: ${quoted.join(" — ")}${language === "de" ? "" : ` (${guidanceBy(by, language)})`}`;
+  return pick(language, { de: `• Verkehrslenkung der Autobahn GmbH (strategisches Routing, geschaltet${where}${said}. Empfehlung der Autobahn GmbH, keine Routenempfehlung von ViaFrei.`, en: `• Traffic guidance by the Autobahn GmbH (strategic routing, switched on${where}${said}. The Autobahn GmbH's recommendation, not a route of ViaFrei's.`, ru: `• Управление движением Autobahn GmbH (стратегическая маршрутизация, включено${where}${said}. Рекомендация Autobahn GmbH, а не маршрут ViaFrei.`, bg: `• Управление на движението от Autobahn GmbH (стратегическо пренасочване, включено${where}${said}. Препоръка на Autobahn GmbH, не маршрут на ViaFrei.`, uk: `• Керування рухом Autobahn GmbH (стратегічна маршрутизація, увімкнено${where}${said}. Рекомендація Autobahn GmbH, а не маршрут ViaFrei.`, ro: `• Dirijarea traficului de către Autobahn GmbH (rutare strategică, activată${where}${said}. Recomandarea Autobahn GmbH, nu o rută ViaFrei.`, tr: `• Autobahn GmbH trafik yönlendirmesi (stratejik yönlendirme, açık${where}${said}. Autobahn GmbH'nin önerisidir, ViaFrei'nin rotası değildir.` });
 }
 
 /** The whole answer's body: head, entries, the rest, the sources that answered, the guidance, the by-road note. */
@@ -125,15 +156,22 @@ const quoted = (name: string, language: Language): string => (pick(language, { d
 export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Language): T.RoadStatus {
   const item = (i: T.ApiRoadStatusItem): T.RoadStatusItem => {
     // The road operator's entry: its title, the junction, its description; another publisher's: its message as published.
-    const words = i.segments > 0
+    const german = i.segments > 0
       ? [[i.title, i.subtitle].filter((x): x is string => x !== null && x.trim() !== "").join(" · "), i.description.join(" ")].filter((x) => x.trim() !== "").join(" — ")
       : i.detail ?? i.place ?? i.title ?? "";
-    const shown = cutOrWhole(words, i.sourceFamily, undefined, meta.attribution?.find((a) => a.family === i.sourceFamily));
+    // The operator's description has no translation, so an entry with one stays German as a whole; its subtitle is a place.
+    const t = i.segments > 0 ? (i.description.join("").trim() === "" ? i.titleTranslation : undefined)
+      : i.detail !== null ? i.detailTranslation : i.place !== null ? i.placeTranslation : i.titleTranslation;
+    const own = german === "" ? undefined : translated(t, language);
+    const words = own === undefined ? german : i.segments > 0 ? [own, i.subtitle].filter((x) => x !== null && x.trim() !== "").join(" · ") : own;
+    const cut = (text: string): string | undefined => cutOrWhole(text, i.sourceFamily, undefined, meta.attribution?.find((a) => a.family === i.sourceFamily));
+    const [shown, by, original] = [cut(words), translator(own === undefined ? undefined : t, language), cut(german)];
     return {
       label: BUCKET[language][i.status] ?? KIND()[language][i.term] ?? i.term,
       road: i.road, namedRoad: i.segments === 0, shown: shown ?? "",
       // A message that may not be cut and is too long for an entry: nothing of it, not its place either.
       ...(shown === undefined ? { withheld: true } : {}),
+      ...(shown === undefined || by === undefined ? {} : { by, ...(original === undefined ? {} : { original }) }),
       facts: null, from: i.from, to: i.to, measureTo: i.measureTo,
     };
   };
@@ -143,7 +181,21 @@ export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Langu
     items: s.items.map(item),
     hidden: s.hidden, hiddenClosures: s.hiddenClosures, canRaise: s.canRaise,
     sourcesAnswered: s.sourcesAnswered.map((x) => ({ label: quoted(sourceName(x.sourceFamily, meta), language), asOf: x.asOf })),
-    guidance: s.guidance.map((g) => ({ title: g.title, titleEn: g.titleEnglish, words: g.words, wordsEn: g.wordsEnglish, from: g.from, to: g.to, via: g.via, until: g.until })),
+    guidance: s.guidance.map((g) => ({ title: g.title, titleEn: g.titleEnglish, words: g.words, wordsEn: g.wordsEnglish, ...(g.titleTranslation === undefined ? {} : { titleTranslation: g.titleTranslation }), ...(g.wordsTranslation === undefined ? {} : { wordsTranslation: g.wordsTranslation }), from: g.from, to: g.to, via: g.via, until: g.until })),
     plannedByRoad: s.plannedWorksHaveNoCoordinates,
+  };
+}
+
+/** The entries and the guidance as data: the words the text says, and of a translation the publisher's German beside them. */
+export function roadStatusData(s: T.RoadStatus, language: Language): { entries: Record<string, unknown>[]; guidance: Record<string, unknown>[] } {
+  return {
+    entries: s.items.map((i) => ({
+      label: i.label, road: i.road, text: i.shown === "" ? null : i.shown, ...(i.by === undefined ? {} : { textOriginal: i.original ?? null, textMachineTranslated: i.by === "machine" }),
+      from: i.from, until: i.to,
+    })),
+    guidance: s.guidance.map((g) => {
+      const { title, words, by } = guidanceWords(g, language);
+      return { title, words, ...(by === undefined || by === "german" ? {} : { titleOriginal: g.title, wordsOriginal: g.words, machineTranslated: by === "machine" }), from: g.from, to: g.to, via: g.via, until: g.until };
+    }),
   };
 }

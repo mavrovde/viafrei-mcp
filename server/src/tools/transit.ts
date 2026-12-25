@@ -9,7 +9,8 @@ import { toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, placeMissing, str, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
 import { regionOf, type Region } from "./region.js";
-import { alertLines, coverageOf, regionAnswer, thinOf, trendOf } from "./transit-words.js";
+import { alertHead, alertLines, coverageOf, regionAnswer, thinOf, trendOf } from "./transit-words.js";
+import { byMachine } from "./translations.js";
 
 
 /** Verbatim from today's server (changeOnlyNote, perLineNote for DELFI, windowPhrase, townNote, alertBlock). */
@@ -48,7 +49,7 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
   const label = `${name}${where.distanceM === undefined ? "" : TRANSIT_WORDS.placed(language, where.distanceM)}${where.town === undefined ? "" : TRANSIT_WORDS.town(language, where.town)}`;
   const alertsLabel = lineLabel === undefined ? label : `${name}, ${lineLabel}`;
   const answer = regionAnswer(language, label, alertsLabel, r.data);
-  return toolResult(lineLabel === undefined ? answer : [answer, ...timetableNote(language, lineLabel, r.data)].join("\n"), metas, language, { structured: transitStructured(where.code, name, line, r.data) });
+  return toolResult(lineLabel === undefined ? answer : [answer, ...timetableNote(language, lineLabel, r.data)].join("\n"), metas, language, { structured: transitStructured(where.code, name, line, r.data, language) });
 };
 
 /**
@@ -58,11 +59,13 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
  * the trend the text says (null where it says none), and the alerts listed and their total, never fewer than listed (transit-words.ts, as the text says it);
  * `alertsCovered` false where no source read had an alert for the region lately, so an empty list says nothing.
  */
-function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData): Record<string, unknown> {
+function transitStructured(code: string, name: string, line: string | undefined, d: T.DisruptionData, language: Language): Record<string, unknown> {
   const p = d.punctuality;
   const observed = p?.observed ?? 0;
   const before = p?.previous ?? null;
   const thinReason = p === null ? null : thinOf(p);
+  // Of a headline the text says translated, the publisher's German too.
+  const translatedAlerts = d.alerts.flatMap((a) => (alertHead(a, language) === (a.header?.trim() ?? "") ? [] : [{ headline: alertHead(a, language), headlineOriginal: a.header, headlineMachineTranslated: byMachine(a.headerTranslation, language) }]));
   return {
     region: { code, name }, line: line ?? null, windowMinutes: p?.windowMin ?? null, lateThresholdMinutes: p?.lateOverMin ?? null,
     tripsObserved: observed, tripsLate: p?.late ?? 0, lateShare: p === null || thinReason !== null ? null : p.late / observed, thin: p === null || thinReason !== null, thinReason, coverage: p === null ? null : coverageOf(p),
@@ -71,6 +74,7 @@ function transitStructured(code: string, name: string, line: string | undefined,
     tripsSkippingStops: p?.tripsSkippingStops ?? 0, untimed: p?.untimed ?? 0, stopsReporting: p?.stopsReporting ?? 0,
     medianWorstDelaySeconds: p?.medianWorstDelaySeconds ?? null, observedAt: p?.observedAt ?? null,
     alertsChecked: d.alertsChecked === true, alertsCovered: d.alertsCoverage?.covered ?? null, alertsListed: d.alerts.length, alertsTotal: Math.max(d.alertsTotal, d.alerts.length),
+    ...(translatedAlerts.length === 0 ? {} : { translatedAlerts }),
   };
 }
 

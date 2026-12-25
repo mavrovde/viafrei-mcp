@@ -107,7 +107,7 @@ export function createServer(deps: ServerDeps): McpServer {
     const stated = statedTerms(extra.requestInfo?.headers[ACCEPT_TERMS_HEADER] ?? deps.acceptedTerms);
     const ctx: ToolContext = {
       tool: name,
-      api: deps.api.withLanguage(apiLanguageOf(language)),
+      api: deps.api.withLanguage(apiLanguageOf(language), language),
       refreshWait: deps.refreshWait ?? REFRESH_WAIT,
       language,
       watches,

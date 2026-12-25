@@ -2,7 +2,7 @@
 // The static mutants of every source, counted without a test run: Stryker's own instrumenter is run over the scope,
 // the instrumented modules are loaded, and Stryker's own coverage names the mutants that loading them reaches. The
 // gather of the release run refuses a file over its bound (STATIC_MAX, STATIC_CEILING in mutation.mjs), after 40
-// minutes; this counts the same in seconds, on every pull request (mutation-pieces.test.mjs).
+// minutes; this counts the same in seconds, on every pull request (mutation.test.mjs).
 // Checked on the 2.14.1 run (51344813303): 44 of its 52 files with static mutants count the same, handlers.ts's 109
 // among them. Its limit: what a test file calls outside a test (a hook, a describe) is static to Stryker too and is
 // not seen here (validate.ts: 40 there, none here), so the gather keeps its own check.

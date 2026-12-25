@@ -81,6 +81,26 @@ export function apiDocument(offered: readonly string[]): Response {
   return HttpResponse.json({ ...API_SPEC, paths: { ...API_SPEC.paths, ...proposed } }, { headers: { "content-type": "application/vnd.oai.openapi+json;version=3.1" } });
 }
 
+/**
+ * The API's own notes as it gives them: one per family credited, German for `de` and none asked, English for every other
+ * language (meta.language says which), in meta.notes and by family.
+ */
+export function speaking(): RequestHandler[] {
+  return OPS.filter((op) => op.example !== undefined && !op.proposed).map((op) => handlerFor(op.operationId, (url) => {
+    const body = structuredClone(op.example) as { meta?: Record<string, unknown> };
+    const language = ["de", null].includes(url.searchParams.get("lang")) ? "de" : "en";
+    const families = ((body.meta?.["attribution"] ?? []) as { family: string }[]).map((a) => a.family);
+    const of = (f: string, kind: string) => (language === "de" ? `<${f}> ${kind} auf Deutsch.` : `<${f}> ${kind} in English.`);
+    if (body.meta !== undefined) {
+      Object.assign(body.meta, {
+        language, notes: { condition: families.map((f) => of(f, "condition")), purpose: families.map((f) => of(f, "purpose")) },
+        notesByFamily: Object.fromEntries(families.map((f) => [f, { condition: [of(f, "condition")], purpose: [of(f, "purpose")] }])),
+      });
+    }
+    return HttpResponse.json(body, { status: op.status });
+  }));
+}
+
 export function handlerFor(id: string, respond?: (url: URL) => Response | Promise<Response>): RequestHandler {
   const op = opById(id);
   const method = op.method as "get" | "post";

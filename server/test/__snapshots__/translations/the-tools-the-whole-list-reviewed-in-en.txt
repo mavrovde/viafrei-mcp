@@ -1,0 +1,8 @@
+traffic light yellow: roadworks narrowing the carriageway.
+Searched within 25 km of Matfienland.
+2 roadworks sites for 2026-03-30–2026-04-06:
+- Sewer works · Musterstraße between Beispielweg and Am Markt · 20/03/2026, 06:00 – 30/04/2026, 18:00
+- Kanalbau · Musterstraße zwischen Beispielweg und Am Markt · 20/03/2026, 06:00 – 30/04/2026, 18:00
+Entries in English are machine translations of the publishers' German texts.
+
+Source: Synthetic data from family eta, licence dl-de/by-2-0. (https://eta.example/terms/dwd_eta; Lizenz: dl-de/by-2-0, https://licences.example/dl-de-by-2-0) · Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet (https://download.geonames.org/export/dump/; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · As of 01:57

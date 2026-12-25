@@ -29,7 +29,8 @@ export const languageOf = (v: unknown): Language => ((LANGUAGES as readonly unkn
 /**
  * The language the API's own texts are asked in (its `lang`: source notes, rules texts, notices, the legal notes),
  * which it holds in German and English only. English as asked; every other language reads them in German, the
- * original they are written and licensed in, and shows them verbatim, never translated by this server.
+ * original they are written and licensed in, and shows them verbatim, never translated by this server. The publishers'
+ * messages are asked in the answer's own language where the API has them in it (MESSAGE_READS in api/client.ts).
  */
 export const apiLanguageOf = (language: Language): "de" | "en" => (language === "en" ? "en" : "de");
 
@@ -250,6 +251,28 @@ function uniqueAttributions(list: readonly Attribution[]): Attribution[] {
 }
 
 /**
+ * The notes of the reads an answer is made of, each once. Reads asked in two languages give one family's note in both
+ * (the reads of MESSAGE_READS are English where the others are German): the family keeps the language that gives more of
+ * its notes, of as many the German original. A note of no family, or of one that keeps its language, always stays.
+ */
+export function notesOnce(metas: readonly DataMeta[], kind: "condition" | "purpose"): string[] {
+  const given = new Map<string, Map<string, Set<string>>>();
+  for (const m of metas) {
+    for (const [family, notes] of Object.entries(m.notesByFamily ?? {})) {
+      const by = given.get(family) ?? new Map<string, Set<string>>();
+      given.set(family, by.set(m.language, new Set([...(by.get(m.language) ?? []), ...notes[kind]])));
+    }
+  }
+  const keeps = (family: string): string | undefined =>
+    [...given.get(family)!].sort(([a, x], [b, y]) => y.size - x.size || Number(b === "de") - Number(a === "de"))[0]?.[0];
+  const said = (m: DataMeta, note: string): boolean => {
+    const owners = Object.entries(m.notesByFamily ?? {}).filter(([, notes]) => notes[kind].includes(note)).map(([family]) => family);
+    return owners.length === 0 || owners.some((family) => keeps(family) === m.language);
+  };
+  return [...new Set(metas.flatMap((m) => (m.notes?.[kind] ?? []).filter((note) => said(m, note))))];
+}
+
+/**
  * Builds the result: body, footer, `_meta`. Several envelopes' metas may be merged (one answer from several
  * reads). When the handler gives `structured`, `structuredContent` carries those fields plus the same asOf,
  * attribution, licence and notes, as the server before the move sent them.
@@ -268,8 +291,8 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
   shareAlikeSubject?: string;
 } = {}): CallToolResult {
   const attributions = uniqueAttributions([...metas.flatMap((m) => m.attribution ?? []), ...(placeCredits.getStore() ?? [])]);
-  const purpose = [...new Set(metas.flatMap((m) => m.notes?.purpose ?? []))];
-  const condition = [...new Set([...metas.flatMap((m) => m.notes?.condition ?? []), ...(extra.conditionNote ? [extra.conditionNote] : [])])];
+  const purpose = notesOnce(metas, "purpose");
+  const condition = [...new Set([...notesOnce(metas, "condition"), ...(extra.conditionNote ? [extra.conditionNote] : [])])];
   const asOfs = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort();
   const undated = extra.asOf === null;
   const asOf = extra.asOf ?? asOfs[0] ?? metas[0]?.generatedAt ?? new Date().toISOString();
