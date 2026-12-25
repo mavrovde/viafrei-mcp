@@ -50,6 +50,13 @@ describe("the prices of a charge point", () => {
     expect(oneFee({ countsFrom: "not_stated", fromMinute: 240 })).toBe("ab Minute 240, höchstens 20 €");
     expect(oneFee({ countsFrom: "not_stated", fromMinute: null, capAmount: null })).toBe("");
   });
+  it.each(LANGUAGES)("%s: a fee known to exist and not named is said to exist beside the price per kWh; a named one is said itself", (l) => {
+    const said = (o: Partial<T.ChargingPrices>, further?: boolean): string | null => pricesText(prices({ updatedAt: null, ...o }), { ...ONE, ...(further === undefined ? {} : { further }) }, l, NOW);
+    expect(said({}, true)).toContain(`, ${feesUnread(l)} (`);
+    expect(said({ timeFees: [fee({ validUntil: NOW.toISOString() })] }, true)).toContain(feesUnread(l));
+    for (const x of [said({}, false), said({}), said({ perSession: eur(1) }, true), said({ timeFees: [fee()] }, true)]) expect(x).not.toContain(feesUnread(l));
+    expect(said({ perKwh: null }, true)).toBeNull();
+  });
   it("the weekdays a fee applies on, in the language's short form; the operator's sentence only where it alone says what counts", () => {
     const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "holiday"];
     expect(oneFee({ capAmount: null, hours: [{ from: "08:00", to: "20:00", days, zone: "local" }] })).toBe("ab 120 Minuten nach Ladeende, Mo, Di, Mi, Do, Fr, Sa, So, holiday 08:00–20:00");
@@ -120,6 +127,9 @@ describe("find_charging_station", () => {
     expect(a.line).not.toContain("brutto");
     expect(a.site).toMatchObject({ furtherFee: true, prices: p, pricesDiffer: true, feesDiffer: false });
     expect((await ask({ place: { ...place, furtherFee: true, priceWithFees: null } })).line).toContain("0,62 €/kWh brutto, dazu weitere Gebühren des Betreibers");
+    const bare = await ask({ place: { ...place, furtherFee: true, priceWithFees: prices() } });
+    expect(bare.line).toContain("0,62 €/kWh inkl. USt, dazu weitere Gebühren des Betreibers (Preisstand");
+    expect((await ask({ place: { ...place, furtherFee: false, priceWithFees: prices() } })).line).not.toContain("Gebühr");
     for (const furtherFee of [false, undefined]) {
       const b = await ask({ place: { ...place, ...(furtherFee === undefined ? {} : { furtherFee }) } });
       expect(b.line).toContain("0,62 €/kWh brutto");

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Envelope } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES } from "../src/presentation.js";
-import { autobahnLine, autobahnOrder, closedWord, inForce, lampLine, asNow, lampNow as lampRead, roadEventLine, roadEvents, roadworksLine, situationLine } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closedWord, inForce, lampLine, asNow, lampNow as lampRead, roadEventLine, roadEvents, roadWideLine, roadworksLine, situationLine } from "../src/tools/handlers.js";
 import { roadStatusItem } from "../src/tools/road-status-words.js";
 import { phaseData, phaseIdle, phaseState, phaseWords, withPhase, wordsStart, wordsToCome } from "../src/tools/words-phase.js";
 import { pinned } from "./pinned.js";
@@ -162,6 +162,22 @@ describe("a phase that begins or ends while its answer is kept", () => {
     const bare = asNow(envelope({ lamp: "red", lampReason: "road_closed", lampReasons: [{ reason: "road_closed", lamp: "red", count: 3 }], lampReasonsTotal: 1, roadWide: null, situations: [s, s] }, { generatedAt: "2026-12-25T05:55:00Z" }), now).data;
     expect(bare).toMatchObject({ lampReasons: [{ reason: "road_closed", count: 5 }], lampReasonsTotal: 1, roadWide: null });
     expect(asNow(envelope({ lamp: "green", lampReason: null, situations: [s] }, { generatedAt: "2026-12-25T05:55:00Z" }), now).data).toEqual({ lamp: "red", lampReason: "road_closed", situations: [s] });
+  });
+  it("a closure begun since the read is named once: in force, no longer announced", () => {
+    const now = new Date("2026-12-25T06:05:00Z"), START = "2026-12-25T06:00:00Z", LATER = "2026-12-25T09:00:00Z";
+    const at = (more: object, announced: object, from = START) => {
+      const roadWide = { asOf: "2026-12-25T05:55:00Z", jams: 0, warnings: 0, closures: 0, roadworks: 0, police: { jams: 0, closures: 0, restrictions: 0, roadworks: 0, reports: 0 }, announced: { from: START, closures: 1, roadworks: 0, reports: 0, ...announced }, measured: null };
+      return asNow(envelope({ lamp: "green", lampReason: null, situations: [work(undefined, { autobahnList: "closure", validity: { from, until: null }, ...more })], roadWide }, { generatedAt: "2026-12-25T05:55:00Z" }), now).data.roadWide!;
+    };
+    const own = at({}, {});
+    expect(own).toMatchObject({ closures: 1, announced: { from: null, closures: 0 } });
+    expect(roadWideLine("A7", own, "de", now)).toBe("A7, gesamte Strecke: 0 Staus; gezählt, in Kraft und geplant: 1 Sperrung, 0 Baustellen — Stand 06:55.");
+    expect(at({}, { closures: 3, roadworks: 2 }).announced).toMatchObject({ from: null, closures: 2, roadworks: 2 });
+    // the announced count is the operator's alone: a message begun takes nothing out of it
+    expect(at({ id: "datex:a:1", autobahnList: null }, {})).toMatchObject({ closures: 0, police: { closures: 1 }, announced: { from: START, closures: 1 } });
+    // a start still to come stands; a count that never held it stays at none; a row no count holds, and one not begun, take nothing out
+    expect(at({}, { from: LATER, closures: 0 }).announced).toMatchObject({ from: LATER, closures: 0 });
+    for (const w of [at({ autobahnList: null }, {}), at({}, {}, LATER), at({ wordsPhase: { from: START, until: null, state: "not_begun" } }, {}, "2026-12-01T06:00:00Z")]) expect(w.announced).toMatchObject({ from: START, closures: 1 });
   });
   it("two phases of one work with the same words are two entries, one phase twice is one", () => {
     const rows = [work(NEXT, { id: "next" }), work(RUNS, { id: "runs" }), work(RUNS, { id: "again" }), work({ ...RUNS, until: null }, { id: "open" }), work(undefined, { id: "whole" })];
