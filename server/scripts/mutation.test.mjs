@@ -9,8 +9,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
-import { FLOOR, MARGIN, PARALLEL, Refusal, STATIC_CEILING, STATIC_MAX, UNTESTED, gather, mutantsOf, neededScore, parseRange, planOf, shardsFor } from "./mutation.mjs";
-import { COSTS_FILE, RUNNER, SERVER, affected, inScope, runnerPackages, scopeSince, statementsOf, wholeBecause } from "./mutation-scope.mjs";
+import { FLOOR, MARGIN, PARALLEL, Refusal, SHARD_S, STATIC_CEILING, STATIC_MAX, UNTESTED, WAVE_S, cutStatement, gather, judgedNow, mutantsOf, neededScore, parseRange, planOf, shardsFor } from "./mutation.mjs";
+import { COSTS_FILE, RUNNER, SERVER, affected, inScope, runnerChanged, runnerPackages, scopeSince, secondsOf, statementsOf } from "./mutation-scope.mjs";
+import { SKIPPED } from "./mutation-skip.mjs";
 import { costsOf } from "./mutation-costs.mjs";
 import { overStaticBound, staticMutants } from "./static-mutants.mjs";
 
@@ -29,10 +30,11 @@ console.log("the plan of the real scope");
   const plan = await planOf(scope);
   const whole = (await mutantsOf(inScope().map((f) => `${f}:1-1000000`))).map(key).sort();
   const dealt = [];
-  for (const s of plan.shards) dealt.push(...(await mutantsOf(s.ranges)).map(key));
+  for (const s of plan.shards) dealt.push(...(await mutantsOf(s.ranges, SERVER, s.skip)).map(key));
   check(`every mutant is in exactly one shard (${whole.length})`, whole.length > 1000 && JSON.stringify(dealt.sort()) === JSON.stringify(whole), `${dealt.length} dealt`);
   check("the plan counts them", plan.shards.reduce((n, s) => n + s.mutants, 0) === whole.length);
   check("a plan without a base is a full one", plan.mode === "full" && plan.changed.length === 0);
+  check(`no shard of it is over ${SHARD_S} s, and dear statements are cut`, plan.shards.every((s) => s.seconds <= SHARD_S) && plan.shards.some((s) => s.skip !== undefined));
   check("every file that decides how a mutant is judged exists", RUNNER.every((f) => existsSync(join(SERVER, f))));
 }
 
@@ -42,9 +44,43 @@ console.log("the shards");
   check("no statement, no shard", shardsFor([]).length === 0);
   check("a small change is one shard", shardsFor(st(5, 10)).length === 1);
   check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(400, 10)).length === PARALLEL);
-  check("a big one still runs at once, for a shard more would wait for all of them", shardsFor(st(900, 10)).length === PARALLEL);
-  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 28 && shardsFor(st(1500, 10)).every((s) => s.seconds <= 540));
-  check("one long statement is not cut and does not stop the plan", shardsFor([...st(3, 10), { range: "src/b.ts:1-9", seconds: 4000 }]).length === 2);
+  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 63 && shardsFor(st(1500, 10)).every((s) => s.seconds <= SHARD_S));
+  check("a long piece of one line does not stop the plan", shardsFor([...st(3, 10), { range: "src/b.ts:1-9", seconds: 4000 }]).length === 2);
+}
+
+console.log("a cut statement");
+{
+  const root = mkdtempSync(join(tmpdir(), "viafrei-cut-"));
+  mkdirSync(join(root, "src"));
+  const text = `export function f(x: number): number[] {\n${Array.from({ length: 12 }, (_, i) => `  const a${i} = [x + ${i}, x * ${i}];`).join("\n")}\n  return a0;\n}\n`;
+  writeFileSync(join(root, "src/f.ts"), text);
+  const [st] = statementsOf("src/f.ts", text);
+  const key = (m) => `${m.line}:${m.column} ${m.name} ${m.replacement}`;
+  const whole = (await mutantsOf(["src/f.ts:1-15"], root)).map(key).sort().join("\n");
+  const pieces = cutStatement(st, 480);
+  check("is in as many pieces as its seconds ask for, the first skipping the others", pieces.length === 4 && pieces[0].skip.length === 3 && Math.abs(pieces.reduce((n, p) => n + p.seconds, 0) - 480) < 1, JSON.stringify(pieces));
+  const parts = await Promise.all(pieces.map((p) => mutantsOf([p.range], root, p.skip)));
+  check("loses no mutant and holds none twice, the function's body among them", parts.flat().map(key).sort().join("\n") === whole && parts[0].some((m) => m.name === "BlockStatement") && parts.every((p) => p.length > 0));
+  const [one] = shardsFor(cutStatement(st, 160).concat(cutStatement({ ...st, file: "src/g.ts" }, 5)));
+  check("a cheap one is not cut", one.skip === undefined && cutStatement(st, 170).length === 1);
+  const together = shardsFor(pieces.map((p) => ({ ...p, seconds: 1 })));
+  check("pieces that share a shard are judged there", together.length === 1 && together[0].skip.length === 0 && (await mutantsOf(together[0].ranges, root, together[0].skip)).length === whole.split("\n").length);
+  check("a statement of one line stays whole", cutStatement({ ...st, end: st.start }, 900).length === 1);
+  rmSync(root, { recursive: true, force: true });
+}
+
+console.log("what a release judges of its change");
+{
+  const chosen = (n, why) => Array.from({ length: n }, (_, i) => ({ why, st: { key: `src/none.ts#${why}${i}`, file: "src/none.ts", start: 1, end: 1, weight: 0 } }));
+  const PER_NODE = secondsOf({ key: "", file: "src/none.ts", weight: 1 });
+  const cost = (c, seconds) => c.map((x) => ({ ...x, st: { ...x.st, weight: seconds / PER_NODE } }));
+  const wave = PARALLEL * WAVE_S;
+  const small = [...cost(chosen(2, "changed"), 10), ...cost(chosen(3, "uses f, which changed"), 10)];
+  check("a change one wave holds, with its users and tests", judgedNow({ mode: "changed", chosen: small }).now.length === 5 && judgedNow({ mode: "changed", chosen: small }).left === 0);
+  const large = [...cost(chosen(2, "changed"), 10), ...cost(chosen(3, "uses f, which changed"), wave / 3)];
+  const j = judgedNow({ mode: "changed", chosen: large });
+  check("of a larger one the changed statements, and it counts what it leaves", j.now.length === 2 && j.now.every((c) => c.why === "changed") && j.left === 3);
+  check("a full run leaves nothing", judgedNow({ mode: "full", chosen: large }).left === 0);
 }
 
 console.log("the scope of a change");
@@ -81,9 +117,9 @@ console.log("the scope of a change");
   check("statements that share a line are one", two.length === 2 && two[0].names.join() === "a,b" && two[0].end === 1);
 
   const lock = (v) => JSON.stringify({ packages: { "node_modules/vitest": { version: v }, "node_modules/zod": { version: v } } });
-  check("another version of the runner judges everything", runnerPackages(lock("1"), lock("2")).join() === "vitest");
-  const whole = (changed, versions = ["1", "1"]) => wholeBecause({ changed: new Set(changed), before: () => lock(versions[0]), now: () => lock(versions[1]) });
-  check("a changed runner file judges everything", whole(["stryker.config.mjs"]) !== null && whole(["package-lock.json"], ["1", "2"]) !== null);
+  check("another version of a runner package is seen", runnerPackages(lock("1"), lock("2")).join() === "vitest");
+  const whole = (changed, versions = ["1", "1"]) => runnerChanged({ changed: new Set(changed), before: () => lock(versions[0]), now: () => lock(versions[1]) });
+  check("a changed runner file asks for the full run beside the release", whole(["stryker.config.mjs"]) !== null && whole(["package-lock.json"], ["1", "2"]) !== null);
   check("so does the file that gives every test file fresh modules", whole(["test/fresh-modules.ts"]) !== null);
   check("any other file does not", whole(["src/a.ts", "package-lock.json"]) === null);
 }
@@ -105,6 +141,12 @@ console.log("the bar of a change is the base's");
   git("commit", "-q", "-a", "-m", "a lower bar");
   const plan = await planOf(scopeSince("v1.0.0", root), root);
   check("a change that lowers its files' scores is held to the old ones", plan.mode === "changed" && plan.scores["src/a.ts"] === 80 && neededScore([["src/a.ts", { scored: 10 }]], plan.scores) === FLOOR, JSON.stringify(plan.scores));
+  check("a change that leaves nothing needs no full run beside it", plan.beside.length === 0);
+  write("scripts/mutation.mjs", "// another runner\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "a runner");
+  const other = await planOf(scopeSince("v1.0.0", root), root);
+  check("a changed runner judges the change alone, and asks for the full run beside it", other.mode === "changed" && other.shards.length === 1 && other.beside.join().includes("scripts/mutation.mjs changed"), JSON.stringify(other));
   rmSync(root, { recursive: true, force: true });
 }
 
@@ -139,6 +181,10 @@ console.log("the gather");
   refused("a shard without a report", [good[0], null], "shard 2 has no report");
   refused("a lost mutant", [{ "src/a.ts": many(19, "Killed") }, good[1]], "judged 19 mutants and its plan has 20");
   refused("a mutant outside the shard's ranges", [{ "src/a.ts": [...many(19, "Killed"), mutant(12, "Killed")] }, good[1]], "outside its plan");
+  const elsewhere = mutant(5, "Ignored", { statusReason: SKIPPED });
+  const shared = judge(base, [{ "src/a.ts": [...many(20, "Killed"), elsewhere] }, good[1]]);
+  check("a mutant another shard judges is left out of the count", shared.pass === true && shared.files["src/a.ts"].mutants.length === 30, JSON.stringify(shared.refused ?? ""));
+  refused("a mutant ignored for another reason", [{ "src/a.ts": [...many(20, "Killed"), mutant(5, "Ignored")] }, good[1]], "judged 21 mutants");
   refused("a mutant nobody judged", [{ "src/a.ts": [...many(19, "Killed"), mutant(1, "Pending")] }, good[1]], "not a final status");
   refused("a file with too many static mutants", [{ "src/a.ts": Array.from({ length: STATIC_MAX + 1 }, () => mutant(1, "Killed", { static: true })) }, good[1]], "static mutants", { ...base, shards: [{ ...base.shards[0], mutants: STATIC_MAX + 1 }, base.shards[1]] });
   refused("a full run without a shard", [], "judged nothing", { ...base, mode: "full", shards: [] });
@@ -162,7 +208,7 @@ console.log("the costs file");
   const text = "export const a = (x) => x + 1;\nexport const b = [1, 2, 3];\n";
   const m = (line, status, isStatic) => ({ id: "1", status, static: isStatic, coveredBy: ["t"], location: { start: { line } } });
   const c = costsOf({ "src/a.ts": { mutants: [m(1, "Killed", false), m(2, "Survived", true), m(2, "Survived", true)] } }, () => text, "run 1");
-  check("a static mutant that lives is dear, and the file keeps its score", c.statements["src/a.ts#b"] === 15.6 && c.files["src/a.ts"].score === 33.33, JSON.stringify(c));
+  check("a static mutant that lives is dear, and the file keeps its score", c.statements["src/a.ts#b"] === 22 && c.files["src/a.ts"].score === 33.33, JSON.stringify(c));
 }
 
 console.log("static mutants");
