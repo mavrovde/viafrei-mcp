@@ -30,6 +30,7 @@ import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
 import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
 import { byMachine, machineNote, translated, translatedQuote } from "./translations.js";
+import { limitsFirst, workFactsData, workFactsMachine, workFactsText } from "./work-facts.js";
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
@@ -108,7 +109,7 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const word = KIND()[language]["recommendation"]!;
   // Said to be a recommendation whatever its headline says, so it is not read as a rule.
   const closed = isRecommendation(s) && what !== word ? word : closedWord(s, what, language);
-  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${streetOf(s, language)}${delay}${s.wordsPhase === undefined ? until : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${[streetOf(s, language), ...workFactsText(s, language)].join(" · ")}${delay}${s.wordsPhase === undefined ? until : ` · ${withPhase(s, until.trim(), language)}`}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -638,7 +639,7 @@ function publisherPlace(s: T.RoadSituation, max: number, language: Language): { 
 
 /** Whether a list's line of an entry (its headline, its place) holds a machine translation. */
 function machineSaid(s: T.RoadSituation, language: Language): boolean {
-  return (publisherHeadline(s).trim() !== "" && byMachine(s.titleTranslation, language)) || publisherPlace(s, Infinity, language).machine;
+  return (publisherHeadline(s).trim() !== "" && byMachine(s.titleTranslation, language)) || publisherPlace(s, Infinity, language).machine || workFactsMachine(s, language);
 }
 
 /**
@@ -736,7 +737,7 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
     : from !== null ? pick(language, { de: `ab ${from}, Ende nicht angegeben`, en: `from ${from}, end not given`, ru: `с ${from}, окончание не указано`, bg: `от ${from}, краят не е посочен`, uk: `з ${from}, закінчення не вказано`, ro: `de la ${from}, sfârșit neindicat`, tr: `${from} itibarıyla, bitiş belirtilmemiş` })
     : until !== null ? pick(language, { de: `Beginn nicht angegeben, bis ${until}`, en: `start not given, until ${until}`, ru: `начало не указано, до ${until}`, bg: `началото не е посочено, до ${until}`, uk: `початок не вказано, до ${until}`, ro: `început neindicat, până la ${until}`, tr: `başlangıç belirtilmemiş, ${until} tarihine kadar` })
     : pick(language, { de: "ohne Zeitangabe", en: "no dates given", ru: `без указания времени`, bg: `без посочено време`, uk: `без зазначення часу`, ro: `fără date indicate`, tr: `tarih belirtilmemiş` });
-  return `- ${road === "" ? "" : `${road}: `}${what} · ${where} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
+  return `- ${road === "" ? "" : `${road}: `}${[what, where, ...workFactsText(s, language)].join(" · ")} · ${withPhase(s, when, language)}${s.distanceM === undefined ? "" : ` · ${km(s.distanceM, language)}`}`;
 }
 
 /**
@@ -1450,6 +1451,8 @@ const checkRoadStatus: Handler = async (args, ctx) => {
       asked === undefined && vehicle === undefined ? readRoadContext(pos.at, ctx, undefined, ROAD_ASIDE, askedStreet(args["lat"] === undefined ? place : undefined, pos.kind === "municipality" ? pos.name : undefined)) : undefined,
       asked === undefined && vehicle === undefined ? readCityTraffic(pos.at, pos.label, ctx) : undefined,
     ]);
+    // A vehicle asked: the works that limit its width or weight lead the list.
+    if (vehicle !== undefined) r.data = { ...r.data, situations: limitsFirst(r.data.situations) };
     context = beside;
     city = measured;
     const readKm = kmRead(r.data, radiusKm);
@@ -1482,7 +1485,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
-  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until, ...phaseData(x) };
+  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: x.distanceM ?? null, from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x) };
 }
 
 /** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */

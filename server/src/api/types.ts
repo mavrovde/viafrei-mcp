@@ -171,6 +171,11 @@ export type SharingVehicle = { distanceM: number; propulsion: string | null; ran
 export type SharingData = { stations: SharingStation[]; stationsInRadius: number; vehicles: { count: number; electric: number; atLeast: boolean; nearest: SharingVehicle[] } };
 /** MessageTranslation: `text` only when `state` is "done" ("pending" is being made, "none" cannot be); `machine`: a machine made it, which is said. */
 export type MessageTranslation = { state: string; language: string; text: string | null; machine: boolean };
+/** WorkFacts (API 2.28.0): what a city or Land states of its roadworks; null is not published. The words are the publisher's, German. */
+export type WorkFacts = {
+  remainingWidthM: number | null; maxWeightT: number | null; speedLimitKmh: number | null; hoursText: string | null; hoursTextTranslation?: MessageTranslation;
+  from: string | null; to: string | null; closedPaths: string[] | null; explanation: string | null; explanationTranslation?: MessageTranslation; publisherPage: string | null;
+};
 /** WordsPhase (API 2.26.0): the phase of the works an entry's words are of, where the publisher tells the works in phases with their own times. */
 export type WordsPhase = { from: string | null; until: string | null; state: "in_force" | "not_begun" | "ended" };
 /** RoadSituation */
@@ -179,6 +184,9 @@ export type RoadSituation = {
   validity: { from: string | null; until: string | null }; headline: string; description: string | null; delayMin: number | null; lengthM: number | null; distanceM?: number;
   /** API 2.26.0: the phase the description is of; absent when it is of the whole works. */
   wordsPhase?: WordsPhase;
+  /** API 2.28.0: the facts of a city's or Land's works; absent when it states none. */
+  workFacts?: WorkFacts | null;
+  lanes?: { closed: number | null; total: number | null } | null;
   subtitle?: string | null; sourceFamily?: string; /** The other families that state this same situation, each to be credited; absent when one does. */ alsoFrom?: readonly string[];
   /** For an entry of the road operator, the list it published it in; null for any other source's. */
   autobahnList?: string | null;

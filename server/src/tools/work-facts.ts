@@ -1,0 +1,88 @@
+/**
+ * What a city or Land states of its roadworks beyond words and dates (API 2.28.0's `workFacts`, viafrei-api #546): the
+ * width left, the weight and speed limit, the closed lanes and paths, the hours of work, the stretch, the reason and the
+ * publisher's page. A figure not published is not said. The hours are the publisher's words, Berlin time: they are said
+ * as the hours of work, never as "closed now".
+ */
+import type * as T from "../api/types.js";
+import { localeOf, pick, type Language } from "../presentation.js";
+import { byMachine, translated } from "./translations.js";
+
+/** The explanation is said to this length in a line; the structured data holds it whole. */
+const EXPLAINED_CHARS = 200;
+
+const quote = (text: string, language: Language): string => {
+  const said = text.replace(/["„“”‟«»]/gu, "'").replace(/\s+/gu, " ").trim();
+  return pick(language, { de: `„${said}“`, en: `"${said}"`, ru: `«${said}»`, bg: `„${said}“`, uk: `«${said}»`, ro: `„${said}”`, tr: `"${said}"` });
+};
+const cut = (s: string): string => (s.length <= EXPLAINED_CHARS ? s : `${s.slice(0, EXPLAINED_CHARS).replace(/\s+\S*$/u, "")} …`);
+
+/** The publisher's words under their label: the translation where the API gives one, else the German, said to be German. */
+function own(label: string, text: string | null, t: T.MessageTranslation | undefined, language: Language, short: (s: string) => string): string[] {
+  if (text === null || text.trim() === "") return [];
+  const done = translated(t, language);
+  if (done !== undefined) return [`${label}: ${quote(short(done), language)}`];
+  const german = pick(language, { de: "auf Deutsch", en: "in German", ru: "на немецком", bg: "на немски", uk: "німецькою", ro: "în germană", tr: "Almanca" });
+  return [`${label}${language === "de" ? "" : ` (${german})`}: ${quote(short(text), language)}`];
+}
+
+/** A closed path in words; one the list does not hold (open enumeration) is not named by its code. */
+function pathWords(language: Language): Readonly<Record<string, string>> {
+  return pick(language, {
+    de: { carriageway: "Fahrbahn gesperrt", footway: "Gehweg gesperrt", cycleway: "Radweg gesperrt" },
+    en: { carriageway: "carriageway closed", footway: "footway closed", cycleway: "cycle path closed" },
+    ru: { carriageway: "проезжая часть закрыта", footway: "тротуар закрыт", cycleway: "велодорожка закрыта" },
+    bg: { carriageway: "платното е затворено", footway: "тротоарът е затворен", cycleway: "велоалеята е затворена" },
+    uk: { carriageway: "проїзну частину закрито", footway: "тротуар закрито", cycleway: "велодоріжку закрито" },
+    ro: { carriageway: "carosabil închis", footway: "trotuar închis", cycleway: "pistă de biciclete închisă" },
+    tr: { carriageway: "taşıt yolu kapalı", footway: "yaya yolu kapalı", cycleway: "bisiklet yolu kapalı" },
+  });
+}
+
+/** Whether the works limit a vehicle's width or weight. */
+const limitsVehicles = (s: Pick<T.RoadSituation, "workFacts">): boolean => typeof s.workFacts?.remainingWidthM === "number" || typeof s.workFacts?.maxWeightT === "number";
+
+/** The list with the works that limit a vehicle's width or weight first, each part in its own order: what a lorry asks of a place. */
+export const limitsFirst = <R extends Pick<T.RoadSituation, "workFacts">>(rows: readonly R[]): R[] => [...rows.filter(limitsVehicles), ...rows.filter((s) => !limitsVehicles(s))];
+
+/** The facts of a row of works, in the order a driver needs them; none where the publisher states none. */
+export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "lengthM">, language: Language): string[] {
+  const f = s.workFacts ?? null;
+  if (f === null) return [];
+  const n = (x: number): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(x);
+  const figure = (x: number | null | undefined, say: (v: string) => string): string[] => (typeof x === "number" && x > 0 ? [say(n(x))] : []);
+  const total = s.lanes?.total ?? null;
+  const paths = pathWords(language);
+  const [from, to] = [f.from?.trim() ?? "", f.to?.trim() ?? ""];
+  const one = `${from}${to}`;
+  const stretch = from !== "" && to !== ""
+    ? pick(language, { de: `von ${from} bis ${to}`, en: `from ${from} to ${to}`, ru: `от ${from} до ${to}`, bg: `от ${from} до ${to}`, uk: `від ${from} до ${to}`, ro: `de la ${from} până la ${to}`, tr: `${from} ile ${to} arasında` })
+    : pick(language, { de: `bei ${one}`, en: `at ${one}`, ru: `у ${one}`, bg: `при ${one}`, uk: `біля ${one}`, ro: `la ${one}`, tr: `${one} yakınında` });
+  return [
+    ...figure(f.remainingWidthM, (v) => pick(language, { de: `Restbreite ${v} m`, en: `${v} m of width left`, ru: `оставшаяся ширина ${v} м`, bg: `оставаща ширина ${v} м`, uk: `залишкова ширина ${v} м`, ro: `lățime rămasă ${v} m`, tr: `kalan genişlik ${v} m` })),
+    ...figure(f.maxWeightT, (v) => pick(language, { de: `höchstens ${v} t`, en: `at most ${v} t`, ru: `не более ${v} т`, bg: `най-много ${v} т`, uk: `не більше ${v} т`, ro: `cel mult ${v} t`, tr: `en fazla ${v} t` })),
+    ...figure(f.speedLimitKmh, (v) => pick(language, { de: `Tempo ${v}`, en: `speed limit ${v} km/h`, ru: `ограничение ${v} км/ч`, bg: `ограничение ${v} км/ч`, uk: `обмеження ${v} км/год`, ro: `limită ${v} km/h`, tr: `hız sınırı ${v} km/sa` })),
+    ...figure(s.lanes?.closed, (v) => (total === null
+      ? pick(language, { de: `gesperrte Fahrstreifen: ${v}`, en: `lanes closed: ${v}`, ru: `закрыто полос: ${v}`, bg: `затворени ленти: ${v}`, uk: `закрито смуг: ${v}`, ro: `benzi închise: ${v}`, tr: `kapalı şerit: ${v}` })
+      : pick(language, { de: `gesperrte Fahrstreifen: ${v} von ${total}`, en: `lanes closed: ${v} of ${total}`, ru: `закрыто полос: ${v} из ${total}`, bg: `затворени ленти: ${v} от ${total}`, uk: `закрито смуг: ${v} з ${total}`, ro: `benzi închise: ${v} din ${total}`, tr: `kapalı şerit: ${v} / ${total}` }))),
+    ...(f.closedPaths ?? []).flatMap((p) => paths[p] ?? []),
+    ...figure(s.lengthM, (v) => pick(language, { de: `${v} m lang`, en: `${v} m long`, ru: `длина ${v} м`, bg: `дължина ${v} м`, uk: `довжина ${v} м`, ro: `lungime ${v} m`, tr: `${v} m uzunluğunda` })),
+    ...(one === "" ? [] : [stretch]),
+    ...own(pick(language, { de: "Arbeitszeiten laut Herausgeber", en: "hours of work as published", ru: "часы работ по данным источника", bg: "часове на работа според източника", uk: "години робіт за даними джерела", ro: "programul lucrărilor conform sursei", tr: "kaynağa göre çalışma saatleri" }), f.hoursText, f.hoursTextTranslation, language, (x) => x),
+    ...own(pick(language, { de: "Erläuterung", en: "explanation", ru: "пояснение", bg: "обяснение", uk: "пояснення", ro: "explicație", tr: "açıklama" }), f.explanation, f.explanationTranslation, language, cut),
+    ...(f.publisherPage === null ? [] : [`${pick(language, { de: "Seite des Herausgebers", en: "publisher's page", ru: "страница источника", bg: "страница на източника", uk: "сторінка джерела", ro: "pagina sursei", tr: "kaynağın sayfası" })}: ${f.publisherPage}`]),
+  ];
+}
+
+/** Whether a fact said is a machine's translation, which a list then says once. */
+export const workFactsMachine = (s: Pick<T.RoadSituation, "workFacts">, language: Language): boolean => byMachine(s.workFacts?.hoursTextTranslation, language) || byMachine(s.workFacts?.explanationTranslation, language);
+
+/** The facts as data, the publisher's words whole and in German; nothing for a row without them. */
+export function workFactsData(s: Pick<T.RoadSituation, "workFacts" | "lanes">): Record<string, unknown> {
+  const f = s.workFacts ?? null;
+  if (f === null) return {};
+  return { works: {
+    remainingWidthM: f.remainingWidthM, maxWeightT: f.maxWeightT, speedLimitKmh: f.speedLimitKmh, lanesClosed: s.lanes?.closed ?? null, lanesTotal: s.lanes?.total ?? null,
+    closedPaths: f.closedPaths, stretchFrom: f.from, stretchTo: f.to, hoursOfWork: f.hoursText, explanation: f.explanation, publisherPage: f.publisherPage,
+  } };
+}
