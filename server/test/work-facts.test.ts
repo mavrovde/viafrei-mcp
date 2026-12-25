@@ -7,8 +7,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { HttpResponse } from "msw";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES } from "../src/presentation.js";
-import { roadworksLine } from "../src/tools/handlers.js";
-import { limitsFirst, workFactsData, workFactsMachine, workFactsText } from "../src/tools/work-facts.js";
+import { roadworksLine, situationLine } from "../src/tools/handlers.js";
+import { forVehicle, limitsUnsaid, worksNow, workFactsData, workFactsMachine, workFactsText } from "../src/tools/work-facts.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
@@ -71,9 +71,25 @@ describe("the facts of roadworks", () => {
     expect(workFactsMachine(row({ ...NONE, explanationTranslation: t(false), hoursTextTranslation: t(false) }), "en")).toBe(false);
     expect([undefined, null].map((f) => workFactsMachine(row(f), "en"))).toEqual([false, false]);
   });
-  it("the works that limit width or weight come first, both parts in their own order", () => {
-    const rows = [["a", {}], ["b", { maxWeightT: 30 }], ["c", { speedLimitKmh: 30 }], ["d", { remainingWidthM: 3 }]].map(([id, f]) => ({ id, workFacts: { ...NONE, ...(f as object) } }));
-    expect(limitsFirst([{ id: "z", workFacts: null }, ...rows, { id: "y" }]).map((x) => x.id)).toEqual(["b", "d", "z", "a", "c", "y"]);
+  it("the note on what is not said: under a list with facts of works alone, in every language its own", () => {
+    for (const rows of [[], [{}], [{ workFacts: null }]]) expect(limitsUnsaid(rows, "de")).toEqual([]);
+    expect(limitsUnsaid([{}, { workFacts: NONE }], "de")).toEqual(["Wo keine Breite oder kein Gewicht steht, ist nichts veröffentlicht; eine Grenze kann es trotzdem geben."]);
+    expect(new Set(LANGUAGES.map((l) => limitsUnsaid([{ workFacts: NONE }], l)[0]!.length > 40 && limitsUnsaid([{ workFacts: NONE }], l)[0])).size).toBe(7);
+  });
+  it("what the works close is closed now only while they last", async () => {
+    const f = { ...NONE, closedPaths: ["carriageway", "footway", "cycleway"] };
+    const at = (from: string | null, until: string | null, wordsPhase?: T.WordsPhase): string => worksNow({ validity: { from, until }, ...(wordsPhase === undefined ? {} : { wordsPhase }) }, new Date("2026-03-30T00:00:00Z"));
+    expect([at(null, null), at("2026-03-30T00:00:00Z", "2026-03-30T00:00:01Z"), at("2026-03-30T00:00:01Z", null), at(null, "2026-03-30T00:00:00Z")]).toEqual(["now", "now", "to_come", "over"]);
+    const phase = (state: T.WordsPhase["state"]): T.WordsPhase => ({ from: null, until: null, state });
+    expect([at(null, null, phase("not_begun")), at(null, null, phase("ended")), at(null, null, phase("in_force"))]).toEqual(["to_come", "over", "now"]);
+    expect(workFactsText(row({ ...f, maxWeightT: 3 }, { lengthM: null }), "de", "over")).toEqual(["höchstens 3 t"]);
+    await pinned("work-paths", LANGUAGES.map((l) => workFactsText(row(f, { lanes: null, lengthM: null }), l, "to_come").join(" · ")).join("\n"));
+  });
+  it("a vehicle's list: closures and jams, then the works that limit width or weight, then the rest, each part in its own order", () => {
+    type Listed = { id: unknown; workFacts?: T.WorkFacts | null };
+    const rows: Listed[] = [["a", {}], ["b", { maxWeightT: 30 }], ["c", { speedLimitKmh: 30 }], ["d", { remainingWidthM: 3 }]].map(([id, f]) => ({ id, workFacts: { ...NONE, ...(f as object) } }));
+    expect(forVehicle<Listed>([{ id: "z", workFacts: null }, ...rows, { id: "y" }], () => false).map((x) => x.id)).toEqual(["b", "d", "z", "a", "c", "y"]);
+    expect(forVehicle<Listed>([...rows, { id: "y" }], (x) => ["y", "d"].includes(x.id as string)).map((x) => x.id)).toEqual(["d", "y", "b", "a", "c"]);
   });
 });
 
@@ -106,6 +122,41 @@ describe("check_road_status near a place", () => {
     const lorry = await ask({ language: "en", vehicle: "lorry" });
     expect(lorry.data.events.map((e) => e["id"])).toEqual(["narrow", "plain"]);
     expect(lorry.text.split("\n").find((l) => l.startsWith("- "))).toContain("3 m of width left");
+  });
+  it("a closed bridge and a jam stay before the limited works, also in a short list; the note stands once", async () => {
+    const limited = ["l1", "l2", "l3"].map((id) => ({ ...base, id, workFacts: { ...NONE, maxWeightT: 7.5 } }));
+    const rows = [...limited, { ...base, id: "bridge", kind: "closure", closureScope: "carriageway", blocked: true }, { ...base, id: "jam", kind: "jam" }];
+    mockServer.use(handlerFor("listRoadConditions", () => HttpResponse.json({ data: { ...example.data, situations: rows }, meta: { ...example.meta, page: { limit: 100, hasMore: false, nextCursor: null } } })));
+    const a = await ask({ language: "de", vehicle: "lorry", limit: 3 });
+    expect(a.data.events.map((e) => e["id"])).toEqual(["bridge", "jam", "l1"]);
+    expect(a.text.split("Wo keine Breite oder kein Gewicht steht")).toHaveLength(2);
+    mockServer.use(handlerFor("listRoadConditions", () => HttpResponse.json({ data: { ...example.data, situations: [base] }, meta: { ...example.meta, page: { limit: 100, hasMore: false, nextCursor: null } } })));
+    expect((await ask({ language: "de" })).text).not.toContain("Wo keine Breite");
+  });
+  it("a closure begun since the API's read is red in the answer, also from a later page", async () => {
+    const begun = { ...base, id: "begun", kind: "closure", severity: "road_closed", closureScope: "carriageway", blocked: true, validity: { from: new Date(Date.now() - 60_000).toISOString(), until: null } };
+    const written = new Date(Date.now() - 300_000).toISOString();
+    const page = (situations: object[], nextCursor: string | null) => HttpResponse.json({ data: { ...example.data, lamp: "green", lampReason: null, lampReasons: [], situations }, meta: { ...example.meta, generatedAt: written, freshness: [], page: { limit: 100, hasMore: nextCursor !== null, nextCursor } } });
+    mockServer.use(handlerFor("listRoadConditions", () => page([begun], null)));
+    const one = await ask({ language: "de" });
+    expect(one.data).toMatchObject({ lamp: "red" });
+    mockServer.use(handlerFor("listRoadConditions", (url) => (url.searchParams.has("cursor") ? page([begun], null) : page([base], "next"))));
+    const { client, close } = await connect();
+    try {
+      const r = await client.callTool({ name: "find_roadworks_ahead", arguments: { place: "Musterstadt", language: "de" } });
+      expect(textOf(r)).toContain("Ampel Rot");
+    } finally {
+      await close();
+    }
+  });
+  it("works still to come are said as planned from their start, and what they close as to be closed", () => {
+    const s = { ...base, id: "x", validity: { from: "2026-04-10T06:00:00Z", until: "2026-05-01T06:00:00Z" }, workFacts: { ...NONE, closedPaths: ["carriageway"] } } as unknown as T.RoadSituation;
+    expect(situationLine(s, "de")).toContain("Fahrbahn wird gesperrt · geplant ab 10.04.2026, 08:00 bis 01.05.2026, 08:00");
+    expect(roadworksLine(s, "de")).toContain("Fahrbahn wird gesperrt · 10.04.2026, 08:00 – 01.05.2026, 08:00");
+    expect(new Set(LANGUAGES.map((l) => situationLine({ ...s, workFacts: null }, l))).size).toBe(7);
+    const now = situationLine({ ...s, validity: { from: "2026-03-01T06:00:00Z", until: null } }, "de");
+    expect(now).toContain("Fahrbahn gesperrt");
+    expect(now).not.toContain("geplant");
   });
   it("find_roadworks_ahead's line says them before the dates", () => {
     expect(roadworksLine({ ...base, id: "x", validity: { from: null, until: null }, workFacts: { ...NONE, maxWeightT: 3.5 } } as unknown as T.RoadSituation, "de")).toMatch(/ · höchstens 3,5 t · ohne Zeitangabe/u);

@@ -1881,7 +1881,7 @@ describe("a town and a thing the place search does not hold", () => {
 
 describe("parity of four answers with today's server", () => {
   const sit = (o: Record<string, unknown>) => ({ ...ex<{ situations: Record<string, unknown>[] }>("getMotorwayConditions").situations[0], road: "A1", directionText: null, delayMin: null, distanceM: undefined, ...o });
-  const mw = (situations: unknown[], lampReasons: unknown[] = [], hasMore = false) => serve("getMotorwayConditions", { ...ex<object>("getMotorwayConditions"), lampReasons, counts: [{ sourceFamily: "autobahn", situations: 300 }], situations }, { page: { limit: 100, hasMore } });
+  const mw = (situations: unknown[], lampReasons: unknown[] = [], hasMore = false) => serve("getMotorwayConditions", { ...ex<object>("getMotorwayConditions"), lampReasons, counts: [{ sourceFamily: "autobahn", situations: 300 }], situations }, { generatedAt: new Date().toISOString(), freshness: [], page: { limit: 100, hasMore } });
 
   it("check_road_status A1: the counts head without an article, closures first, one entry per event with its provider text, the rest counted", async () => {
     const works = sit({ kind: "roadworks", severity: "narrowing", headline: "A1 Fahrbahnerneuerung", subtitle: "Beispielstadt -> Musterstadt", description: "Zeitraum dieser Bauphase: bis 26.02.27\n\nA1 Fahrbahnerneuerung", validity: { from: "2026-08-03T04:00:00Z", until: "2027-02-26T17:00:00Z" } });

@@ -7,6 +7,7 @@
 import type * as T from "../api/types.js";
 import { localeOf, pick, type Language } from "../presentation.js";
 import { byMachine, translated } from "./translations.js";
+import { phaseIdle, wordsToCome, type Phased } from "./words-phase.js";
 
 /** The explanation is said to this length in a line; the structured data holds it whole. */
 const EXPLAINED_CHARS = 200;
@@ -26,8 +27,19 @@ function own(label: string, text: string | null, t: T.MessageTranslation | undef
   return [`${label}${language === "de" ? "" : ` (${german})`}: ${quote(short(text), language)}`];
 }
 
-/** A closed path in words; one the list does not hold (open enumeration) is not named by its code. */
-function pathWords(language: Language): Readonly<Record<string, string>> {
+/** A closed path in words, of works still to come as one that will be closed; one the list does not hold (open enumeration) is not named by its code. */
+function pathWords(language: Language, toCome: boolean): Readonly<Record<string, string>> {
+  if (toCome) {
+    return pick(language, {
+      de: { carriageway: "Fahrbahn wird gesperrt", footway: "Gehweg wird gesperrt", cycleway: "Radweg wird gesperrt" },
+      en: { carriageway: "carriageway will be closed", footway: "footway will be closed", cycleway: "cycle path will be closed" },
+      ru: { carriageway: "проезжая часть будет закрыта", footway: "тротуар будет закрыт", cycleway: "велодорожка будет закрыта" },
+      bg: { carriageway: "платното ще бъде затворено", footway: "тротоарът ще бъде затворен", cycleway: "велоалеята ще бъде затворена" },
+      uk: { carriageway: "проїзну частину буде закрито", footway: "тротуар буде закрито", cycleway: "велодоріжку буде закрито" },
+      ro: { carriageway: "carosabilul va fi închis", footway: "trotuarul va fi închis", cycleway: "pista de biciclete va fi închisă" },
+      tr: { carriageway: "taşıt yolu kapatılacak", footway: "yaya yolu kapatılacak", cycleway: "bisiklet yolu kapatılacak" },
+    });
+  }
   return pick(language, {
     de: { carriageway: "Fahrbahn gesperrt", footway: "Gehweg gesperrt", cycleway: "Radweg gesperrt" },
     en: { carriageway: "carriageway closed", footway: "footway closed", cycleway: "cycle path closed" },
@@ -42,17 +54,41 @@ function pathWords(language: Language): Readonly<Record<string, string>> {
 /** Whether the works limit a vehicle's width or weight. */
 const limitsVehicles = (s: Pick<T.RoadSituation, "workFacts">): boolean => typeof s.workFacts?.remainingWidthM === "number" || typeof s.workFacts?.maxWeightT === "number";
 
-/** The list with the works that limit a vehicle's width or weight first, each part in its own order: what a lorry asks of a place. */
-export const limitsFirst = <R extends Pick<T.RoadSituation, "workFacts">>(rows: readonly R[]): R[] => [...rows.filter(limitsVehicles), ...rows.filter((s) => !limitsVehicles(s))];
+/** What a vehicle's driver asks of a place, each part in its own order: what `leads` (closures and jams), then the works that limit a width or weight, then the rest. */
+export function forVehicle<R extends Pick<T.RoadSituation, "workFacts">>(rows: readonly R[], leads: (s: R) => boolean): R[] {
+  const rank = (s: R): number => (leads(s) ? 0 : limitsVehicles(s) ? 1 : 2);
+  return [...rows].sort((a, b) => rank(a) - rank(b));
+}
+
+/** Under a list whose publisher states facts of works, once: a width or weight not said is not published, which is no "no limit". */
+export function limitsUnsaid(rows: readonly Pick<T.RoadSituation, "workFacts">[], language: Language): string[] {
+  if (!rows.some((s) => (s.workFacts ?? null) !== null)) return [];
+  return [pick(language, {
+    de: "Wo keine Breite oder kein Gewicht steht, ist nichts veröffentlicht; eine Grenze kann es trotzdem geben.",
+    en: "Where no width or no weight is stated, none is published; there may still be a limit.",
+    ru: "Где не указаны ширина или вес, они не опубликованы; ограничение всё равно возможно.",
+    bg: "Където не е посочена ширина или тегло, такива не са публикувани; въпреки това може да има ограничение.",
+    uk: "Де не вказано ширину або вагу, їх не опубліковано; обмеження все одно можливе.",
+    ro: "Unde nu este indicată o lățime sau o greutate, nu s-a publicat niciuna; o limită poate exista totuși.",
+    tr: "Genişlik veya ağırlık belirtilmeyen yerde bu bilgi yayımlanmamıştır; yine de bir sınır olabilir.",
+  })];
+}
+
+/** Whether works have begun: a path is closed now only while they last. */
+export type WorksState = "to_come" | "now" | "over";
+export function worksNow(s: Phased, now: Date): WorksState {
+  if (wordsToCome(s, now)) return "to_come";
+  return phaseIdle(s, now) || Date.parse(s.validity.until ?? "") <= now.getTime() ? "over" : "now";
+}
 
 /** The facts of a row of works, in the order a driver needs them; none where the publisher states none. */
-export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "lengthM">, language: Language): string[] {
+export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "lengthM">, language: Language, state: WorksState = "now"): string[] {
   const f = s.workFacts ?? null;
   if (f === null) return [];
   const n = (x: number): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(x);
   const figure = (x: number | null | undefined, say: (v: string) => string): string[] => (typeof x === "number" && x > 0 ? [say(n(x))] : []);
   const total = s.lanes?.total ?? null;
-  const paths = pathWords(language);
+  const paths = pathWords(language, state === "to_come");
   const [from, to] = [f.from?.trim() ?? "", f.to?.trim() ?? ""];
   const one = `${from}${to}`;
   const stretch = from !== "" && to !== ""
@@ -62,10 +98,11 @@ export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "
     ...figure(f.remainingWidthM, (v) => pick(language, { de: `Restbreite ${v} m`, en: `${v} m of width left`, ru: `оставшаяся ширина ${v} м`, bg: `оставаща ширина ${v} м`, uk: `залишкова ширина ${v} м`, ro: `lățime rămasă ${v} m`, tr: `kalan genişlik ${v} m` })),
     ...figure(f.maxWeightT, (v) => pick(language, { de: `höchstens ${v} t`, en: `at most ${v} t`, ru: `не более ${v} т`, bg: `най-много ${v} т`, uk: `не більше ${v} т`, ro: `cel mult ${v} t`, tr: `en fazla ${v} t` })),
     ...figure(f.speedLimitKmh, (v) => pick(language, { de: `Tempo ${v}`, en: `speed limit ${v} km/h`, ru: `ограничение ${v} км/ч`, bg: `ограничение ${v} км/ч`, uk: `обмеження ${v} км/год`, ro: `limită ${v} km/h`, tr: `hız sınırı ${v} km/sa` })),
-    ...figure(s.lanes?.closed, (v) => (total === null
+    // what is closed is said of works that last or are to come, never of those that are over
+    ...figure(state === "over" ? null : s.lanes?.closed, (v) => (total === null
       ? pick(language, { de: `gesperrte Fahrstreifen: ${v}`, en: `lanes closed: ${v}`, ru: `закрыто полос: ${v}`, bg: `затворени ленти: ${v}`, uk: `закрито смуг: ${v}`, ro: `benzi închise: ${v}`, tr: `kapalı şerit: ${v}` })
       : pick(language, { de: `gesperrte Fahrstreifen: ${v} von ${total}`, en: `lanes closed: ${v} of ${total}`, ru: `закрыто полос: ${v} из ${total}`, bg: `затворени ленти: ${v} от ${total}`, uk: `закрито смуг: ${v} з ${total}`, ro: `benzi închise: ${v} din ${total}`, tr: `kapalı şerit: ${v} / ${total}` }))),
-    ...(f.closedPaths ?? []).flatMap((p) => paths[p] ?? []),
+    ...(state === "over" ? [] : (f.closedPaths ?? [])).flatMap((p) => paths[p] ?? []),
     ...figure(s.lengthM, (v) => pick(language, { de: `${v} m lang`, en: `${v} m long`, ru: `длина ${v} м`, bg: `дължина ${v} м`, uk: `довжина ${v} м`, ro: `lungime ${v} m`, tr: `${v} m uzunluğunda` })),
     ...(one === "" ? [] : [stretch]),
     ...own(pick(language, { de: "Arbeitszeiten laut Herausgeber", en: "hours of work as published", ru: "часы работ по данным источника", bg: "часове на работа според източника", uk: "години робіт за даними джерела", ro: "programul lucrărilor conform sursei", tr: "kaynağa göre çalışma saatleri" }), f.hoursText, f.hoursTextTranslation, language, (x) => x),

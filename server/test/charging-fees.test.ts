@@ -55,6 +55,12 @@ describe("the prices of a charge point", () => {
     expect(oneFee({ capAmount: null, hours: [{ from: "08:00", to: "20:00", days, zone: "local" }] })).toBe("ab 120 Minuten nach Ladeende, Mo, Di, Mi, Do, Fr, Sa, So, holiday 08:00–20:00");
     expect(oneFee({ texts: [{ language: "de", text: "Satz" }] })).not.toContain("Satz");
   });
+  it("a fee whose time is over is not said", () => {
+    const over = fee({ validUntil: NOW.toISOString() });
+    expect(de({ timeFees: [over] })).toBe("0,62 €/kWh inkl. USt (Preisstand 23.03.2026, 03:21)");
+    expect(de({ perKwh: null, timeFees: [over] })).toBeNull();
+    expect(de({ timeFees: [over, fee({ validUntil: "2026-03-30T00:00:01Z", capAmount: null })] })).toContain("dazu 0,10 € je Minute ab 120 Minuten nach Ladeende, gilt bis");
+  });
   it("amounts stand as published, to six decimals, and a fee not published is not said", () => {
     expect(de({ perKwh: eur(0.5) })).toBe("0,50 €/kWh inkl. USt (Preisstand 23.03.2026, 03:21)");
     for (const [n, said] of [[0.489, "0,489 €"], [0.1, "0,10 €"], [1, "1 €"], [0.083333, "0,083333 €"], [12.05, "12,05 €"], [0.001, "0,001 €"]] as const) expect(de({ perKwh: null, perSession: eur(n) }), String(n)).toContain(`Startgebühr ${said} inkl.`);

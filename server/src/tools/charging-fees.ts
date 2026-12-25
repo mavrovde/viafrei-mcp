@@ -98,7 +98,8 @@ export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: 
   const fees = [
     ...(p.perSession === null ? [] : [`${pick(language, { de: "Startgebühr", en: "start fee", ru: "плата за начало зарядки", bg: "начална такса", uk: "плата за початок заряджання", ro: "taxă de pornire", tr: "başlangıç ücreti" })} ${money(p.perSession.amount, p.perSession.currency, language)}${tax(p.perSession)}`]),
     ...(p.perMinute === null ? [] : [perMinute(p.perMinute, tax, language)]),
-    ...p.timeFees.map((f) => timeFeeText(f, tax, language, now)),
+    // a fee whose time is over is charged no more
+    ...p.timeFees.filter((f) => !(Date.parse(f.validUntil ?? "") <= now.getTime())).map((f) => timeFeeText(f, tax, language, now)),
   ];
   if (kwh === null && fees.length === 0) return null;
   const plus = pick(language, { de: "dazu", en: "plus", ru: "плюс", bg: "плюс", uk: "плюс", ro: "plus", tr: "ayrıca" });

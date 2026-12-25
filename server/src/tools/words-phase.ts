@@ -6,7 +6,7 @@
 import type * as T from "../api/types.js";
 import { berlinDateTime, pick, type Language } from "../presentation.js";
 
-type Phased = { validity: { from: string | null; until: string | null }; wordsPhase?: T.WordsPhase };
+export type Phased = { validity: { from: string | null; until: string | null }; wordsPhase?: T.WordsPhase };
 
 /** A stated time in milliseconds; NaN for none, which is neither before nor after any other. */
 const instant = (t: string | null): number => Date.parse(t as string);
