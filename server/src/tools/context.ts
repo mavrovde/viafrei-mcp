@@ -254,7 +254,7 @@ export const CENTRE_NOTE: Record<Language, (thing: string) => string> = {
 };
 
 /** Words that name a town's centre itself (today's CENTRE_WORDS): the centre is then the answer, nothing missed. */
-const CENTRE_WORDS = /^(city|centre|center|city\s+centre|city\s+center|downtown|zentrum|innenstadt|stadtmitte|stadtzentrum|ortsmitte|ortskern|stadtkern)$/iu;
+const isCentre = (thing: string): boolean => /^(city|centre|center|city\s+centre|city\s+center|downtown|zentrum|innenstadt|stadtmitte|stadtzentrum|ortsmitte|ortskern|stadtkern)$/iu.test(thing);
 
 /** Whether a place's kind is one people live in: a stop, a station or a motorway named by the same words is no town. */
 const isTown = (kind: string): boolean => ["municipality", "locality", "district"].includes(kind);
@@ -287,12 +287,12 @@ export function namedTowns(q: string): { towns: { town: string; thing: string }[
     .filter((r) => r.town !== "" && !/\d/u.test(r.town)).reverse().slice(0, TOWN_READINGS);
   if (land === undefined) return { towns };
   const word = all.find((p) => landNamed(p) === land)!;
-  const alone = said.length > 0 && towns.every((r) => STREET_WORD.test(r.town)) && !said.some((p) => /\b\d{5}\b|^(?:A|B|L|K|St|E)\s?\d/iu.test(p));
+  const alone = said.length > 0 && towns.every((r) => isStreet(r.town)) && !said.some((p) => /\b\d{5}\b|^(?:A|B|L|K|St|E)\s?\d/iu.test(p));
   return { towns: alone ? [...towns, { town: word, thing: said.join(", ") }] : towns, land };
 }
 
 /** A word that makes a part of a text a street or a square, never a town. */
-const STREET_WORD = /(?:stra(?:ß|ss)e|str\.?|weg|platz|allee|gasse|ring|damm|ufer|chaussee)$/iu;
+const isStreet = (part: string): boolean => /(?:stra(?:ß|ss)e|str\.?|weg|platz|allee|gasse|ring|damm|ufer|chaussee)$/iu.test(part);
 
 /** The towns of a name in a search's rows: those of exactly it, else those whose name goes on from it ("Halle (Saale)"). */
 function townsOf(town: string, rows: readonly PlaceItem[]): PlaceItem[] {
@@ -309,7 +309,7 @@ function townsOf(town: string, rows: readonly PlaceItem[]): PlaceItem[] {
 async function namedTownCentre(q: string, ctx: ToolContext): Promise<Position | CallToolResult | undefined> {
   const { towns: named, land } = namedTowns(q);
   const search = (town: string) => ctx.api.get<PlaceItem[]>("listPlaces", { q: town, kind: "municipality", limit: PLACE_CANDIDATES, ...(land === undefined ? {} : { state: land }) });
-  if (named.length > 1 && !/\d/u.test(q) && !named.some((r) => STREET_WORD.test(r.town))) {
+  if (named.length > 1 && !/\d/u.test(q) && !named.some((r) => isStreet(r.town))) {
     const read = await Promise.all(named.map(async (r) => ({ ...r, found: await search(r.town) })));
     const held = read.map((r) => ({ ...r, rows: townsOf(r.town, r.found.data) })).filter((r) => r.rows.length > 0);
     if (held.length > 1) {
@@ -336,7 +336,7 @@ async function namedTownCentre(q: string, ctx: ToolContext): Promise<Position | 
 const positionOf = (p: PlaceItem): Position => ({ at: p.location, label: p.name, name: p.name, code: p.ags ?? p.districtCode, kind: p.kind });
 
 /** A town's own point, its label saying it is the centre and what was not found there; a word for the centre itself missed nothing. */
-const atCentre = (p: Position, name: string, thing: string, ctx: ToolContext): Position => ({ ...p, label: thing === "" || CENTRE_WORDS.test(thing) ? name : `${name}${CENTRE_NOTE[ctx.language](thing)}` });
+const atCentre = (p: Position, name: string, thing: string, ctx: ToolContext): Position => ({ ...p, label: thing === "" || isCentre(thing) ? name : `${name}${CENTRE_NOTE[ctx.language](thing)}` });
 
 /**
  * "<town> <thing>" that the place search does not hold as a whole ("Köln Hbf" where no such stop is loaded):
