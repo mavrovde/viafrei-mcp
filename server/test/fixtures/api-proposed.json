@@ -2608,6 +2608,18 @@
           "uniqueItems": true
         }
       }
+    ],
+    "listSpeedCameras": [
+      {
+        "description": "Where the official list goes on: `meta.page.nextCursor` of the answer before, every other parameter unchanged. Moves `official` alone.",
+        "explode": false,
+        "in": "query",
+        "name": "cursor",
+        "schema": {
+          "description": "Where the official list goes on: `meta.page.nextCursor` of the answer before, every other parameter unchanged. Moves `official` alone.",
+          "type": "string"
+        }
+      }
     ]
   }
 }

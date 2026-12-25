@@ -9,7 +9,7 @@ import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { decimalMark, pick, toolResult, type Language } from "../presentation.js";
 import { calendarDay } from "./calendar-day.js";
-import { atParam, isResult, num, position, type Handler } from "./context.js";
+import { atParam, isResult, num, position, str, type Handler } from "./context.js";
 import { countsText, reasonText, rowPage, speedListNotes } from "./speed-facts.js";
 
 export const DEFAULT_RADIUS_KM = 5;
@@ -146,6 +146,26 @@ export function noMobileLine(language: Language): string {
   return pick(language, { de: "Angekündigte mobile Kontrollen: Für dieses Gebiet kündigt keine unserer Quellen eine an. Mobile Kontrollen sind trotzdem jederzeit und überall möglich.", en: "Announced mobile checks: none of our sources announces one for this area. Mobile checks are still possible anywhere at any time.", ru: `Объявленные мобильные проверки: ни один из наших источников не объявляет их для этого района. Мобильные проверки тем не менее возможны везде и в любое время.`, bg: `Обявени мобилни проверки: никой от нашите източници не обявява такава за този район. Мобилни проверки въпреки това са възможни навсякъде и по всяко време.`, uk: `Оголошені мобільні перевірки: жодне з наших джерел не оголошує їх для цього району. Мобільні перевірки однаково можливі будь-де й будь-коли.`, ro: `Controale mobile anunțate: niciuna dintre sursele noastre nu anunță vreunul pentru această zonă. Controalele mobile sunt totuși posibile oriunde și oricând.`, tr: `Duyurulan mobil denetimler: kaynaklarımızın hiçbiri bu bölge için denetim duyurmuyor. Mobil denetimler yine de her yerde ve her zaman mümkündür.` });
 }
 
+/** The same where only a part of the lists is shown: another part may announce one, so the sentence is about this part. */
+export function noMobileHereLine(language: Language): string {
+  return pick(language, {
+    de: "Angekündigte mobile Kontrollen: In diesem Teil der Liste steht keine. Mobile Kontrollen sind trotzdem jederzeit und überall möglich.",
+    en: "Announced mobile checks: none in this part of the list. Mobile checks are still possible anywhere at any time.",
+    ru: "Объявленные мобильные проверки: в этой части списка их нет. Мобильные проверки тем не менее возможны везде и в любое время.",
+    bg: "Обявени мобилни проверки: в тази част от списъка няма такива. Мобилни проверки въпреки това са възможни навсякъде и по всяко време.",
+    uk: "Оголошені мобільні перевірки: у цій частині списку їх немає. Мобільні перевірки однаково можливі будь-де й будь-коли.",
+    ro: "Controale mobile anunțate: niciunul în această parte a listei. Controalele mobile sunt totuși posibile oriunde și oricând.",
+    tr: "Duyurulan mobil denetimler: listenin bu bölümünde yok. Mobil denetimler yine de her yerde ve her zaman mümkündür.",
+  });
+}
+
+/** That the official lists go on on the next page, or, with `total`, that this page was their last. */
+export function pageLine(language: Language, total: number | null): string {
+  return total === null
+    ? pick(language, { de: "Die Liste geht auf der nächsten Seite weiter.", en: "The list goes on on the next page.", ru: "Список продолжается на следующей странице.", bg: "Списъкът продължава на следващата страница.", uk: "Список продовжується на наступній сторінці.", ro: "Lista continuă pe pagina următoare.", tr: "Liste sonraki sayfada devam ediyor." })
+    : pick(language, { de: `Das war die letzte Seite; die Liste hat insgesamt ${total} Standorte.`, en: `That was the last page; the list has ${total} locations in all.`, ru: `Это последняя страница; всего мест в списке: ${total}.`, bg: `Това беше последната страница; общо места в списъка: ${total}.`, uk: `Це остання сторінка; усього місць у списку: ${total}.`, ro: `Aceasta a fost ultima pagină; amplasamente în listă, în total: ${total}.`, tr: `Bu son sayfaydı; listede toplam ${total} yer var.` });
+}
+
 /** What a town's list gives by street alone: such an entry is the town's, wherever in it the street lies. */
 export function noPointLine(language: Language, n: number): string {
   return pick(language, {
@@ -193,7 +213,9 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   const radiusKm = num(args["radius_km"]) ?? DEFAULT_RADIUS_KM;
   // A town's official key also reads the streets of its own list that state no point; without one only what lies in the radius.
   const ags = /^\d{8}$/u.test(pos.code ?? "") ? (pos.code ?? undefined) : undefined;
-  const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags });
+  const cursor = str(args["cursor"]);
+  const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags, cursor });
+  const next = r.meta.page?.nextCursor ?? null;
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const km = radiusText(radiusKm, language);
   const pageOf = rowPage(r.data.official);
@@ -210,9 +232,12 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
     ];
     return `- ${place} — ${parts.join(" · ")}`;
   };
-  const { official, osm } = r.data;
+  const { official } = r.data;
+  // A cursor moves the official lists alone: OpenStreetMap's block stands on the first page and is not repeated.
+  const osm = cursor === undefined ? r.data.osm : [];
+  const whole = cursor === undefined && r.data.officialTotal <= official.length;
   const text: string[] = [...c.original];
-  if (official.length + osm.length === 0) {
+  if (cursor === undefined && official.length + osm.length === 0) {
     text.push(c.none(where, km));
   } else {
     text.push(c.head(where, km));
@@ -224,13 +249,15 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
     const unplaced = official.filter((x) => x.location === null).length;
     if (unplaced > 0) text.push(noPointLine(language, unplaced));
     text.push(...speedListNotes(official, language));
-    if (r.data.officialTotal > official.length) text.push(c.more(r.data.officialTotal - official.length));
+    // How many are left is known on the first page only: a cursor's place in the list is the API's.
+    if (cursor === undefined && !whole) text.push(c.more(r.data.officialTotal - official.length));
+    if (next !== null || cursor !== undefined) text.push(pageLine(language, next === null ? r.data.officialTotal : null));
     if (osm.length > 0) {
       text.push(`${KIND_WORDS()[language]["fixed"]} (OpenStreetMap):`);
       for (const x of osm) text.push(line(x));
       if (r.data.osmTotal > osm.length) text.push(c.moreOsm(r.data.osmTotal - osm.length));
     }
-    if (!official.some((x) => x.kind === "mobile_announced")) text.push(noMobileLine(language));
+    if (!official.some((x) => x.kind === "mobile_announced")) text.push(whole ? noMobileLine(language) : noMobileHereLine(language));
   }
   // One Stand per source of the rows shown, in the order they first appear: when it was read, its newest own date.
   const rows = [...official, ...osm];
@@ -269,6 +296,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   const asOf = stands.length === 0 ? r.meta.generatedAt : [...stands.map((s) => s.readAt)].sort().at(-1);
   return toolResult(text.join("\n"), [r.meta], language, {
     ...(asOf === undefined ? {} : { asOf }),
+    nextCursor: next,
     structured: {
       place: where,
       radiusKm,
