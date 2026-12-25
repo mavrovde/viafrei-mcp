@@ -1,0 +1,464 @@
+BÖEN
+  de: BÖEN
+  en: Gusts (BÖEN)
+  ru: Порывы ветра (BÖEN)
+  bg: Пориви на вятъра (BÖEN)
+  uk: Пориви вітру (BÖEN)
+  ro: Rafale de vânt (BÖEN)
+  tr: Rüzgâr hamleleri (BÖEN)
+WIND
+  de: WIND
+  en: Wind (WIND)
+  ru: Ветер (WIND)
+  bg: Вятър (WIND)
+  uk: Вітер (WIND)
+  ro: Vânt (WIND)
+  tr: Rüzgâr (WIND)
+STURM
+  de: STURM
+  en: Gale (STURM)
+  ru: Шторм (STURM)
+  bg: Буря (STURM)
+  uk: Буря (STURM)
+  ro: Furtună (STURM)
+  tr: Fırtına (STURM)
+STARKWIND
+  de: STARKWIND
+  en: Strong wind (STARKWIND)
+  ru: Сильный ветер (STARKWIND)
+  bg: Силен вятър (STARKWIND)
+  uk: Сильний вітер (STARKWIND)
+  ro: Vânt puternic (STARKWIND)
+  tr: Kuvvetli rüzgâr (STARKWIND)
+SCHWERER STURM
+  de: SCHWERER STURM
+  en: Severe gale (SCHWERER STURM)
+  ru: Сильный шторм (SCHWERER STURM)
+  bg: Силна буря (SCHWERER STURM)
+  uk: Сильна буря (SCHWERER STURM)
+  ro: Furtună puternică (SCHWERER STURM)
+  tr: Şiddetli fırtına (SCHWERER STURM)
+FROST
+  de: FROST
+  en: Frost (FROST)
+  ru: Мороз (FROST)
+  bg: Слана и студ (FROST)
+  uk: Мороз (FROST)
+  ro: Îngheț (FROST)
+  tr: Don (FROST)
+GLÄTTE
+  de: GLÄTTE
+  en: Slippery roads (GLÄTTE)
+  ru: Гололедица (GLÄTTE)
+  bg: Поледица (GLÄTTE)
+  uk: Ожеледиця (GLÄTTE)
+  ro: Polei (GLÄTTE)
+  tr: Buzlanma (GLÄTTE)
+STRENGER FROST
+  de: STRENGER FROST
+  en: Severe frost (STRENGER FROST)
+  ru: Сильный мороз (STRENGER FROST)
+  bg: Силен студ (STRENGER FROST)
+  uk: Сильний мороз (STRENGER FROST)
+  ro: Îngheț puternic (STRENGER FROST)
+  tr: Şiddetli don (STRENGER FROST)
+GLATTEIS
+  de: GLATTEIS
+  en: Black ice (GLATTEIS)
+  ru: Гололёд (GLATTEIS)
+  bg: Черен лед (GLATTEIS)
+  uk: Ожеледь (GLATTEIS)
+  ro: Gheață transparentă pe carosabil (GLATTEIS)
+  tr: Gizli buzlanma (GLATTEIS)
+TAUWETTER
+  de: TAUWETTER
+  en: Thaw (TAUWETTER)
+  ru: Оттепель (TAUWETTER)
+  bg: Топене на снега (TAUWETTER)
+  uk: Відлига (TAUWETTER)
+  ro: Dezgheț (TAUWETTER)
+  tr: Kar erimesi (TAUWETTER)
+STARKES TAUWETTER
+  de: STARKES TAUWETTER
+  en: Strong thaw (STARKES TAUWETTER)
+  ru: Сильная оттепель (STARKES TAUWETTER)
+  bg: Силно топене на снега (STARKES TAUWETTER)
+  uk: Сильна відлига (STARKES TAUWETTER)
+  ro: Dezgheț puternic (STARKES TAUWETTER)
+  tr: Şiddetli kar erimesi (STARKES TAUWETTER)
+GEWITTER
+  de: GEWITTER
+  en: Thunderstorms (GEWITTER)
+  ru: Гроза (GEWITTER)
+  bg: Гръмотевична буря (GEWITTER)
+  uk: Гроза (GEWITTER)
+  ro: Furtună cu descărcări electrice (GEWITTER)
+  tr: Gök gürültülü fırtına (GEWITTER)
+STARKES GEWITTER
+  de: STARKES GEWITTER
+  en: Strong thunderstorms (STARKES GEWITTER)
+  ru: Сильная гроза (STARKES GEWITTER)
+  bg: Силна гръмотевична буря (STARKES GEWITTER)
+  uk: Сильна гроза (STARKES GEWITTER)
+  ro: Furtună puternică cu descărcări electrice (STARKES GEWITTER)
+  tr: Kuvvetli gök gürültülü fırtına (STARKES GEWITTER)
+SCHWERES GEWITTER
+  de: SCHWERES GEWITTER
+  en: Severe thunderstorms (SCHWERES GEWITTER)
+  ru: Очень сильная гроза (SCHWERES GEWITTER)
+  bg: Много силна гръмотевична буря (SCHWERES GEWITTER)
+  uk: Дуже сильна гроза (SCHWERES GEWITTER)
+  ro: Furtună foarte puternică cu descărcări electrice (SCHWERES GEWITTER)
+  tr: Şiddetli gök gürültülü fırtına (SCHWERES GEWITTER)
+EXTREMES GEWITTER
+  de: EXTREMES GEWITTER
+  en: Extreme thunderstorms (EXTREMES GEWITTER)
+  ru: Экстремальная гроза (EXTREMES GEWITTER)
+  bg: Екстремна гръмотевична буря (EXTREMES GEWITTER)
+  uk: Екстремальна гроза (EXTREMES GEWITTER)
+  ro: Furtună extremă cu descărcări electrice (EXTREMES GEWITTER)
+  tr: Aşırı şiddetli gök gürültülü fırtına (EXTREMES GEWITTER)
+SCHWERES GEWITTER MIT ORKANBÖEN
+  de: SCHWERES GEWITTER MIT ORKANBÖEN
+  en: Severe thunderstorms with hurricane-force gusts (SCHWERES GEWITTER MIT ORKANBÖEN)
+  ru: Очень сильная гроза с ураганными порывами ветра (SCHWERES GEWITTER MIT ORKANBÖEN)
+  bg: Много силна гръмотевична буря с ураганни пориви на вятъра (SCHWERES GEWITTER MIT ORKANBÖEN)
+  uk: Дуже сильна гроза з ураганними поривами вітру (SCHWERES GEWITTER MIT ORKANBÖEN)
+  ro: Furtună foarte puternică cu descărcări electrice cu rafale cu intensitate de uragan (SCHWERES GEWITTER MIT ORKANBÖEN)
+  tr: Şiddetli gök gürültülü fırtına: kasırga şiddetinde rüzgâr hamleleri (SCHWERES GEWITTER MIT ORKANBÖEN)
+SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN
+  de: SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN
+  en: Severe thunderstorms with extreme hurricane-force gusts (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN)
+  ru: Очень сильная гроза с экстремальными ураганными порывами ветра (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN)
+  bg: Много силна гръмотевична буря с екстремни ураганни пориви на вятъра (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN)
+  uk: Дуже сильна гроза з екстремальними ураганними поривами вітру (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN)
+  ro: Furtună foarte puternică cu descărcări electrice cu rafale extreme cu intensitate de uragan (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN)
+  tr: Şiddetli gök gürültülü fırtına: aşırı kasırga şiddetinde rüzgâr hamleleri (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN)
+SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN
+  de: SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN
+  en: Severe thunderstorms with very heavy rain (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN)
+  ru: Очень сильная гроза с очень сильным дождём (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN)
+  bg: Много силна гръмотевична буря с много силен дъжд (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN)
+  uk: Дуже сильна гроза з дуже сильним дощем (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN)
+  ro: Furtună foarte puternică cu descărcări electrice cu ploaie foarte puternică (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN)
+  tr: Şiddetli gök gürültülü fırtına: çok şiddetli yağmur (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN)
+SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN
+  de: SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN
+  en: Severe thunderstorms with hurricane-force gusts and very heavy rain (SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  ru: Очень сильная гроза с ураганными порывами ветра и очень сильным дождём (SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  bg: Много силна гръмотевична буря с ураганни пориви на вятъра и много силен дъжд (SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  uk: Дуже сильна гроза з ураганними поривами вітру та дуже сильним дощем (SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  ro: Furtună foarte puternică cu descărcări electrice cu rafale cu intensitate de uragan și ploaie foarte puternică (SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  tr: Şiddetli gök gürültülü fırtına: kasırga şiddetinde rüzgâr hamleleri ve çok şiddetli yağmur (SCHWERES GEWITTER MIT ORKANBÖEN UND HEFTIGEM STARKREGEN)
+SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN
+  de: SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN
+  en: Severe thunderstorms with extreme hurricane-force gusts and very heavy rain (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  ru: Очень сильная гроза с экстремальными ураганными порывами ветра и очень сильным дождём (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  bg: Много силна гръмотевична буря с екстремни ураганни пориви на вятъра и много силен дъжд (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  uk: Дуже сильна гроза з екстремальними ураганними поривами вітру та дуже сильним дощем (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  ro: Furtună foarte puternică cu descărcări electrice cu rafale extreme cu intensitate de uragan și ploaie foarte puternică (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN)
+  tr: Şiddetli gök gürültülü fırtına: aşırı kasırga şiddetinde rüzgâr hamleleri ve çok şiddetli yağmur (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN UND HEFTIGEM STARKREGEN)
+SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL
+  de: SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL
+  en: Severe thunderstorms with very heavy rain and hail (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL)
+  ru: Очень сильная гроза с очень сильным дождём и градом (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL)
+  bg: Много силна гръмотевична буря с много силен дъжд и градушка (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL)
+  uk: Дуже сильна гроза з дуже сильним дощем та градом (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL)
+  ro: Furtună foarte puternică cu descărcări electrice cu ploaie foarte puternică și grindină (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL)
+  tr: Şiddetli gök gürültülü fırtına: çok şiddetli yağmur ve dolu (SCHWERES GEWITTER MIT HEFTIGEM STARKREGEN UND HAGEL)
+SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL
+  de: SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL
+  en: Severe thunderstorms with hurricane-force gusts, very heavy rain and hail (SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  ru: Очень сильная гроза с ураганными порывами ветра, очень сильным дождём и градом (SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  bg: Много силна гръмотевична буря с ураганни пориви на вятъра, много силен дъжд и градушка (SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  uk: Дуже сильна гроза з ураганними поривами вітру, дуже сильним дощем та градом (SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  ro: Furtună foarte puternică cu descărcări electrice cu rafale cu intensitate de uragan, ploaie foarte puternică și grindină (SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  tr: Şiddetli gök gürültülü fırtına: kasırga şiddetinde rüzgâr hamleleri, çok şiddetli yağmur ve dolu (SCHWERES GEWITTER MIT ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL
+  de: SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL
+  en: Severe thunderstorms with extreme hurricane-force gusts, very heavy rain and hail (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  ru: Очень сильная гроза с экстремальными ураганными порывами ветра, очень сильным дождём и градом (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  bg: Много силна гръмотевична буря с екстремни ураганни пориви на вятъра, много силен дъжд и градушка (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  uk: Дуже сильна гроза з екстремальними ураганними поривами вітру, дуже сильним дощем та градом (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  ro: Furtună foarte puternică cu descărcări electrice cu rafale extreme cu intensitate de uragan, ploaie foarte puternică și grindină (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+  tr: Şiddetli gök gürültülü fırtına: aşırı kasırga şiddetinde rüzgâr hamleleri, çok şiddetli yağmur ve dolu (SCHWERES GEWITTER MIT EXTREMEN ORKANBÖEN, HEFTIGEM STARKREGEN UND HAGEL)
+SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL
+  de: SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL
+  en: Severe thunderstorms with extremely heavy rain and hail (SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  ru: Очень сильная гроза с чрезвычайно сильным дождём и градом (SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  bg: Много силна гръмотевична буря с изключително силен дъжд и градушка (SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  uk: Дуже сильна гроза з надзвичайно сильним дощем та градом (SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  ro: Furtună foarte puternică cu descărcări electrice cu ploaie extrem de puternică și grindină (SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  tr: Şiddetli gök gürültülü fırtına: aşırı şiddetli yağmur ve dolu (SCHWERES GEWITTER MIT EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL
+  de: EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL
+  en: Extreme thunderstorms with hurricane-force gusts, extremely heavy rain and hail (EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  ru: Экстремальная гроза с ураганными порывами ветра, чрезвычайно сильным дождём и градом (EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  bg: Екстремна гръмотевична буря с ураганни пориви на вятъра, изключително силен дъжд и градушка (EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  uk: Екстремальна гроза з ураганними поривами вітру, надзвичайно сильним дощем та градом (EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  ro: Furtună extremă cu descărcări electrice cu rafale cu intensitate de uragan, ploaie extrem de puternică și grindină (EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+  tr: Aşırı şiddetli gök gürültülü fırtına: kasırga şiddetinde rüzgâr hamleleri, aşırı şiddetli yağmur ve dolu (EXTREMES GEWITTER MIT ORKANBÖEN, EXTREM HEFTIGEM STARKREGEN UND HAGEL)
+WINDBÖEN
+  de: WINDBÖEN
+  en: Wind gusts (WINDBÖEN)
+  ru: Порывы ветра (WINDBÖEN)
+  bg: Пориви на вятъра (WINDBÖEN)
+  uk: Пориви вітру (WINDBÖEN)
+  ro: Rafale de vânt (WINDBÖEN)
+  tr: Rüzgâr hamleleri (WINDBÖEN)
+STURMBÖEN
+  de: STURMBÖEN
+  en: Storm gusts (STURMBÖEN)
+  ru: Штормовые порывы ветра (STURMBÖEN)
+  bg: Бурни пориви на вятъра (STURMBÖEN)
+  uk: Штормові пориви вітру (STURMBÖEN)
+  ro: Rafale de furtună (STURMBÖEN)
+  tr: Fırtına hamleleri (STURMBÖEN)
+SCHWERE STURMBÖEN
+  de: SCHWERE STURMBÖEN
+  en: Severe storm gusts (SCHWERE STURMBÖEN)
+  ru: Сильные штормовые порывы ветра (SCHWERE STURMBÖEN)
+  bg: Силни бурни пориви на вятъра (SCHWERE STURMBÖEN)
+  uk: Сильні штормові пориви вітру (SCHWERE STURMBÖEN)
+  ro: Rafale puternice de furtună (SCHWERE STURMBÖEN)
+  tr: Şiddetli fırtına hamleleri (SCHWERE STURMBÖEN)
+ORKANARTIGE BÖEN
+  de: ORKANARTIGE BÖEN
+  en: Violent storm gusts (ORKANARTIGE BÖEN)
+  ru: Порывы ветра почти ураганной силы (ORKANARTIGE BÖEN)
+  bg: Пориви на вятъра с почти ураганна сила (ORKANARTIGE BÖEN)
+  uk: Пориви вітру майже ураганної сили (ORKANARTIGE BÖEN)
+  ro: Rafale aproape de intensitatea unui uragan (ORKANARTIGE BÖEN)
+  tr: Kasırgaya yakın şiddette rüzgâr hamleleri (ORKANARTIGE BÖEN)
+ORKANBÖEN
+  de: ORKANBÖEN
+  en: Hurricane-force gusts (ORKANBÖEN)
+  ru: Ураганные порывы ветра (ORKANBÖEN)
+  bg: Ураганни пориви на вятъра (ORKANBÖEN)
+  uk: Ураганні пориви вітру (ORKANBÖEN)
+  ro: Rafale cu intensitate de uragan (ORKANBÖEN)
+  tr: Kasırga şiddetinde rüzgâr hamleleri (ORKANBÖEN)
+EXTREME ORKANBÖEN
+  de: EXTREME ORKANBÖEN
+  en: Extreme hurricane-force gusts (EXTREME ORKANBÖEN)
+  ru: Экстремальные ураганные порывы ветра (EXTREME ORKANBÖEN)
+  bg: Екстремни ураганни пориви на вятъра (EXTREME ORKANBÖEN)
+  uk: Екстремальні ураганні пориви вітру (EXTREME ORKANBÖEN)
+  ro: Rafale extreme cu intensitate de uragan (EXTREME ORKANBÖEN)
+  tr: Aşırı kasırga şiddetinde rüzgâr hamleleri (EXTREME ORKANBÖEN)
+NEBEL
+  de: NEBEL
+  en: Fog (NEBEL)
+  ru: Туман (NEBEL)
+  bg: Мъгла (NEBEL)
+  uk: Туман (NEBEL)
+  ro: Ceață (NEBEL)
+  tr: Sis (NEBEL)
+STARKREGEN
+  de: STARKREGEN
+  en: Heavy rain (STARKREGEN)
+  ru: Сильный дождь (STARKREGEN)
+  bg: Силен дъжд (STARKREGEN)
+  uk: Сильний дощ (STARKREGEN)
+  ro: Ploaie puternică (STARKREGEN)
+  tr: Şiddetli yağmur (STARKREGEN)
+HEFTIGER STARKREGEN
+  de: HEFTIGER STARKREGEN
+  en: Very heavy rain (HEFTIGER STARKREGEN)
+  ru: Очень сильный дождь (HEFTIGER STARKREGEN)
+  bg: Много силен дъжд (HEFTIGER STARKREGEN)
+  uk: Дуже сильний дощ (HEFTIGER STARKREGEN)
+  ro: Ploaie foarte puternică (HEFTIGER STARKREGEN)
+  tr: Çok şiddetli yağmur (HEFTIGER STARKREGEN)
+DAUERREGEN
+  de: DAUERREGEN
+  en: Persistent rain (DAUERREGEN)
+  ru: Затяжной дождь (DAUERREGEN)
+  bg: Продължителен дъжд (DAUERREGEN)
+  uk: Затяжний дощ (DAUERREGEN)
+  ro: Ploaie persistentă (DAUERREGEN)
+  tr: Sürekli yağmur (DAUERREGEN)
+ERGIEBIGER DAUERREGEN
+  de: ERGIEBIGER DAUERREGEN
+  en: Heavy persistent rain (ERGIEBIGER DAUERREGEN)
+  ru: Сильный затяжной дождь (ERGIEBIGER DAUERREGEN)
+  bg: Обилен продължителен дъжд (ERGIEBIGER DAUERREGEN)
+  uk: Сильний затяжний дощ (ERGIEBIGER DAUERREGEN)
+  ro: Ploaie persistentă abundentă (ERGIEBIGER DAUERREGEN)
+  tr: Bol miktarda sürekli yağmur (ERGIEBIGER DAUERREGEN)
+EXTREM ERGIEBIGER DAUERREGEN
+  de: EXTREM ERGIEBIGER DAUERREGEN
+  en: Extremely heavy persistent rain (EXTREM ERGIEBIGER DAUERREGEN)
+  ru: Чрезвычайно сильный затяжной дождь (EXTREM ERGIEBIGER DAUERREGEN)
+  bg: Изключително обилен продължителен дъжд (EXTREM ERGIEBIGER DAUERREGEN)
+  uk: Надзвичайно сильний затяжний дощ (EXTREM ERGIEBIGER DAUERREGEN)
+  ro: Ploaie persistentă extrem de abundentă (EXTREM ERGIEBIGER DAUERREGEN)
+  tr: Aşırı miktarda sürekli yağmur (EXTREM ERGIEBIGER DAUERREGEN)
+EXTREM HEFTIGER STARKREGEN
+  de: EXTREM HEFTIGER STARKREGEN
+  en: Extremely heavy rain (EXTREM HEFTIGER STARKREGEN)
+  ru: Чрезвычайно сильный дождь (EXTREM HEFTIGER STARKREGEN)
+  bg: Изключително силен дъжд (EXTREM HEFTIGER STARKREGEN)
+  uk: Надзвичайно сильний дощ (EXTREM HEFTIGER STARKREGEN)
+  ro: Ploaie extrem de puternică (EXTREM HEFTIGER STARKREGEN)
+  tr: Aşırı şiddetli yağmur (EXTREM HEFTIGER STARKREGEN)
+LEICHTER SCHNEEFALL
+  de: LEICHTER SCHNEEFALL
+  en: Light snowfall (LEICHTER SCHNEEFALL)
+  ru: Небольшой снегопад (LEICHTER SCHNEEFALL)
+  bg: Слаб снеговалеж (LEICHTER SCHNEEFALL)
+  uk: Невеликий снігопад (LEICHTER SCHNEEFALL)
+  ro: Ninsoare slabă (LEICHTER SCHNEEFALL)
+  tr: Hafif kar yağışı (LEICHTER SCHNEEFALL)
+SCHNEEFALL
+  de: SCHNEEFALL
+  en: Snowfall (SCHNEEFALL)
+  ru: Снегопад (SCHNEEFALL)
+  bg: Снеговалеж (SCHNEEFALL)
+  uk: Снігопад (SCHNEEFALL)
+  ro: Ninsoare (SCHNEEFALL)
+  tr: Kar yağışı (SCHNEEFALL)
+STARKER SCHNEEFALL
+  de: STARKER SCHNEEFALL
+  en: Heavy snowfall (STARKER SCHNEEFALL)
+  ru: Сильный снегопад (STARKER SCHNEEFALL)
+  bg: Силен снеговалеж (STARKER SCHNEEFALL)
+  uk: Сильний снігопад (STARKER SCHNEEFALL)
+  ro: Ninsoare puternică (STARKER SCHNEEFALL)
+  tr: Yoğun kar yağışı (STARKER SCHNEEFALL)
+EXTREM STARKER SCHNEEFALL
+  de: EXTREM STARKER SCHNEEFALL
+  en: Extremely heavy snowfall (EXTREM STARKER SCHNEEFALL)
+  ru: Чрезвычайно сильный снегопад (EXTREM STARKER SCHNEEFALL)
+  bg: Изключително силен снеговалеж (EXTREM STARKER SCHNEEFALL)
+  uk: Надзвичайно сильний снігопад (EXTREM STARKER SCHNEEFALL)
+  ro: Ninsoare extrem de puternică (EXTREM STARKER SCHNEEFALL)
+  tr: Aşırı yoğun kar yağışı (EXTREM STARKER SCHNEEFALL)
+SCHNEEVERWEHUNG
+  de: SCHNEEVERWEHUNG
+  en: Snow drifts (SCHNEEVERWEHUNG)
+  ru: Снежные заносы (SCHNEEVERWEHUNG)
+  bg: Снежни навявания (SCHNEEVERWEHUNG)
+  uk: Снігові замети (SCHNEEVERWEHUNG)
+  ro: Zăpadă viscolită (SCHNEEVERWEHUNG)
+  tr: Rüzgârla savrulan kar yığınları (SCHNEEVERWEHUNG)
+STARKE SCHNEEVERWEHUNG
+  de: STARKE SCHNEEVERWEHUNG
+  en: Heavy snow drifts (STARKE SCHNEEVERWEHUNG)
+  ru: Сильные снежные заносы (STARKE SCHNEEVERWEHUNG)
+  bg: Силни снежни навявания (STARKE SCHNEEVERWEHUNG)
+  uk: Сильні снігові замети (STARKE SCHNEEVERWEHUNG)
+  ro: Zăpadă puternic viscolită (STARKE SCHNEEVERWEHUNG)
+  tr: Rüzgârla savrulan büyük kar yığınları (STARKE SCHNEEVERWEHUNG)
+EXTREM STARKE SCHNEEVERWEHUNG
+  de: EXTREM STARKE SCHNEEVERWEHUNG
+  en: Extreme snow drifts (EXTREM STARKE SCHNEEVERWEHUNG)
+  ru: Чрезвычайно сильные снежные заносы (EXTREM STARKE SCHNEEVERWEHUNG)
+  bg: Изключително силни снежни навявания (EXTREM STARKE SCHNEEVERWEHUNG)
+  uk: Надзвичайно сильні снігові замети (EXTREM STARKE SCHNEEVERWEHUNG)
+  ro: Zăpadă extrem de puternic viscolită (EXTREM STARKE SCHNEEVERWEHUNG)
+  tr: Rüzgârla savrulan aşırı büyük kar yığınları (EXTREM STARKE SCHNEEVERWEHUNG)
+LEITERSEILSCHWINGUNGEN
+  de: LEITERSEILSCHWINGUNGEN
+  en: Power-line oscillation (LEITERSEILSCHWINGUNGEN)
+  ru: Раскачивание проводов линий электропередачи (LEITERSEILSCHWINGUNGEN)
+  bg: Люлеене на електропроводи (LEITERSEILSCHWINGUNGEN)
+  uk: Розгойдування проводів ліній електропередачі (LEITERSEILSCHWINGUNGEN)
+  ro: Oscilații ale liniilor electrice (LEITERSEILSCHWINGUNGEN)
+  tr: Elektrik hatlarında salınım (LEITERSEILSCHWINGUNGEN)
+TEST-WARNUNG
+  de: TEST-WARNUNG
+  en: Test warning (TEST-WARNUNG)
+  ru: Тестовое предупреждение (TEST-WARNUNG)
+  bg: Тестово предупреждение (TEST-WARNUNG)
+  uk: Тестове попередження (TEST-WARNUNG)
+  ro: Avertizare de test (TEST-WARNUNG)
+  tr: Deneme uyarısı (TEST-WARNUNG)
+TEST-UNWETTERWARNUNG
+  de: TEST-UNWETTERWARNUNG
+  en: Test severe weather warning (TEST-UNWETTERWARNUNG)
+  ru: Тестовое предупреждение о непогоде (TEST-UNWETTERWARNUNG)
+  bg: Тестово предупреждение за опасно време (TEST-UNWETTERWARNUNG)
+  uk: Тестове попередження про негоду (TEST-UNWETTERWARNUNG)
+  ro: Avertizare de test de vreme severă (TEST-UNWETTERWARNUNG)
+  tr: Şiddetli hava için deneme uyarısı (TEST-UNWETTERWARNUNG)
+UV-INDEX
+  de: UV-INDEX
+  en: UV index (UV-INDEX)
+  ru: УФ-индекс (UV-INDEX)
+  bg: UV индекс (UV-INDEX)
+  uk: УФ-індекс (UV-INDEX)
+  ro: Indice UV (UV-INDEX)
+  tr: UV indeksi (UV-INDEX)
+STARKE HITZE
+  de: STARKE HITZE
+  en: Strong heat (STARKE HITZE)
+  ru: Сильная жара (STARKE HITZE)
+  bg: Силни горещини (STARKE HITZE)
+  uk: Сильна спека (STARKE HITZE)
+  ro: Caniculă puternică (STARKE HITZE)
+  tr: Şiddetli sıcak (STARKE HITZE)
+EXTREME HITZE
+  de: EXTREME HITZE
+  en: Extreme heat (EXTREME HITZE)
+  ru: Экстремальная жара (EXTREME HITZE)
+  bg: Екстремни горещини (EXTREME HITZE)
+  uk: Екстремальна спека (EXTREME HITZE)
+  ro: Caniculă extremă (EXTREME HITZE)
+  tr: Aşırı sıcak (EXTREME HITZE)
+VORABINFORMATION SCHWERES GEWITTER
+  de: VORABINFORMATION SCHWERES GEWITTER
+  en: Advance information: severe thunderstorms (VORABINFORMATION SCHWERES GEWITTER)
+  ru: Предварительная информация: очень сильная гроза (VORABINFORMATION SCHWERES GEWITTER)
+  bg: Предварителна информация: много силна гръмотевична буря (VORABINFORMATION SCHWERES GEWITTER)
+  uk: Попередня інформація: дуже сильна гроза (VORABINFORMATION SCHWERES GEWITTER)
+  ro: Informare prealabilă: furtună foarte puternică cu descărcări electrice (VORABINFORMATION SCHWERES GEWITTER)
+  tr: Ön bilgi: şiddetli gök gürültülü fırtına (VORABINFORMATION SCHWERES GEWITTER)
+VORABINFORMATION ORKANBÖEN
+  de: VORABINFORMATION ORKANBÖEN
+  en: Advance information: hurricane-force gusts (VORABINFORMATION ORKANBÖEN)
+  ru: Предварительная информация: ураганные порывы ветра (VORABINFORMATION ORKANBÖEN)
+  bg: Предварителна информация: ураганни пориви на вятъра (VORABINFORMATION ORKANBÖEN)
+  uk: Попередня інформація: ураганні пориви вітру (VORABINFORMATION ORKANBÖEN)
+  ro: Informare prealabilă: rafale cu intensitate de uragan (VORABINFORMATION ORKANBÖEN)
+  tr: Ön bilgi: kasırga şiddetinde rüzgâr hamleleri (VORABINFORMATION ORKANBÖEN)
+VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN
+  de: VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN
+  en: Advance information: very heavy or persistent rain (VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN)
+  ru: Предварительная информация: очень сильный или затяжной дождь (VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN)
+  bg: Предварителна информация: много силен или продължителен дъжд (VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN)
+  uk: Попередня інформація: дуже сильний або затяжний дощ (VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN)
+  ro: Informare prealabilă: ploaie foarte puternică sau persistentă (VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN)
+  tr: Ön bilgi: çok şiddetli veya sürekli yağmur (VORABINFORMATION HEFTIGER / ERGIEBIGER REGEN)
+VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG
+  de: VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG
+  en: Advance information: heavy snowfall or snow drifts (VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG)
+  ru: Предварительная информация: сильный снегопад или снежные заносы (VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG)
+  bg: Предварителна информация: силен снеговалеж или снежни навявания (VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG)
+  uk: Попередня інформація: сильний снігопад або снігові замети (VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG)
+  ro: Informare prealabilă: ninsoare puternică sau zăpadă viscolită (VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG)
+  tr: Ön bilgi: yoğun kar yağışı veya rüzgârla savrulan kar yığınları (VORABINFORMATION STARKER SCHNEEFALL / SCHNEEVERWEHUNG)
+VORABINFORMATION GLATTEIS
+  de: VORABINFORMATION GLATTEIS
+  en: Advance information: black ice (VORABINFORMATION GLATTEIS)
+  ru: Предварительная информация: гололёд (VORABINFORMATION GLATTEIS)
+  bg: Предварителна информация: черен лед (VORABINFORMATION GLATTEIS)
+  uk: Попередня інформація: ожеледь (VORABINFORMATION GLATTEIS)
+  ro: Informare prealabilă: gheață transparentă pe carosabil (VORABINFORMATION GLATTEIS)
+  tr: Ön bilgi: gizli buzlanma (VORABINFORMATION GLATTEIS)
+VORABINFORMATION STARKES TAUWETTER
+  de: VORABINFORMATION STARKES TAUWETTER
+  en: Advance information: strong thaw (VORABINFORMATION STARKES TAUWETTER)
+  ru: Предварительная информация: сильная оттепель (VORABINFORMATION STARKES TAUWETTER)
+  bg: Предварителна информация: силно топене на снега (VORABINFORMATION STARKES TAUWETTER)
+  uk: Попередня інформація: сильна відлига (VORABINFORMATION STARKES TAUWETTER)
+  ro: Informare prealabilă: dezgheț puternic (VORABINFORMATION STARKES TAUWETTER)
+  tr: Ön bilgi: şiddetli kar erimesi (VORABINFORMATION STARKES TAUWETTER)
+TEST-VORABINFORMATION UNWETTER
+  de: TEST-VORABINFORMATION UNWETTER
+  en: Test advance information of severe weather (TEST-VORABINFORMATION UNWETTER)
+  ru: Тестовая предварительная информация о непогоде (TEST-VORABINFORMATION UNWETTER)
+  bg: Тестова предварителна информация за опасно време (TEST-VORABINFORMATION UNWETTER)
+  uk: Тестова попередня інформація про негоду (TEST-VORABINFORMATION UNWETTER)
+  ro: Informare prealabilă de test privind vremea severă (TEST-VORABINFORMATION UNWETTER)
+  tr: Şiddetli hava için deneme ön bilgisi (TEST-VORABINFORMATION UNWETTER)
