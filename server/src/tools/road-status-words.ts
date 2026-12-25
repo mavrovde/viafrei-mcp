@@ -9,6 +9,7 @@ import { berlinTime, localDay, pick } from "../presentation.js";
 import type * as T from "../api/types.js";
 import { cutOrWhole, factWords, inTheMessage, KIND } from "./handlers.js";
 import { translated, translatedQuote, translator } from "./translations.js";
+import { phaseData, withPhase } from "./words-phase.js";
 import type { DataMeta } from "../api/client.js";
 
 /** Today's MAX_LIMIT: one answer holds at most this many entries. */
@@ -53,7 +54,7 @@ export function roadStatusItem(i: T.RoadStatusItem, language: Language): string 
   const backwards = i.from !== null && end !== null && new Date(end).getTime() < new Date(i.from).getTime();
   const span = [i.from === null ? "" : dayText(i.from, language), end === null || backwards ? "" : dayText(end, language)].filter((x) => x !== "").join("–");
   const whole = i.measureTo === null ? "" : pick(language, { de: `Gesamtmaßnahme bis ${dayText(i.measureTo, language)}`, en: `whole measure until ${dayText(i.measureTo, language)}`, ru: `вся мера до ${dayText(i.measureTo, language)}`, bg: `цялата мярка до ${dayText(i.measureTo, language)}`, uk: `уся міра до ${dayText(i.measureTo, language)}`, ro: `întreaga măsură până la ${dayText(i.measureTo, language)}`, tr: `tüm önlem ${dayText(i.measureTo, language)} tarihine kadar` });
-  const dates = [span, whole].filter((x) => x !== "").join(", ");
+  const dates = withPhase(i.wordsPhase, [span, whole].filter((x) => x !== "").join(", "), language);
   const facts = language === "de" || i.facts === null ? [] : factWords(i.facts, language);
   const shown = i.shown === "" ? (i.withheld === true ? `: ${inTheMessage(language)}` : "") : i.by !== undefined ? `: ${translatedQuote(i.shown, i.by === "machine", language)}` : `: ${pick(language, { de: i.shown, en: `Provider text (German): "${i.shown}"`, ru: `Текст поставщика (на немецком): «${i.shown}»`, bg: `Текст на доставчика (на немски): „${i.shown}“`, uk: `Текст постачальника (німецькою): «${i.shown}»`, ro: `Textul furnizorului (în germană): „${i.shown}”`, tr: `Sağlayıcı metni (Almanca): "${i.shown}"` })}`;
   return `• ${i.label}${i.namedRoad ? ` ${i.road}` : ""}${shown}${facts.length === 0 ? "" : ` — ${facts.join(", ")}`}${dates === "" ? "" : ` (${dates})`}`;
@@ -172,7 +173,7 @@ export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Langu
       // A message that may not be cut and is too long for an entry: nothing of it, not its place either.
       ...(shown === undefined ? { withheld: true } : {}),
       ...(shown === undefined || by === undefined ? {} : { by, ...(original === undefined ? {} : { original }) }),
-      facts: null, from: i.from, to: i.to, measureTo: i.measureTo,
+      facts: null, from: i.from, to: i.to, measureTo: i.measureTo, ...phaseData(i),
     };
   };
   return {
@@ -191,7 +192,7 @@ export function roadStatusData(s: T.RoadStatus, language: Language): { entries: 
   return {
     entries: s.items.map((i) => ({
       label: i.label, road: i.road, text: i.shown === "" ? null : i.shown, ...(i.by === undefined ? {} : { textOriginal: i.original ?? null, textMachineTranslated: i.by === "machine" }),
-      from: i.from, until: i.to,
+      from: i.from, until: i.to, ...phaseData(i),
     })),
     guidance: s.guidance.map((g) => {
       const { title, words, by } = guidanceWords(g, language);

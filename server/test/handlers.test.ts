@@ -879,6 +879,27 @@ describe("find_speed_cameras", () => {
     attribution: [...attr, ...(exampleOf<Body>("listSpeedCameras").meta["attribution"] as Record<string, unknown>[])],
     freshness: [{ family: "city_x_speed", dataAsOf: "2026-03-28T08:00:00Z", ageS: 1, staleAfterS: 9, stale: false }, ...(exampleOf<Body>("listSpeedCameras").meta["freshness"] as Record<string, unknown>[])],
   });
+  it("what a town states of its checks stands in its row with the period, its office and its page once below the list, and all of it as data", async () => {
+    const office = { phone: "0000/1", email: "p@alpha.example" };
+    const counts = { from: "2024-01-01", to: "2024-12-31", cases: 5000, checks: null, vehicles: null, violations: null };
+    const site = (o: Record<string, unknown>): Record<string, unknown> => cam({ kind: "measuring_site", municipality: "Köln", limitKmh: null, enforces: null, office, publisherUrl: "https://alpha.example/a", sourceFamily: "city_x_speed", ...o });
+    serve("listSpeedCameras", {
+      official: [site({ id: "x:1", street: "Königsstraße", counts, basis: "yearly_statistic" }), site({ id: "x:2", street: "Schulweg", reason: "Gefahrenstelle Schule", basis: "list" })],
+      officialTotal: 9, osm: [cam({ street: "Ring", municipality: null, limitKmh: 50, enforces: null })], osmTotal: 1,
+    }, withOfficial([OFFICIAL_ATTR]));
+    const r = await call("find_speed_cameras", { place: "Köln", language: "de" });
+    const said = body(r).split("\n");
+    const first = said.indexOf("- Königsstraße, Köln — Fälle: 5.000 (2024)");
+    expect(said.slice(first, first + 6)).toEqual([
+      "- Königsstraße, Köln — Fälle: 5.000 (2024)", "- Schulweg, Köln — Grund laut Stadt: „Gefahrenstelle Schule“",
+      "Einträge mit Zahlen sind Orte, an denen die Stadt im genannten Zeitraum gemessen hat; das heißt nicht, dass dort jetzt ein Messgerät steht.",
+      "Seite der Stadt: https://alpha.example/a", "Auskunft der Stadt (Köln): 0000/1, p@alpha.example", "… und 7 weitere Standorte in diesem Gebiet.",
+    ]);
+    expect(body(r).split("0000/1")).toHaveLength(2);
+    expect((r.structuredContent as { locations: unknown[] }).locations).toMatchObject([
+      { counts, basis: "yearly_statistic", office, publisherUrl: "https://alpha.example/a", reason: null }, { counts: null, reason: "Gefahrenstelle Schule" }, { street: "Ring" },
+    ]);
+  });
   for (const language of LANGS) {
     it(`the official lists by kind, then OpenStreetMap's block, each with its own more-count, one Stand per source (${language})`, async () => {
       serve("listSpeedCameras", {
@@ -937,7 +958,7 @@ describe("find_speed_cameras", () => {
         kind: "fixed", kindLabel: language === "de" ? "Feste Anlagen" : "Fixed cameras", enforces: "speed_red_light", enforcesLabel: language === "de" ? "Geschwindigkeit und Rotlicht" : "speed and red light",
         // The row's label and point are the contract example's (cam), not set by this case.
         street: "Ringstraße", locationText: cam({}).locationLabel, municipality: "Köln", direction: "Nord", maxSpeedKmh: 50, maxSpeedHgvKmh: 40,
-        validFrom: null, validTo: null, dataAsOf: "2026-03-01", staleYear: null, lat: (cam({}).location as { lat: number }).lat, lon: (cam({}).location as { lon: number }).lon, source: "city_x_speed",
+        validFrom: null, validTo: null, dataAsOf: "2026-03-01", staleYear: null, basis: null, reason: null, counts: null, office: null, publisherUrl: null, lat: (cam({}).location as { lat: number }).lat, lon: (cam({}).location as { lon: number }).lon, source: "city_x_speed",
       });
     });
   }

@@ -1,0 +1,47 @@
+whole
+- A7: gesperrt · Erneuerung der Fahrbahn · Vollsperrung bis 31.03.2027, 18:00
+• Sperrung A7: Meldungstext: "Erneuerung der Fahrbahn — Vollsperrung" (01.12.2026, 08:00–31.03.2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · 01.12.2026, 08:00 – 31.03.2027, 18:00
+• Sperrung: Erneuerung der Fahrbahn, seit 01.12. 08:00, bis 31.03. 18:00 — Vollsperrung
+• Arbeitsstelle A7: Vollsperrung (01.12.2026–31.03.2027)
+- A7: closed · Erneuerung der Fahrbahn · Vollsperrung until 31/03/2027, 18:00
+• Closure (Sperrung) A7: Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung" (01/12/2026, 08:00–31/03/2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · 01/12/2026, 08:00 – 31/03/2027, 18:00
+• Closure (Sperrung): A7, since 2026-12-01 08:00, until 2027-03-31 18:00 — Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung"
+• Arbeitsstelle A7: Provider text (German): "Vollsperrung" (2026-12-01–2027-03-31)
+
+in_force
+- A7: gesperrt · Erneuerung der Fahrbahn · Vollsperrung · diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft; gesamte Arbeiten: bis 31.03.2027, 18:00
+• Sperrung A7: Meldungstext: "Erneuerung der Fahrbahn — Vollsperrung" (diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft; gesamte Arbeiten: 01.12.2026, 08:00–31.03.2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft; gesamte Arbeiten: 01.12.2026, 08:00 – 31.03.2027, 18:00
+• Sperrung: Erneuerung der Fahrbahn, diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft; gesamte Arbeiten: seit 01.12. 08:00, bis 31.03. 18:00 — Vollsperrung
+• Arbeitsstelle A7: Vollsperrung (diese Bauphase: 20.12.2026, 08:00 – 28.12.2026, 18:00, läuft; gesamte Arbeiten: 01.12.2026–31.03.2027)
+- A7: closed · Erneuerung der Fahrbahn · Vollsperrung · this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force; the whole works: until 31/03/2027, 18:00
+• Closure (Sperrung) A7: Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung" (this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force; the whole works: 01/12/2026, 08:00–31/03/2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force; the whole works: 01/12/2026, 08:00 – 31/03/2027, 18:00
+• Closure (Sperrung): A7, this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force; the whole works: since 2026-12-01 08:00, until 2027-03-31 18:00 — Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung"
+• Arbeitsstelle A7: Provider text (German): "Vollsperrung" (this phase of the works: 20/12/2026, 08:00 – 28/12/2026, 18:00, in force; the whole works: 2026-12-01–2027-03-31)
+
+not_begun
+- A7: gesperrt ab 10.01.2027, 08:00 · Erneuerung der Fahrbahn · Vollsperrung · diese Bauphase: 10.01.2027, 08:00 – 20.01.2027, 18:00, noch nicht begonnen; gesamte Arbeiten: bis 31.03.2027, 18:00
+• Sperrung A7: Meldungstext: "Erneuerung der Fahrbahn — Vollsperrung" (diese Bauphase: 10.01.2027, 08:00 – 20.01.2027, 18:00, noch nicht begonnen; gesamte Arbeiten: 01.12.2026, 08:00–31.03.2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · diese Bauphase: 10.01.2027, 08:00 – 20.01.2027, 18:00, noch nicht begonnen; gesamte Arbeiten: 01.12.2026, 08:00 – 31.03.2027, 18:00
+• Sperrung: Erneuerung der Fahrbahn, diese Bauphase: 10.01.2027, 08:00 – 20.01.2027, 18:00, noch nicht begonnen; gesamte Arbeiten: seit 01.12. 08:00, bis 31.03. 18:00 — Vollsperrung
+• Arbeitsstelle A7: Vollsperrung (diese Bauphase: 10.01.2027, 08:00 – 20.01.2027, 18:00, noch nicht begonnen; gesamte Arbeiten: 01.12.2026–31.03.2027)
+- A7: closed from 10/01/2027, 08:00 · Erneuerung der Fahrbahn · Vollsperrung · this phase of the works: 10/01/2027, 08:00 – 20/01/2027, 18:00, not begun yet; the whole works: until 31/03/2027, 18:00
+• Closure (Sperrung) A7: Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung" (this phase of the works: 10/01/2027, 08:00 – 20/01/2027, 18:00, not begun yet; the whole works: 01/12/2026, 08:00–31/03/2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · this phase of the works: 10/01/2027, 08:00 – 20/01/2027, 18:00, not begun yet; the whole works: 01/12/2026, 08:00 – 31/03/2027, 18:00
+• Closure (Sperrung): A7, this phase of the works: 10/01/2027, 08:00 – 20/01/2027, 18:00, not begun yet; the whole works: since 2026-12-01 08:00, until 2027-03-31 18:00 — Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung"
+• Arbeitsstelle A7: Provider text (German): "Vollsperrung" (this phase of the works: 10/01/2027, 08:00 – 20/01/2027, 18:00, not begun yet; the whole works: 2026-12-01–2027-03-31)
+
+ended
+- A7: Erneuerung der Fahrbahn · Vollsperrung · diese Bauphase: 02.12.2026, 08:00 – 10.12.2026, 18:00, beendet; gesamte Arbeiten: bis 31.03.2027, 18:00
+• Sperrung A7: Meldungstext: "Erneuerung der Fahrbahn — Vollsperrung" (diese Bauphase: 02.12.2026, 08:00 – 10.12.2026, 18:00, beendet; gesamte Arbeiten: 01.12.2026, 08:00–31.03.2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · diese Bauphase: 02.12.2026, 08:00 – 10.12.2026, 18:00, beendet; gesamte Arbeiten: 01.12.2026, 08:00 – 31.03.2027, 18:00
+• Sperrung: Erneuerung der Fahrbahn, diese Bauphase: 02.12.2026, 08:00 – 10.12.2026, 18:00, beendet; gesamte Arbeiten: seit 01.12. 08:00, bis 31.03. 18:00 — Vollsperrung
+• Arbeitsstelle A7: Vollsperrung (diese Bauphase: 02.12.2026, 08:00 – 10.12.2026, 18:00, beendet; gesamte Arbeiten: 01.12.2026–31.03.2027)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · this phase of the works: 02/12/2026, 08:00 – 10/12/2026, 18:00, over; the whole works: until 31/03/2027, 18:00
+• Closure (Sperrung) A7: Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung" (this phase of the works: 02/12/2026, 08:00 – 10/12/2026, 18:00, over; the whole works: 01/12/2026, 08:00–31/03/2027, 18:00)
+- A7: Erneuerung der Fahrbahn · Vollsperrung · this phase of the works: 02/12/2026, 08:00 – 10/12/2026, 18:00, over; the whole works: 01/12/2026, 08:00 – 31/03/2027, 18:00
+• Closure (Sperrung): A7, this phase of the works: 02/12/2026, 08:00 – 10/12/2026, 18:00, over; the whole works: since 2026-12-01 08:00, until 2027-03-31 18:00 — Provider text (German): "Erneuerung der Fahrbahn — Vollsperrung"
+• Arbeitsstelle A7: Provider text (German): "Vollsperrung" (this phase of the works: 02/12/2026, 08:00 – 10/12/2026, 18:00, over; the whole works: 2026-12-01–2027-03-31)

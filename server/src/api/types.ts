@@ -128,7 +128,11 @@ export type CityCount = {
   usualMissing: string | null; percentOfUsual: number | null;
 };
 /** SpeedData */
-export type SpeedCamera = { id: string; kind: string; enforces: string | null; street: string | null; locationLabel: string | null; municipality: string | null; direction: string | null; limitKmh: number | null; lorryLimitKmh: number | null; firstDay: string | null; lastDay: string | null; dataAsOf: string | null; staleYear: number | null; location: LatLon | null; sourceFamily: string };
+export type SpeedCamera = { id: string; kind: string; enforces: string | null; street: string | null; locationLabel: string | null; municipality: string | null; direction: string | null; limitKmh: number | null; lorryLimitKmh: number | null; firstDay: string | null; lastDay: string | null; dataAsOf: string | null; staleYear: number | null; location: LatLon | null; sourceFamily: string;
+  /** API 2.26.0: why the town checks there (its own words), what it counted and in which days, the office that answers questions, the publisher's page, and what the row rests on. */
+  reason?: string | null; counts?: { from: string; to: string; cases: number | null; checks: number | null; vehicles: number | null; violations: number | null } | null;
+  office?: { phone: string | null; email: string | null } | null; publisherUrl?: string | null; basis?: string;
+};
 export type SpeedData = { official: SpeedCamera[]; officialTotal: number; osm: SpeedCamera[]; osmTotal: number };
 /** Poi, PoiPage */
 export type Poi = {
@@ -167,10 +171,14 @@ export type SharingVehicle = { distanceM: number; propulsion: string | null; ran
 export type SharingData = { stations: SharingStation[]; stationsInRadius: number; vehicles: { count: number; electric: number; atLeast: boolean; nearest: SharingVehicle[] } };
 /** MessageTranslation: `text` only when `state` is "done" ("pending" is being made, "none" cannot be); `machine`: a machine made it, which is said. */
 export type MessageTranslation = { state: string; language: string; text: string | null; machine: boolean };
+/** WordsPhase (API 2.26.0): the phase of the works an entry's words are of, where the publisher tells the works in phases with their own times. */
+export type WordsPhase = { from: string | null; until: string | null; state: "in_force" | "not_begun" | "ended" };
 /** RoadSituation */
 export type RoadSituation = {
   id: string; kind: string; severity: string; road: string | null; direction: string | null; directionText: string | null;
   validity: { from: string | null; until: string | null }; headline: string; description: string | null; delayMin: number | null; lengthM: number | null; distanceM?: number;
+  /** API 2.26.0: the phase the description is of; absent when it is of the whole works. */
+  wordsPhase?: WordsPhase;
   subtitle?: string | null; sourceFamily?: string; /** The other families that state this same situation, each to be credited; absent when one does. */ alsoFrom?: readonly string[];
   /** For an entry of the road operator, the list it published it in; null for any other source's. */
   autobahnList?: string | null;
@@ -232,9 +240,11 @@ export type ApiRoadStatusItem = {
   /** The sections the road operator publishes the site as; 0 for another source's entry. */
   segments: number;
   from: string | null; to: string | null; measureTo: string | null;
+  /** API 2.26.0: the phase detail is of; absent when it is of the whole works. */
+  wordsPhase?: WordsPhase;
 };
 /** One entry of a road's page: today's label, whether the road is named (a Land or local publisher), the publisher's words (withheld: too long and not to be cut) and, where they are a translation, who made it (`by`) and the German (`original`), the facts, the span. */
-export type RoadStatusItem = { label: string; road: string; namedRoad: boolean; shown: string; by?: "machine" | "table"; original?: string; withheld?: true; facts: RoadFacts | null; from: string | null; to: string | null; measureTo: string | null };
+export type RoadStatusItem = { label: string; road: string; namedRoad: boolean; shown: string; by?: "machine" | "table"; original?: string; withheld?: true; facts: RoadFacts | null; from: string | null; to: string | null; measureTo: string | null; wordsPhase?: WordsPhase };
 /** The Autobahn GmbH's traffic guidance (strategic routing) switched on for the road. */
 export type RoadGuidance = { title: string | null; titleEn: string | null; words: string | null; wordsEn: string | null; titleTranslation?: MessageTranslation; wordsTranslation?: MessageTranslation; from: string | null; to: string | null; via: string | null; until: string | null };
 /** Proposed: today's jam detail (JamDetail, as jamStructured sends it). */
