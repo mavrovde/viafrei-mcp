@@ -7,6 +7,21 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.20.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.19.0...v2.20.0) (2026-12-25)
+
+
+### Added
+
+* limits at road works, every charging fee, and the next page of speed checks ([e00b10e](https://github.com/mavrovde/viafrei-mcp/commit/e00b10e656fc43595c985e54b4be63e6933c35a4))
+
+
+### Fixed
+
+* a closure still to come says its start once; a message's closure begun since the read joins the messages' count ([a9b751d](https://github.com/mavrovde/viafrei-mcp/commit/a9b751d1cb308d7c6af85bed64b241a4398b6eb2))
+* further charging fees are said beside every price, and a closure just begun is counted once ([b4b390f](https://github.com/mavrovde/viafrei-mcp/commit/b4b390f1d09dc793da8f852b90c27be3a7f34163))
+* planned works are said as planned, a closure begun since the read is red, and silence is no "no limit" ([8c709d4](https://github.com/mavrovde/viafrei-mcp/commit/8c709d48e06b13c83aa4201b991e5ffa71f7e358))
+* say that further charging fees exist; count a closure that has just begun once ([5585683](https://github.com/mavrovde/viafrei-mcp/commit/558568302902380229feb47e8ffdd0a477a6e287))
+
 ## [2.19.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.18.1...v2.19.0) (2026-12-25)
 
 
