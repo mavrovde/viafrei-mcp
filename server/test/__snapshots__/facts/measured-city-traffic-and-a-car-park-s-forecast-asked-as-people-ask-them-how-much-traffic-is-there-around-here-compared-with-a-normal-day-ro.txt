@@ -1,0 +1,10 @@
+Starea traficului măsurată pe o rază de 2 km, situația la 01:56 — segmente: 1 × trafic blocat:
+- Schönhauser Allee — trafic blocat, 120 m
+Sursa nu publică segmentele cu circulație liberă — un segment fără înregistrare este liber sau nemăsurat.
+Trafic numărat în apropiere:
+- Zählstelle Nord — 111 m: 64 de vehicule în 15 minute (01:30–01:45); prea puține zile comparabile pentru o valoare obișnuită
+O numărare este un volum pe sfert de oră, nu o afirmație despre ambuteiaj sau trafic fluid.
+
+Niciun ambuteiaj raportat. Căutare pe o rază de 25 km în jurul: 52.520, 13.405.
+Niciuna dintre sursele mele nu acoperă complet ambuteiajele de pe străzile orașelor; ambuteiajele provin de la Autobahn GmbH și, unde sunt conectate, din mesajele de trafic ale landului sau orașului.
+- A103: Lucrări (Baustelle) · loc neindicat · 500 m
