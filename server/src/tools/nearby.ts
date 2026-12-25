@@ -6,6 +6,8 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { decimalMark, localDay, toolResult, type Language, pick } from "../presentation.js";
+import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
+import { cityListWords } from "./city-list-words.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
 import { fuelAreaText, fuelCoverage, readOnlyAreaWording } from "./fuel.js";
 import { osmFuelInline } from "./fuel-words.js";
@@ -13,6 +15,15 @@ import { poiCategoryWord } from "./osm-words.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 const HOUR_MS = 60 * 60 * 1000;
+
+/** The categories the cities' own lists answer, and the kind each is there. */
+function cityKind(category: string): string | undefined {
+  switch (category) {
+    case "taxi": return "taxi_rank";
+    case "mobility_station": case "bike_parking": case "bike_service": return category;
+    default: return undefined;
+  }
+}
 
 const VEHICLE_ORDER = ["fuel", "charging", "parking", "station", "junction"] as const;
 
@@ -144,14 +155,25 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
   const radiusKm = num(args["radius_km"]) ?? DEFAULT_RADIUS_KM;
-  const asked = strs(args["categories"]);
+  const named = strs(args["categories"]);
+  // The cities' own lists are a read of their own; the rest is asked only where something of it is.
+  const cityKinds = [...new Set((named ?? []).map(cityKind).filter((k) => k !== undefined))];
+  const asked = named?.filter((x) => cityKind(x) === undefined);
+  const around = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
+  const lists = cityKinds.length === 0 ? undefined : readCityLists(pos.at, cityKinds, ctx);
+  if (asked?.length === 0 && cityKinds.length > 0) {
+    const read = await lists;
+    const said = [cityListWords(language).around.replace("{place}", () => around), ...cityKinds.flatMap((k) => cityListLines(k, read, language))];
+    return toolResult(said.join("\n"), read === undefined ? [] : [read.meta], language, {
+      asOf: read?.meta.asOf ?? read?.meta.generatedAt ?? new Date().toISOString(), structured: { place: around, categories: named, cityLists: cityListsStructured(cityKinds, read) },
+    });
+  }
   const r = await ctx.api.get<T.NearbyData>("listNearby", { at: atParam(pos.at), radius_m: num(args["radius_km"]) === undefined ? undefined : Math.round(radiusKm * 1000), categories: asked });
   const d = r.data;
   const now = new Date();
   const wanted = asked ?? [...VEHICLE_ORDER];
   const needs = new Map((d.needs ?? []).map((n) => [n.need, n]));
   const order = [...VEHICLE_ORDER.filter((x) => wanted.includes(x)), ...wanted.filter((x) => !(VEHICLE_ORDER as readonly string[]).includes(x))];
-  const around = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const lines: string[] = [c.head(around, radiusKm)];
   // Nearest first in every line, equal distances in the API's order (#294, round Q68: 0.1, 1.0, … 1.5, 0.2 km).
   const list = <X extends { distanceM?: number | null }>(rows: readonly X[], one: (x: X) => string): string => nearestFirst(rows).map(one).join("; ");
@@ -218,12 +240,15 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
     if (w !== undefined) lines.push(`- ${PART_LABEL[p.part]?.[language] ?? p.part}: ${w[language]}`);
   }
   const km1 = (m: number | null | undefined): number => Math.round((m ?? 0) / 100) / 10;
-  return toolResult(lines.join("\n"), [r.meta], language, {
+  const read = await lists;
+  if (cityKinds.length > 0) lines.push("", ...cityKinds.flatMap((k) => cityListLines(k, read, language)));
+  return toolResult(lines.join("\n"), [r.meta, ...(read === undefined ? [] : [read.meta])], language, {
     asOf: r.meta.generatedAt,
     structured: {
       place: around,
       radiusKm,
-      categories: wanted,
+      categories: named ?? wanted,
+      ...(cityKinds.length === 0 ? {} : { cityLists: cityListsStructured(cityKinds, read) }),
       fuel: (d.fuel ?? []).map((s) => ({ name: s.brand?.trim() || s.name?.trim() || "Tankstelle", distanceKm: km1(s.distanceM), price: s.prices[0]?.priceEur ?? null, fuel: "e5", observedAt: s.prices[0]?.reportedAt ?? null, priceOlderThan24h: s.prices[0]?.current === false })),
       charging: (d.charging ?? []).map((s) => ({ name: s.name ?? s.operator ?? "Ladestation", distanceKm: km1(s.distanceM) })),
       parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM) })),

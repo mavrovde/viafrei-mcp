@@ -333,7 +333,7 @@
     },
     {
       "name": "find_parking",
-      "description": "Parking near a place, a coordinate or along one motorway: lorry, coach and car parks, P+R, disabled-badge and loading bays, with spaces, stated amenities (WC), published free spaces, the publisher's forecast. Use when asked where to park or leave the car for the train (\"Parkhaus in Köln\", \"Rastplatz A3\", \"P+R\"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA sources: lists of their own. No \"free now\" means no published count, not full. No prices: for \"was kostet\" say so, no call. Show each source's attribution.",
+      "description": "Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with spaces, amenities (WC), published free spaces and forecast. Use when asked where to park or leave the car for the train (\"Parkhaus in Köln\", \"Rastplatz A3\", \"P+R\"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA apart. No \"free now\" means no published count, not full. No prices: for \"was kostet\" say so, no call. Show each source's attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -376,7 +376,7 @@
           },
           "kind": {
             "default": "any",
-            "description": "Which kind of parking: \"car_park\" = public car park (Parkhaus/Parkplatz), \"park_and_ride\" = P+R beside a station, \"truck\" = lorry parking, \"any\" = all of them. Default \"any\". \"disabled_badge\" = on-street bays reserved for a disabled parking permit (Behindertenparkplatz, Schwerbehindertenparkplatz), where a municipality publishes them, with a sensor's free/occupied where one is fitted — pass it only when such a bay was asked for; it is never part of \"any\" and takes place or lat+lon, not road. Rest areas are NOT a kind we can filter: no source we hold classifies them, so for \"Rastanlage\"/\"Raststätte\"/\"rest area\" leave kind out (\"truck\" when lorry spaces were asked for); \"rest_area\" is still accepted and answered as \"any\", with a sentence saying why. Pass a kind only when the person named one — a lorry driver asking for a break wants \"truck\", someone leaving the car for the train wants \"park_and_ride\". A camper, a caravan or a coach is none of these: leave the argument out rather than filtering a tourist into lorry bays.",
+            "description": "Which kind of parking: \"car_park\" = public car park (Parkhaus/Parkplatz), \"park_and_ride\" = P+R beside a station, \"truck\" = lorry parking, \"any\" = all of them. Default \"any\". \"disabled_badge\" = on-street bays reserved for a disabled parking permit (Behindertenparkplatz, Schwerbehindertenparkplatz), where a municipality publishes them, with a sensor's free/occupied where one is fitted — pass it only when such a bay was asked for; it is never part of \"any\" and takes place or lat+lon, not road. Rest areas are NOT a kind we can filter: no source we hold classifies them, so for \"Rastanlage\"/\"Raststätte\"/\"rest area\" leave kind out (\"truck\" when lorry spaces were asked for); \"rest_area\" is still accepted and answered as \"any\", with a sentence saying why. Pass a kind only when the person named one — a lorry driver asking for a break wants \"truck\", someone leaving the car for the train wants \"park_and_ride\". \"motorhome\" = motorhome places (Wohnmobilstellplatz) and \"bicycle\" = bicycle parking, both from lists some cities publish, with place or lat+lon, not road. A caravan or a coach is none of these: leave the argument out rather than filtering a tourist into lorry bays.",
             "type": "string",
             "enum": [
               "any",
@@ -384,7 +384,9 @@
               "car_park",
               "park_and_ride",
               "truck",
-              "disabled_badge"
+              "disabled_badge",
+              "motorhome",
+              "bicycle"
             ]
           },
           "radius_km": {
@@ -457,7 +459,7 @@
     },
     {
       "name": "check_road_status",
-      "description": "If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; pass Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where a city publishes them, detours, cameras; lorry limits, Lang-Lkw (vehicle). Use when asked if a road's closed, even now (\"A8 in diesem Moment gesperrt?\") or tonight/weekend, Stau in a town/street, or its clearing (\"geräumt?\"). Do NOT use for motorway frei/Ampel, jams, delays — check_autobahn_traffic; dated roadworks — find_roadworks_ahead; one city street's closure: not held, no call. ≤14 days/11 entries. Show attribution.",
+      "description": "If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where published, detours, cameras, one-way streets; lorry limits, Lang-Lkw (vehicle). Use when asked if a road's closed, even now (\"A8 in diesem Moment gesperrt?\") or tonight/weekend, Stau in a town/street, or its clearing (\"geräumt?\"). Do NOT use for motorway frei/Ampel, jams, delays — check_autobahn_traffic; dated roadworks — find_roadworks_ahead; one city street's closure: not held, no call. ≤14 days/11 entries. Show attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1080,7 +1082,7 @@
     },
     {
       "name": "describe_location",
-      "description": "Turns a coordinate into words: the nearest address, settlement and motorway junction with their distances, and the Gemeinde, Kreis and Land the point lies in; also any low-emission zone. Use when you already HAVE a lat/lon and need to say where that is. Do NOT use to look up a place or address BY NAME — that is find_place, find_poi or find_address; this only goes coordinate to words. Those come from the municipality the point lies in (its key), not the nearest Kreis point; near the border the answer says so. OpenStreetMap ODbL 1.0 for the address; show the attribution line.",
+      "description": "Turns a coordinate into words: the nearest address, settlement and motorway junction with their distances, and the Gemeinde, Kreis and Land the point lies in; also any low-emission zone or one-way street. Use when you already HAVE a lat/lon and need to say where that is. Do NOT use to look up a place or address BY NAME — that is find_place, find_poi or find_address; this only goes coordinate to words. Those come from the municipality the point lies in (its key), not the nearest Kreis point; near the border the answer says so. OpenStreetMap ODbL 1.0 for the address; show the attribution line.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1129,7 +1131,7 @@
     },
     {
       "name": "find_nearby",
-      "description": "Overview of what is around a place or coordinate: fuel, EV charging, parking, nearest railway station and motorway junction, with distances; everyday places (shop, pharmacy, cash, food, hotel, workshop, police) only when named in categories. Use when asked \"what is around me\". Do NOT use for a fuel grade's price (find_cheapest_fuel), charger status (find_charging_station), parking occupancy (find_parking), a NAME lookup (find_place/find_poi/find_address), or a coordinate's address (describe_location). Radius ≤ 15 km, up to 3 per category (5 per need). Shows each source's attribution.",
+      "description": "What is around a place or coordinate: fuel, EV charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. Use when asked \"what is around me\". Do NOT use for a fuel grade's price (find_cheapest_fuel), charger status (find_charging_station), parking occupancy (find_parking), a NAME lookup (find_place/find_poi/find_address), or a coordinate's address (describe_location). Radius ≤ 15 km, up to 3 per category (5 per need). Show attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1173,7 +1175,7 @@
             "maximum": 15
           },
           "categories": {
-            "description": "Which categories to include: \"fuel\", \"charging\", \"parking\", \"station\" (railway station), \"junction\" (motorway junction) — omit for these five. Everyday places from OpenStreetMap only when named: \"groceries\", \"health\" (pharmacy, doctor, hospital), \"money\" (cash machine, bank, post office), \"pharmacy\" (pharmacies only, a part of health), \"cash_machine\" (cash machines only, a part of money), \"food\", \"lodging\", \"garage\" (car repair, tyres, car wash), \"police\" (police stations), \"toilets\" (public toilets) (\"safety\", the former name for both, still answers as both); each uses its own radius (1–2 km, widened up to 5 km where fewer than three are near), not radius_km.",
+            "description": "Which categories to include: \"fuel\", \"charging\", \"parking\", \"station\" (railway station), \"junction\" (motorway junction) — omit for these five. Everyday places from OpenStreetMap only when named: \"groceries\", \"health\" (pharmacy, doctor, hospital), \"money\" (cash machine, bank, post office), \"pharmacy\" (pharmacies only, a part of health), \"cash_machine\" (cash machines only, a part of money), \"food\", \"lodging\", \"garage\" (car repair, tyres, car wash), \"police\" (police stations), \"toilets\" (public toilets) (\"safety\", the former name for both, still answers as both); each uses its own radius (1–2 km, widened up to 5 km where fewer than three are near), not radius_km. From lists some cities publish, only when named: \"taxi\" (taxi ranks), \"bike_parking\" (bicycle stands, Bike+Ride), \"bike_service\" (repair station, air pump, e-bike charging), \"mobility_station\" (shared cars and bikes at one place); each in the radius the answer states.",
             "minItems": 1,
             "type": "array",
             "items": {
@@ -1194,7 +1196,11 @@
                 "toilets",
                 "pharmacy",
                 "cash_machine",
-                "safety"
+                "safety",
+                "taxi",
+                "mobility_station",
+                "bike_parking",
+                "bike_service"
               ]
             }
           }
@@ -1213,7 +1219,7 @@
     },
     {
       "name": "find_sharing",
-      "description": "Returns rentable shared bikes near a place or coordinate: bike-sharing stations with bikes and free docks now, and free-floating bikes around, with distance and data age; each station names its system. Use when someone asks for a rental or shared bike (\"Leihrad\", \"Fahrradverleih\", \"nächstes nextbike\", \"KVB Rad\", \"MyRadl\", \"VAG_Rad\", \"Donkey Republic\", \"bike share near me\"). Do NOT use for parking (find_parking) or a general look around a place (find_nearby). Radius ≤ 5 km, ≤ 20 stations; e-scooters are not covered. Shows each source's attribution.",
+      "description": "Returns rentable shared bikes near a place or coordinate: bike-sharing stations with bikes and free docks now, and free-floating bikes around, with distance and data age; each station names its system; also cities' mobility stations (hvv switch). Use when someone asks for a rental or shared bike (\"Leihrad\", \"Fahrradverleih\", \"nächstes nextbike\", \"KVB Rad\", \"MyRadl\", \"VAG_Rad\", \"Donkey Republic\", \"bike share near me\"). Do NOT use for parking (find_parking) or a general look around a place (find_nearby). Radius ≤ 5 km, ≤ 20 stations; e-scooters are not covered. Shows each source's attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {

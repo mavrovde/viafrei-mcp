@@ -9,6 +9,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { decimalMark, toolError, toolResult, type Language, pick } from "../presentation.js";
+import { oneWayHere, readCityLists } from "./city-lists.js";
 import { atParam, num, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
 import { LANDS } from "./region.js";
@@ -187,7 +188,7 @@ export const describeLocation: Handler = async (args, ctx): Promise<CallToolResu
   if (lat === undefined || lon === undefined) {
     return toolError(pick(language, { de: "Bitte lat und lon angeben (eine Koordinate, z. B. lat 52.52, lon 13.405).", en: "Give lat and lon (a coordinate, e.g. lat 52.52, lon 13.405).", ru: `Укажите lat и lon (координату, например lat 52.52, lon 13.405).`, bg: `Посочете lat и lon (координата, напр. lat 52.52, lon 13.405).`, uk: `Вкажіть lat і lon (координату, наприклад lat 52.52, lon 13.405).`, ro: `Indicați lat și lon (o coordonată, de ex. lat 52.52, lon 13.405).`, tr: `lat ve lon verin (bir koordinat, örn. lat 52.52, lon 13.405).` }), "invalid_input", lat === undefined && lon === undefined ? "place_missing" : "half_coordinate");
   }
-  const r = await ctx.api.get<T.LocationData>("describeLocation", { at: atParam({ lat, lon }) });
+  const [r, streets] = await Promise.all([ctx.api.get<T.LocationData>("describeLocation", { at: atParam({ lat, lon }) }), readCityLists({ lat, lon }, ["one_way_street"], ctx)]);
   const d = r.data;
   // Today's server first asks whether any address is loaded at all (the contract's coverage names the Länder
   // they cover), and says a point may lie abroad only from loaded addresses: with none, every side is empty.
@@ -197,6 +198,8 @@ export const describeLocation: Handler = async (args, ctx): Promise<CallToolResu
   if (abroad) lines.push(`- ${c.abroad}`);
   if (d.address !== null) lines.push(`- ${c.address(addressText(d.address), kmText(d.address.distanceM, language))}`);
   else lines.push(`- ${loaded ? c.addressNone : c.addressNotLoaded}`);
+  const oneWay = oneWayHere(streets, d.address?.street, language);
+  if (oneWay !== undefined) lines.push(oneWay.line);
   const away = (p: T.LocationPlace): string => kmText(haversineM(lat, lon, p.location.lat, p.location.lon), language);
   if (d.municipality !== null) lines.push(`- ${c.city}: ${d.municipality.name} (${away(d.municipality)})`);
   const g = d.gemeinde ?? null;
@@ -207,5 +210,7 @@ export const describeLocation: Handler = async (args, ctx): Promise<CallToolResu
   if (d.junction !== undefined && d.junction !== null) lines.push(...junctionLines(d.junction, lat, lon, language));
   if (d.lowEmissionZone !== null && !abroad) lines.push(`- ${c.zone}: ${zoneHead(d.lowEmissionZone, language)}`, ...zoneDetail(d.lowEmissionZone, language).map((l) => `  ${l}`));
   if (d.address !== null && d.address.dataAsOf !== null) lines.push("", c.stand(d.address.dataAsOf));
-  return toolResult(lines.join("\n"), [r.meta], language);
+  if (oneWay === undefined) return toolResult(lines.join("\n"), [r.meta], language);
+  // The street's entry carries its own dates: the answer's time stays the address's.
+  return toolResult(lines.join("\n"), [r.meta, oneWay.meta], language, { asOf: r.meta.asOf ?? r.meta.generatedAt, structured: { oneWayStreet: oneWay.entry } });
 };
