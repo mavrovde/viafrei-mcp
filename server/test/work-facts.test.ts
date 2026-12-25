@@ -6,7 +6,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { HttpResponse } from "msw";
 import type * as T from "../src/api/types.js";
-import { LANGUAGES } from "../src/presentation.js";
+import { berlinDateTime, LANGUAGES } from "../src/presentation.js";
 import { roadworksLine, situationLine } from "../src/tools/handlers.js";
 import { forVehicle, limitsUnsaid, worksNow, workFactsData, workFactsMachine, workFactsText } from "../src/tools/work-facts.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
@@ -154,6 +154,12 @@ describe("check_road_status near a place", () => {
     expect(situationLine(s, "de")).toContain("Fahrbahn wird gesperrt · geplant ab 10.04.2026, 08:00 bis 01.05.2026, 08:00");
     expect(roadworksLine(s, "de")).toContain("Fahrbahn wird gesperrt · 10.04.2026, 08:00 – 01.05.2026, 08:00");
     expect(new Set(LANGUAGES.map((l) => situationLine({ ...s, workFacts: null }, l))).size).toBe(7);
+    // a closure still to come says its start once, in every language
+    for (const l of LANGUAGES) {
+      const closure = situationLine({ ...s, workFacts: null, kind: "closure", severity: "road_closed" } as T.RoadSituation, l);
+      expect(closure.split(berlinDateTime("2026-04-10T06:00:00Z", l)), l).toHaveLength(2);
+      expect(closure, l).toContain(berlinDateTime("2026-05-01T06:00:00Z", l));
+    }
     const now = situationLine({ ...s, validity: { from: "2026-03-01T06:00:00Z", until: null } }, "de");
     expect(now).toContain("Fahrbahn gesperrt");
     expect(now).not.toContain("geplant");

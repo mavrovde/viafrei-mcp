@@ -109,7 +109,8 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const now = new Date();
   const until = s.validity.until === null ? "" : pick(language, { de: ` bis ${berlinDateTime(s.validity.until, language)}`, en: ` until ${berlinDateTime(s.validity.until, language)}`, ru: ` до ${berlinDateTime(s.validity.until, language)}`, bg: ` до ${berlinDateTime(s.validity.until, language)}`, uk: ` до ${berlinDateTime(s.validity.until, language)}`, ro: ` până la ${berlinDateTime(s.validity.until, language)}`, tr: ` ${berlinDateTime(s.validity.until, language)} tarihine kadar` });
   // An entry still to come is said as planned from its start: its end alone would read as if it held now.
-  const planned = s.wordsPhase === undefined && wordsToCome(s, now) ? ` · ${plannedFrom(berlinDateTime(s.validity.from!, language), language)}` : "";
+  // A closure's own word says that start already ("gesperrt ab …"): it is said once.
+  const planned = s.wordsPhase === undefined && wordsToCome(s, now) && (isRecommendation(s) || !isClosure(s)) ? ` · ${plannedFrom(berlinDateTime(s.validity.from!, language), language)}` : "";
   const delay = s.delayMin === null ? "" : pick(language, { de: ` (+${s.delayMin} min)`, en: ` (+${s.delayMin} min)`, ru: ` (+${s.delayMin} мин)`, bg: ` (+${s.delayMin} мин)`, uk: ` (+${s.delayMin} хв)`, ro: ` (+${s.delayMin} min)`, tr: ` (+${s.delayMin} dk)` });
   const where = [s.road ?? "", s.directionText ?? ""].filter((x) => x.trim() !== "").join(" ");
   // A situation with no road starts with its words.
@@ -224,8 +225,8 @@ function readAt(meta: DataMeta): number {
 /**
  * An answer of road conditions as it stands at `now`: a closure of the carriageway that was still to come at the API's
  * read and has begun since, by its phase or by its own start, turns the lamp red and is counted, in the text and in the
- * structured result alike. The road operator's counts leave out its announced closures, so one begun since joins them; a
- * phase's works have begun before and are not counted twice.
+ * structured result alike. The road-wide counts, the road operator's and those of the traffic messages beside them, leave
+ * out what is only announced, so one begun since joins its own; a phase's works have begun before and are not counted twice.
  */
 export function asNow<E extends Envelope<T.RoadConditionsData>>(r: E, now: Date): E {
   const d = r.data;
@@ -233,12 +234,14 @@ export function asNow<E extends Envelope<T.RoadConditionsData>>(r: E, now: Date)
   const begun = d.situations.filter((s) => (s.wordsPhase === undefined ? Date.parse(String(s.validity.from)) > read : s.wordsPhase.state === "not_begun") && isClosure(s) && inForce(s, now) && closesCarriageway(s));
   if (begun.length === 0) return r;
   const had = d.lampReasons?.find((x) => x.reason === "road_closed");
-  const operators = begun.filter((s) => s.wordsPhase === undefined && typeof s.autobahnList === "string").length;
+  const uncounted = begun.filter((s) => s.wordsPhase === undefined);
+  const operators = uncounted.filter((s) => typeof s.autobahnList === "string").length;
+  const messages = uncounted.filter((s) => s.id.startsWith("datex:")).length;
   return { ...r, data: {
     ...d, lamp: "red", lampReason: "road_closed",
     ...(d.lampReasons === undefined ? {} : { lampReasons: [{ reason: "road_closed", lamp: "red", count: (had?.count ?? 0) + begun.length }, ...d.lampReasons.filter((x) => x !== had)] }),
     ...(d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: d.lampReasonsTotal + (had === undefined ? 1 : 0) }),
-    ...(d.roadWide === undefined || d.roadWide === null ? {} : { roadWide: { ...d.roadWide, closures: d.roadWide.closures + operators } }),
+    ...(d.roadWide === undefined || d.roadWide === null ? {} : { roadWide: { ...d.roadWide, closures: d.roadWide.closures + operators, police: { ...d.roadWide.police, closures: d.roadWide.police.closures + messages } } }),
   } };
 }
 
