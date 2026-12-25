@@ -2239,6 +2239,7 @@ async function nearPoint(args: Args, ctx: ToolContext): Promise<{ at: LatLon; la
   // The place search already missed the whole place: its town centre, never a second read of the same words.
   const centre = await townCentre(place, ctx);
   if (centre === undefined) return placeUnknown(ctx, place);
+  if (isResult(centre)) return centre;
   return { at: centre.at, label: aroundText(centre.label, centre.at), metas: [] };
 }
 
