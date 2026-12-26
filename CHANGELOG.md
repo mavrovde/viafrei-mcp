@@ -7,6 +7,42 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.20.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.20.0...v2.20.1) (2026-12-26)
+
+
+### Fixed
+
+* **api:** a 410 of the API is told as not found, not as a failure ([d1ae1f9](https://github.com/mavrovde/viafrei-mcp/commit/d1ae1f907716fb3553f21b07abd46a7aaa551d0b)), closes [#407](https://github.com/mavrovde/viafrei-mcp/issues/407)
+* **places:** a Land beside a town is where it lies, and sections are said once ([d7be72d](https://github.com/mavrovde/viafrei-mcp/commit/d7be72d47d6e46f85a515c49b4eb4728122d990d))
+* **places:** a Land's name beside a street alone is a town in that Land ([5829311](https://github.com/mavrovde/viafrei-mcp/commit/58293116ff19408da6a4ca5c4f20d44430a55ebe))
+* **places:** a postcode or a road beside a Land's name asks for no town ([8a8ba0f](https://github.com/mavrovde/viafrei-mcp/commit/8a8ba0f410d97088433f75e05b236d7d778b977e))
+* **places:** the town named beside a street wins ([d6de78c](https://github.com/mavrovde/viafrei-mcp/commit/d6de78cc67f5acf584e76834210b57136218cedf))
+* **roads:** a work's sections are told once, closed lanes are named ([7a34ab9](https://github.com/mavrovde/viafrei-mcp/commit/7a34ab990e4277b39354607440e0f0d5f342ab03))
+* the nightly report is built again, and a 410 of the API is told as not found ([597bfe8](https://github.com/mavrovde/viafrei-mcp/commit/597bfe87ebaeb600df9ef0cb8d4beed411e929c6))
+* the town beside a street wins, a roadwork's sections are told once ([22520b3](https://github.com/mavrovde/viafrei-mcp/commit/22520b3926aa17d5b9a6018bda834d46af393306))
+* **usage:** the list of methods is built with the ledger, not when the module is loaded ([3fbb087](https://github.com/mavrovde/viafrei-mcp/commit/3fbb087c4e4de1096ac46edaea460d5fdc1b1e4b)), closes [#407](https://github.com/mavrovde/viafrei-mcp/issues/407)
+
+
+### Changed
+
+* **places:** the street and centre words stand in functions, not in tables made at start ([ee8b64f](https://github.com/mavrovde/viafrei-mcp/commit/ee8b64f7caf0ff893717aa6989fd43cabd2a97e4))
+
+
+### Documentation
+
+* **mutation:** what the nightly run judges and who starts it ([7254848](https://github.com/mavrovde/viafrei-mcp/commit/72548489d826013a64f17e6e17a302ed978da2ca))
+
+
+### Build and CI
+
+* **mutation:** a release needs a recent night that ended, and a cancelled night is told of ([9ef6b64](https://github.com/mavrovde/viafrei-mcp/commit/9ef6b6487d4495134394ba093e02efa740d8d09d))
+* **mutation:** every mutant once a night, no longer after a release ([cefdbbc](https://github.com/mavrovde/viafrei-mcp/commit/cefdbbcafa229b68ae410f62fa813c35ec750f13))
+* **mutation:** no release over the open issue of a red night; the nights further apart ([eb93be6](https://github.com/mavrovde/viafrei-mcp/commit/eb93be68f84d40412c1087c751c4cce5bc4dc88f))
+* only our own nightly runs count ([8369f30](https://github.com/mavrovde/viafrei-mcp/commit/8369f30673027ae5bb96cacde7c18224e473c69e))
+* only our own nightly runs count, and shellcheck is clean ([c410618](https://github.com/mavrovde/viafrei-mcp/commit/c4106188d96a623b2e8e14003005dcf843139f15))
+* smaller shards for the nightly mutation run ([#407](https://github.com/mavrovde/viafrei-mcp/issues/407)) ([1420b2e](https://github.com/mavrovde/viafrei-mcp/commit/1420b2e2d3db920b8d3f706c70e6ea75f9858ca5))
+* the full mutation run goes every night, not at the release ([f159e99](https://github.com/mavrovde/viafrei-mcp/commit/f159e9999d32647f3680e70155906deeba989658))
+
 ## [2.20.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.19.0...v2.20.0) (2026-12-25)
 
 
