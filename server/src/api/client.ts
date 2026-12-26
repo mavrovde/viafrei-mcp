@@ -365,6 +365,7 @@ export function problemCode(problem: Problem | null): string {
  * the problem type only (API 2.0.4 sends it RateLimit-Policy but no RateLimit field; a header is never read).
  * A 429 of any other type, also on a path the API answers 404 or 405 for (API 2.0.4 counts those against the
  * key), is the key's rate or quota (rate_limited).
+ * A 410 (a station or charging site closed for good) is not found, as before the API told it from a 404.
  */
 function failureOf(what: string, status: number, json: unknown, ok: boolean): ApiError {
   if (ok) return new ApiError("unavailable", `${what} answered ${status} without a body`, status);
@@ -374,7 +375,7 @@ function failureOf(what: string, status: number, json: unknown, ok: boolean): Ap
     problemCode(problem) === "overloaded" ? "unavailable"
     : status === 401 ? "not_configured"
     : status === 403 ? "refused"
-    : status === 404 ? "not_found"
+    : status === 404 || status === 410 ? "not_found"
     : status === 400 || status === 422 ? "invalid"
     : status === 429 ? "rate_limited"
     : "unavailable";

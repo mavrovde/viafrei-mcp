@@ -92,7 +92,7 @@ describe("ApiClient", () => {
   });
 
   it("maps problems to kinds", async () => {
-    for (const [status, kind] of [[401, "not_configured"], [403, "refused"], [404, "not_found"], [400, "invalid"], [429, "rate_limited"], [503, "unavailable"]] as const) {
+    for (const [status, kind] of [[401, "not_configured"], [403, "refused"], [404, "not_found"], [410, "not_found"], [400, "invalid"], [429, "rate_limited"], [503, "unavailable"]] as const) {
       mockServer.use(handlerFor("listPlaces", () => problem(status, "x")));
       await expect(api.get("listPlaces", { q: "x" })).rejects.toMatchObject({ kind, status });
     }
