@@ -75,9 +75,9 @@ export type UsageEvent = {
 /**
  * The MCP methods counted by name (protocol revisions 2024-11-05 to 2025-06-18).
  * A method outside the list is `other`: a client cannot mint rows by inventing
- * method names.
+ * method names. Built for each ledger, not when the module is loaded (STATIC_MAX, scripts/mutation.mjs).
  */
-export const USAGE_RPCS: ReadonlySet<string> = new Set([
+const usageRpcs = (): ReadonlySet<string> => new Set([
   "batch",
   "initialize",
   "ping",
@@ -149,6 +149,7 @@ export function createUsageLedger(o: UsageLedgerOptions): UsageLedger {
   const deadlineMs = o.flushDeadlineMs ?? USAGE_FLUSH_DEADLINE_MS;
   const maxClients = o.maxClientsPerHour ?? USAGE_MAX_CLIENTS_PER_HOUR;
   const maxKeys = o.maxKeys ?? USAGE_MAX_KEYS;
+  const rpcs = usageRpcs();
   let buffer = new Map<string, Mutable>();
   /** Client names admitted per hour (epoch ms of the hour → names). */
   const clientsByHour = new Map<number, Set<string>>();
@@ -199,7 +200,7 @@ export function createUsageLedger(o: UsageLedgerOptions): UsageLedger {
     try {
       const t = now();
       const hour = Math.floor(t / HOUR_MS) * HOUR_MS;
-      const rpc = e.rpc === null ? USAGE_RPC_INVALID : USAGE_RPCS.has(e.rpc) ? e.rpc : USAGE_RPC_OTHER;
+      const rpc = e.rpc === null ? USAGE_RPC_INVALID : rpcs.has(e.rpc) ? e.rpc : USAGE_RPC_OTHER;
       const tool = rpc !== "tools/call" ? "" : e.tool !== null && o.tools.has(e.tool) ? e.tool : USAGE_RPC_OTHER;
       // One class per answer, and `errors` is their sum: a refusal
       // (4xx), a tool error (a delivered `isError` or JSON-RPC error) or a
