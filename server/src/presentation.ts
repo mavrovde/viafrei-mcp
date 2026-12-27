@@ -137,7 +137,9 @@ export function asOfDayLabel(iso: string, language: Language): string {
 }
 
 /** Romanian puts "de" between a number from 20 on and its noun ("43 de șantiere", but "19", "101 șantiere"). */
-export const roDe = (n: number): string => (new Intl.PluralRules("ro").select(n) === "other" ? "de " : "");
+export function roDe(n: number): string {
+  return new Intl.PluralRules("ro").select(n) === "other" ? "de " : "";
+}
 
 export const km = (m: number | null | undefined, language: Language): string =>
   m === null || m === undefined ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", decimalMark(language))} km`;
