@@ -10,6 +10,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES, roDe, type Language } from "../src/presentation.js";
 import * as handlers from "../src/tools/handlers.js";
+import { unrankedLine } from "../src/tools/fuel-words.js";
+import { skippedNote } from "../src/tools/transit-words.js";
+import { noWarning, warningsHead } from "../src/tools/weather-words.js";
 import { calls, exampleOf, handlerFor, mockServer, problem, rawHandlerFor } from "./api-mock.js";
 import { credited } from "./credited.js";
 import { connect, textOf } from "./harness.js";
@@ -176,6 +179,18 @@ describe("a site that is over by now", () => {
   });
 });
 
+describe("a window from a past day into the coming ones", () => {
+  it("keeps what ended in it, said to be over, and counts it as what it was", async () => {
+    const ended = { validity: { from: "2026-11-16T06:00:00Z", until: "2026-11-20T16:00:00Z" } };
+    serve([closing(ended), works({ id: "a", ...ended })]);
+    const r = await call({ road: "A7", from: "2026-11-15", to: "2026-12-06", language: "de" });
+    const t = textOf(r).split("\n");
+    expect(t[1]).toBe("Im Zeitraum 15.11.2026–06.12.2026 1 Sperrung und 1 Baustelle:");
+    expect(t.filter((l) => l.startsWith("- ")).map((l) => parts(l)[0])).toEqual(["beendet", "beendet"]);
+    expect(r.structuredContent).toMatchObject({ counts: { entries: 2, closed: 1, roadworks: 1 } });
+  });
+});
+
 describe("a road's and a Land's closures, which the API lists under their own kind", () => {
   type Read = { rows: T.RoadSituation[]; lamp?: string; reason?: string; page?: Record<string, unknown>; counts?: number };
   /** Each read its own answer, by the kinds it asks. */
@@ -235,6 +250,53 @@ describe("a road's and a Land's closures, which the API lists under their own ki
     reads({ roadworks: { rows: many(2, works, "w"), counts: 2 }, closure: { ...closed, page: { hasMore: true } } });
     expect(await head("de")).toContain(" mindestens 4 Baustellen und Sperrungen, ");
   });
+  const ended = { validity: { from: "2026-11-20T06:00:00Z", until: "2026-11-30T08:00:00Z" } };
+  it("each read asks a whole page whatever the limit, and the list is cut after what is over is set aside", async () => {
+    reads({ roadworks: { rows: [...many(3, works, "o", ended), ...many(3, works, "w")] }, closure: { rows: [...many(3, closing, "p", ended), ...many(2, closing, "c")] } });
+    const t = textOf(await call({ road: "A7", ...window, limit: 2, language: "de" })).split("\n");
+    expect(calls.filter((c) => c.operationId === "getMotorwayConditions").map((c) => c.url.searchParams.get("limit"))).toEqual(["100", "100"]);
+    expect(t[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 2 Sperrungen und 3 Baustellen; hier die ersten 2:");
+    expect(t.filter((l) => l.startsWith("- "))).toHaveLength(2);
+  });
+  it("entries read that are all over, and more not read, are never an answer of none", async () => {
+    const old = { roadworks: { rows: many(1, works, "o", ended), counts: 53 }, closure: { rows: many(1, closing, "p", ended), counts: 4 } };
+    const more = { page: { hasMore: true } };
+    const said = "Im Zeitraum 30.11.2026–06.12.2026: Von den gelesenen Einträgen ist keiner mehr aktuell; es gibt weitere, die nicht gelesen wurden.";
+    for (const [w, c] of [[more, more], [more, {}], [{}, more]] as const) {
+      reads({ roadworks: { ...old.roadworks, ...w }, closure: { ...old.closure, ...c } });
+      const r = await call({ road: "A7", ...window, limit: 1, language: "de" });
+      expect(textOf(r).split("\n")[1]).toBe(said);
+      expect(r.structuredContent).toMatchObject({ counts: null, more: true, events: [] });
+    }
+    const all: string[] = [];
+    for (const l of LANGUAGES) all.push(await head(l));
+    expect(new Set(all).size).toBe(LANGUAGES.length);
+    // both read to the end: none is none
+    reads({ roadworks: { rows: old.roadworks.rows }, closure: { rows: old.closure.rows } });
+    expect(await head("de")).toBe("Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle und keine Sperrung gemeldet.");
+    await pinned("closed-roads", all);
+  });
+  it("where some of the entries read are over, those not read may be too: their count is a ceiling", async () => {
+    reads({ roadworks: { rows: [...many(1, works, "o", ended), works({ id: "w" })], counts: 43, page: { hasMore: true } }, closure: { rows: [] } });
+    expect(await head("de")).toBe("Im Zeitraum 30.11.2026–06.12.2026 höchstens 42 Baustellen; hier die ersten 1:");
+  });
+  it("a slow read of the closures is not waited for beyond the optional reads' time", async () => {
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    mockServer.use(rawHandlerFor("getMotorwayConditions", async (url) => {
+      if (url.searchParams.get("kinds") === "closure") await new Promise((r) => { setTimeout(r, 3_000); });
+      return HttpResponse.json({ data: { ...ex.data, situations: [works()], counts: [] }, meta: { ...ex.meta, page: { limit: 100, hasMore: false, nextCursor: null } } });
+    }));
+    const { client, close } = await connect({ optionalReadMs: 150 });
+    const began = performance.now();
+    try {
+      const t = textOf((await client.callTool({ name: "find_roadworks_ahead", arguments: { road: "A7", ...window, language: "de" } })) as CallToolResult);
+      expect(performance.now() - began).toBeLessThan(2_000);
+      expect(t).toContain("eine Baustelle:");
+      expect(t).toContain("Sperrungen konnten gerade nicht mitgelesen werden");
+    } finally {
+      await close();
+    }
+  });
   it("sites near a place come from a read of their own: the count is never below what is held", async () => {
     const near = many(5, closing, "n", { road: "A7", location: { lat: 48.24375, lon: 7.01625 } });
     const first = { rows: many(1, works, "w") };
@@ -250,6 +312,15 @@ describe("Romanian counts", () => {
   it("\"de\" from 20 on, by the last two digits", () => {
     expect([1, 2, 19, 20, 43, 100, 101, 119, 120].map((n) => `${n} ${roDe(n)}x`)).toEqual(["1 x", "2 x", "19 x", "20 de x", "43 de x", "100 de x", "101 x", "119 x", "120 de x"]);
   });
+  it("in the counts of warnings, trips and minutes, never in another language's", () => {
+    const warning = {} as T.WeatherWarning;
+    expect([19, 20].map((n) => unrankedLine("ro", 1, n, "E10").match(/cele .*?benzinării/u)?.[0])).toEqual(["cele 19 benzinării", "cele 20 de benzinării"]);
+    expect(warningsHead("ro", "Wesel", Array.from({ length: 21 }, () => warning))).toContain("21 de notificări oficiale");
+    expect(noWarning("ro", "Wesel", 0, 0)).toContain("24 de ore");
+    expect(skippedNote("ro", 23)).toContain("23 de curse sar");
+    expect(skippedNote("ro", 19)).toContain("19 curse sar");
+    expect(skippedNote("en", 23)).not.toContain(" de ");
+  });
   it("in the window's count", async () => {
     serve([works()], { page: { hasMore: true }, counts: [{ sourceFamily: "x", situations: 43 }] });
     expect(await head("ro")).toBe("43 de șantiere pentru 30.11.2026–06.12.2026; primele 1:");
@@ -264,6 +335,20 @@ describe("the other lists of road entries", () => {
     expect(kinds(works({ severity: "road_closed" }))).toEqual(["• Sperrung", "• Sperrung"]);
     expect(kinds(works())).toEqual(["• Baustelle", "• Baustelle"]);
     expect(kinds(works({ kind: "accident", severity: "road_closed" }))).toEqual(["• Unfall", "• Unfall"]);
+  });
+});
+
+describe("the counts of the other tools' data", () => {
+  it("an entry past its end is no closure and no restriction there", async () => {
+    const past = { validity: { from: "2026-11-01T06:00:00Z", until: "2026-11-30T08:00:00Z" } };
+    const since = { validity: { from: "2026-11-01T06:00:00Z", until: null } };
+    serve([closing({ id: "1", ...past }), works({ id: "2", ...past }), closing({ id: "3", ...since }), works({ id: "4", ...since })]);
+    const counts = async (name: string, args: Record<string, unknown>): Promise<unknown> => (await call(args, name)).structuredContent!;
+    expect(await counts("check_road_status", { place: "Hamburg-Altona" })).toMatchObject({ counts: { closed: 1, restricted: 1, over: 2, entries: 4 } });
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    const { roadWide: _, lampReasons: __, ...d } = ex.data;
+    mockServer.use(handlerFor("getMotorwayConditions", () => HttpResponse.json({ data: { ...d, situations: [closing({ id: "1", ...past }), works({ id: "2", ...past }), closing({ id: "3", ...since }), works({ id: "4", ...since })] }, meta: { ...ex.meta, page: { limit: 100, hasMore: false, nextCursor: null } } })));
+    expect(await counts("check_autobahn_traffic", { roads: ["A7"] })).toMatchObject({ byRoad: [{ counts: { closures: 1, closuresPlanned: 0, roadworks: 1 } }] });
   });
 });
 

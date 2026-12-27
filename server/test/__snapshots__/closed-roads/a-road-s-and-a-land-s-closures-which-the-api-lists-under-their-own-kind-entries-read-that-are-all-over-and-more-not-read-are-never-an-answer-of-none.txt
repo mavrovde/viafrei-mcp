@@ -1,0 +1,9 @@
+[
+  "Im Zeitraum 30.11.2026–06.12.2026: Von den gelesenen Einträgen ist keiner mehr aktuell; es gibt weitere, die nicht gelesen wurden.",
+  "For 2026-11-30–2026-12-06: none of the entries read still applies; there are more that were not read.",
+  "За период 30.11.2026–06.12.2026: из прочитанных записей ни одна уже не действует; есть и другие, которые не прочитаны.",
+  "За периода 30.11.2026 г.–06.12.2026 г.: от прочетените записи нито един вече не е актуален; има и други, които не са прочетени.",
+  "За період 30.11.2026–06.12.2026: з прочитаних записів жоден уже не чинний; є й інші, які не прочитано.",
+  "Pentru 30.11.2026–06.12.2026: niciuna dintre intrările citite nu mai este valabilă; există și altele, care nu au fost citite.",
+  "30.11.2026–06.12.2026 için: okunan kayıtların hiçbiri artık geçerli değil; okunmayan başka kayıtlar da var."
+]
