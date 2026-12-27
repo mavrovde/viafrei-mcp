@@ -3,7 +3,7 @@
  * check_road_status "Köln": "- Straßensperrung until 23/12/2026, 00:00 · 400 m" named no street and did not say
  * that the source gives none).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type * as T from "../src/api/types.js";
 import { situationLine as situationLineOf, streetOf as streetOfOf } from "../src/tools/handlers.js";
 import { credited } from "./credited.js";
@@ -30,6 +30,9 @@ describe("a place's entry says its street, or that the source gives none (#290 A
     expect(streetOf(closure(), "en")).toBe("place not given");
   });
   it("the line: what, where, until when, how far (de, en)", () => {
+    // before the entry's end: one that is over closes nothing
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T12:00:00Z") });
+    onTestFinished(() => { vi.useRealTimers(); });
     expect(situationLine(closure({ description: "Hohenzollernring" }), "de")).toBe("- Straßensperrung · Hohenzollernring bis 23.12.2026, 00:00 · 400 m");
     expect(situationLine(closure(), "en")).toBe("- closed · Straßensperrung · place not given until 23/12/2026, 00:00 · 400 m");
   });

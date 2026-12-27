@@ -108,21 +108,41 @@ export function speaking(): RequestHandler[] {
   }));
 }
 
-export function handlerFor(id: string, respond?: (url: URL) => Response | Promise<Response>): RequestHandler {
+/**
+ * A road's or a Land's answer to one kind asked, as the API filters it: a closure is under its own kind there, never
+ * among the roadworks, so an answer served for both reads holds each row, and counts it, once.
+ */
+async function ofKind(id: string, url: URL, answer: Response): Promise<Response> {
+  const kinds = url.searchParams.get("kinds");
+  if (answer.status !== 200 || !["getMotorwayConditions", "listStateRoadConditions"].includes(id) || (kinds !== "closure" && kinds !== "roadworks")) return answer;
+  type Body = { data: { situations: { kind: string }[]; counts?: { sourceFamily: string; situations: number }[] }; meta: { page?: { total?: number } } };
+  const { data, meta } = (await answer.clone().json()) as Body;
+  const kept = data.situations.filter((s) => (s.kind === "closure") === (kinds === "closure"));
+  const dropped = data.situations.length - kept.length;
+  if (kinds === "closure") return HttpResponse.json({ data: { ...data, situations: kept, counts: [] }, meta: { ...meta, page: { limit: 100, hasMore: false, nextCursor: null } } });
+  const counts = data.counts?.map((c, i) => (i === 0 ? { ...c, situations: c.situations - dropped } : c));
+  const page = meta.page?.total === undefined ? meta.page : { ...meta.page, total: meta.page.total - dropped };
+  return HttpResponse.json({ data: { ...data, situations: kept, ...(counts === undefined ? {} : { counts }) }, meta: { ...meta, page } });
+}
+
+export const handlerFor = (id: string, respond?: (url: URL) => Response | Promise<Response>): RequestHandler => rawHandlerFor(id, respond, ofKind);
+
+/** handlerFor without the kinds' filter, for a case that serves each read its own rows. */
+export function rawHandlerFor(id: string, respond?: (url: URL) => Response | Promise<Response>, filter: typeof ofKind = async (_id, _url, answer) => answer): RequestHandler {
   const op = opById(id);
   const method = op.method as "get" | "post";
-  return http[method](mswPath(op.path), ({ request }) => {
+  return http[method](mswPath(op.path), async ({ request }) => {
     const url = new URL(request.url);
     calls.push({ operationId: id, url, headers: request.headers });
     const unknown = [...new Set(url.searchParams.keys())].filter((k) => !op.query.includes(k));
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const empty = [...new Set(url.searchParams.keys())].filter((k) => url.searchParams.getAll(k).some((v) => v === ""));
     if (empty.length > 0) return unknownParameters(url.pathname, empty, "empty value");
-    if (respond !== undefined) return respond(url);
+    if (respond !== undefined) return filter(id, url, await respond(url));
     // A proposed operation is answered as today's API answers it: not offered (404); its document does not list it.
     if (op.proposed) return notOffered(op.path);
     if (op.example === undefined) return HttpResponse.json({ status: 500, title: "no example" }, { status: 500 });
-    return HttpResponse.json(structuredClone(op.example) as Record<string, unknown>, { status: op.status });
+    return filter(id, url, HttpResponse.json(structuredClone(op.example) as Record<string, unknown>, { status: op.status }));
   });
 }
 

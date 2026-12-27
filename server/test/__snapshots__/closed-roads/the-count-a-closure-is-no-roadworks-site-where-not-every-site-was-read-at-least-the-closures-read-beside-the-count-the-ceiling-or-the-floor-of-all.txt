@@ -1,0 +1,23 @@
+[
+  "Im Zeitraum 30.11.2026–06.12.2026 43 Baustellen und Sperrungen, davon mindestens 1 Sperrung; hier die ersten 3:",
+  "43 roadworks sites and closures for 2026-11-30–2026-12-06, at least 1 closure among them; the first 3:",
+  "За период 30.11.2026–06.12.2026 участков дорожных работ и перекрытий: 43, из них перекрытий не менее 1; вот первые 3:",
+  "За периода 30.11.2026 г.–06.12.2026 г. 43 ремонтни участъка и затваряния, от тях поне 1 затваряне; ето първите 3:",
+  "За період 30.11.2026–06.12.2026 ділянок дорожніх робіт і перекриттів: 43, з них перекриттів щонайменше 1; ось перші 3:",
+  "43 de șantiere și închideri pentru 30.11.2026–06.12.2026, dintre care cel puțin 1 închidere; primele 3:",
+  "30.11.2026–06.12.2026 için 43 yol çalışması ve kapanma, aralarında en az 1 kapanma; ilk 3 tanesi:",
+  "Im Zeitraum 30.11.2026–06.12.2026 höchstens 20 Baustellen und Sperrungen, davon mindestens 1 Sperrung; hier die ersten 3:",
+  "At most 20 roadworks sites and closures for 2026-11-30–2026-12-06, at least 1 closure among them; the first 3:",
+  "За период 30.11.2026–06.12.2026 участков дорожных работ и перекрытий: не более 20, из них перекрытий не менее 1; вот первые 3:",
+  "За периода 30.11.2026 г.–06.12.2026 г. най-много 20 ремонтни участъка и затваряния, от тях поне 1 затваряне; ето първите 3:",
+  "За період 30.11.2026–06.12.2026 ділянок дорожніх робіт і перекриттів: не більше 20, з них перекриттів щонайменше 1; ось перші 3:",
+  "Cel mult 20 de șantiere și închideri pentru 30.11.2026–06.12.2026, dintre care cel puțin 1 închidere; primele 3:",
+  "30.11.2026–06.12.2026 için en fazla 20 yol çalışması ve kapanma, aralarında en az 1 kapanma; ilk 3 tanesi:",
+  "Im Zeitraum 30.11.2026–06.12.2026 mindestens 4 Baustellen und Sperrungen, davon mindestens 1 Sperrung; hier die ersten 3:",
+  "At least 4 roadworks sites and closures for 2026-11-30–2026-12-06, at least 1 closure among them; the first 3:",
+  "За период 30.11.2026–06.12.2026 участков дорожных работ и перекрытий: не менее 4, из них перекрытий не менее 1; вот первые 3:",
+  "За периода 30.11.2026 г.–06.12.2026 г. поне 4 ремонтни участъка и затваряния, от тях поне 1 затваряне; ето първите 3:",
+  "За період 30.11.2026–06.12.2026 ділянок дорожніх робіт і перекриттів: щонайменше 4, з них перекриттів щонайменше 1; ось перші 3:",
+  "Cel puțin 4 șantiere și închideri pentru 30.11.2026–06.12.2026, dintre care cel puțin 1 închidere; primele 3:",
+  "30.11.2026–06.12.2026 için en az 4 yol çalışması ve kapanma, aralarında en az 1 kapanma; ilk 3 tanesi:"
+]
