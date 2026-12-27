@@ -7,6 +7,25 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.21.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.20.1...v2.21.0) (2026-12-27)
+
+
+### Added
+
+* **roads:** a closed road is said to be closed, from when, and counted apart ([#411](https://github.com/mavrovde/viafrei-mcp/issues/411)) ([d70b50f](https://github.com/mavrovde/viafrei-mcp/commit/d70b50f53640b4c86c835d249c7c32075bb948b5))
+
+
+### Fixed
+
+* **roads:** "none" only when every entry was read, and what is over is set aside before the list is cut ([a93ba8d](https://github.com/mavrovde/viafrei-mcp/commit/a93ba8d57a1700a7403413d614ad57e9ebbd86ee))
+* **roads:** a closed road among the roadworks ahead is said to be closed ([077b470](https://github.com/mavrovde/viafrei-mcp/commit/077b470f44dc1b7a35b4eb710d93aee3de6e7cdf))
+* **roads:** a closure says from when, what is over closes nothing, and a road's closures are read ([7d378fe](https://github.com/mavrovde/viafrei-mcp/commit/7d378fe090c49aec5ccafb6fb34ad6c091111f7d))
+
+
+### Changed
+
+* **i18n:** the Romanian "de" is a function, no table built at the start ([4e3cac4](https://github.com/mavrovde/viafrei-mcp/commit/4e3cac497b5ce098f212a039d54f84d197c1187f))
+
 ## [2.20.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.20.0...v2.20.1) (2026-12-26)
 
 
