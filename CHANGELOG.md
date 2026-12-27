@@ -7,6 +7,21 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.21.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.21.0...v2.21.1) (2026-12-27)
+
+
+### Fixed
+
+* **roads:** "yakınında" and "на км" in the guidance and the kilometre posts ([127455c](https://github.com/mavrovde/viafrei-mcp/commit/127455cc498542382538470bca74e3503cc3dd6a))
+* **roads:** a jam or works at one junction names it once, never "between X and X" ([e422dd9](https://github.com/mavrovde/viafrei-mcp/commit/e422dd95b5b29be71d86cca40792f555878e27ac))
+* **roads:** one junction is named once, never "between X and X" ([e7879d6](https://github.com/mavrovde/viafrei-mcp/commit/e7879d68acc8c2c0a9139aa7f9de21b5bc02cec1))
+* **roads:** the same end is named once in every line of a stretch ([25f9eb1](https://github.com/mavrovde/viafrei-mcp/commit/25f9eb18130c2b057b29a53fc9563b46dbab030f))
+
+
+### Changed
+
+* **roads:** the words for one place are a plain function ([0b9e72a](https://github.com/mavrovde/viafrei-mcp/commit/0b9e72ac701e147d0e7ec831078e6f91221cc72d))
+
 ## [2.21.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.20.1...v2.21.0) (2026-12-27)
 
 
