@@ -832,8 +832,9 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
 }
 
 /** The words for one place: a point's figures, or a junction's name (Turkish says "near" of a name, "at the position of" of a point). */
-const atText = (language: Language, at: string, named = true): string =>
-  pick(language, { de: `bei ${at}`, en: `at ${at}`, ru: `у ${at}`, bg: `при ${at}`, uk: `біля ${at}`, ro: `la ${at}`, tr: named ? `${at} yakınında` : `${at} konumunda` });
+function atText(language: Language, at: string, named = true): string {
+  return pick(language, { de: `bei ${at}`, en: `at ${at}`, ru: `у ${at}`, bg: `при ${at}`, uk: `біля ${at}`, ro: `la ${at}`, tr: named ? `${at} yakınında` : `${at} konumunda` });
+}
 
 /**
  * Where a site lies on its road when its publisher gives no text (round 2.7.9 Q13, Q14: the API's roadworks rows
