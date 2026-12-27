@@ -1,0 +1,44 @@
+[
+  [
+    "- Kanalbau · Beispielweg, bei 50.300, 9.800 · 02.12.2026, 07:00 – 04.12.2026, 17:00 · 1,2 km · Lage ungefähr",
+    "- Kanalbau · Beispielweg · geplant ab 02.12.2026, 07:00 bis 04.12.2026, 17:00 · 1,2 km · Lage ungefähr",
+    "• Baustelle: Meldungstext: \"Kanalbau · Beispielweg\" (02.12.2026, 07:00–04.12.2026, 17:00) · 1,2 km · Lage ungefähr",
+    "• Baustelle: Kanalbau · Beispielweg, geplant ab 02.12. 07:00, bis 04.12. 17:00, ca. 1,2 km entfernt, Lage ungefähr"
+  ],
+  [
+    "- Kanalbau · Beispielweg, at 50.300, 9.800 · 02/12/2026, 07:00 – 04/12/2026, 17:00 · 1.2 km · position approximate",
+    "- Kanalbau · Beispielweg · planned from 02/12/2026, 07:00 until 04/12/2026, 17:00 · 1.2 km · position approximate",
+    "• Roadworks (Baustelle): Provider text (German): \"Kanalbau · Beispielweg\" (02/12/2026, 07:00–04/12/2026, 17:00) · 1.2 km · position approximate",
+    "• Roadworks (Baustelle): planned from 2026-12-02 07:00, until 2026-12-04 17:00, about 1.2 km away, position approximate — Provider text (German): \"Kanalbau · Beispielweg\""
+  ],
+  [
+    "- Kanalbau · Beispielweg, у 50.300, 9.800 · 02.12.2026, 07:00 – 04.12.2026, 17:00 · 1,2 km · место приблизительное",
+    "- Kanalbau · Beispielweg · запланировано с 02.12.2026, 07:00 до 04.12.2026, 17:00 · 1,2 km · место приблизительное",
+    "• Дорожные работы (Baustelle): Текст поставщика (на немецком): \"Kanalbau · Beispielweg\" (02.12.2026, 07:00–04.12.2026, 17:00) · 1,2 km · место приблизительное",
+    "• Дорожные работы (Baustelle): запланировано с 02.12 07:00, до 04.12 17:00, примерно в 1,2 km, место приблизительное — Текст поставщика (на немецком): \"Kanalbau · Beispielweg\""
+  ],
+  [
+    "- Kanalbau · Beispielweg, при 50.300, 9.800 · 02.12.2026 г., 07:00 – 04.12.2026 г., 17:00 · 1,2 km · мястото е приблизително",
+    "- Kanalbau · Beispielweg · планирано от 02.12.2026 г., 07:00 до 04.12.2026 г., 17:00 · 1,2 km · мястото е приблизително",
+    "• Ремонт (Baustelle): Текст на доставчика (на немски): \"Kanalbau · Beispielweg\" (02.12.2026 г., 07:00–04.12.2026 г., 17:00) · 1,2 km · мястото е приблизително",
+    "• Ремонт (Baustelle): планирано от 02.12 07:00, до 04.12 17:00, на около 1,2 km, мястото е приблизително — Текст на доставчика (на немски): \"Kanalbau · Beispielweg\""
+  ],
+  [
+    "- Kanalbau · Beispielweg, біля 50.300, 9.800 · 02.12.2026, 07:00 – 04.12.2026, 17:00 · 1,2 km · місце приблизне",
+    "- Kanalbau · Beispielweg · заплановано з 02.12.2026, 07:00 до 04.12.2026, 17:00 · 1,2 km · місце приблизне",
+    "• Дорожні роботи (Baustelle): Текст постачальника (німецькою): \"Kanalbau · Beispielweg\" (02.12.2026, 07:00–04.12.2026, 17:00) · 1,2 km · місце приблизне",
+    "• Дорожні роботи (Baustelle): заплановано з 02.12 07:00, до 04.12 17:00, приблизно за 1,2 km, місце приблизне — Текст постачальника (німецькою): \"Kanalbau · Beispielweg\""
+  ],
+  [
+    "- Kanalbau · Beispielweg, la 50.300, 9.800 · 02.12.2026, 07:00 – 04.12.2026, 17:00 · 1,2 km · poziție aproximativă",
+    "- Kanalbau · Beispielweg · planificat din 02.12.2026, 07:00 până la 04.12.2026, 17:00 · 1,2 km · poziție aproximativă",
+    "• Lucrări (Baustelle): Textul furnizorului (în germană): \"Kanalbau · Beispielweg\" (02.12.2026, 07:00–04.12.2026, 17:00) · 1,2 km · poziție aproximativă",
+    "• Lucrări (Baustelle): planificat de la 02.12 07:00, până la 04.12 17:00, la aproximativ 1,2 km, poziție aproximativă — Textul furnizorului (în germană): \"Kanalbau · Beispielweg\""
+  ],
+  [
+    "- Kanalbau · Beispielweg, 50.300, 9.800 konumunda · 02.12.2026 07:00 – 04.12.2026 17:00 · 1,2 km · konum yaklaşık",
+    "- Kanalbau · Beispielweg · 02.12.2026 07:00 itibarıyla planlanıyor 04.12.2026 17:00 tarihine kadar · 1,2 km · konum yaklaşık",
+    "• Yol çalışması (Baustelle): Sağlayıcı metni (Almanca): \"Kanalbau · Beispielweg\" (02.12.2026 07:00–04.12.2026 17:00) · 1,2 km · konum yaklaşık",
+    "• Yol çalışması (Baustelle): 02/12 07:00 itibarıyla planlandı, 04/12 17:00 tarihine kadar, yaklaşık 1,2 km uzaklıkta, konum yaklaşık — Sağlayıcı metni (Almanca): \"Kanalbau · Beispielweg\""
+  ]
+]

@@ -22,7 +22,7 @@ describe("check_autobahn_traffic's entry, as today's line", () => {
       "• Sperrung: AS Beispiel-Nord · Beispielstadt -> Musterstadt · Musterstadt, seit 03.11. 16:00, bis 11.12. 12:00 — Vollsperrung");
   });
   it("the length and the delay in our words; a delay of 0 is not said; a start today is its time", () => {
-    expect(autobahnLine(sit({ kind: "roadworks", lengthM: 400, delayMin: 0, validity: { from: "2026-11-24T05:00:00Z", until: null } }), "en", now)).toBe(
+    expect(autobahnLine(sit({ kind: "roadworks", severity: "lane_closed", lengthM: 400, delayMin: 0, validity: { from: "2026-11-24T05:00:00Z", until: null } }), "en", now)).toBe(
       "• Roadworks (Baustelle): A9, since 06:00, over 0.4 km — Provider text (German): \"AS Beispiel-Nord\"");
     expect(autobahnLine(sit({ kind: "jam", delayMin: 20, lengthM: 900, validity: { from: null, until: null } }), "de", now)).toBe("• Stau: AS Beispiel-Nord, +20 min, auf 0,9 km");
   });
