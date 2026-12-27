@@ -54,6 +54,7 @@ describe("the facts of roadworks", () => {
     expect(german({ remainingWidthM: 0, maxWeightT: 0, speedLimitKmh: 0, hoursText: " ", from: " ", explanation: "" }, { lanes: { closed: 0, total: 2 }, lengthM: 0 })).toEqual([]);
     expect(german({ from: "Markt 1" })).toEqual(["bei Markt 1"]);
     expect(german({ to: " Markt 1 " })).toEqual(["bei Markt 1"]);
+    expect(german({ from: "Markt 1", to: " Markt 1 " })).toEqual(["bei Markt 1"]);
     expect(new Set(LANGUAGES.map((l) => workFactsText(row({ ...NONE, from: "Markt 1" }, { lanes: null, lengthM: null }), l)[0]!.replace("Markt 1", "").trim()))).toEqual(new Set(["bei", "at", "у", "при", "біля", "la", "yakınında"]));
     expect(german({ remainingWidthM: 3.256, hoursText: " nachts " })).toEqual(["Restbreite 3,26 m", "Arbeitszeiten laut Herausgeber: „nachts“"]);
     expect(workFactsText({ workFacts: NONE, lengthM: null }, "de")).toEqual([]);
