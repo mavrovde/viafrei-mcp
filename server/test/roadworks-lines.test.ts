@@ -10,7 +10,7 @@ import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import type * as T from "../src/api/types.js";
 import { readFileSync } from "node:fs";
-import { berlinDayStart, overlapsWindow, roadPlace as roadPlaceOf, roadworksLine as roadworksLineOf } from "../src/tools/handlers.js";
+import { berlinDayStart, factWords, overlapsWindow, roadPlace as roadPlaceOf, roadworksLine as roadworksLineOf } from "../src/tools/handlers.js";
 import { credited } from "./credited.js";
 
 // The lines as a tool call says them, with the credits of what it read.
@@ -143,6 +143,12 @@ describe("roadworks rows as the API sends them", () => {
     expect(roadPlace({ ...row, position: { fromKm: 1, toKm: 2, junctionFrom: "AS Beispiel-Nord", junctionTo: "AS Beispiel-Süd" } }, "de")).toBe("zwischen AS Beispiel-Nord und AS Beispiel-Süd");
     expect(roadPlace({ ...row, position: { fromKm: 340, toKm: 350, junctionFrom: null, junctionTo: null } }, "en")).toBe("km 340.0–350.0");
     expect(roadPlace({ ...row, position: { fromKm: 340, toKm: null, junctionFrom: "AS Beispiel-Nord", junctionTo: null } }, "de")).toBe("km 340,0");
+    // both ends one junction: the place is that junction, never "between X and X"
+    const one = { ...row, position: { fromKm: 1, toKm: 2, junctionFrom: "Erfurt-Bindersleben", junctionTo: "Erfurt-Bindersleben" } };
+    expect((["de", "en", "ru", "bg", "uk", "ro", "tr"] as const).map((l) => roadPlace(one, l))).toEqual([
+      "bei Erfurt-Bindersleben", "at Erfurt-Bindersleben", "у Erfurt-Bindersleben", "при Erfurt-Bindersleben", "біля Erfurt-Bindersleben", "la Erfurt-Bindersleben", "Erfurt-Bindersleben konumunda",
+    ]);
+    expect(factWords({ between: { from: "Bern", to: "Bern" } } as Parameters<typeof factWords>[0], "en")).toEqual(["at Bern"]);
     expect(roadPlace({ ...row, position: null }, "en")).toBe("at 50.300, 9.800");
     expect(roadPlace({ ...row, position: null, location: null }, "de")).toBeNull();
   });
