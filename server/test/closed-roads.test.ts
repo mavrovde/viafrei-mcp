@@ -1,6 +1,6 @@
 /**
  * A closed road is said to be closed wherever a road entry is listed, and an approximate position to be approximate
- * (viafrei-api#599, #598). From API 2.33.0 on the works that close a road stand among the roadworks ahead of a place,
+ * (viafrei-api#599, #586). From API 2.33.0 on the works that close a road stand among the roadworks ahead of a place,
  * each under its own kind; an answer of 2.32.0, which has neither, reads as before.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,9 +8,9 @@ import { readFileSync } from "node:fs";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../src/api/types.js";
-import { LANGUAGES, type Language } from "../src/presentation.js";
+import { LANGUAGES, roDe, type Language } from "../src/presentation.js";
 import * as handlers from "../src/tools/handlers.js";
-import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
+import { calls, exampleOf, handlerFor, mockServer, problem, rawHandlerFor } from "./api-mock.js";
 import { credited } from "./credited.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
@@ -59,25 +59,51 @@ const head = async (language: string, o: Record<string, unknown> = {}): Promise<
 const data = async (o: Record<string, unknown> = {}): Promise<Record<string, unknown>> => (await call({ road: "A7", ...window, ...o })).structuredContent!;
 
 describe("the works that close their road, among the roadworks ahead", () => {
-  it("the line says closed first, with the publisher's words, place and dates as of any site, in every language", async () => {
+  /** In force since the day before. */
+  const since = { validity: { from: "2026-11-29T06:00:00Z", until: "2026-12-04T16:00:00Z" } };
+  it("the line says closed first, from when where that is to come, with the publisher's words, place and dates as of any site, in every language", async () => {
     expect(roadworksLine(works(), "de")).toMatch(/^- Kanalbau · Beispielweg.* · 02\.12\.2026, 07:00 – 04\.12\.2026, 17:00 · 1,2 km$/u);
-    expect(roadworksLine(closing(), "de")).toBe(roadworksLine(works(), "de").replace("- ", "- gesperrt · "));
-    expect(roadworksLine(closing(), "en")).toBe(roadworksLine(works(), "en").replace("- ", "- closed · "));
-    await pinned("closed-roads", LANGUAGES.map((l) => roadworksLine(closing(), l)));
+    expect(roadworksLine(closing(), "de")).toBe(roadworksLine(works(), "de").replace("- ", "- gesperrt ab 02.12.2026, 07:00 · "));
+    expect(roadworksLine(closing(since), "de")).toBe(roadworksLine(works(since), "de").replace("- ", "- gesperrt · "));
+    expect(roadworksLine(closing(), "en")).toBe(roadworksLine(works(), "en").replace("- ", "- closed from 02/12/2026, 07:00 · "));
+    expect(roadworksLine(closing(since), "en")).toBe(roadworksLine(works(since), "en").replace("- ", "- closed · "));
+    await pinned("closed-roads", LANGUAGES.map((l) => [closing(), closing(since), closing({ validity: { from: null, until: "2026-11-30T08:00:00Z" } })].map((s) => roadworksLine(s, l))));
   });
   it("ViaFrei's word for the works does not hide it; a headline that says it is not doubled", () => {
-    expect(parts(roadworksLine(closing({ headline: "Baustelle", headlineBy: "viafrei" }), "de")).slice(0, 2)).toEqual(["gesperrt", "Baustelle"]);
-    expect(parts(roadworksLine(closing({ headline: "Vollsperrung wegen Kanalbau" }), "de"))[0]).toBe("Vollsperrung wegen Kanalbau");
-    expect(parts(roadworksLine(closing({ headline: "" }), "en"))[0]).toBe("Closure (Sperrung)");
+    expect(parts(roadworksLine(closing({ ...since, headline: "Baustelle", headlineBy: "viafrei" }), "de")).slice(0, 2)).toEqual(["gesperrt", "Baustelle"]);
+    expect(parts(roadworksLine(closing({ ...since, headline: "Vollsperrung wegen Kanalbau" }), "de"))[0]).toBe("Vollsperrung wegen Kanalbau");
+    expect(parts(roadworksLine(closing({ ...since, headline: "" }), "en"))[0]).toBe("Closure (Sperrung)");
   });
   it("a ramp's closure is the ramp's, and roadworks graded as closing the road close it", () => {
-    expect(parts(roadworksLine(closing({ closureScope: "ramp" }), "de"))[0]).toBe("Anschlussstelle gesperrt");
-    expect(parts(roadworksLine(works({ severity: "road_closed" }), "de"))[0]).toBe("gesperrt");
+    expect(parts(roadworksLine(closing({ ...since, closureScope: "ramp" }), "de"))[0]).toBe("Anschlussstelle gesperrt");
+    expect(parts(roadworksLine(works({ ...since, severity: "road_closed" }), "de"))[0]).toBe("gesperrt");
   });
   it("a phase still to come closes the road, one that is over does not", () => {
     const phase = (state: T.WordsPhase["state"], from: string, until: string): Partial<T.RoadSituation> => ({ validity: { from: "2026-11-01T06:00:00Z", until: "2027-02-01T06:00:00Z" }, wordsPhase: { from, until, state } });
-    expect(parts(roadworksLine(closing(phase("not_begun", "2026-12-02T06:00:00Z", "2026-12-03T06:00:00Z")), "de"))[0]).toBe("gesperrt");
+    expect(parts(roadworksLine(closing(phase("not_begun", "2026-12-02T06:00:00Z", "2026-12-03T06:00:00Z")), "de"))[0]).toBe("gesperrt ab 02.12.2026, 07:00");
     expect(parts(roadworksLine(closing(phase("ended", "2026-11-02T06:00:00Z", "2026-11-03T06:00:00Z")), "de"))[0]).toBe("Kanalbau");
+  });
+  it("an entry past its end closes nothing, whatever its phase or grade", () => {
+    const past = { validity: { from: "2026-11-01T06:00:00Z", until: "2026-11-30T08:00:00Z" } };
+    expect(parts(roadworksLine(closing(past), "de")).slice(0, 2)).toEqual(["beendet", "Kanalbau"]);
+    expect(parts(roadworksLine(works({ ...past, severity: "road_closed" }), "en"))[0]).toBe("over");
+    expect(situationLine(closing(past), "de")).toMatch(/^- Kanalbau · /u);
+    expect(roadEventLine(works({ ...past, severity: "road_closed" }), "de")).toMatch(/^• Baustelle:/u);
+    // the very moment of its end is past it, a millisecond before is not
+    expect(parts(roadworksLine(closing({ validity: { from: null, until: "2026-11-30T12:00:00Z" } }), "de"))[0]).toBe("beendet");
+    expect(parts(roadworksLine(closing({ validity: { from: null, until: "2026-11-30T12:00:00.001Z" } }), "de"))[0]).toBe("gesperrt");
+  });
+  it("a city's closure as the source states it: the title names works and street, the restriction stands in the text", async () => {
+    const level = closing({
+      headline: "Fahrbahnsanierung: Bahnübergang Hessenweg", headlineBy: "publisher", subtitle: "Bahnübergang Hessenweg, Wesel",
+      description: "Vollsperrung; Arbeiten im Gleisbett zur Verlegung eines Bahnüberganges sowie Straßenbauarbeiten",
+      validity: { from: "2026-11-05T23:00:00Z", until: "2026-12-31T23:00:00Z" }, distanceM: 2_400,
+    });
+    expect(roadworksLine(level, "de")).toMatch(/^- gesperrt · Fahrbahnsanierung: Bahnübergang Hessenweg · Bahnübergang Hessenweg, Wesel.* · 06\.11\.2026, 00:00 – 01\.01\.2027, 00:00 · 2,4 km$/u);
+    serve([level, works({ id: "a", distanceM: 300 })]);
+    const t = textOf(await call({ place: "Wesel", ...window, language: "de" }));
+    expect(t).toContain("Im Zeitraum 30.11.2026–06.12.2026 1 Sperrung und 1 Baustelle:");
+    expect(t).toContain("\n- gesperrt · Fahrbahnsanierung: Bahnübergang Hessenweg · ");
   });
 });
 
@@ -122,12 +148,111 @@ describe("the count: a closure is no roadworks site", () => {
     serve([closing({ distanceM: 900 }), works({ id: "a", distanceM: 300 })]);
     const t = textOf(await call({ place: "Hamburg-Altona", ...window, language: "de" })).split("\n");
     expect(t).toContain("Im Zeitraum 30.11.2026–06.12.2026 1 Sperrung und 1 Baustelle:");
-    expect(t.filter((l) => l.startsWith("- ")).map((l) => parts(l)[0])).toEqual(["Kanalbau", "gesperrt"]);
+    expect(t.filter((l) => l.startsWith("- ")).map((l) => parts(l)[0])).toEqual(["Kanalbau", "gesperrt ab 02.12.2026, 07:00"]);
   });
   it("an answer without a closure reads as before", async () => {
     serve([works({ id: "a" }), works({ id: "b" })]);
     expect(await head("de")).toBe("Im Zeitraum 30.11.2026–06.12.2026 2 Baustellen:");
     expect((await data())["counts"]).toEqual({ entries: 2 });
+  });
+});
+
+describe("a site that is over by now", () => {
+  const over = { validity: { from: "2026-11-20T06:00:00Z", until: "2026-11-30T08:00:00Z" } };
+  it("is no site ahead: neither listed nor counted, by road and around a place", async () => {
+    serve([closing(over), works({ id: "a" })]);
+    for (const where of [{ road: "A7", place: undefined }, { road: undefined, place: "Hamburg-Altona" }]) {
+      const r = await call({ ...where, ...window, language: "de" });
+      expect(textOf(r)).toContain("Im Zeitraum 30.11.2026–06.12.2026 eine Baustelle:");
+      expect(r.structuredContent).toMatchObject({ counts: { entries: 1 }, more: false });
+      expect(textOf(r).match(/^- /gmu)).toHaveLength(1);
+    }
+  });
+  it("a window of past days keeps what it held, said to be over", async () => {
+    serve([closing(over), works({ id: "a", ...over })]);
+    const t = textOf(await call({ road: "A7", from: "2026-11-23", to: "2026-11-29", language: "de" })).split("\n");
+    expect(t[1]).toBe("Im Zeitraum 23.11.2026–29.11.2026 1 Sperrung und 1 Baustelle:");
+    expect(t.filter((l) => l.startsWith("- ")).map((l) => parts(l)[0])).toEqual(["beendet", "beendet"]);
+  });
+});
+
+describe("a road's and a Land's closures, which the API lists under their own kind", () => {
+  type Read = { rows: T.RoadSituation[]; lamp?: string; reason?: string; page?: Record<string, unknown>; counts?: number };
+  /** Each read its own answer, by the kinds it asks. */
+  function reads(by: Record<string, Read | "fails">): void {
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    const answer = (url: URL): Response => {
+      const r = by[url.searchParams.get("kinds")!];
+      if (r === undefined || r === "fails") return problem(503, "unavailable");
+      const { lampReasons: _, ...d } = ex.data;
+      return HttpResponse.json({ data: { ...d, situations: r.rows, counts: r.counts === undefined ? [] : [{ sourceFamily: "x", situations: r.counts }], lamp: r.lamp ?? "green", lampReason: r.reason ?? null }, meta: { ...ex.meta, page: { limit: 20, hasMore: false, nextCursor: null, ...r.page } } });
+    };
+    for (const op of ["getMotorwayConditions", "listStateRoadConditions"]) mockServer.use(rawHandlerFor(op, answer));
+  }
+  const now = { validity: { from: "2026-11-29T06:00:00Z", until: "2026-12-04T16:00:00Z" } };
+  const many = (n: number, of: typeof works, id: string, o: Partial<T.RoadSituation> = {}): T.RoadSituation[] => Array.from({ length: n }, (_, i) => of({ id: `${id}${i}`, headline: `${id}${i}`, ...now, ...o }));
+
+  it("a closed road without roadworks is never an answer of none, by road and by Land", async () => {
+    reads({ roadworks: { rows: [] }, closure: { rows: [closing(now)], lamp: "red", reason: "road_closed" } });
+    const t = textOf(await call({ road: "A7", ...window, language: "de" })).split("\n");
+    expect(t[0]).toMatch(/^Ampel Rot: Vollsperrung/u);
+    expect(t.slice(1, 3)).toEqual(["Im Zeitraum 30.11.2026–06.12.2026 1 Sperrung:", expect.stringMatching(/^- gesperrt · Kanalbau/u)]);
+    expect(textOf(await call({ place: "Bayern", ...window, language: "en" }))).toContain("1 closure for 2026-11-30–2026-12-06:");
+  });
+  it("none of either: said of both, in every language; the graver lamp of the works stays", async () => {
+    reads({ roadworks: { rows: [] }, closure: { rows: [] } });
+    const said: string[] = [];
+    for (const l of LANGUAGES) said.push(await head(l));
+    expect(said[LANGUAGES.indexOf("en")]).toBe("No roadworks and no closures are reported for 2026-11-30–2026-12-06.");
+    reads({ roadworks: { rows: [works()], lamp: "amber", reason: "narrowing" }, closure: { rows: [closing()] } });
+    expect(textOf(await call({ road: "A7", ...window, language: "de" }))).toMatch(/^Ampel Gelb/u);
+    await pinned("closed-roads", said);
+  });
+  it("closures that could not be read leave the works answered, and the answer says so, in every language", async () => {
+    reads({ roadworks: { rows: [] }, closure: "fails" });
+    expect(await head("de")).toBe("Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle gemeldet.");
+    const said: string[] = [];
+    for (const l of LANGUAGES) said.push(textOf(await call({ road: "A7", ...window, language: l })).split("\n")[2]!);
+    expect(said.every((x) => x.includes("check_road_status"))).toBe(true);
+    await pinned("closed-roads", said);
+  });
+  it("the two take turns in a short list, the closures first; both counted whole", async () => {
+    reads({ roadworks: { rows: many(3, works, "w") }, closure: { rows: many(2, closing, "c") } });
+    const t = textOf(await call({ road: "A7", ...window, limit: 4, language: "de" })).split("\n");
+    expect(t[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 2 Sperrungen und 3 Baustellen; hier die ersten 4:");
+    expect(t.filter((l) => l.startsWith("- ")).map((l) => l.match(/ ([cw]\d) /u)?.[1])).toEqual(["c0", "w0", "c1", "w1"]);
+    expect((await data({ limit: 5 }))["events"]).toHaveLength(5);
+  });
+  it("the counts of the two reads are one: exact by the API's counts, a ceiling by a page's total, a floor where one is unknown", async () => {
+    const works2 = { rows: many(2, works, "w"), page: { hasMore: true } };
+    const closed = { rows: many(1, closing, "c") };
+    reads({ roadworks: { ...works2, counts: 40 }, closure: { ...closed, counts: 1 } });
+    expect(await head("de")).toBe("Im Zeitraum 30.11.2026–06.12.2026 41 Baustellen und Sperrungen, davon mindestens 1 Sperrung; hier die ersten 3:");
+    reads({ roadworks: { ...works2, page: { hasMore: true, total: 20 } }, closure: closed });
+    expect(await head("de")).toContain(" höchstens 21 Baustellen und Sperrungen, ");
+    reads({ roadworks: { rows: many(2, works, "w"), counts: 2 }, closure: { ...closed, page: { hasMore: true, total: 9 } } });
+    expect(await head("de")).toContain(" höchstens 11 Baustellen und Sperrungen, ");
+    reads({ roadworks: { rows: many(2, works, "w"), counts: 2 }, closure: { ...closed, page: { hasMore: true } } });
+    expect(await head("de")).toContain(" mindestens 4 Baustellen und Sperrungen, ");
+  });
+  it("sites near a place come from a read of their own: the count is never below what is held", async () => {
+    const near = many(5, closing, "n", { road: "A7", location: { lat: 48.24375, lon: 7.01625 } });
+    const first = { rows: many(1, works, "w") };
+    reads({ roadworks: { ...first, page: { hasMore: true } }, closure: { rows: [] }, "roadworks,closure": { rows: near } });
+    const at = async (): Promise<string> => textOf(await call({ road: "A7", place: "Frankfurt am Main", ...window, limit: 1, language: "de" })).split("\n")[1]!;
+    expect(await at()).toBe("Im Zeitraum 30.11.2026–06.12.2026 mindestens 6 Baustellen und Sperrungen, davon mindestens 5 Sperrungen; hier die ersten 1:");
+    reads({ roadworks: { ...first, page: { hasMore: true }, counts: 2 }, closure: { rows: [] }, "roadworks,closure": { rows: near } });
+    expect(await at()).toBe("Im Zeitraum 30.11.2026–06.12.2026 5 Sperrungen und 1 Baustelle; hier die ersten 1:");
+  });
+});
+
+describe("Romanian counts", () => {
+  it("\"de\" from 20 on, by the last two digits", () => {
+    expect([1, 2, 19, 20, 43, 100, 101, 119, 120].map((n) => `${n} ${roDe(n)}x`)).toEqual(["1 x", "2 x", "19 x", "20 de x", "43 de x", "100 de x", "101 x", "119 x", "120 de x"]);
+  });
+  it("in the window's count", async () => {
+    serve([works()], { page: { hasMore: true }, counts: [{ sourceFamily: "x", situations: 43 }] });
+    expect(await head("ro")).toBe("43 de șantiere pentru 30.11.2026–06.12.2026; primele 1:");
   });
 });
 

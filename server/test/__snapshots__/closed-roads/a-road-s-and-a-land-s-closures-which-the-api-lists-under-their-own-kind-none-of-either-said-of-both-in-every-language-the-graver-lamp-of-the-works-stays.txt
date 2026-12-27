@@ -1,0 +1,9 @@
+[
+  "Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle und keine Sperrung gemeldet.",
+  "No roadworks and no closures are reported for 2026-11-30–2026-12-06.",
+  "За период 30.11.2026–06.12.2026 не сообщено ни дорожных работ, ни перекрытий.",
+  "За периода 30.11.2026 г.–06.12.2026 г. не са съобщени нито ремонтни работи, нито затваряния.",
+  "За період 30.11.2026–06.12.2026 не повідомлено ні дорожніх робіт, ні перекриттів.",
+  "Nu sunt raportate nici lucrări, nici închideri pentru 30.11.2026–06.12.2026.",
+  "30.11.2026–06.12.2026 için ne yol çalışması ne de kapanma bildirildi."
+]

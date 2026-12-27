@@ -1,0 +1,9 @@
+[
+  "Sperrungen konnten gerade nicht mitgelesen werden; ob die Straße offen ist, sagt check_road_status.",
+  "Closures could not be read just now; check_road_status says whether the road is open.",
+  "Перекрытия сейчас прочитать не удалось; открыта ли дорога, скажет check_road_status.",
+  "Затварянията не можаха да бъдат прочетени в момента; дали пътят е отворен, казва check_road_status.",
+  "Перекриття зараз прочитати не вдалося; чи відкрита дорога, скаже check_road_status.",
+  "Închiderile nu au putut fi citite acum; dacă drumul este deschis spune check_road_status.",
+  "Kapanmalar şu anda okunamadı; yolun açık olup olmadığını check_road_status söyler."
+]

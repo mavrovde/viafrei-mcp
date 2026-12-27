@@ -115,7 +115,7 @@ describe("'none' is never said without where it was looked for", () => {
 
   it.each(LANGS)("a Land asked for its roadworks is read whole, not in a circle (%s)", async (language) => {
     const { text, asked } = await run("find_roadworks_ahead", { place: "Bayern" }, language);
-    expect(asked.map((a) => [a.op, a.q["state"], a.q["kinds"]])).toEqual([["listStateRoadConditions", "09", ["roadworks"]]]);
+    expect(asked.map((a) => [a.op, a.q["state"], a.q["kinds"]])).toEqual([["listStateRoadConditions", "09", ["roadworks"]], ["listStateRoadConditions", "09", ["closure"]]]);
     const land = { de: "Bayern", en: "Bavaria", ru: "Бавария", bg: "Бавария", uk: "Баварія", ro: "Bavaria", tr: "Bavyera" }[language];
     expect(text).toContain(` ${searchedLand(land, language)}`);
   });

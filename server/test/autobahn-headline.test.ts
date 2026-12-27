@@ -153,7 +153,7 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
     await call("find_roadworks_ahead", { ...args, language: "en" });
     expect(calls.map((c) => c.operationId)).not.toContain("listRoadConditions");
     const reads = calls.filter((c) => c.operationId === "getMotorwayConditions").map((c) => c.url.searchParams);
-    expect(reads.map((q) => [q.get("kinds"), q.get("from"), q.get("to")])).toEqual(reads.map(() => ["roadworks", "2026-11-30", "2026-12-06"]));
+    expect(reads.map((q) => [q.get("kinds"), q.get("from"), q.get("to")])).toEqual(["roadworks", "closure", "roadworks,closure"].map((k) => [k, "2026-11-30", "2026-12-06"]));
     expect(reads.map((q) => q.get("limit"))).toContain(String(ROAD_READ));
   });
   it("none near: said, the road's list as before", async () => {

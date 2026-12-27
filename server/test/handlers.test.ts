@@ -470,14 +470,14 @@ describe("find_roadworks_ahead", () => {
   it("a road: the roadworks of today and the seven days after on it, the window the API's", async () => {
     const w = roadworksWindow(undefined, undefined, new Date());
     const r = await call("find_roadworks_ahead", { road: "a 3", limit: 4, language: "en" });
-    expect(paths("getMotorwayConditions")).toEqual(["/v1/motorways/A3/conditions"]);
-    expect(query("getMotorwayConditions")).toEqual([{ kinds: "roadworks", from: w.from, to: w.to, limit: "4", lang: "en" }]);
+    expect(paths("getMotorwayConditions")).toEqual(["/v1/motorways/A3/conditions", "/v1/motorways/A3/conditions"]);
+    expect(query("getMotorwayConditions")).toEqual(["roadworks", "closure"].map((kinds) => ({ kinds, from: w.from, to: w.to, limit: "4", lang: "en" })));
     expect(body(r).split("\n").slice(0, 2)).toEqual(["traffic light yellow: DWD warning.", `8 roadworks sites for ${w.from}–${w.to}; the first 2:`]);
   });
 
   it("the asked days are the window (round Q13 'next week' read a fixed fortnight)", async () => {
     await call("find_roadworks_ahead", { road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" });
-    expect(query("getMotorwayConditions")).toEqual([{ kinds: "roadworks", from: "2026-11-30", to: "2026-12-06", limit: "20", lang: "de" }]);
+    expect(query("getMotorwayConditions")).toEqual(["roadworks", "closure"].map((kinds) => ({ kinds, from: "2026-11-30", to: "2026-12-06", limit: "20", lang: "de" })));
     expect(roadworksWindow("2026-11-30", undefined, new Date())).toEqual({ from: "2026-11-30", to: "2026-12-07" });
     expect(roadworksWindow(undefined, undefined, new Date("2026-03-28T23:30:00Z"))).toEqual({ from: "2026-03-29", to: "2026-04-05" });
   });

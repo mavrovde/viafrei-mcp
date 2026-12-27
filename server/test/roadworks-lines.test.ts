@@ -98,7 +98,7 @@ describe("the answer: the window's count, the listed, nearest first for a place"
     world([site()]);
     expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n")[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 eine Baustelle:");
     world([]);
-    expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n")[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle gemeldet.");
+    expect(body(await call({ road: "A7", from: "2026-11-30", to: "2026-12-06", language: "de" })).split("\n")[1]).toBe("Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle und keine Sperrung gemeldet.");
   });
   it("no page total but the API's counts of the filtered set: the exact total, never at least (#290 AC 1, round Q13 A7: mindestens 20)", async () => {
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
