@@ -146,9 +146,13 @@ describe("roadworks rows as the API sends them", () => {
     // both ends one junction: the place is that junction, never "between X and X"
     const one = { ...row, position: { fromKm: 1, toKm: 2, junctionFrom: "Erfurt-Bindersleben", junctionTo: "Erfurt-Bindersleben" } };
     expect((["de", "en", "ru", "bg", "uk", "ro", "tr"] as const).map((l) => roadPlace(one, l))).toEqual([
-      "bei Erfurt-Bindersleben", "at Erfurt-Bindersleben", "у Erfurt-Bindersleben", "при Erfurt-Bindersleben", "біля Erfurt-Bindersleben", "la Erfurt-Bindersleben", "Erfurt-Bindersleben konumunda",
+      "bei Erfurt-Bindersleben", "at Erfurt-Bindersleben", "у Erfurt-Bindersleben", "при Erfurt-Bindersleben", "біля Erfurt-Bindersleben", "la Erfurt-Bindersleben", "Erfurt-Bindersleben yakınında",
     ]);
-    expect(factWords({ between: { from: "Bern", to: "Bern" } } as Parameters<typeof factWords>[0], "en")).toEqual(["at Bern"]);
+    const facts = (f: object, l: "en" | "ru" | "tr"): string[] => factWords(f as Parameters<typeof factWords>[0], l);
+    expect(facts({ between: { from: "Bern", to: "Bern" } }, "en")).toEqual(["at Bern"]);
+    expect(facts({ between: { from: "Bern", to: "Bern" } }, "tr")).toEqual(["Bern yakınında"]);
+    expect(facts({ posts: { fromKm: 5, toKm: 5 } }, "en")).toEqual(["at km 5"]);
+    expect(facts({ posts: { fromKm: 5, toKm: 5 } }, "ru")).toEqual(["у км 5"]);
     expect(roadPlace({ ...row, position: null }, "en")).toBe("at 50.300, 9.800");
     expect(roadPlace({ ...row, position: null, location: null }, "de")).toBeNull();
   });

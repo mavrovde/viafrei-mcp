@@ -831,14 +831,14 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
   return `- ${road === "" ? "" : `${road}: `}${[...(lead === undefined ? [] : [lead]), what, where, ...worksSaid(s, language, now)].join(" · ")} · ${withPhase(s, when, language)}${lineEnd(s, language)}`;
 }
 
-/** The words for one place: a junction's name or a point's figures. */
-const atText = (language: Language, at: string): string =>
-  pick(language, { de: `bei ${at}`, en: `at ${at}`, ru: `у ${at}`, bg: `при ${at}`, uk: `біля ${at}`, ro: `la ${at}`, tr: `${at} konumunda` });
+/** The words for one place: a point's figures, or a junction's name (Turkish says "near" of a name, "at the position of" of a point). */
+const atText = (language: Language, at: string, named = true): string =>
+  pick(language, { de: `bei ${at}`, en: `at ${at}`, ru: `у ${at}`, bg: `при ${at}`, uk: `біля ${at}`, ro: `la ${at}`, tr: named ? `${at} yakınında` : `${at} konumunda` });
 
 /**
  * Where a site lies on its road when its publisher gives no text (round 2.7.9 Q13, Q14: the API's roadworks rows
  * carry no subtitle and no description, only the chainage and a point): between its junctions, else at its
- * kilometre, else at its point. Both ends are the same junction where the API knows one alone: it is named once.
+ * kilometre, else at its point. Both ends are the same junction where the site lies at it (the API's contract): it is named once.
  * Null where the row has none of them.
  */
 export function roadPlace(s: T.RoadSituation, language: Language): string | null {
@@ -847,7 +847,7 @@ export function roadPlace(s: T.RoadSituation, language: Language): string | null
   if (p?.junctionFrom && p.junctionFrom === p.junctionTo) return atText(language, p.junctionFrom);
   if (p?.junctionFrom && p.junctionTo) return pick(language, { de: `zwischen ${p.junctionFrom} und ${p.junctionTo}`, en: `between ${p.junctionFrom} and ${p.junctionTo}`, ru: `между ${p.junctionFrom} и ${p.junctionTo}`, bg: `между ${p.junctionFrom} и ${p.junctionTo}`, uk: `між ${p.junctionFrom} і ${p.junctionTo}`, ro: `între ${p.junctionFrom} și ${p.junctionTo}`, tr: `${p.junctionFrom} ile ${p.junctionTo} arasında` });
   if (typeof p?.fromKm === "number") return typeof p.toKm === "number" && p.toKm !== p.fromKm ? `km ${n(p.fromKm)}–${n(p.toKm)}` : `km ${n(p.fromKm)}`;
-  if (s.location) return atText(language, `${s.location.lat.toFixed(3)}, ${s.location.lon.toFixed(3)}`);
+  if (s.location) return atText(language, `${s.location.lat.toFixed(3)}, ${s.location.lon.toFixed(3)}`, false);
   return null;
 }
 
@@ -1107,7 +1107,7 @@ export function factWords(f: T.RoadFacts, language: Exclude<Language, "de"> = "e
   const say = (t: string, a: string | number, b: string | number = ""): string => t.replace("{a}", String(a)).replace("{b}", String(b));
   const width = (m: number): string => String(Math.round(m * 100) / 100).replace(".", decimalMark(language === "en" ? "en" : language));
   return [
-    f.between === undefined ? (f.posts === undefined ? null : say(w.posts, f.posts.fromKm, f.posts.toKm)) : f.between.from === f.between.to ? atText(language, f.between.from) : say(w.between, f.between.from, f.between.to),
+    f.between === undefined ? (f.posts === undefined ? null : f.posts.fromKm === f.posts.toKm ? atText(language, `${["ru", "bg", "uk"].includes(language) ? "км" : "km"} ${f.posts.fromKm}`) : say(w.posts, f.posts.fromKm, f.posts.toKm)) : f.between.from === f.between.to ? atText(language, f.between.from) : say(w.between, f.between.from, f.between.to),
     f.towards === undefined ? null : say(w.towards, f.towards),
     f.lengthKm !== undefined && f.lengthKm > 0 ? say(w.over, k(f.lengthKm)) : null,
     f.lanes ?? null,

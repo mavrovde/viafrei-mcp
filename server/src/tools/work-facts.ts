@@ -106,8 +106,8 @@ export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "
   const total = s.lanes?.total ?? null;
   const paths = pathWords(language, state === "to_come");
   const [from, to] = [f.from?.trim() ?? "", f.to?.trim() ?? ""];
-  const one = `${from}${to}`;
-  const stretch = from !== "" && to !== ""
+  const one = from === to ? from : `${from}${to}`;
+  const stretch = from !== "" && to !== "" && from !== to
     ? pick(language, { de: `von ${from} bis ${to}`, en: `from ${from} to ${to}`, ru: `от ${from} до ${to}`, bg: `от ${from} до ${to}`, uk: `від ${from} до ${to}`, ro: `de la ${from} până la ${to}`, tr: `${from} ile ${to} arasında` })
     : pick(language, { de: `bei ${one}`, en: `at ${one}`, ru: `у ${one}`, bg: `при ${one}`, uk: `біля ${one}`, ro: `la ${one}`, tr: `${one} yakınında` });
   return [
