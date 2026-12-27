@@ -1107,7 +1107,7 @@ export function factWords(f: T.RoadFacts, language: Exclude<Language, "de"> = "e
   const say = (t: string, a: string | number, b: string | number = ""): string => t.replace("{a}", String(a)).replace("{b}", String(b));
   const width = (m: number): string => String(Math.round(m * 100) / 100).replace(".", decimalMark(language === "en" ? "en" : language));
   return [
-    f.between === undefined ? (f.posts === undefined ? null : f.posts.fromKm === f.posts.toKm ? atText(language, `${["ru", "bg", "uk"].includes(language) ? "км" : "km"} ${f.posts.fromKm}`) : say(w.posts, f.posts.fromKm, f.posts.toKm)) : f.between.from === f.between.to ? atText(language, f.between.from) : say(w.between, f.between.from, f.between.to),
+    f.between === undefined ? (f.posts === undefined ? null : f.posts.fromKm === f.posts.toKm ? (language === "ru" ? `на км ${f.posts.fromKm}` : atText(language, `${["bg", "uk"].includes(language) ? "км" : "km"} ${f.posts.fromKm}`)) : say(w.posts, f.posts.fromKm, f.posts.toKm)) : f.between.from === f.between.to ? atText(language, f.between.from) : say(w.between, f.between.from, f.between.to),
     f.towards === undefined ? null : say(w.towards, f.towards),
     f.lengthKm !== undefined && f.lengthKm > 0 ? say(w.over, k(f.lengthKm)) : null,
     f.lanes ?? null,

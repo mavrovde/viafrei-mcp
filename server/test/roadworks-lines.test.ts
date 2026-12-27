@@ -152,7 +152,7 @@ describe("roadworks rows as the API sends them", () => {
     expect(facts({ between: { from: "Bern", to: "Bern" } }, "en")).toEqual(["at Bern"]);
     expect(facts({ between: { from: "Bern", to: "Bern" } }, "tr")).toEqual(["Bern yakınında"]);
     expect(facts({ posts: { fromKm: 5, toKm: 5 } }, "en")).toEqual(["at km 5"]);
-    expect(facts({ posts: { fromKm: 5, toKm: 5 } }, "ru")).toEqual(["у км 5"]);
+    expect(facts({ posts: { fromKm: 5, toKm: 5 } }, "ru")).toEqual(["на км 5"]);
     expect(roadPlace({ ...row, position: null }, "en")).toBe("at 50.300, 9.800");
     expect(roadPlace({ ...row, position: null, location: null }, "de")).toBeNull();
   });
