@@ -7,6 +7,14 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.22.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.22.1...v2.22.2) (2026-12-28)
+
+
+### Fixed
+
+* **release:** a walk through the pages of a road ends where a page brings nothing new ([bd9af9b](https://github.com/mavrovde/viafrei-mcp/commit/bd9af9b5f9e1c08392f2ac12a977dc9a28f5ee69))
+* **release:** a walk through the pages of a road ends where a page brings nothing new ([ac6f7ec](https://github.com/mavrovde/viafrei-mcp/commit/ac6f7ec23c70fbb1e5ad6c9c3f3782a05e18ec39))
+
 ## [2.22.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.22.0...v2.22.1) (2026-12-28)
 
 
