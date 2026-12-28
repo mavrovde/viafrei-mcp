@@ -24,9 +24,10 @@ export default {
   disableTypeChecks: false,
   checkers: [],
   coverageAnalysis: "perTest",
-  // A test runner keeps what its mutants leave behind: a shard lost its machine after about 50 of them per runner, four
-  // runners to a shard (2.22.0 to 2.22.2; children were killed 0.1 s before the machine's shutdown signal). A new runner
-  // takes over after this many.
+  // Memory (2.22.1 and 2.22.2 lost their machines to it): Node gives a process a heap of 4 GB on a machine of 16 and
+  // clears it only near that limit, and a shard has four test runners, so the machine swapped and was stopped. All
+  // four together need under 4 GB. Each gets a limit of 2 GB, and a new one takes over after this many mutants.
+  testRunnerNodeArgs: ["--max-old-space-size=2048"],
   maxTestRunnerReuse: 15,
   // The lines of a cut statement another shard judges (scripts/mutation-skip.mjs).
   plugins: ["@stryker-mutator/*", "./scripts/mutation-skip.mjs"],
