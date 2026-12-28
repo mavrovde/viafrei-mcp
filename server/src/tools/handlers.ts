@@ -378,8 +378,8 @@ const PLANNED_RANK = 8;
  */
 function autobahnRank(s: T.RoadSituation, now: Date): number {
   const current = inForce(s, now);
-  if (current && lampReasonOf(s) === "safety") return 0;
-  if (current && (s.kind === "hazard" || s.kind === "accident")) return 1;
+  if (current && (lampReasonOf(s) === "safety" || namesDanger(s))) return 0;
+  if (current && (s.kind === "hazard" || s.kind === "accident" || (s.kind === "other" && foldedWords(s).includes("unfall")))) return 1;
   if (isJam(s)) return 3;
   if (wordsToCome(s, now)) return PLANNED_RANK;
   if (isClosure(s)) return closureScopeOf(s) === "ramp" ? 5 : 4;
@@ -1569,14 +1569,27 @@ function roadClassOf(road: string): string {
   return road.startsWith("A") ? "motorway" : road.startsWith("B") ? "federal" : "state";
 }
 
+/** What an entry's publisher says, folded as the API's lamp rule folds it: lower case, umlauts written out, one space. */
+function foldedWords(s: T.RoadSituation): string {
+  const umlauts: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
+  return [publisherHeadline(s), s.subtitle ?? "", s.description ?? ""].join(" | ").toLowerCase().replace(/[äöüß]/gu, (c) => umlauts[c]!).replace(/\s+/gu, " ");
+}
+
 /**
- * A danger on the road by its words, the API's lamp rule (its safety words over the folded text: lower case, umlauts
- * written out, one space): a wrong-way driver, a person, an animal or an object on the road, an accident with the road
- * closed (a closed lane is none).
+ * A report that names somebody or something on the road in other words than the lamp's rule knows ("Personen auf
+ * Fahrbahn", "Gegenstände auf der A3"), for the order of a list alone: the lamp keeps the API's rule (saysDanger).
+ */
+function namesDanger(s: T.RoadSituation): boolean {
+  return (s.kind === "hazard" || s.kind === "accident" || s.kind === "other")
+    && /falschfahr|geisterfahr|(?:person(?:en)?|fussgaenger(?:in(?:nen)?)?|radfahrer|kind(?:er)?|menschen|tiere?|wild|hunde?|pferde?|rinder|kuehe|schafe?|gegenstaende?n?|gegenstand|hindernis(?:se)?|ladung|teile|reifen|baum|baeume|truemmer) (?:liegen |liegt |laufen |laeuft )?auf /u.test(foldedWords(s));
+}
+
+/**
+ * A danger on the road by its words, the API's lamp rule (its safety words over the folded text): a wrong-way driver, a
+ * person, an animal or an object on the road, an accident with the road closed (a closed lane is none).
  */
 function saysDanger(s: T.RoadSituation): boolean {
-  const umlauts: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
-  const text = [publisherHeadline(s), s.subtitle ?? "", s.description ?? ""].join(" | ").toLowerCase().replace(/[äöüß]/gu, (c) => umlauts[c]!).replace(/\s+/gu, " ");
+  const text = foldedWords(s);
   const closed = "(?:vollsperrung|voll gesperrt|vollgesperrt|fahrbahn (?:ist )?(?:voll )?(?:gesperrt|blockiert)|alle fahrstreifen (?:sind )?(?:gesperrt|blockiert)|autobahn (?:ist )?gesperrt|richtungsfahrbahn (?:ist )?gesperrt)";
   return /falschfahrer|geisterfahrer|falsch fahrend|entgegenkommendes fahrzeug|in falscher fahrtrichtung/u.test(text)
     || /(?:personen?|fussgaenger(?:in)?|menschen|tiere?|gegenstaende?|gegenstand|hindernis(?:se)?|ladung|ladungsteile|fahrzeugteile) auf (?:der|die) (?:fahrbahn|autobahn)|verlorene ladung|ladung verloren/u.test(text)
