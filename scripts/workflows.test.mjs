@@ -130,7 +130,7 @@ function faults(files) {
 
     // Every mutant once a night, by one schedule and by hand, and by no release; one job alone may write, and issues only.
     const night = files['mutation-nightly.yml'] ?? '';
-    if (!night.includes('\non:\n  schedule:\n    - cron: "17 2 * 1-3,11,12 *" # UTC, November to March\n    - cron: "17 1 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
+    if (!night.includes('\non:\n  schedule:\n    - cron: "47 1 * 1-3,11,12 *" # UTC, November to March\n    - cron: "47 0 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
     if (!textOf('mutation-nightly.yml', 'question').includes('scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"')) out.push('mutation-nightly.yml: does not ask whether main has changed');
     if (!textOf('mutation-nightly.yml', 'mutation').includes("    if: needs.question.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml")) out.push('mutation-nightly.yml: does not judge every mutant when it must');
     const red = textOf('mutation-nightly.yml', 'report');
