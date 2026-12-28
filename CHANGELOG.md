@@ -7,6 +7,30 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.22.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.21.1...v2.22.0) (2026-12-28)
+
+
+### Added
+
+* **roads:** dangers come first in every answer, and a train of several numbers is one departure ([93ced11](https://github.com/mavrovde/viafrei-mcp/commit/93ced11e2a5dfcaadcef4b4d1eecab5e3fb6f982))
+* **trains:** a night train of several numbers is one departure with its further names ([ff89625](https://github.com/mavrovde/viafrei-mcp/commit/ff896250cbef577a0ea3a5f771781d7465be78f5))
+
+
+### Fixed
+
+* **answers:** a day of another year is said with its year ([24713d6](https://github.com/mavrovde/viafrei-mcp/commit/24713d6a6ae3ea01a78a410bb6fb5b63da517a2f))
+* **departures:** the platform's noun is a word in every language, never its code ([84c95fd](https://github.com/mavrovde/viafrei-mcp/commit/84c95fd81dcd5ca6d9772d44e311e4e31f8e7e89))
+* **roads:** a jam's place is read from the message's own text before its bare point ([a3c8e6e](https://github.com/mavrovde/viafrei-mcp/commit/a3c8e6e068cc3ecccc36143623d9b42ddb8c6313))
+* **roads:** a police message of more than 100 characters no longer fills the first line of a jam ([f37b92f](https://github.com/mavrovde/viafrei-mcp/commit/f37b92f2da9a51c2f69e94b1823195115921b6c0))
+* **roads:** an answer over several roads names every road asked, and shares its limit ([236634a](https://github.com/mavrovde/viafrei-mcp/commit/236634a4dad02ac8f1a6477feb3d4ba2dcfcc15e))
+* **roads:** for one road `events` ends where the text is full and the rest follows by cursor; a danger is named by a whole word, never inside "Fahrstreifen" or "Ortsteile" ([080365e](https://github.com/mavrovde/viafrei-mcp/commit/080365eac9b77ff33196effc14f4637adff6dec8))
+* **roads:** no limit hides a danger: wrong-way drivers, hazards and accidents first on every road, read a page and cut afterwards; the limit is 20 in the schema as in the code ([7bd71d5](https://github.com/mavrovde/viafrei-mcp/commit/7bd71d5eefeb67f5283c408671946ca02b9e1820))
+* **roads:** one order on every page: beside a place, or where the dangers are read on their own, each entry comes once; a Land and a position say what they leave out ([6bba9bf](https://github.com/mavrovde/viafrei-mcp/commit/6bba9bff625ce55ecfdc7eb3b71603d6039cd0f9))
+* **roads:** restrictions beside an answer are counted "at least" where more exist, each once in the data too, and the notes are about those shown ([6907911](https://github.com/mavrovde/viafrei-mcp/commit/6907911e524466fb065c71a47344897cf3bb70f5))
+* **roads:** somebody or something on the road leads the list in whatever words the publisher says it; the lamp keeps the rule of the API ([aecd2b8](https://github.com/mavrovde/viafrei-mcp/commit/aecd2b85ae345457a67b1caaefdf396273361916))
+* **roads:** the events of check_autobahn_traffic are ordered by gravity, no longer grouped by road (`road` stands on each); the default limit is 20 ([42ea9a2](https://github.com/mavrovde/viafrei-mcp/commit/42ea9a216265e38eaffec407423881fc60b1ace9))
+* **roads:** the reason "narrowing" is works or a restriction, and the roadworks ahead name the restriction ([9432a35](https://github.com/mavrovde/viafrei-mcp/commit/9432a356cbe610522cc0f6cdc86e9c722582e606))
+
 ## [2.21.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.21.0...v2.21.1) (2026-12-27)
 
 
