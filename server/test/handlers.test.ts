@@ -105,7 +105,7 @@ describe("check_autobahn_traffic", () => {
     calls.length = 0;
     const one = await call("check_autobahn_traffic", { roads: ["A1"], language: "en" });
     expect(meta(one)["nextCursor"]).toBe("next-1");
-    expect(body(one)).toBe("A1 — No jam reported.\ntraffic light yellow: roadworks narrowing the carriageway.\n… more entries on the next page.");
+    expect(body(one)).toBe("A1 — No jam reported.\ntraffic light yellow: roadworks or a restriction.\n… more entries on the next page.");
   });
 
   it("without a limit lists twenty situations", async () => {
@@ -120,13 +120,13 @@ describe("check_autobahn_traffic", () => {
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
     expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "1", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 lane narrowing.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
+    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 roadworks site or restriction.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {
     const r = await call("check_autobahn_traffic", { ...at, radius_km: 3, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "3000", road_class: "motorway", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported. Searched within 25 km of 52.520, 13.405.\ntraffic light yellow: roadworks narrowing the carriageway.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
+    expect(body(r)).toBe("No jam reported. Searched within 25 km of 52.520, 13.405.\ntraffic light yellow: roadworks or a restriction.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
   });
 
   for (const language of LANGS) {
@@ -330,7 +330,7 @@ describe("check_autobahn_traffic leads with the jams", () => {
   it("the first line counts the jams (jam and long_jam reasons) and names them with place and delay; the jams lead the list", async () => {
     const l = await lines([works, jam({ subtitle: "AS Metten", delayMin: 12 }), jam()], reasons(4));
     expect(l[0]).toBe("A3 — 4 Staus: A3 AS Metten +12 min; A3 Ort nicht angegeben; 2 weitere.");
-    expect(l[1]).toBe("Ampel Gelb: Baustelle, Fahrbahn eingeengt.");
+    expect(l[1]).toBe("Ampel Gelb: Baustelle oder Einschränkung.");
     expect(l.filter((x) => x.startsWith("• ")).map((x) => x.split(":")[0])).toEqual(["• Stau", "• Stau", "• Baustelle"]);
     expect(l[3]).toMatch(/^• Stau: A3, Ort nicht angegeben/u);
     expect((await lines([jam({ subtitle: "AS Metten", delayMin: 12 })], reasons(1), "en"))[0]).toBe("A3 — 1 jam: A3 AS Metten +12 min.");
@@ -489,7 +489,7 @@ describe("find_roadworks_ahead", () => {
       expect(query("resolvePlace")).toEqual([{ q: "Köln", lang: "en" }]);
       const w = roadworksWindow(undefined, undefined, new Date());
       expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", radius_m: "50000", kinds: "roadworks", from: w.from, to: w.to, limit: "100", lang: "en" }]);
-      expect(body(r).split("\n").slice(0, 3)).toEqual(["traffic light yellow: roadworks narrowing the carriageway.", "Searched within 25 km of Matfienland.", `One roadworks site for ${w.from}–${w.to}:`]);
+      expect(body(r).split("\n").slice(0, 3)).toEqual(["traffic light yellow: roadworks or a restriction.", "Searched within 25 km of Matfienland.", `One roadworks site for ${w.from}–${w.to}:`]);
       expect(body(r).split("\n")[3]).toMatch(/^- A103: Roadworks \(Baustelle\) · .+ · .+ · 500 m$/u);
     });
   }
@@ -2025,7 +2025,7 @@ describe("parity of four answers with today's server", () => {
     const lines = body(await call("check_road_status", { road: "A1", limit: 3, language: "en" })).split("\n");
     expect(query("getMotorwayConditions")).toEqual([{ limit: "100", lang: "en" }]);
     expect(lines).toEqual([
-      "A1: 1× full closure, 13× junction ramp closed, 2× roadworks narrowing the carriageway.",
+      "A1: 1× full closure, 13× junction ramp closed, 2× roadworks or a restriction.",
       '• Closure (Sperrung) A1: Provider text (German): "A1 Brückenarbeiten · AS Beispiel-Nord" (from 10/10/2026, 00:00)',
       '• Roadworks (Baustelle) A1: Provider text (German): "A1 Fahrbahnerneuerung · Beispielstadt -> Musterstadt — Zeitraum dieser Bauphase: bis 26.02.27" (03/08/2026, 06:00–26/02/2027, 18:00)',
       "• Jam (Stau) A1: (until 24/11/2026, 20:35)",

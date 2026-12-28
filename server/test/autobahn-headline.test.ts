@@ -316,8 +316,8 @@ describe("landCountsLine (#289 AC 5)", () => {
   ];
   const of = (r: T.LampReason[] | undefined, situations: T.RoadSituation[] = []) => (r === undefined ? { situations } : { lampReasons: r, situations });
   it("says the Land's closures, ramp closures and narrowings as counted, planned ones with them, in that order, jams and weather left out", () => {
-    expect(landCountsLine(of(reasons), "de")).toBe("Gezählt, in Kraft und geplant: 5 Vollsperrungen, 8 gesperrte Anschlussstellen, 127 Fahrbahnverengungen.");
-    expect(landCountsLine(of(reasons), "en")).toBe("Counted, in force and planned: 5 full closures, 8 ramp closures, 127 lane narrowings.");
+    expect(landCountsLine(of(reasons), "de")).toBe("Gezählt, in Kraft und geplant: 5 Vollsperrungen, 8 gesperrte Anschlussstellen, 127 Baustellen oder Einschränkungen.");
+    expect(landCountsLine(of(reasons), "en")).toBe("Counted, in force and planned: 5 full closures, 8 ramp closures, 127 roadworks sites or restrictions.");
   });
   it("a closure the API counted as the road's whose text names a ramp is counted as a ramp, as the lamp and the list read it (round Q2)", () => {
     const two: T.LampReason[] = [{ reason: "road_closed", lamp: "red", count: 2 }];
@@ -344,7 +344,7 @@ describe("landCountsLine (#289 AC 5)", () => {
   });
   it("leaves out a reason with no count, and is null when none is counted or no reasons came", () => {
     expect(landCountsLine(of([{ reason: "ramp_closed", lamp: "amber", count: 2 }, { reason: "road_closed", lamp: "red", count: 0 }]), "en")).toBe("Counted, in force and planned: 2 ramp closures.");
-    expect(landCountsLine(of([{ reason: "narrowing", lamp: "amber", count: 1 }]), "en")).toBe("Counted, in force and planned: 1 lane narrowing.");
+    expect(landCountsLine(of([{ reason: "narrowing", lamp: "amber", count: 1 }]), "en")).toBe("Counted, in force and planned: 1 roadworks site or restriction.");
     expect(landCountsLine(of([{ reason: "road_closed", lamp: "red", count: 1 }]), "ru")).toBe("Посчитано, действующие и запланированные: полные перекрытия: 1.");
     expect(landCountsLine(of([{ reason: "jam", lamp: "amber", count: 4 }]), "de")).toBeNull();
     expect(landCountsLine(of([]), "de")).toBeNull();
