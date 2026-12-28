@@ -7,6 +7,20 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.22.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.22.2...v2.22.3) (2026-12-28)
+
+
+### Fixed
+
+* **release:** a mutation runner gets 2 GB and starts anew after fifteen mutants ([2982a3e](https://github.com/mavrovde/viafrei-mcp/commit/2982a3e7d9c3f47b51738aba769047db52eadd95))
+* **release:** a mutation runner starts anew after fifteen mutants, and the machine tells its memory ([f7642af](https://github.com/mavrovde/viafrei-mcp/commit/f7642af30f884e67772b70e873eb1b4b49e2a529))
+* **release:** a test runner is renewed after five mutants ([6581414](https://github.com/mavrovde/viafrei-mcp/commit/65814141a8251d4a4f7f034d74d2c888317b0806))
+* **release:** six word tables are built in functions, the two pools go ([2e7ac81](https://github.com/mavrovde/viafrei-mcp/commit/2e7ac8109b5efe7e321b1f6aebbb80e5c1f8745b))
+* **release:** the full mutation run is cut finer for two runners a machine ([c30663e](https://github.com/mavrovde/viafrei-mcp/commit/c30663e0c6f13c75ef391d46109bc68c64615a40))
+* **release:** the test runners share two memory pools ([570fc62](https://github.com/mavrovde/viafrei-mcp/commit/570fc6200568fa1e7df570f3bea31de1dff0387c))
+* **release:** two mutation runners share a machine, not four ([f4fef2b](https://github.com/mavrovde/viafrei-mcp/commit/f4fef2b71ed5dd7d1af8bedd20439fa89d335fff))
+* **release:** two mutation runners share a machine, with 2 GB of heap each ([70a4e79](https://github.com/mavrovde/viafrei-mcp/commit/70a4e79ff7dc1c294f77fa0f80bac0354d21039d))
+
 ## [2.22.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.22.1...v2.22.2) (2026-12-28)
 
 
