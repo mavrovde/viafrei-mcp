@@ -185,14 +185,20 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
     };
     mockServer.use(rawHandlerFor("getMotorwayConditions", answer(rows)), rawHandlerFor("listRoadConditions", answer(near)));
   }
-  /** Every page's ids, to the last or to `most` pages. */
-  async function pages(args: Record<string, unknown>, most = 300): Promise<string[][]> {
+  /**
+   * Every page's ids, to the last or to `most` pages: more than any list here has. A cursor that never ends (a mutant's)
+   * is walked no further, and a page without a new entry ends the test: each page reads the road again, its memory grows
+   * with the walk, and a walk outlives its test's time limit.
+   */
+  async function pages(args: Record<string, unknown>, most = 12): Promise<string[][]> {
     const got: string[][] = [];
     let cursor: string | undefined;
     do {
       const { r } = await ask({ roads: ["A3"], ...args, ...(cursor === undefined ? {} : { cursor }) });
       expect(r.isError).toBeUndefined();
-      got.push(ids(r));
+      const page = ids(r);
+      expect(page.some((id) => !got.flat().includes(id)), "a page brings something new").toBe(true);
+      got.push(page);
       cursor = (r._meta as { nextCursor?: string } | undefined)?.nextCursor;
       vi.setSystemTime(Date.now() + 60_000);
     } while (cursor !== undefined && got.length < most);
