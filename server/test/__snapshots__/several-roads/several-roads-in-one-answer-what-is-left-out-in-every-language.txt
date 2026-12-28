@@ -1,0 +1,16 @@
+[
+  "… 1 weitere Meldung zur A1, hier nicht gelistet; eine Frage nur zur A1 zeigt mehr.",
+  "… mindestens 1 weitere Meldung zur A3, hier nicht gelistet; eine Frage nur zur A3 zeigt mehr.",
+  "… 1 more report on the A1, not listed here; a question about the A1 alone shows more.",
+  "… at least 1 more report on the A3, not listed here; a question about the A3 alone shows more.",
+  "… ещё сообщений о A1, не перечисленных здесь: 1; больше покажет вопрос только о A1.",
+  "… ещё сообщений о A3, не перечисленных здесь: не менее 1; больше покажет вопрос только о A3.",
+  "… още съобщения за A1, неизброени тук: 1; повече показва въпрос само за A1.",
+  "… още съобщения за A3, неизброени тук: поне 1; повече показва въпрос само за A3.",
+  "… ще повідомлень про A1, не перелічених тут: 1; більше покаже запитання лише про A1.",
+  "… ще повідомлень про A3, не перелічених тут: щонайменше 1; більше покаже запитання лише про A3.",
+  "… încă 1 raportare despre A1, nelistată aici; o întrebare doar despre A1 arată mai mult.",
+  "… încă cel puțin 1 raportare despre A3, nelistată aici; o întrebare doar despre A3 arată mai mult.",
+  "… A1 için burada listelenmeyen 1 bildirim daha; yalnızca A1 sorulursa daha fazlası görünür.",
+  "… A3 için burada listelenmeyen en az 1 bildirim daha; yalnızca A3 sorulursa daha fazlası görünür."
+]

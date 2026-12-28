@@ -79,10 +79,10 @@ describe("check_autobahn_traffic's head and last line", () => {
     expect(lines[2]).toMatch(/^A9, road-wide: 0 jams/u);
     expect(lines[3]).toBe("… more entries on the next page.");
   });
-  it("neither without the figures and a next page, nor for several roads", async () => {
+  it("neither without the figures and a next page, and several roads say what each leaves out", async () => {
     expect((await run({ roadWide: null }, null))[2]).toBe("");
     expect((await run({}, null))[2]).toBe("");
-    expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual([]);
+    expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual(["A9", "A7"].map((x) => `… at least 1 more report on the ${x}, not listed here; a question about the ${x} alone shows more.`));
   });
 });
 

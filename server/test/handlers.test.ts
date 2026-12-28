@@ -3075,8 +3075,8 @@ describe("motorway numbers no register knows, and the lamp in words", () => {
     register(["A3", "A9"]);
     const r = await call("check_autobahn_traffic", { roads: ["A8", "A9"], language: "en" });
     expect(r.isError).toBeFalsy();
-    expect(body(r).split("\n\n")[0]).toEqual("A8: not a known motorway number — not a German motorway I can say anything about. Nearest real numbers: A3, A9.");
-    expect(body(r).split("\n\n")[1]!.split("\n")[1]!.startsWith("traffic light ")).toBe(true);
+    expect(body(r).split("\n")[0]).toEqual("A8: not a known motorway number — not a German motorway I can say anything about. Nearest real numbers: A3, A9.");
+    expect(body(r).split("\n")[1]).toMatch(/^A9 — .*\. traffic light /u);
   });
 
   it("the nearest numbers: the number without its last digit first, then the closest, in number order", () => {

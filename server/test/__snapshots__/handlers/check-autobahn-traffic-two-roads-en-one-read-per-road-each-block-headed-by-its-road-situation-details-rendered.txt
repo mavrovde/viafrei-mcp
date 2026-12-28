@@ -1,9 +1,10 @@
-A1 — 1 jam: A1 at 52.201, 9.149 +12 min.
-traffic light yellow: roadworks or a restriction.
-• Hazard (Gefahr): A1, since 10:00, until 12:00, +12 min, about 1.8 km away — Provider text (German): "Stau · Richtung Köln"
-• Hazard (Gefahr): since 2026-03-28 19:09, about 0.4 km away — Provider text (German): "Unfall"
+A1 — 1 jam: A1 at 52.201, 9.149 +12 min. traffic light yellow: roadworks or a restriction.
+A7 — 1 jam: A1 at 52.201, 9.149 +12 min. traffic light yellow: roadworks or a restriction.
 
-A7 — 1 jam: A1 at 52.201, 9.149 +12 min.
-traffic light yellow: roadworks or a restriction.
+A1:
 • Hazard (Gefahr): A1, since 10:00, until 12:00, +12 min, about 1.8 km away — Provider text (German): "Stau · Richtung Köln"
-• Hazard (Gefahr): since 2026-03-28 19:09, about 0.4 km away — Provider text (German): "Unfall"
+… at least 1 more report on the A1, not listed here; a question about the A1 alone shows more.
+
+A7:
+• Hazard (Gefahr): A1, since 10:00, until 12:00, +12 min, about 1.8 km away — Provider text (German): "Stau · Richtung Köln"
+… at least 1 more report on the A7, not listed here; a question about the A7 alone shows more.

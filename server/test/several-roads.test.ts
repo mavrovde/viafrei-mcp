@@ -1,0 +1,120 @@
+/**
+ * check_autobahn_traffic over several roads (viafrei-api#599, production on 28 December 2026): asked for A1, A3 and A4
+ * the text held 20 entries of the A1 and three of the A3, reached TOOL_RESULT_CHARS, and the A4 was missing without a
+ * word. No road asked may be missing from the text.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpResponse } from "msw";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type * as T from "../src/api/types.js";
+import { LANGUAGES, TOOL_RESULT_CHARS } from "../src/presentation.js";
+import { sharedLimit } from "../src/tools/handlers.js";
+import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
+import { connect, textOf } from "./harness.js";
+import { pinned } from "./pinned.js";
+
+beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-28T06:40:00Z")); });
+afterEach(() => { vi.useRealTimers(); mockServer.resetHandlers(); calls.length = 0; });
+afterAll(() => mockServer.close());
+
+type Read = { situations: T.RoadSituation[]; hasMore?: boolean; data?: Partial<T.RoadConditionsData> };
+const example = () => exampleOf<{ data: T.RoadConditionsData; meta: Record<string, unknown> }>("getMotorwayConditions");
+/** A works entry as long as the road operator's are: some 350 characters a line. */
+const LONG = `Zeitraum dieser Bauphase: Beginn: 13.01.25 um 09:00 Uhr Ende: 28.10.27 um 00:00 Uhr ${"Umleitung ".repeat(20)}`;
+const works = (road: string, i: number, text: string): T.RoadSituation => {
+  const { distanceM: _, ...row } = example().data.situations[0]!;
+  return {
+    ...row, id: `${road}-${i}`, kind: "roadworks", severity: "minor", road, headline: `${road} Ersatzneubau der Brücke Nummer ${i} zwischen zwei Anschlussstellen`, subtitle: null, directionText: "Bremen -> Osnabrück",
+    description: text, validity: { from: "2026-08-03T04:00:00Z", until: "2027-02-26T17:00:00Z" }, delayMin: null,
+  };
+};
+const some = (road: string, n: number, text = LONG): Read => ({ situations: Array.from({ length: n }, (_, i) => works(road, i, text)) });
+
+function serve(roads: Record<string, Read>): void {
+  mockServer.use(handlerFor("getMotorwayConditions", (url) => {
+    const read = roads[url.pathname.split("/").at(-2)!];
+    if (read === undefined) return problem(404, "not_found");
+    const ex = example();
+    return HttpResponse.json({ ...ex, data: { ...ex.data, lamp: "amber", lampReason: "narrowing", lampReasons: [], counts: [], ...read.data, situations: read.situations }, meta: { ...ex.meta, page: { limit: 20, hasMore: read.hasMore === true, nextCursor: null } } });
+  }));
+}
+async function ask(args: Record<string, unknown>): Promise<{ text: string; body: string; r: CallToolResult }> {
+  const { client, close } = await connect();
+  try {
+    const r = (await client.callTool({ name: "check_autobahn_traffic", arguments: { language: "de", ...args } })) as CallToolResult;
+    const text = textOf(r);
+    return { text, body: text.slice(0, text.lastIndexOf("\n\n")), r };
+  } finally {
+    await close();
+  }
+}
+/** How many entries of a road the text lists. */
+const listed = (text: string, road: string): number => text.split("\n").filter((l) => l.startsWith(`• Baustelle: ${road} `)).length;
+const FIVE = ["A1", "A2", "A3", "A4", "A5"];
+
+describe("several roads in one answer", () => {
+  it("every road asked stands in one line first, and none is missing where the entries are long", async () => {
+    serve({ A1: some("A1", 20), A3: some("A3", 20), A4: some("A4", 20) });
+    const { body, r } = await ask({ roads: ["A1", "A3", "A4"] });
+    expect(body.split("\n").slice(0, 3)).toEqual(["A1", "A3", "A4"].map((x) => `${x} — Kein Stau gemeldet. Ampel Gelb: Baustelle oder Einschränkung.`));
+    expect(["A1", "A3", "A4"].map((x) => listed(body, x))).toEqual([7, 7, 6]);
+    for (const [road, left] of [["A1", 13], ["A3", 13], ["A4", 14]] as const) expect(body).toContain(`\n… ${left} weitere Meldungen zur ${road}, hier nicht gelistet; eine Frage nur zur ${road} zeigt mehr.`);
+    expect(body.length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
+    const data = r.structuredContent as { events: { road: string }[]; byRoad: Record<string, unknown>[] };
+    expect(data.events.map((e) => e.road).join(" ")).toBe([...Array<string>(7).fill("A1"), ...Array<string>(7).fill("A3"), ...Array<string>(6).fill("A4")].join(" "));
+    expect(data.byRoad).toMatchObject([{ road: "A1", entriesListed: 7, more: true }, { road: "A3", entriesListed: 7, more: true }, { road: "A4", entriesListed: 6, more: true }]);
+  });
+  it("where the text is full before the limit, the roads are cut alike and each says what it leaves out", async () => {
+    serve(Object.fromEntries(FIVE.map((x) => [x, { ...some(x, 50), hasMore: x === "A5" }])));
+    const { body, text } = await ask({ roads: FIVE, limit: 50 });
+    const n = FIVE.map((x) => listed(body, x));
+    expect(Math.max(...n) - Math.min(...n)).toBeLessThanOrEqual(1);
+    expect(Math.min(...n)).toBeGreaterThan(1);
+    expect(body.length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
+    expect(body.length).toBeGreaterThan(TOOL_RESULT_CHARS - 500);
+    expect(body).toContain(`… ${50 - n[0]!} weitere Meldungen zur A1`);
+    expect(body).toContain(`… mindestens ${50 - n[4]!} weitere Meldungen zur A5`);
+    expect(body.split("\n")).not.toContain("…");
+    expect(text.slice(body.length)).toContain(" · Stand ");
+  });
+  it("a limit below the number of roads leaves no road out; a road without entries has its line alone, an unknown one its sentence", async () => {
+    serve({ A1: some("A1", 3, "kurz"), A3: { situations: [] }, A4: some("A4", 1, "kurz") });
+    const l = (await ask({ roads: ["A1", "A3", "A99", "A4"], limit: 1 })).body.split("\n");
+    expect(l.slice(0, 4).map((x) => x.split(/[ :]/u)[0])).toEqual(["A1", "A3", "A99", "A4"]);
+    expect(l[2]).toMatch(/^A99: keine bekannte Autobahnnummer/u);
+    expect(l.slice(4)).toEqual(["", "A1:", expect.stringMatching(/^• Baustelle: A1 /u), "", "A4:", "… 1 weitere Meldung zur A4, hier nicht gelistet; eine Frage nur zur A4 zeigt mehr."]);
+  });
+  it("the plans of a road count as its entries, and its figures head its part", async () => {
+    const roadWide: T.RoadWide = { asOf: "2026-12-28T06:38:00Z", jams: 0, warnings: 0, closures: 1, roadworks: 2, police: { jams: 0, closures: 0, restrictions: 0, roadworks: 0, reports: 0 }, announced: { from: null, closures: 0, roadworks: 0, reports: 0 }, measured: null };
+    const plannedNow = [{ where: "Grünpflege", window: { from: "2026-12-28T05:00:00Z", to: "2026-12-28T10:00:00Z" } }];
+    serve({ A1: { ...some("A1", 1, "kurz"), data: { roadWide, plannedNow } }, A3: { situations: [], hasMore: true } });
+    const l = (await ask({ roads: ["A1", "A3"] })).body.split("\n");
+    expect(l[3]).toMatch(/^A1, gesamte Strecke: 0 Staus; /u);
+    expect(l[5]).toMatch(/^• Arbeitsstelle kürzerer Dauer .* A1: Grünpflege/u);
+    expect(l.slice(6)).toEqual(["", "A3:", "… mindestens 1 weitere Meldung zur A3, hier nicht gelistet; eine Frage nur zur A3 zeigt mehr."]);
+  });
+  it("one road alone keeps its form and the whole limit", async () => {
+    serve({ A1: some("A1", 20, "kurz") });
+    const { body } = await ask({ roads: ["A1"] });
+    expect(body.split("\n").slice(0, 2)).toEqual(["A1 — Kein Stau gemeldet.", "Ampel Gelb: Baustelle oder Einschränkung."]);
+    expect(listed(body, "A1")).toBe(20);
+    expect(body).not.toContain("nicht gelistet");
+  });
+  it("what is left out, in every language", async () => {
+    serve({ A1: some("A1", 2, "kurz"), A3: { ...some("A3", 25, "kurz"), hasMore: true } });
+    const said: string[] = [];
+    for (const language of LANGUAGES) said.push(...(await ask({ roads: ["A1", "A3"], limit: 2, language })).body.split("\n").filter((l) => l.startsWith("…")));
+    await pinned("several-roads", said);
+  });
+});
+
+describe("a limit shared between roads", () => {
+  it("one a road in turns; what a short road leaves goes to the others; never more than asked or held", () => {
+    expect(sharedLimit([20, 20, 20], 20)).toEqual([7, 7, 6]);
+    expect(sharedLimit([20, 1, 20], 10)).toEqual([5, 1, 4]);
+    expect(sharedLimit([3, 0, 2], 20)).toEqual([3, 0, 2]);
+    expect(sharedLimit([5, 5, 5], 2)).toEqual([1, 1, 0]);
+    expect(sharedLimit([], 5)).toEqual([]);
+  });
+});
