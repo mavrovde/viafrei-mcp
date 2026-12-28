@@ -8,8 +8,8 @@ import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES, TOOL_RESULT_CHARS } from "../src/presentation.js";
-import { sharedLimit } from "../src/tools/handlers.js";
-import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
+import { roadsInTurns, trafficKinds } from "../src/tools/handlers.js";
+import { calls, exampleOf, handlerFor, mockServer, problem, rawHandlerFor } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
 
@@ -62,7 +62,7 @@ describe("several roads in one answer", () => {
     for (const [road, left] of [["A1", 13], ["A3", 13], ["A4", 14]] as const) expect(body).toContain(`\n… ${left} weitere Meldungen zur ${road}, hier nicht gelistet; eine Frage nur zur ${road} zeigt mehr.`);
     expect(body.length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
     const data = r.structuredContent as { events: { road: string }[]; byRoad: Record<string, unknown>[] };
-    expect(data.events.map((e) => e.road).join(" ")).toBe([...Array<string>(7).fill("A1"), ...Array<string>(7).fill("A3"), ...Array<string>(6).fill("A4")].join(" "));
+    expect(data.events.map((e) => e.road).join(" ")).toBe(Array.from({ length: 20 }, (_, i) => ["A1", "A3", "A4"][i % 3]).join(" "));
     expect(data.byRoad).toMatchObject([{ road: "A1", entriesListed: 7, more: true }, { road: "A3", entriesListed: 7, more: true }, { road: "A4", entriesListed: 6, more: true }]);
   });
   it("where the text is full before the limit, the roads are cut alike and each says what it leaves out", async () => {
@@ -83,7 +83,7 @@ describe("several roads in one answer", () => {
     const l = (await ask({ roads: ["A1", "A3", "A99", "A4"], limit: 1 })).body.split("\n");
     expect(l.slice(0, 4).map((x) => x.split(/[ :]/u)[0])).toEqual(["A1", "A3", "A99", "A4"]);
     expect(l[2]).toMatch(/^A99: keine bekannte Autobahnnummer/u);
-    expect(l.slice(4)).toEqual(["", "A1:", expect.stringMatching(/^• Baustelle: A1 /u), "", "A4:", "… 1 weitere Meldung zur A4, hier nicht gelistet; eine Frage nur zur A4 zeigt mehr."]);
+    expect(l.slice(4)).toEqual(["", "A1:", expect.stringMatching(/^• Baustelle: A1 /u), "… 2 weitere Meldungen zur A1, hier nicht gelistet; eine Frage nur zur A1 zeigt mehr.", "", "A4:", "… 1 weitere Meldung zur A4, hier nicht gelistet; eine Frage nur zur A4 zeigt mehr."]);
   });
   it("the plans of a road count as its entries, and its figures head its part", async () => {
     const roadWide: T.RoadWide = { asOf: "2026-12-28T06:38:00Z", jams: 0, warnings: 0, closures: 1, roadworks: 2, police: { jams: 0, closures: 0, restrictions: 0, roadworks: 0, reports: 0 }, announced: { from: null, closures: 0, roadworks: 0, reports: 0 }, measured: null };
@@ -121,12 +121,107 @@ describe("several roads in one answer", () => {
   });
 });
 
-describe("a limit shared between roads", () => {
-  it("one a road in turns; what a short road leaves goes to the others; never more than asked or held", () => {
-    expect(sharedLimit([20, 20, 20], 20)).toEqual([7, 7, 6]);
-    expect(sharedLimit([20, 1, 20], 10)).toEqual([5, 1, 4]);
-    expect(sharedLimit([3, 0, 2], 20)).toEqual([3, 0, 2]);
-    expect(sharedLimit([5, 5, 5], 2)).toEqual([1, 1, 0]);
-    expect(sharedLimit([], 5)).toEqual([]);
+/** Another kind of entry on a road. */
+const other = (road: string, id: string, kind: T.RoadSituation["kind"], headline: string, o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({ ...works(road, 0, "kurz"), id, kind, headline, severity: "info", ...o });
+const driver = (road: string): T.RoadSituation => other(road, `${road}-driver`, "hazard", "Falschfahrer");
+const crash = (road: string): T.RoadSituation => other(road, `${road}-crash`, "accident", "Unfall");
+const shut = (road: string): T.RoadSituation => other(road, `${road}-shut`, "closure", "Vollsperrung", { severity: "road_closed", closureScope: "carriageway" });
+const jam = (road: string): T.RoadSituation => other(road, `${road}-jam`, "jam", "Stau", { severity: "minor" });
+const short = (road: string, n: number, ...more: T.RoadSituation[]): Read => ({ situations: [...some(road, n, "kurz").situations, ...more] });
+const ids = (r: CallToolResult): string[] => (r.structuredContent as { events: { id: string }[] }).events.map((e) => e.id);
+
+describe("no limit hides a danger (viafrei-api#599)", () => {
+  it("five roads, two with five roadworks and a wrong-way driver each: both drivers first, in the data and in the text", async () => {
+    serve(Object.fromEntries(FIVE.map((x) => [x, ["A1", "A3"].includes(x) ? short(x, 5, driver(x)) : short(x, 5)])));
+    const { body, r } = await ask({ roads: FIVE });
+    expect(ids(r).slice(0, 5)).toEqual(["A1-driver", "A3-driver", "A2-0", "A4-0", "A5-0"]);
+    expect(ids(r)).toHaveLength(20);
+    const l = body.split("\n");
+    for (const road of ["A1", "A3"]) expect(l[l.indexOf(`${road}:`) + 1]).toContain("Falschfahrer");
+  });
+  it("A1 and A3: the accident on the second road is listed at limits 1, 3 and 20", async () => {
+    serve({ A1: short("A1", 5), A3: short("A3", 5, crash("A3")) });
+    for (const [limit, first] of [[1, ["A3-crash"]], [3, ["A3-crash", "A1-0", "A1-1"]], [20, ["A3-crash", "A1-0", "A1-1", "A3-0"]]] as const) {
+      const { body, r } = await ask({ roads: ["A1", "A3"], limit });
+      expect(ids(r).slice(0, 4)).toEqual(first);
+      expect(body).toContain("Unfall");
+    }
+  });
+  it("a limit below the number of roads keeps the gravest: the closure of the A3, not a roadwork of the A1", async () => {
+    serve({ A1: short("A1", 5), A3: short("A3", 5, shut("A3")) });
+    const { body, r } = await ask({ roads: ["A1", "A3"], limit: 1 });
+    expect(ids(r)).toEqual(["A3-shut"]);
+    expect(body).toContain("\nA3:\n• Sperrung: Vollsperrung · ");
+    expect(body).toContain("… 5 weitere Meldungen zur A1");
+  });
+  it("where the text is full before the limit, every danger still stands in it", async () => {
+    serve(Object.fromEntries(FIVE.map((x) => [x, { situations: [...some(x, 20).situations, driver(x), crash(x)] }])));
+    const { body } = await ask({ roads: FIVE, limit: 50 });
+    expect(body.length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
+    expect(body.split("\n").filter((l) => l.includes("Falschfahrer"))).toHaveLength(5);
+    expect(body.split("\n").filter((l) => l.startsWith("• Unfall"))).toHaveLength(5);
+  });
+  it("one road alone: a small limit cuts after the order, and the cursor goes through every entry once", async () => {
+    serve({ A3: short("A3", 3, jam("A3"), shut("A3"), crash("A3"), driver("A3")) });
+    const got: string[][] = [];
+    let cursor: string | undefined;
+    do {
+      const { r } = await ask({ roads: ["A3"], limit: 2, ...(cursor === undefined ? {} : { cursor }) });
+      got.push(ids(r));
+      cursor = (r._meta as { nextCursor?: string } | undefined)?.nextCursor;
+    } while (cursor !== undefined && got.length < 9);
+    expect(got).toEqual([["A3-driver", "A3-crash"], ["A3-jam", "A3-shut"], ["A3-0", "A3-1"], ["A3-2"]]);
+  });
+  it("a cursor over several roads goes on in each of them", async () => {
+    serve({ A1: short("A1", 5), A3: short("A3", 3, crash("A3")) });
+    expect(ids((await ask({ roads: ["A1", "A3"], cursor: "3" })).r)).toEqual(["A1-3", "A3-2", "A1-4"]);
+  });
+  it("a danger beyond the page read is read on its own; where it cannot be, the answer says so in every language", async () => {
+    const said: string[] = [];
+    let fails = false;
+    mockServer.use(rawHandlerFor("getMotorwayConditions", (url) => {
+      const ex = example();
+      const dangers = url.searchParams.get("kinds") !== null;
+      if (dangers && fails) return problem(503, "unavailable");
+      return HttpResponse.json({ ...ex, data: { ...ex.data, counts: [], situations: dangers ? [driver("A3")] : some("A3", 100, "kurz").situations }, meta: { ...ex.meta, page: { limit: 100, hasMore: !dangers, nextCursor: dangers ? null : "100" } } });
+    }));
+    for (const roads of [["A3"], ["A3", "A1"]]) expect(ids((await ask({ roads, limit: 1 })).r)).toEqual(["A3-driver"]);
+    fails = true;
+    for (const language of LANGUAGES) said.push((await ask({ roads: ["A3"], limit: 1, language })).body);
+    await pinned("several-roads", said);
+  });
+  it("in a Land and around a position too", async () => {
+    const ex = example();
+    const land = exampleOf<{ data: T.RoadConditionsData; meta: Record<string, unknown> }>("listStateRoadConditions");
+    const { situations } = short("A3", 5, driver("A3"));
+    const page = { limit: 100, hasMore: false, nextCursor: null };
+    mockServer.use(handlerFor("listStateRoadConditions", () => HttpResponse.json({ ...land, data: { ...land.data, situations, counts: [] }, meta: { ...land.meta, page } })),
+      handlerFor("listRoadConditions", () => HttpResponse.json({ ...ex, data: { ...ex.data, situations, counts: [] }, meta: { ...ex.meta, page } })));
+    for (const where of [{ land: "hessen" }, { lat: 50.1, lon: 8.7 }]) {
+      const { r } = await ask({ ...where, limit: 1 });
+      expect(ids(r)).toEqual(["A3-driver"]);
+      expect(r.structuredContent).toMatchObject({ entriesListed: 1, more: true });
+    }
+  });
+});
+
+describe("the order the roads' entries are taken in", () => {
+  it("dangers of every road, each road's first, the gravest first, then rank by rank, the roads in turns", () => {
+    expect(roadsInTurns([[7, 7, 7], [0, 7], [3, 4]])).toEqual([1, 2, 0, 2, 0, 1, 0]);
+    expect(roadsInTurns([[7, 7], [4], [3, 3]])).toEqual([2, 1, 0, 2, 0]);
+    expect(roadsInTurns([[1], [0, 0], [0, 1]])).toEqual([1, 2, 1, 0, 2]);
+  });
+  it("what only starts later is no road's first; no road, no entry", () => {
+    expect(roadsInTurns([[8], [7, 7], []])).toEqual([1, 1, 0]);
+    expect(roadsInTurns([])).toEqual([]);
+  });
+});
+
+describe("the kinds the API is asked", () => {
+  it("live traffic in the API's own words; all three are no filter", () => {
+    expect(trafficKinds(undefined)).toBeUndefined();
+    expect(trafficKinds(["roadworks", "warning", "closure"])).toBeUndefined();
+    expect(trafficKinds(["closure"])).toEqual(["closure"]);
+    expect(trafficKinds(["warning", "closure"])).toEqual(["jam", "accident", "hazard", "weather", "other", "closure"]);
   });
 });

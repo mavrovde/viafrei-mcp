@@ -69,7 +69,7 @@ describe("check_autobahn_traffic's head and last line", () => {
       if (op === "getMotorwayConditions") return { data: { lamp: "amber", lampReason: "jam", situations: [], ...data }, meta: meta(next) };
       throw new Error(op);
     };
-    const r = await HANDLERS["check_autobahn_traffic"]!({ roads, language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get } } as never);
+    const r = await HANDLERS["check_autobahn_traffic"]!({ roads, language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get, config: {}, within: () => ({ get }) } } as never);
     return (r.content[0] as { text: string }).text.split("\n");
   };
   it("the road-wide line under the lamp, the next page said last", async () => {
@@ -108,7 +108,7 @@ describe("the short-duration roadworks planned now", () => {
   });
   it("after the entries, before the next page", async () => {
     const get = async () => ({ data: { lamp: "amber", lampReason: "jam", situations: [], plannedNow: [plan("W", null, null)] }, meta: { generatedAt: "2026-03-30T09:59:00Z", language: "en", asOf: "2026-03-30T09:58:00Z", freshness: [], attribution: [], page: { limit: 5, hasMore: true, nextCursor: "5" } } });
-    const r = await HANDLERS["check_autobahn_traffic"]!({ roads: ["A9"], language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get } } as never);
+    const r = await HANDLERS["check_autobahn_traffic"]!({ roads: ["A9"], language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get, config: {}, within: () => ({ get }) } } as never);
     expect((r.content[0] as { text: string }).text.split("\n").slice(2, 4)).toEqual(["• Short-duration roadworks (Autobahn GmbH plan) A9: W", "… more entries on the next page."]);
   });
 });

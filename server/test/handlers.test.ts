@@ -86,8 +86,8 @@ describe("check_autobahn_traffic", () => {
       const r = await call("check_autobahn_traffic", { roads: ["A1", "A7"], kinds: ["warning"], limit: 2, cursor: "c1", language });
       expect(r.isError).toBeUndefined();
       expect(query("getMotorwayConditions")).toEqual([
-        { kinds: "warning", limit: "2", cursor: "c1", lang: language },
-        { kinds: "warning", limit: "2", cursor: "c1", lang: language },
+        { kinds: "jam,accident,hazard,weather,other", limit: "100", cursor: "c1", lang: language },
+        { kinds: "jam,accident,hazard,weather,other", limit: "100", cursor: "c1", lang: language },
       ]);
       expect(paths("getMotorwayConditions")).toEqual(["/v1/motorways/A1/conditions", "/v1/motorways/A7/conditions"]);
       await pinned("handlers", body(r));
@@ -101,7 +101,10 @@ describe("check_autobahn_traffic", () => {
     expect(textOf(six)).toBe("MCP error -32602: Input validation error: Invalid arguments for tool check_autobahn_traffic: Too big: expected array to have <=5 items at roads");
     expect(calls).toHaveLength(0);
     await call("check_autobahn_traffic", { roads: ["A1", "A2", "A3", "A4", "A5"], language: "en" });
-    expect(paths("getMotorwayConditions")).toEqual(["A1", "A2", "A3", "A4", "A5"].map((r) => `/v1/motorways/${r}/conditions`));
+    // More than a page holds: the hazards and accidents of each road are read on their own as well (viafrei-api#599).
+    const five = ["A1", "A2", "A3", "A4", "A5"].map((r) => `/v1/motorways/${r}/conditions`);
+    expect(paths("getMotorwayConditions").sort()).toEqual([...five, ...five].sort());
+    expect(query("getMotorwayConditions").filter((q) => q["kinds"] === "hazard,accident,other" && q["limit"] === "100")).toHaveLength(5);
     calls.length = 0;
     const one = await call("check_autobahn_traffic", { roads: ["A1"], language: "en" });
     expect(meta(one)["nextCursor"]).toBe("next-1");
@@ -117,15 +120,16 @@ describe("check_autobahn_traffic", () => {
   });
 
   it("a Land by its name: the state's motorway conditions, asked by its Land code", async () => {
+    serve("listStateRoadConditions", { ...exampleOf<{ data: T.RoadConditionsData }>("listStateRoadConditions").data, situations: exampleOf<{ data: T.RoadConditionsData }>("listStateRoadConditions").data.situations.filter((s) => s.kind === "roadworks") });
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
-    expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "1", lang: "en" }]);
+    expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "100", lang: "en" }]);
     expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 roadworks site or restriction.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {
     const r = await call("check_autobahn_traffic", { ...at, radius_km: 3, language: "en" });
-    expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "3000", road_class: "motorway", lang: "en" }]);
+    expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "3000", road_class: "motorway", limit: "100", lang: "en" }]);
     expect(body(r)).toBe("No jam reported. Searched within 25 km of 52.520, 13.405.\ntraffic light yellow: roadworks or a restriction.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33, about 0.5 km away");
   });
 
