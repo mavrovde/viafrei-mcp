@@ -97,7 +97,7 @@ function shownDestination(name: string, language: Language): string {
 
 /** A time beside now: with the day when it is another Berlin day (today's berlinTime(d, now)). */
 export function timeBeside(iso: string, now: Date, language: Language): string {
-  return sameBerlinDay(new Date(iso), now) ? berlinTime(iso) : datedTime(iso, language);
+  return sameBerlinDay(new Date(iso), now) ? berlinTime(iso) : datedTime(iso, language, now);
 }
 
 /** A board carries a live figure when one row has realtime or a no-forecast mark (today's anyLive). */

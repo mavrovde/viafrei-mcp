@@ -245,7 +245,7 @@ describe("a session's watches", () => {
 
 describe("the credit line in today's shape", () => {
   it("a row with its own label leads, a changed-data row goes last, no rows means the Stand alone; today's time has no day", async () => {
-    const { creditFooter, standTime } = await import("../src/presentation.js");
+    const { creditFooter, datedTime, LANGUAGES, standTime } = await import("../src/presentation.js");
     expect(creditFooter("de", ["A", "Datenbasis: DWD", "Quelle: Deutscher Wetterdienst"], "Stand 08:05")).toBe("Quelle: Deutscher Wetterdienst · A · Datenbasis: DWD · Stand 08:05");
     expect(creditFooter("en", ["A", "B"], "As of 08:05")).toBe("Source: A · B · As of 08:05");
     expect(creditFooter("de", ["Datenbasis: DWD"], "Stand 08:05")).toBe("Datenbasis: DWD · Stand 08:05");
@@ -255,6 +255,12 @@ describe("the credit line in today's shape", () => {
     expect(standTime("2026-09-17T21:59:00Z", "de", now)).toBe("17.09. 23:59");
     expect(standTime("2026-09-17T21:59:00Z", "en", now)).toBe("2026-09-17 23:59");
     expect(standTime("2026-09-17T22:00:00Z", "en", now)).toBe("00:00");
+    // Another year than now's is written, in every language; the year is Berlin's.
+    const dated = (iso: string, at = now) => LANGUAGES.map((l) => standTime(iso, l, at));
+    expect(dated("2025-10-28T23:00:00Z")).toEqual(["29.10.2025 00:00", "2025-10-29 00:00", "29.10.2025 00:00", "29.10.2025 г. 00:00", "29.10.2025 00:00", "29.10.2025 00:00", "29.10.2025 00:00"]);
+    expect(dated("2026-09-17T21:59:00Z")).toEqual(["17.09. 23:59", "2026-09-17 23:59", "17.09 23:59", "17.09 23:59", "17.09 23:59", "17.09 23:59", "17/09 23:59"]);
+    expect(standTime("2025-12-31T23:30:00Z", "de", now)).toBe("01.01. 00:30");
+    expect(datedTime("2026-12-31T22:59:00Z", "de", new Date("2026-12-31T23:00:00Z"))).toBe("31.12.2026 23:59");
   });
 });
 

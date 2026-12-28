@@ -166,7 +166,7 @@ export function windowText(language: Language, w: Pick<T.WeatherWarning, "validi
   // Today's windowLabel: when the answer's Stand is another Berlin day than now, every time of the window
   // carries its date, so a bare "12:00" is never read as the Stand's day.
   const dated = asOf !== undefined && !sameBerlinDay(new Date(asOf), now);
-  const at = (iso: string): string => (dated ? datedTime(iso, language) : standTime(iso, language, now));
+  const at = (iso: string): string => (dated ? datedTime(iso, language, now) : standTime(iso, language, now));
   const start = from === null ? null : at(from);
   const end = w.validity.until === null ? null : at(w.validity.until);
   const future = w.inForce === false || (from !== null && new Date(from).getTime() > now.getTime());

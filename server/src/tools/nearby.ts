@@ -5,7 +5,7 @@
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { decimalMark, localDay, toolResult, type Language, pick } from "../presentation.js";
+import { decimalMark, standTime, toolResult, type Language, pick } from "../presentation.js";
 import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import { cityListWords } from "./city-list-words.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
@@ -75,14 +75,9 @@ export function kmText(m: number, language: Language): string {
 
 const priceText = (eur: number, language: Language): string => `${pick(language, { de: eur.toFixed(3).replace(".", ","), en: eur.toFixed(3), ru: eur.toFixed(3).replace(".", decimalMark(language)), bg: eur.toFixed(3).replace(".", decimalMark(language)), uk: eur.toFixed(3).replace(".", decimalMark(language)), ro: eur.toFixed(3).replace(".", decimalMark(language)), tr: eur.toFixed(3).replace(".", decimalMark(language)) })} €/l`;
 
-/** "08:05" today, "18.09. 08:05" (en "2026-09-18 08:05") another day, Berlin time. */
+/** "08:05" today, "18.09. 08:05" (en "2026-09-18 08:05") another day, with the year where it is not this one, Berlin time. */
 export function clock(iso: string, language: Language, now: Date): string {
-  const day = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-  const d = new Date(iso);
-  const time = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-  const dd = day(d);
-  if (dd === day(now)) return time;
-  return pick(language, { de: `${dd.slice(8, 10)}.${dd.slice(5, 7)}. ${time}`, en: `${dd} ${time}`, ru: `${localDay(iso, language, false)} ${time}`, bg: `${localDay(iso, language, false)} ${time}`, uk: `${localDay(iso, language, false)} ${time}`, ro: `${localDay(iso, language, false)} ${time}`, tr: `${localDay(iso, language, false)} ${time}` });
+  return standTime(iso, language, now);
 }
 
 /** Today's registerCaveat (presentation/charging.ts): the register's release and what its rows are. */
