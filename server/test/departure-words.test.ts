@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
-import { anyLive, berlinStamp, boardLine, boardNote } from "../src/tools/departure-words.js";
+import { LANGUAGES } from "../src/presentation.js";
+import { departureLine } from "../src/tools/station-sections.js";
+import { alsoNamed, anyLive, berlinStamp, boardLine, boardNote } from "../src/tools/departure-words.js";
 
 const now = new Date("2026-11-24T20:30:00Z");
 const row = (line: string | null, mode: string, routeType: number | null, o: Partial<T.Departure> = {}): T.Departure => ({
@@ -14,6 +16,13 @@ const row = (line: string | null, mode: string, routeType: number | null, o: Par
 const plain = (language: "de" | "en", d: T.Departure): string => boardLine(d, false, now, language);
 
 describe("a departure in today's words", () => {
+  it("a train of several numbers is one line with its further names, in every language; without them, or with none, the line is as ever", () => {
+    const night = { otherNames: ["NJ 493", "NJ 421"] };
+    expect(plain("de", row("NJ 491", "rail", 102, night))).toBe("22:00 NJ 491 (auch NJ 493, NJ 421) → X");
+    expect(plain("de", row("NJ 491", "rail", 102, { otherNames: [] }))).toBe(plain("de", row("NJ 491", "rail", 102)));
+    expect(LANGUAGES.map((l) => alsoNamed(night, l))).toEqual(["auch", "also", "также", "също", "також", "și", "ayrıca"].map((w) => ` (${w} NJ 493, NJ 421)`));
+    expect(departureLine({ planned: "2026-11-24T21:00:00Z", line: "NJ 491", destination: "X", platform: null, plannedPlatform: null, delayMin: 0, cancelled: false, noForecast: false, replacementBus: false, ...night }, now, "de")).toBe("- 22:00 NJ 491 (auch NJ 493, NJ 421) → X: pünktlich");
+  });
   it("the mode word comes from route_type; a name that says its mode stays bare; a bus with a rail name is the replacement bus", () => {
     expect(plain("en", row("S7", "bus", 700))).toBe("22:00 rail replacement bus S7 → X, from the replacement bus stop");
     expect(plain("de", row("RE7", "bus", 700))).toBe("22:00 SEV-Bus RE7 → X, ab der Ersatzhaltestelle");
@@ -38,6 +47,11 @@ describe("a departure in today's words", () => {
     expect(plain("de", row("2", "bus", 3))).toBe("22:00 Bus 2 → X");
     expect(plain("en", row("5", "ferry", 4))).toBe("22:00 ferry 5 → X");
     expect(plain("en", row("7", "other", null))).toBe("22:00 service 7 → X");
+  });
+  it("a train's platform and a bus stand by their noun, in every language", () => {
+    const at = (mode: string, routeType: number, platform: string): string[] => LANGUAGES.map((l) => boardLine(row("RE7", mode, routeType, { platform }), false, now, l).split(", ").at(-1)!);
+    expect(at("rail", 106, "7")).toEqual(["Gleis 7", "platform 7", "путь 7", "коловоз 7", "колія 7", "linia 7", "peron 7"]);
+    expect(at("bus", 3, "C")).toEqual(["Steig C", "stand C", "посадочная площадка C", "перон C", "посадковий майданчик C", "peronul C", "durak yeri C"]);
   });
   it("a long-distance trip shows its train number without the padding; a platform by its noun; no destination said so", () => {
     expect(plain("de", row("ICE 28", "rail", 101, { trainNumber: "082" }))).toBe("22:00 Fernzug 82 → X");

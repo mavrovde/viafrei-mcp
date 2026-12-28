@@ -67,6 +67,18 @@ describe("the board's lines", () => {
     });
   }
 
+  it("a night train the API tells once is one line with its further names, in the data too; an API without them reads as before", async () => {
+    const night = { line: "NJ 491", category: "NJ", destination: "Wien Hbf", plannedAt: "2026-03-30T00:12:00Z" };
+    mockServer.use(settled(), boards({ "8001001": { departures: [dep({ ...night, otherNames: ["NJ 493", "NJ 421"] }), dep({ plannedAt: "2026-03-30T00:30:00Z", expectedAt: "2026-03-30T00:30:00Z" })] } }));
+    const r = await ask({ eva_no: "8001001", language: "de" });
+    expect(body(r).split("\n").slice(1)).toEqual(["30.03. 02:12 NJ 491 (auch NJ 493, NJ 421) → Wien Hbf, Gleis 4, pünktlich", "30.03. 02:30 ICE 578 → Hamburg-Altona, Gleis 4, pünktlich"]);
+    const rows = r.structuredContent!["departures"] as Record<string, unknown>[];
+    expect(rows[0]).toMatchObject({ line: "NJ 491", otherNames: ["NJ 493", "NJ 421"] });
+    expect(rows[1]).not.toHaveProperty("otherNames");
+    mockServer.use(boards({ "8001001": { departures: [dep(night)] } }));
+    expect(body(await ask({ eva_no: "8001001", language: "de" })).split("\n")[1]).toBe("30.03. 02:12 NJ 491 → Wien Hbf, Gleis 4, pünktlich");
+  });
+
   it("the window opens at `when` and closes duration_min later, by the expected time; the limit holds", async () => {
     mockServer.use(settled(), boards({ "8001001": { departures: [
       dep({ plannedAt: "2026-03-29T23:58:00Z", expectedAt: "2026-03-30T00:00:00Z", number: "1" }),
@@ -296,12 +308,15 @@ describe("which station", () => {
       const d = (o: Record<string, unknown>) => ({ line: "RB 5", category: "RB", mode: "rail", destination: "Ulm", plannedAt: "2026-03-30T06:05:00Z", delayMin: null, cancelled: false, platform: "2", platformChanged: false, ...o });
       mockServer.use(
         handlerFor("listStations", () => HttpResponse.json({ ...list, data: [list.data[1]] })),
-        handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, departures: [d({}), d({ delayMin: 6, platform: null, line: null }), d({ cancelled: true, line: null, category: null, destination: null }), d({ delayMin: 0 })] } })),
+        handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, departures: [d({}), d({ delayMin: 6, platform: null, line: null }), d({ cancelled: true, line: null, category: null, destination: null }), d({ delayMin: 0, otherNames: ["RB 6"] })] } })),
       );
       const r = await ask({ station: "Schömpingbach Mitte", when: "2026-03-30T08:00:00+02:00", duration_min: 30, categories: ["RB"], limit: 4, language });
       expect(Object.fromEntries(calls.find((c) => c.operationId === "listStationDepartures")!.url.searchParams)).toEqual({ from: "2026-03-30T08:00:00+02:00", duration_min: "30", categories: "RB", modes: "rail", limit: "4", lang: language });
       const [pl, gone] = language === "de" ? ["Gl.", "fällt aus"] : ["pl.", "cancelled"];
-      expect(body(r)).toBe(`Pienköckheim Nord:\n- 08:05 RB 5 → Ulm · ${pl} 2\n- 08:05 RB → Ulm · +6\n- 08:05  → ? · ${gone} · ${pl} 2\n- 08:05 RB 5 → Ulm · ${pl} 2`);
+      expect(body(r)).toBe(`Pienköckheim Nord:\n- 08:05 RB 5 → Ulm · ${pl} 2\n- 08:05 RB → Ulm · +6\n- 08:05  → ? · ${gone} · ${pl} 2\n- 08:05 RB 5 (${language === "de" ? "auch" : "also"} RB 6) → Ulm · ${pl} 2`);
+      const rows = r.structuredContent!["departures"] as Record<string, unknown>[];
+      expect([rows[0], rows[3]].map((x) => x!["otherNames"])).toEqual([undefined, ["RB 6"]]);
+      expect(rows[0]).not.toHaveProperty("otherNames");
       expect((r._meta as { sources: string[] }).sources).toEqual(["bkg_gvisys", "delfi_static"]);
     });
     it(`a stop that is no DB station, nothing in the window (${language})`, async () => {

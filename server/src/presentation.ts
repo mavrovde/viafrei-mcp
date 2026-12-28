@@ -73,23 +73,25 @@ export const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", {
 
 /**
  * When the data stood, as today's server says it (presentation/format.ts): "08:05" on the same Berlin
- * day as `now`, else "18.09. 08:05" in German and "2026-09-18 08:05" in English.
+ * day as `now`, else "18.09. 08:05" in German and "2026-09-18 08:05" in English; another year than `now`'s is written.
  */
 export function standTime(iso: string, language: Language, now: Date = new Date()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
   if (berlinDay(d) === berlinDay(now)) return berlinTime(iso);
-  return datedTime(iso, language);
+  return datedTime(iso, language, now);
 }
 
-/** Always with the day (today's berlinDatedTime): "18.09. 08:05", "2026-09-18 08:05". */
-export function datedTime(iso: string, language: Language): string {
+/** Always with the day (today's berlinDatedTime), and with its year where that is not `now`'s: "18.09. 08:05", "18.09.2025 08:05"; English always "2026-09-18 08:05". */
+export function datedTime(iso: string, language: Language, now: Date = new Date()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
   const time = berlinTime(iso);
   const day = berlinDay(d);
-  if (language === "de") return `${day.slice(8, 10)}.${day.slice(5, 7)}. ${time}`;
-  return language === "en" ? `${day} ${time}` : `${localDay(iso, language, false)} ${time}`;
+  const year = day.slice(0, 4);
+  const other = year !== berlinDay(now).slice(0, 4);
+  if (language === "de") return `${day.slice(8, 10)}.${day.slice(5, 7)}.${other ? year : ""} ${time}`;
+  return language === "en" ? `${day} ${time}` : `${localDay(iso, language, other)} ${time}`;
 }
 
 /**

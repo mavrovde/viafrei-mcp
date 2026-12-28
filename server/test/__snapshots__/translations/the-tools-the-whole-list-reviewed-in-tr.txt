@@ -1,4 +1,4 @@
-trafik ışığı sarı: yol çalışması, şerit daralması.
+trafik ışığı sarı: yol çalışması veya kısıtlama.
 Aranan alan: Matfienland çevresinde 25 km.
 30.03.2026–06.04.2026 için 2 yol çalışması:
 - Sewer works · Musterstraße between Beispielweg and Am Markt · 20.03.2026 06:00 – 30.04.2026 18:00

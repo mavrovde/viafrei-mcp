@@ -69,7 +69,7 @@ describe("check_autobahn_traffic's head and last line", () => {
       if (op === "getMotorwayConditions") return { data: { lamp: "amber", lampReason: "jam", situations: [], ...data }, meta: meta(next) };
       throw new Error(op);
     };
-    const r = await HANDLERS["check_autobahn_traffic"]!({ roads, language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get } } as never);
+    const r = await HANDLERS["check_autobahn_traffic"]!({ roads, language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get, config: {}, within: () => ({ get }) } } as never);
     return (r.content[0] as { text: string }).text.split("\n");
   };
   it("the road-wide line under the lamp, the next page said last", async () => {
@@ -79,10 +79,10 @@ describe("check_autobahn_traffic's head and last line", () => {
     expect(lines[2]).toMatch(/^A9, road-wide: 0 jams/u);
     expect(lines[3]).toBe("… more entries on the next page.");
   });
-  it("neither without the figures and a next page, nor for several roads", async () => {
+  it("neither without the figures and a next page, and several roads say what each leaves out", async () => {
     expect((await run({ roadWide: null }, null))[2]).toBe("");
     expect((await run({}, null))[2]).toBe("");
-    expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual([]);
+    expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual(["A9", "A7"].map((x) => `… at least 1 more report on the ${x}, not listed here; a question about the ${x} alone shows more.`));
   });
 });
 
@@ -108,7 +108,7 @@ describe("the short-duration roadworks planned now", () => {
   });
   it("after the entries, before the next page", async () => {
     const get = async () => ({ data: { lamp: "amber", lampReason: "jam", situations: [], plannedNow: [plan("W", null, null)] }, meta: { generatedAt: "2026-03-30T09:59:00Z", language: "en", asOf: "2026-03-30T09:58:00Z", freshness: [], attribution: [], page: { limit: 5, hasMore: true, nextCursor: "5" } } });
-    const r = await HANDLERS["check_autobahn_traffic"]!({ roads: ["A9"], language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get } } as never);
+    const r = await HANDLERS["check_autobahn_traffic"]!({ roads: ["A9"], language: "en" }, { tool: "check_autobahn_traffic", language: "en", api: { get, config: {}, within: () => ({ get }) } } as never);
     expect((r.content[0] as { text: string }).text.split("\n").slice(2, 4)).toEqual(["• Short-duration roadworks (Autobahn GmbH plan) A9: W", "… more entries on the next page."]);
   });
 });

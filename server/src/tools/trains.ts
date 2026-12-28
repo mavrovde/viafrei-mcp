@@ -18,6 +18,7 @@ import type * as T from "../api/types.js";
 import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
+import { alsoNamed } from "./departure-words.js";
 
 /** The live source of the API's refresher that fetches DB Timetables boards. */
 export const TRAIN_BOARD_SOURCE = "train-board-de";
@@ -99,7 +100,7 @@ const lineOf = (d: T.TrainBoardDeparture): string => d.line ?? ([d.category, d.n
 /** One departure of a DB board in structuredContent. */
 const departureStructured = (d: T.TrainBoardDeparture): Record<string, unknown> => ({
   line: lineOf(d), category: d.category, destination: d.destination, plannedAt: d.plannedAt, expectedAt: d.expectedAt, delayMin: d.delayMin,
-  platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled,
+  platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }),
 });
 
 const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -178,7 +179,7 @@ function departureLine(d: T.TrainBoardDeparture, language: Language, now: Date):
   if (d.cancelled) parts.push(c.cancelled);
   else if (d.delayMin > 0) parts.push(`+${d.delayMin} min (${c.expected} ${clockAt(d.expectedAt, now, language)})`);
   else parts.push(c.onTime);
-  return `${clockAt(d.plannedAt, now, language)} ${lineOf(d)} → ${d.destination ?? c.noDestination}, ${parts.join(", ")}`;
+  return `${clockAt(d.plannedAt, now, language)} ${lineOf(d)}${alsoNamed(d, language)} → ${d.destination ?? c.noDestination}, ${parts.join(", ")}`;
 }
 
 /** The sentence a board that is not fresh gets: when the newest board held was fetched, or that none is. */
@@ -339,7 +340,7 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   const r = await ctx.api.get<T.Board>("listStationDepartures", {
     stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]),
   });
-  const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
+  const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""}${alsoNamed(d, language)} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
   const body = rows.length === 0 ? `${r.data.station.name}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
   const categories = strs(args["categories"]);
   return toolResult(body, [stations.meta, r.meta], language, {
@@ -347,7 +348,7 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
       station: r.data.station.name, evaNo: null, evaNos: [], windowMin: num(args["duration_min"]) ?? 60, ...(categories === undefined ? {} : { categories: [...categories] }),
       departures: r.data.departures.map((d) => ({
         line: d.line ?? d.category, category: d.category, destination: d.destination, plannedAt: d.plannedAt, expectedAt: d.expectedAt, delayMin: d.delayMin,
-        platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled,
+        platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }),
       })),
     },
   });

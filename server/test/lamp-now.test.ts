@@ -33,8 +33,8 @@ describe("lampNow (#289 A)", () => {
   it("a closure valid only from a later time never turns the lamp red; its start is said", () => {
     const d = red([closure("2026-12-03T19:00:00Z", "2026-12-04T05:00:00Z"), works], 1, [{ reason: "narrowing", lamp: "amber", count: 1 }]);
     expect(lampNow(d, NOW)).toMatchObject({ lamp: "amber", lampReason: "narrowing", plannedFrom: "2026-12-03T19:00:00Z" });
-    expect(lampLine(d, "de", NOW)).toMatch(/^Ampel Gelb: Baustelle, Fahrbahn eingeengt; Vollsperrung geplant ab .*03\.12\..*20:00, jetzt nicht in Kraft\.$/u);
-    expect(lampLine(d, "en", NOW)).toMatch(/^traffic light yellow: roadworks narrowing the carriageway; full closure planned from .*20:00, not in force now\.$/u);
+    expect(lampLine(d, "de", NOW)).toMatch(/^Ampel Gelb: Baustelle oder Einschränkung; Vollsperrung geplant ab .*03\.12\..*20:00, jetzt nicht in Kraft\.$/u);
+    expect(lampLine(d, "en", NOW)).toMatch(/^traffic light yellow: roadworks or a restriction; full closure planned from .*20:00, not in force now\.$/u);
   });
   it("a closure ended a minute ago does not hold red; with nothing else the lamp is green, not blank", () => {
     const d = red([closure(null, "2026-11-27T10:59:00Z")]);

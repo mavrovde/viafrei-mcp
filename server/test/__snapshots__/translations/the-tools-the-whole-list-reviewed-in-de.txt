@@ -1,4 +1,4 @@
-Ampel Gelb: Baustelle, Fahrbahn eingeengt.
+Ampel Gelb: Baustelle oder Einschränkung.
 Gesucht im Umkreis von 25 km um Matfienland.
 Im Zeitraum 30.03.2026–06.04.2026 2 Baustellen:
 - Kanalbau · Musterstraße zwischen Beispielweg und Am Markt · 20.03.2026, 06:00 – 30.04.2026, 18:00

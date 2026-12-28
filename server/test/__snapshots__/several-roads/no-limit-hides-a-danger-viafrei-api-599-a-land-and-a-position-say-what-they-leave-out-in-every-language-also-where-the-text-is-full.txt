@@ -1,0 +1,23 @@
+[
+  "… 2 weitere Meldungen, hier nicht gelistet; eine Frage zu einer einzelnen Autobahn zeigt mehr.",
+  "… 1 weitere Meldung, hier nicht gelistet; eine Frage zu einer einzelnen Autobahn zeigt mehr.",
+  "… mindestens 29 weitere Meldungen, hier nicht gelistet; eine Frage zu einer einzelnen Autobahn zeigt mehr.",
+  "… 2 more reports, not listed here; a question about one motorway shows more.",
+  "… 1 more report, not listed here; a question about one motorway shows more.",
+  "… at least 29 more reports, not listed here; a question about one motorway shows more.",
+  "… ещё сообщений, не перечисленных здесь: 2; больше покажет вопрос об одной автомагистрали.",
+  "… ещё сообщений, не перечисленных здесь: 1; больше покажет вопрос об одной автомагистрали.",
+  "… ещё сообщений, не перечисленных здесь: не менее 29; больше покажет вопрос об одной автомагистрали.",
+  "… още съобщения, неизброени тук: 2; повече показва въпрос за една автомагистрала.",
+  "… още съобщения, неизброени тук: 1; повече показва въпрос за една автомагистрала.",
+  "… още съобщения, неизброени тук: поне 29; повече показва въпрос за една автомагистрала.",
+  "… ще повідомлень, не перелічених тут: 2; більше покаже запитання про одну автомагістраль.",
+  "… ще повідомлень, не перелічених тут: 1; більше покаже запитання про одну автомагістраль.",
+  "… ще повідомлень, не перелічених тут: щонайменше 29; більше покаже запитання про одну автомагістраль.",
+  "… încă 2 raportări, nelistate aici; o întrebare despre o singură autostradă arată mai mult.",
+  "… încă 1 raportare, nelistată aici; o întrebare despre o singură autostradă arată mai mult.",
+  "… încă cel puțin 29 de raportări, nelistate aici; o întrebare despre o singură autostradă arată mai mult.",
+  "… burada listelenmeyen 2 bildirim daha; tek bir otoyol sorulursa daha fazlası görünür.",
+  "… burada listelenmeyen 1 bildirim daha; tek bir otoyol sorulursa daha fazlası görünür.",
+  "… burada listelenmeyen en az 29 bildirim daha; tek bir otoyol sorulursa daha fazlası görünür."
+]

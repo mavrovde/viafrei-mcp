@@ -157,6 +157,9 @@ describe("long-distance coaches around a place", () => {
     }
     serve("listStationDepartures", { ...row, departures: [train] });
     expect(await said({})).toBe("N05 X11");
+    // Listed under another of its names, it is listed.
+    serve("listStationDepartures", { ...row, departures: [{ ...train, line: "X9", otherNames: ["X10"] }] });
+    expect(await said({})).toBe("N05 X11");
     serve("listStationDepartures", { ...row, departures: [] });
     expect(await said({})).toBe("N05 X10 X11");
     coaches([coach({ line: "X10", vehicle: "train" })]);

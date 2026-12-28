@@ -1,0 +1,9 @@
+[
+  "Einschränkungen konnten gerade nicht mitgelesen werden; check_road_status nennt sie.",
+  "Restrictions could not be read just now; check_road_status names them.",
+  "Ограничения сейчас прочитать не удалось; их назовёт check_road_status.",
+  "Ограниченията не можаха да бъдат прочетени в момента; назовава ги check_road_status.",
+  "Обмеження зараз прочитати не вдалося; їх назве check_road_status.",
+  "Restricțiile nu au putut fi citite acum; check_road_status le numește.",
+  "Kısıtlamalar şu anda okunamadı; bunları check_road_status belirtir."
+]

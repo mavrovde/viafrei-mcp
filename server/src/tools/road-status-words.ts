@@ -5,7 +5,7 @@
  * Stand, the Autobahn GmbH's traffic guidance, and why planned works are answered by road.
  */
 import type { Language } from "../presentation.js";
-import { berlinTime, localDay, pick, roDe } from "../presentation.js";
+import { berlinTime, localDay, pick, roDe, standTime } from "../presentation.js";
 import type * as T from "../api/types.js";
 import { cutOrWhole, factWords, inTheMessage, KIND } from "./handlers.js";
 import { translated, translatedQuote, translator } from "./translations.js";
@@ -117,7 +117,7 @@ export function guidanceLine(g: T.RoadGuidance, language: Language): string {
 
 /** The whole answer's body: head, entries, the rest, the sources that answered, the guidance, the by-road note. */
 export function roadStatusText(road: string, s: T.RoadStatus, language: Language, now: Date = new Date()): string {
-  const answered = s.sourcesAnswered.map((x) => (x.asOf === null ? x.label : `${x.label} — ${pick(language, { de: "Stand", en: "As of", ru: `По состоянию на`, bg: `Към`, uk: `Станом на`, ro: `Situația la`, tr: `Veri zamanı` })} ${standOf(x.asOf, language, now)}`)).join("; ");
+  const answered = s.sourcesAnswered.map((x) => (x.asOf === null ? x.label : `${x.label} — ${pick(language, { de: "Stand", en: "As of", ru: `По состоянию на`, bg: `Към`, uk: `Станом на`, ro: `Situația la`, tr: `Veri zamanı` })} ${standTime(x.asOf, language, now)}`)).join("; ");
   return [
     roadStatusHead(road, s, language),
     ...s.items.map((i) => roadStatusItem(i, language)),
@@ -126,12 +126,6 @@ export function roadStatusText(road: string, s: T.RoadStatus, language: Language
     ...s.guidance.map((g) => guidanceLine(g, language)),
     s.plannedByRoad ? pick(language, { de: "Geplante Arbeitsstellen werden nach Straße und Abschnitt geführt — die Planungsdaten enthalten keine Koordinaten, deshalb wird hier nach Straße geantwortet und nicht nach Umkreis.", en: "Planned roadworks are filed by road and section — the planning data carries no coordinates at all, so this is answered by road rather than by radius.", ru: `Плановые дорожные работы ведутся по дороге и участку — в данных планирования вообще нет координат, поэтому ответ дан по дороге, а не по радиусу.`, bg: `Планираните ремонти се водят по път и участък — данните за планиране изобщо нямат координати, затова отговорът е по път, а не по радиус.`, uk: `Планові дорожні роботи ведуться за дорогою й ділянкою — у даних планування взагалі немає координат, тому відповідь дано за дорогою, а не за радіусом.`, ro: `Lucrările planificate sunt evidențiate pe drum și tronson — datele de planificare nu au deloc coordonate, așa că răspunsul este pe drum, nu pe rază.`, tr: `Planlı yol çalışmaları yol ve kesime göre kaydedilir — planlama verilerinde hiç koordinat yok, bu yüzden yanıt yarıçapa göre değil yola göre verilir.` }) : null,
   ].filter((x): x is string => x !== null).join("\n");
-}
-
-/** Today's asOfLabel time: the clock today, the day beside it otherwise. */
-function standOf(iso: string, language: Language, now: Date): string {
-  const same = dayText(iso, "en") === dayText(now.toISOString(), "en");
-  return same ? berlinTime(iso) : `${pick(language, { de: dayText(iso, "de").slice(0, 6), en: dayText(iso, "en"), ru: localDay(iso, language, false), bg: localDay(iso, language, false), uk: localDay(iso, language, false), ro: localDay(iso, language, false), tr: localDay(iso, language, false) })} ${berlinTime(iso)}`;
 }
 
 /** A planned or current works entry is named by its bucket; any other by the term the API calls it. */

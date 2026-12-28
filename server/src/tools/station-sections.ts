@@ -7,7 +7,7 @@
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
-import { liveShareAlikeSubject, namesList } from "./departure-words.js";
+import { alsoNamed, liveShareAlikeSubject, namesList } from "./departure-words.js";
 import { placeData, unitPlace } from "./facilities.js";
 import { alertHead } from "./transit-words.js";
 import { byMachine, machineNote } from "./translations.js";
@@ -167,7 +167,7 @@ export function departureLine(r: T.StationPageDeparture, now: Date, language: La
   const state = r.cancelled ? w.cancelled : r.delayMin !== null && r.delayMin !== 0 ? `${r.delayMin > 0 ? "+" : ""}${String(r.delayMin)} min` : r.delayMin === 0 ? w.onTime : r.noForecast ? w.noForecast : w.plan;
   const platform = r.platform === null ? "" : `, ${w.track} ${r.platform}${r.plannedPlatform === null ? "" : ` (${w.instead} ${r.plannedPlatform})`}`;
   const line = `${r.replacementBus ? `${w.replacement} ` : ""}${r.line ?? ""}`.trim();
-  return `- ${standTime(r.planned, language, now)} ${line}${r.destination === null ? "" : ` → ${r.destination}`}${platform}: ${state}`;
+  return `- ${standTime(r.planned, language, now)} ${line}${alsoNamed(r, language)}${r.destination === null ? "" : ` → ${r.destination}`}${platform}: ${state}`;
 }
 
 /** Today's railReasonLine. */
@@ -221,7 +221,7 @@ export function pageFromApi(page: NonNullable<T.ApiStationPage>, stationName: st
       }
       case "lifts": return { ...base, units: (s.lifts ?? []).map((u) => ({ kind: u.kind, description: u.position, ...(u.positionTranslation === undefined ? {} : { descriptionTranslation: u.positionTranslation }), tracks: [], state: u.state, reason: null, resumeAt: null })) };
       case "platforms": return { ...base, platforms: (s.platforms?.stations ?? []).flatMap((st) => st.list.map((p) => ({ tracks: p.tracks, name: p.name, stepFree: p.stated ? p.facts.stepFree : "unknown", heightCm: p.heightCm }))) };
-      case "departures": return { ...base, rows: (s.departures ?? []).map((d) => ({ planned: d.plannedAt, line: d.line, destination: d.destination, platform: d.platform, plannedPlatform: d.platformChanged ? d.plannedPlatform : null, delayMin: d.delayMin, cancelled: d.cancelled, noForecast: d.noForecast, replacementBus: false })) };
+      case "departures": return { ...base, rows: (s.departures ?? []).map((d) => ({ planned: d.plannedAt, line: d.line, destination: d.destination, platform: d.platform, plannedPlatform: d.platformChanged ? d.plannedPlatform : null, delayMin: d.delayMin, cancelled: d.cancelled, noForecast: d.noForecast, replacementBus: false, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }) })) };
       case "service_alerts": return { ...base, alerts: s.alerts ?? [] };
       case "parking_charging": return { ...base, facilities: s.facilities?.flags ?? [], point: s.facilities?.location ?? null };
       default: return base;

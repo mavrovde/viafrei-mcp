@@ -78,7 +78,7 @@ export function lineLabel(line: string, mode: Mode, routeType: number | null | u
 /** `Gleis` or `Steig`, by mode (today's platformWord). */
 const platformWord = (mode: Mode, language: Language): string => {
   const rails = mode === "rail" || mode === "subway" || mode === "tram";
-  return pick(language, { de: rails ? "Gleis" : "Steig", en: (rails ? "platform" : "stand"), ru: `(rails ? "путь" : "посадочная площадка")`, bg: `(rails ? "коловоз" : "перон")`, uk: `(rails ? "колія" : "посадковий майданчик")`, ro: `(rails ? "linia" : "peronul")`, tr: `(rails ? "peron" : "durak yeri")` });
+  return pick(language, { de: rails ? "Gleis" : "Steig", en: rails ? "platform" : "stand", ru: rails ? "путь" : "посадочная площадка", bg: rails ? "коловоз" : "перон", uk: rails ? "колія" : "посадковий майданчик", ro: rails ? "linia" : "peronul", tr: rails ? "peron" : "durak yeri" });
 };
 
 /** A long-distance trip's train number without DELFI's zero padding, else the line (today's lineShown). */
@@ -97,7 +97,7 @@ function shownDestination(name: string, language: Language): string {
 
 /** A time beside now: with the day when it is another Berlin day (today's berlinTime(d, now)). */
 export function timeBeside(iso: string, now: Date, language: Language): string {
-  return sameBerlinDay(new Date(iso), now) ? berlinTime(iso) : datedTime(iso, language);
+  return sameBerlinDay(new Date(iso), now) ? berlinTime(iso) : datedTime(iso, language, now);
 }
 
 /** A board carries a live figure when one row has realtime or a no-forecast mark (today's anyLive). */
@@ -117,13 +117,19 @@ function liveSuffix(d: T.Departure, now: Date, language: Language): string {
   return pick(language, { de: `${-d.delayMin} Min. früher (voraussichtlich ${expected})`, en: `${-d.delayMin} min early (expected ${expected})`, ru: `на ${-d.delayMin} мин раньше (ожидается ${expected})`, bg: `${-d.delayMin} мин по-рано (очаквано ${expected})`, uk: `на ${-d.delayMin} хв раніше (очікується ${expected})`, ro: `cu ${-d.delayMin} min mai devreme (estimat ${expected})`, tr: `${-d.delayMin} dk erken (beklenen ${expected})` });
 }
 
+/** " (auch NJ 493, NJ 421)": the further names of a train that DB lists under several numbers; "" for every other. */
+export function alsoNamed(d: { otherNames?: readonly string[] }, language: Language): string {
+  if (d.otherNames === undefined || d.otherNames.length === 0) return "";
+  return ` (${pick(language, { de: "auch", en: "also", ru: "также", bg: "също", uk: "також", ro: "și", tr: "ayrıca" })} ${d.otherNames.join(", ")})`;
+}
+
 /** One departure (today's departureLine). `live` is the board's anyLive: a timetable-only board says no state. */
 export function boardLine(d: T.Departure, live: boolean, now: Date, language: Language): string {
   const mode = modeOf(d.mode);
   const shown = lineShown(d);
   const label = shown.trim() === "" ? modeWord(mode, d.routeType, language) : lineLabel(shown, mode, d.routeType, language);
   const named = d.destination === null || d.destination.trim() === "" ? null : shownDestination(d.destination, language);
-  const head = `${timeBeside(d.plannedAt, now, language)} ${label} → ${named ?? (pick(language, { de: "Ziel nicht angegeben", en: "destination not given", ru: `пункт назначения не указан`, bg: `не е посочена крайна спирка`, uk: `пункт призначення не вказано`, ro: `destinație neindicată`, tr: `varış yeri belirtilmemiş` }))}`;
+  const head = `${timeBeside(d.plannedAt, now, language)} ${label}${alsoNamed(d, language)} → ${named ?? (pick(language, { de: "Ziel nicht angegeben", en: "destination not given", ru: `пункт назначения не указан`, bg: `не е посочена крайна спирка`, uk: `пункт призначення не вказано`, ro: `destinație neindicată`, tr: `varış yeri belirtilmemiş` }))}`;
   const platform = d.platform === null || d.platform.trim() === "" ? null : d.platform.trim();
   const at = platform !== null ? `${head}, ${platformWord(mode, language)} ${platform}`
     : isReplacementRow(shown, mode, d.routeType) ? `${head}, ${pick(language, { de: "ab der Ersatzhaltestelle", en: "from the replacement bus stop", ru: `от замещающей остановки`, bg: `от заместващата спирка`, uk: `від тимчасової зупинки`, ro: `de la stația înlocuitoare`, tr: `geçici duraktan` })}` : head;

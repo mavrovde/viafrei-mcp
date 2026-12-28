@@ -160,6 +160,117 @@ describe("the count: a closure is no roadworks site", () => {
   });
 });
 
+describe("no works, and the lamp's reason is works or a restriction (viafrei-api#599, the S36 on 28 December 2026)", () => {
+  /** The S36's rows as answered: two sources, each stating the same restriction twice, with no place and no words of its own. */
+  const restriction = (id: string, o: Partial<T.RoadSituation> = {}): T.RoadSituation => ({
+    ...recorded(), id, kind: "restriction", severity: "minor", road: "S36", directionText: null, headline: "Verkehrseinschränkung", headlineBy: "viafrei",
+    subtitle: null, description: null, position: null, location: null, validity: { from: "2026-04-12T22:00:00Z", until: "2027-12-31T22:59:00Z" }, ...o,
+  });
+  const four = ["a", "b", "c", "d"].map((id) => restriction(id));
+  /** The API as it answers: the works and the closures of the window are none, the restrictions those given; null: that read fails. */
+  function serveKinds(restrictions: T.RoadSituation[] | null, lampReason = "narrowing", lampReasons: unknown[] = [], more = false): void {
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    const answer = (url: URL) => {
+      const own = url.searchParams.get("kinds") === "restriction";
+      if (own && restrictions === null) return problem(503, "unavailable");
+      return HttpResponse.json({
+        ...ex, data: { ...ex.data, situations: own ? restrictions : [], counts: [], lamp: "amber", lampReason, lampReasons },
+        meta: { ...ex.meta, attribution: own ? [{ family: "works_sn", domain: "roads", text: "Sperrungen Sachsen: Freistaat Sachsen", licence: "dl-de/by-2-0" }] : [], page: { limit: 100, hasMore: own && more, nextCursor: null } },
+      });
+    };
+    mockServer.use(...["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions"].map((op) => rawHandlerFor(op, answer)));
+  }
+  const asked = () => calls.filter((c) => c.url.searchParams.get("kinds") === "restriction");
+
+  it("names the restrictions of the window, the same one once, with their credit, in every language", async () => {
+    serveKinds(four);
+    const r = await call({ road: "S36", ...window, language: "de" });
+    expect(textOf(r).split("\n").slice(0, 4)).toEqual([
+      "Ampel Gelb: Baustelle oder Einschränkung.",
+      "Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle und keine Sperrung gemeldet.",
+      "Im selben Zeitraum 1 Einschränkung:",
+      "- S36: Verkehrseinschränkung · Ort nicht angegeben · 13.04.2026, 00:00 – 31.12.2027, 23:59",
+    ]);
+    expect(textOf(r)).toContain("Sperrungen Sachsen: Freistaat Sachsen");
+    expect(r.structuredContent).toMatchObject({ counts: { entries: 0 }, events: [], restrictions: [{ id: four[0]!.id, kind: "restriction" }] });
+    expect(r.structuredContent!["restrictions"]).toHaveLength(1);
+    expect(asked()).toHaveLength(1);
+    expect((await call({ road: "S36", ...window, limit: 1 })).structuredContent!["restrictions"]).toHaveLength(1);
+    const banned = [restriction("x", { headline: "Durchfahrtsverbot für Lkw über 7,5 t", headlineBy: "publisher", subtitle: "Ortsdurchfahrt" }), ...four];
+    serveKinds(banned);
+    const said: string[] = [];
+    for (const l of LANGUAGES) for (const limit of [undefined, 1]) said.push(textOf(await call({ road: "S36", ...window, language: l, ...(limit === undefined ? {} : { limit }) })).split("\n\n")[0]!);
+    await pinned("closed-roads", said.join("\n\n"));
+  });
+  it("where the API holds more than were read the count is a lower bound, in every language", async () => {
+    serveKinds([restriction("a"), restriction("b", { headline: "Durchfahrtsverbot", headlineBy: "publisher" })], undefined, undefined, true);
+    const said: string[] = [];
+    for (const language of LANGUAGES) for (const limit of [20, 1]) said.push(textOf(await call({ road: "S36", ...window, limit, language })).split("\n")[2]!);
+    expect(said[0]).toBe("Im selben Zeitraum mindestens 2 Einschränkungen:");
+    await pinned("closed-roads", said);
+  });
+  it("the notes under the answer are about the restrictions it shows", async () => {
+    const lorry = restriction("x", { headline: "Durchfahrtsverbot", headlineBy: "publisher", workFacts: { remainingWidthM: null, maxWeightT: null, speedLimitKmh: null, hoursText: null, from: null, to: null, closedPaths: null, explanation: null, publisherPage: null } });
+    serveKinds([restriction("a"), lorry]);
+    const at = async (limit: number): Promise<string> => textOf(await call({ road: "S36", ...window, limit, language: "en" }));
+    expect(await at(1)).not.toContain("none is published");
+    expect(await at(2)).toContain("Where no width or no weight is stated, none is published");
+  });
+  it("around a place and in a Land too", async () => {
+    serveKinds([restriction("a")]);
+    for (const place of ["Hamburg-Altona", "Sachsen"]) {
+      const r = await call({ place, ...window, language: "en" });
+      expect(textOf(r)).toContain("\n1 restriction for the same days:\n- S36: ");
+      expect(textOf(r)).toContain("Sperrungen Sachsen: Freistaat Sachsen");
+      expect(r.structuredContent).toMatchObject({ restrictions: [{ id: "a" }] });
+    }
+    expect(asked().map((c) => [c.url.searchParams.get("radius_m"), c.url.searchParams.get("limit"), c.url.searchParams.get("from")])).toEqual([["50000", "100", window.from], [null, "100", window.from]]);
+    expect(asked()).toHaveLength(2);
+  });
+  it("restrictions that could not be read are said, and the answer stands", async () => {
+    serveKinds(null);
+    const r = await call({ road: "S36", ...window, language: "de" });
+    expect(textOf(r)).toContain("ist keine Baustelle und keine Sperrung gemeldet.\nEinschränkungen konnten gerade nicht mitgelesen werden; check_road_status nennt sie.");
+    expect(r.structuredContent).toMatchObject({ restrictions: null });
+    await pinned("closed-roads", await Promise.all(LANGUAGES.map(async (l) => textOf(await call({ road: "S36", ...window, language: l })).split("\n")[2])));
+  });
+  it("none held in the window, and nothing is said of them", async () => {
+    serveKinds([restriction("a", { validity: { from: "2027-02-01T00:00:00Z", until: null } }), restriction("b", { kind: "hazard" })]);
+    const r = await call({ road: "S36", ...window, language: "en" });
+    expect(textOf(r)).not.toMatch(/for the same days|Freistaat/u);
+    expect(r.structuredContent).toMatchObject({ restrictions: [] });
+  });
+  it("asked only where the lamp gives that reason, among others too, and the window holds no works", async () => {
+    serveKinds(four, "warning");
+    expect((await call({ road: "S36", ...window })).structuredContent).not.toHaveProperty("restrictions");
+    serveKinds(four, "warning", [{ reason: "narrowing", lamp: "amber", count: 0 }]);
+    await call({ road: "S36", ...window });
+    expect(asked()).toHaveLength(0);
+    serveKinds(four, "warning", [{ reason: "warning", lamp: "amber", count: 1 }, { reason: "narrowing", lamp: "amber", count: 4 }]);
+    await call({ road: "S36", ...window });
+    expect(asked()).toHaveLength(1);
+    calls.length = 0;
+    serve([works({ id: "a" })]);
+    await call({ road: "A7", ...window });
+    expect(asked()).toHaveLength(0);
+  });
+});
+
+describe("the lamp's reasons in words", () => {
+  it("each reason, as the lamp's sentence and as counted on a motorway, in every language", async () => {
+    const reasons = ["road_closed", "ramp_closed", "safety", "bridge_closed", "long_jam", "jam", "warning", "narrowing"];
+    const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
+    mockServer.use(handlerFor("getMotorwayConditions", () => HttpResponse.json({ ...ex, data: { ...ex.data, situations: [works({ road: "A7" })], lampReasons: reasons.map((reason) => ({ reason, lamp: "amber", count: 2 })) } })));
+    const said: string[] = [];
+    for (const l of LANGUAGES) {
+      said.push(textOf(await call({ road: "A7", language: l }, "check_road_status")).split("\n").find((x) => x.startsWith("A7: "))!);
+      said.push(...[...reasons, "weather_warning", "slippery", "limited_sight"].map((lampReason) => handlers.lampText({ lamp: "amber", lampReason }, l)));
+    }
+    expect(said[0]).toMatch(/, 2× Baustelle oder Einschränkung\.$/u);
+    await pinned("closed-roads", said);
+  });
+});
+
 describe("a site that is over by now", () => {
   const over = { validity: { from: "2026-11-20T06:00:00Z", until: "2026-11-30T08:00:00Z" } };
   it("is no site ahead: neither listed nor counted, by road and around a place", async () => {

@@ -121,8 +121,8 @@
             }
           },
           "limit": {
-            "default": 10,
-            "description": "Maximum events to return across all roads (1–50, default 10). Each road's most important item comes first, in the order you listed the roads, so every road with something in force is on the first page when limit is at least the number of roads; after that jams, then closures, other reports, then roadworks, the roads taking turns within each. Only what is in force now is listed — closures announced for later are counted apart in the headline.",
+            "default": 20,
+            "description": "Maximum events to return across all roads (1–50, default 20). Wrong-way drivers, hazards and accidents come first, on whichever road. Then each road's most important item, so every road with something in force is on the first page when limit is at least the number of roads (below it, the gravest); after that jams, then closures, other reports, then roadworks, the roads taking turns within each. The structured events stand in this order, not grouped by road: each names its road. Only what is in force now is listed — closures announced for later are counted apart in the headline.",
             "type": "integer",
             "minimum": 1,
             "maximum": 50

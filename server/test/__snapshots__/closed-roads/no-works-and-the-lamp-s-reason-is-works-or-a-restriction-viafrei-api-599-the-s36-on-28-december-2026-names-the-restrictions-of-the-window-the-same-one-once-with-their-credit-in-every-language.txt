@@ -1,0 +1,76 @@
+Ampel Gelb: Baustelle oder Einschränkung.
+Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle und keine Sperrung gemeldet.
+Im selben Zeitraum 2 Einschränkungen:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+- S36: Verkehrseinschränkung · Ort nicht angegeben · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+Ampel Gelb: Baustelle oder Einschränkung.
+Im Zeitraum 30.11.2026–06.12.2026 ist keine Baustelle und keine Sperrung gemeldet.
+Im selben Zeitraum 2 Einschränkungen; hier die erste:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+traffic light yellow: roadworks or a restriction.
+No roadworks and no closures are reported for 2026-11-30–2026-12-06.
+2 restrictions for the same days:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13/04/2026, 00:00 – 31/12/2027, 23:59
+- S36: Restriction (Einschränkung) · place not given · 13/04/2026, 00:00 – 31/12/2027, 23:59
+
+traffic light yellow: roadworks or a restriction.
+No roadworks and no closures are reported for 2026-11-30–2026-12-06.
+2 restrictions for the same days; the first one:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13/04/2026, 00:00 – 31/12/2027, 23:59
+
+светофор жёлтый: дорожные работы или ограничение.
+За период 30.11.2026–06.12.2026 не сообщено ни дорожных работ, ни перекрытий.
+За тот же период ограничений: 2:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+- S36: Ограничение (Einschränkung) · место не указано · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+светофор жёлтый: дорожные работы или ограничение.
+За период 30.11.2026–06.12.2026 не сообщено ни дорожных работ, ни перекрытий.
+За тот же период ограничений: 2; вот первое:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+светофар жълто: ремонт или ограничение.
+За периода 30.11.2026 г.–06.12.2026 г. не са съобщени нито ремонтни работи, нито затваряния.
+За същия период 2 ограничения:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026 г., 00:00 – 31.12.2027 г., 23:59
+- S36: Ограничение (Einschränkung) · място не е посочено · 13.04.2026 г., 00:00 – 31.12.2027 г., 23:59
+
+светофар жълто: ремонт или ограничение.
+За периода 30.11.2026 г.–06.12.2026 г. не са съобщени нито ремонтни работи, нито затваряния.
+За същия период 2 ограничения; ето първото:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026 г., 00:00 – 31.12.2027 г., 23:59
+
+світлофор жовтий: дорожні роботи або обмеження.
+За період 30.11.2026–06.12.2026 не повідомлено ні дорожніх робіт, ні перекриттів.
+За той самий період обмежень: 2:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+- S36: Обмеження (Einschränkung) · місце не вказано · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+світлофор жовтий: дорожні роботи або обмеження.
+За період 30.11.2026–06.12.2026 не повідомлено ні дорожніх робіт, ні перекриттів.
+За той самий період обмежень: 2; ось перше:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+semafor galben: lucrări sau o restricție.
+Nu sunt raportate nici lucrări, nici închideri pentru 30.11.2026–06.12.2026.
+2 restricții pentru aceeași perioadă:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+- S36: Restricție (Einschränkung) · loc neindicat · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+semafor galben: lucrări sau o restricție.
+Nu sunt raportate nici lucrări, nici închideri pentru 30.11.2026–06.12.2026.
+2 restricții pentru aceeași perioadă; prima:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026, 00:00 – 31.12.2027, 23:59
+
+trafik ışığı sarı: yol çalışması veya kısıtlama.
+30.11.2026–06.12.2026 için ne yol çalışması ne de kapanma bildirildi.
+Aynı dönem için 2 kısıtlama:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026 00:00 – 31.12.2027 23:59
+- S36: Kısıtlama (Einschränkung) · yer belirtilmemiş · 13.04.2026 00:00 – 31.12.2027 23:59
+
+trafik ışığı sarı: yol çalışması veya kısıtlama.
+30.11.2026–06.12.2026 için ne yol çalışması ne de kapanma bildirildi.
+Aynı dönem için 2 kısıtlama; ilki:
+- S36: Durchfahrtsverbot für Lkw über 7,5 t · Ortsdurchfahrt · 13.04.2026 00:00 – 31.12.2027 23:59
