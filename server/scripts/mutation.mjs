@@ -41,9 +41,10 @@ export const PARALLEL_FULL = 8;
  * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant. A mutant that hangs costs its
  * whole time limit, which no figure here knows: at 240 s one shard of 83 ran into the job's 15 minutes, twice (run
  * 51817235637), and the others took up to 11. A change that WAVE_S holds in one wave is judged with its users and tests,
- * a larger one alone.
+ * a larger one alone. Two test runners share a machine since 2.22.2, not four (stryker.config.mjs), so a release takes
+ * more and smaller shards (WAVE_S was 170); the full run stays, its shards took 2 to 6 minutes.
  */
-export const WAVE_S = 170;
+export const WAVE_S = 110;
 export const SHARD_S = 205;
 /** A statement is cut into pieces of about this many seconds. */
 export const PIECE_S = 120;

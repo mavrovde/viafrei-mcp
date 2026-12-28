@@ -24,9 +24,11 @@ export default {
   disableTypeChecks: false,
   checkers: [],
   coverageAnalysis: "perTest",
-  // Memory (2.22.1 and 2.22.2 lost their machines to it): Node gives a process a heap of 4 GB on a machine of 16 and
-  // clears it only near that limit, and a shard has four test runners, so the machine swapped and was stopped. All
-  // four together need under 4 GB. Each gets a limit of 2 GB, and a new one takes over after this many mutants.
+  // Memory (2.22.1 and 2.22.2 lost their machines to it, 16 GB each): a test runner's process grows to 4.7 GB. Half of it
+  // is the heap, which Node would let grow to 4 GB alone and which is held to 2 GB here; the rest lies outside the heap.
+  // Four at once, Stryker's own choice on four processors, filled the machine and its swap (runs 52324988461 and
+  // 52330119492, the step's machine lines). So two run at once, and a new one takes over after this many mutants.
+  concurrency: 2,
   testRunnerNodeArgs: ["--max-old-space-size=2048"],
   maxTestRunnerReuse: 15,
   // The lines of a cut statement another shard judges (scripts/mutation-skip.mjs).
