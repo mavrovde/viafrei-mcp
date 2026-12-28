@@ -94,6 +94,18 @@ describe("several roads in one answer", () => {
     expect(l[5]).toMatch(/^• Arbeitsstelle kürzerer Dauer .* A1: Grünpflege/u);
     expect(l.slice(6)).toEqual(["", "A3:", "… mindestens 1 weitere Meldung zur A3, hier nicht gelistet; eine Frage nur zur A3 zeigt mehr."]);
   });
+  it("beside a place each road's line counts its entries near it, and they lead its part; what is whole says no more is there", async () => {
+    const near = { ...works("A3", 9, "kurz"), id: "near", headline: "A3 nahe Baustelle", distanceM: 900, location: { lat: 50.1, lon: 8.7 } };
+    serve({ A1: some("A1", 1, "kurz"), A3: some("A3", 1, "kurz") });
+    const ex = example();
+    mockServer.use(handlerFor("listRoadConditions", () => HttpResponse.json({ ...ex, data: { ...ex.data, situations: [near], counts: [] }, meta: { ...ex.meta, page: { limit: 100, hasMore: false, nextCursor: null } } })));
+    const { body, r } = await ask({ roads: ["A1", "A3"], lat: 50.1, lon: 8.7 });
+    const l = body.split("\n");
+    expect(l[0]).toBe("A1 — Kein Stau gemeldet. 0 Meldungen im Umkreis von 25 km, 1 auf der gesamten A1. Ampel Gelb: Baustelle oder Einschränkung.");
+    expect(l[1]).toContain(" 1 Meldung im Umkreis von 25 km, 1 auf der gesamten A3. ");
+    expect(l[l.indexOf("A3:") + 1]).toContain("A3 nahe Baustelle");
+    expect((r.structuredContent as { byRoad: unknown[] }).byRoad).toMatchObject([{ entriesListed: 1, more: false }, { entriesListed: 2, more: false }]);
+  });
   it("one road alone keeps its form and the whole limit", async () => {
     serve({ A1: some("A1", 20, "kurz") });
     const { body } = await ask({ roads: ["A1"] });

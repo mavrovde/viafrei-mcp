@@ -308,12 +308,15 @@ describe("which station", () => {
       const d = (o: Record<string, unknown>) => ({ line: "RB 5", category: "RB", mode: "rail", destination: "Ulm", plannedAt: "2026-03-30T06:05:00Z", delayMin: null, cancelled: false, platform: "2", platformChanged: false, ...o });
       mockServer.use(
         handlerFor("listStations", () => HttpResponse.json({ ...list, data: [list.data[1]] })),
-        handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, departures: [d({}), d({ delayMin: 6, platform: null, line: null }), d({ cancelled: true, line: null, category: null, destination: null }), d({ delayMin: 0 })] } })),
+        handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, departures: [d({}), d({ delayMin: 6, platform: null, line: null }), d({ cancelled: true, line: null, category: null, destination: null }), d({ delayMin: 0, otherNames: ["RB 6"] })] } })),
       );
       const r = await ask({ station: "Schömpingbach Mitte", when: "2026-03-30T08:00:00+02:00", duration_min: 30, categories: ["RB"], limit: 4, language });
       expect(Object.fromEntries(calls.find((c) => c.operationId === "listStationDepartures")!.url.searchParams)).toEqual({ from: "2026-03-30T08:00:00+02:00", duration_min: "30", categories: "RB", modes: "rail", limit: "4", lang: language });
       const [pl, gone] = language === "de" ? ["Gl.", "fällt aus"] : ["pl.", "cancelled"];
-      expect(body(r)).toBe(`Pienköckheim Nord:\n- 08:05 RB 5 → Ulm · ${pl} 2\n- 08:05 RB → Ulm · +6\n- 08:05  → ? · ${gone} · ${pl} 2\n- 08:05 RB 5 → Ulm · ${pl} 2`);
+      expect(body(r)).toBe(`Pienköckheim Nord:\n- 08:05 RB 5 → Ulm · ${pl} 2\n- 08:05 RB → Ulm · +6\n- 08:05  → ? · ${gone} · ${pl} 2\n- 08:05 RB 5 (${language === "de" ? "auch" : "also"} RB 6) → Ulm · ${pl} 2`);
+      const rows = r.structuredContent!["departures"] as Record<string, unknown>[];
+      expect([rows[0], rows[3]].map((x) => x!["otherNames"])).toEqual([undefined, ["RB 6"]]);
+      expect(rows[0]).not.toHaveProperty("otherNames");
       expect((r._meta as { sources: string[] }).sources).toEqual(["bkg_gvisys", "delfi_static"]);
     });
     it(`a stop that is no DB station, nothing in the window (${language})`, async () => {

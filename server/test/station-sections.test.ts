@@ -125,6 +125,11 @@ const apiSec = (id: T.ApiPageSection["id"], o: Partial<T.ApiPageSection> = {}): 
 const apiDep = (o: Partial<NonNullable<T.ApiPageSection["departures"]>[number]> = {}) => ({ plannedAt: "2026-03-30T10:05:00Z", line: "S11", destination: "Dormagen", platform: "11 B-C", plannedPlatform: "11", platformChanged: false, delayMin: 0, cancelled: false, noForecast: false, ...o });
 
 describe("the page as the API sends it", () => {
+  it("a train of several numbers keeps its further names; another has none", () => {
+    const rows = pageFromApi(apiPage([apiSec("departures", { departures: [apiDep({ line: "NJ 491", otherNames: ["NJ 493"] }), apiDep()] })]), "Köln").sections[0]!.rows!;
+    expect(rows[0]).toMatchObject({ line: "NJ 491", otherNames: ["NJ 493"] });
+    expect(rows[1]).not.toHaveProperty("otherNames");
+  });
   it("each section's own key read into the words above; what the API does not carry left out, never guessed", () => {
     const p = pageFromApi(apiPage([
       apiSec("header", { header: { name: "Köln Hbf", stationNo: "1", eva: "8000207", evaNumbers: ["8000207"], slug: "k", street: "Trankgasse 11", zipcode: "50667", city: "Köln", land: "Nordrhein-Westfalen", category: 1 } }),
