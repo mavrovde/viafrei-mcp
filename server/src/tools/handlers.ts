@@ -2530,10 +2530,10 @@ async function coachesNear(at: LatLon, ctx: ToolContext, stop?: Args): Promise<E
   return r === undefined ? undefined : { ...r, data: { ...r.data, departures: r.data.departures.filter((d) => asked(d.vehicle)) } };
 }
 
-/** The coaches' block and its credit; a train the boards above already list (its line and planned time) is not said twice, and no row is no credit. */
+/** The coaches' block and its credit; a train the boards above already list (its line, or another of its names, and planned time) is not said twice, and no row is no credit. */
 function besideBoards(coaches: Envelope<T.CoachesData> | undefined, boards: readonly T.Departure[], now: Date, language: Language): { lines: string[]; metas: DataMeta[] } {
   if (coaches === undefined) return { lines: [], metas: [] };
-  const listed = new Set(boards.map((d) => `${d.line ?? ""} ${String(Date.parse(d.plannedAt))}`));
+  const listed = new Set(boards.flatMap((d) => [d.line ?? "", ...(d.otherNames ?? [])].map((line) => `${line} ${String(Date.parse(d.plannedAt))}`)));
   const departures = coaches.data.departures.filter((d) => d.vehicle !== "train" || !listed.has(`${d.line} ${String(Date.parse(d.planned))}`));
   return { lines: coachBlock({ ...coaches.data, departures }, now, language), metas: departures.length === 0 ? [] : [coaches.meta] };
 }

@@ -67,6 +67,18 @@ describe("the board's lines", () => {
     });
   }
 
+  it("a night train the API tells once is one line with its further names, in the data too; an API without them reads as before", async () => {
+    const night = { line: "NJ 491", category: "NJ", destination: "Wien Hbf", plannedAt: "2026-03-30T00:12:00Z" };
+    mockServer.use(settled(), boards({ "8001001": { departures: [dep({ ...night, otherNames: ["NJ 493", "NJ 421"] }), dep({ plannedAt: "2026-03-30T00:30:00Z", expectedAt: "2026-03-30T00:30:00Z" })] } }));
+    const r = await ask({ eva_no: "8001001", language: "de" });
+    expect(body(r).split("\n").slice(1)).toEqual(["30.03. 02:12 NJ 491 (auch NJ 493, NJ 421) → Wien Hbf, Gleis 4, pünktlich", "30.03. 02:30 ICE 578 → Hamburg-Altona, Gleis 4, pünktlich"]);
+    const rows = r.structuredContent!["departures"] as Record<string, unknown>[];
+    expect(rows[0]).toMatchObject({ line: "NJ 491", otherNames: ["NJ 493", "NJ 421"] });
+    expect(rows[1]).not.toHaveProperty("otherNames");
+    mockServer.use(boards({ "8001001": { departures: [dep(night)] } }));
+    expect(body(await ask({ eva_no: "8001001", language: "de" })).split("\n")[1]).toBe("30.03. 02:12 NJ 491 → Wien Hbf, Gleis 4, pünktlich");
+  });
+
   it("the window opens at `when` and closes duration_min later, by the expected time; the limit holds", async () => {
     mockServer.use(settled(), boards({ "8001001": { departures: [
       dep({ plannedAt: "2026-03-29T23:58:00Z", expectedAt: "2026-03-30T00:00:00Z", number: "1" }),

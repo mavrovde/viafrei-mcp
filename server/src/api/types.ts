@@ -400,12 +400,14 @@ export type Departure = {
   /** The live source family of the figure; null without one. */
   realtimeSource?: string | null;
   realtime?: boolean; noForecast?: boolean; routeType?: number | null; trainNumber?: string | null;
+  /** The next API release: the further names of a train DB lists under several numbers (a night train's groups of through coaches); absent for every other. */ otherNames?: readonly string[];
 };
 export type Board = { station: { id: string; name: string; stopCode?: string | null; location?: LatLon | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
 /** TrainBoardData, TrainBoardDeparture */
 export type TrainBoardDeparture = {
   line: string | null; category: string | null; number: string | null; destination: string | null; plannedAt: string; expectedAt: string; delayMin: number;
   platform: string | null; plannedPlatform: string | null; platformChanged: boolean; cancelled: boolean;
+  /** The next API release: the further names of a train DB lists under several numbers (a night train's groups of through coaches); absent for every other. */ otherNames?: readonly string[];
 };
 export type TrainBoardData = { eva: string; fresh: boolean; fetchedAt: string | null; ageSeconds: number | null; departures: TrainBoardDeparture[]; capped?: { more: number; until: string } | null; /** Read in part: a plan hour or the changes missing. */ degraded?: boolean };
 /** RefreshData */
@@ -454,7 +456,7 @@ export type ParkingBaysData = { kind: string; counts: ParkingBayCounts; bays: Pa
 export type RailLamp = "red" | "yellow" | "green" | "unknown";
 export type RailReason = { kind: "late" | "cancelled" | "median" | "platform" | "alert" | "sight" | "line"; n?: number; of?: number; side?: "dep" | "arr" | "both"; min?: number; line?: string; long?: boolean; lamp?: RailLamp };
 export type StationPageLift = { kind: string; description: string | null; descriptionTranslation?: MessageTranslation; tracks: string[]; state: "active" | "inactive" | "unknown"; reason: string | null; resumeAt: string | null };
-export type StationPageDeparture = { planned: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; delayMin: number | null; cancelled: boolean; noForecast: boolean; replacementBus: boolean };
+export type StationPageDeparture = { planned: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; delayMin: number | null; cancelled: boolean; noForecast: boolean; replacementBus: boolean; otherNames?: readonly string[] };
 export type StationPageAlert = { header: string; headerTranslation?: MessageTranslation; lines: string[]; atStation: boolean; until: string | null };
 export type StationPagePlatform = { tracks: string[]; name: string | null; lift?: "ok" | "unknown" | "none" | "out"; stepFree?: Limitation; heightCm?: { min: number; max: number } | null };
 export type StationPageSection = {
@@ -480,7 +482,7 @@ export type ApiPageSection = {
   stepFreeNow?: { platforms: ApiPagePlatform[]; blocked: ApiPagePlatform[]; steplessAccess: string | null };
   lifts?: { id: string; kind: string; position: string | null; positionTranslation?: MessageTranslation; state: "active" | "inactive" | "unknown"; equipmentNo: string | null }[];
   platforms?: { releasedOn: string | null; stations: { name: string | null; total: number; list: { name: string | null; tracks: string[]; stated: boolean; facts: { stepFree: Access }; heightCm: { min: number; max: number } | null }[] }[] };
-  departures?: { plannedAt: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; platformChanged: boolean; delayMin: number | null; cancelled: boolean; noForecast: boolean }[];
+  departures?: { plannedAt: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; platformChanged: boolean; delayMin: number | null; cancelled: boolean; noForecast: boolean; otherNames?: readonly string[] }[];
   alerts?: StationPageAlert[];
   facilities?: { flags: string[]; location: LatLon | null };
 };

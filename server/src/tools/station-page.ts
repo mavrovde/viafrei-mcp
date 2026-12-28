@@ -10,6 +10,7 @@
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { berlinTime, standTime, type Language } from "../presentation.js";
+import { alsoNamed } from "./departure-words.js";
 import { LAENDER as PLACE_LAENDER } from "./find-place.js";
 
 function W() {
@@ -134,7 +135,7 @@ function departureLine(d: T.Departure, language: Language): string {
   const moved = d.platformChanged && typeof d.plannedPlatform === "string" && d.plannedPlatform !== d.platform ? ` (${w.instead} ${d.plannedPlatform})` : "";
   const platform = d.platform === null ? "" : `, ${w.track} ${d.platform}${moved}`;
   // A row without a live figure is the timetable's ("nach Fahrplan"); the contract does not tell a live row without a forecast apart.
-  return `- ${[berlinTime(d.plannedAt), d.line ?? ""].filter((x) => x !== "").join(" ")}${d.destination === null ? "" : ` → ${d.destination}`}${platform}: ${state}`;
+  return `- ${[berlinTime(d.plannedAt), d.line ?? ""].filter((x) => x !== "").join(" ")}${alsoNamed(d, language)}${d.destination === null ? "" : ` → ${d.destination}`}${platform}: ${state}`;
 }
 
 const standOf = (meta: DataMeta, language: Language, now: Date): string => standTime(meta.asOf ?? meta.generatedAt, language, now);
