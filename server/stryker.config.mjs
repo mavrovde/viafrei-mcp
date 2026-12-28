@@ -24,13 +24,14 @@ export default {
   disableTypeChecks: false,
   checkers: [],
   coverageAnalysis: "perTest",
-  // Memory (2.22.1 and 2.22.2 lost their machines to it, 16 GB each): a test runner's process grows to 4.7 GB. Half of it
-  // is the heap, which Node would let grow to 4 GB alone and which is held to 2 GB here; the rest lies outside the heap.
-  // Four at once, Stryker's own choice on four processors, filled the machine and its swap (runs 52324988461 and
-  // 52330119492, the step's machine lines). So two run at once, and a new one takes over after this many mutants.
+  // Memory (2.22.1 and 2.22.2 lost their machines to it, 16 GB each): a test runner's process holds 4 GB after its first
+  // mutants and 7 GB after a dozen that run the whole suite, more than half of it outside the heap. Four at once, Stryker's
+  // own choice on four processors, filled the machine and its swap; two at once, renewed after 15, still reached 15.4 GB
+  // (runs 52330119492 and 52334813571, the step's machine lines). So two run at once, each with 2 GB of heap, and a new
+  // one takes over after five mutants.
   concurrency: 2,
   testRunnerNodeArgs: ["--max-old-space-size=2048"],
-  maxTestRunnerReuse: 15,
+  maxTestRunnerReuse: 5,
   // The lines of a cut statement another shard judges (scripts/mutation-skip.mjs).
   plugins: ["@stryker-mutator/*", "./scripts/mutation-skip.mjs"],
   ignorers: ["skip-lines"],
