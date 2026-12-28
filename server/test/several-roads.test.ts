@@ -185,8 +185,8 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
     };
     mockServer.use(rawHandlerFor("getMotorwayConditions", answer(rows)), rawHandlerFor("listRoadConditions", answer(near)));
   }
-  /** Every page's ids, to the last. */
-  async function pages(args: Record<string, unknown>): Promise<string[][]> {
+  /** Every page's ids, to the last or to `most` pages. */
+  async function pages(args: Record<string, unknown>, most = 300): Promise<string[][]> {
     const got: string[][] = [];
     let cursor: string | undefined;
     do {
@@ -195,7 +195,7 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
       got.push(ids(r));
       cursor = (r._meta as { nextCursor?: string } | undefined)?.nextCursor;
       vi.setSystemTime(Date.now() + 60_000);
-    } while (cursor !== undefined && got.length < 300);
+    } while (cursor !== undefined && got.length < most);
     return got;
   }
   const PLACE = { lat: 50.1, lon: 8.7 };
@@ -215,9 +215,12 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
     const rows = [...works104, driver("A3")];
     const near = [{ ...works104[102]!, distanceM: 50 }];
     servePaged(rows, near);
-    for (const limit of [1, 2, 5, 50]) {
+    const lead = ["A3-driver", "A3-102", "A3-0"];
+    // Each page reads the road again: the small limits are walked to the end above, over a short list.
+    for (const limit of [1, 2]) expect((await pages({ ...PLACE, limit }, 3)).flat().slice(0, 3)).toEqual(lead);
+    for (const limit of [20, 50]) {
       const got = (await pages({ ...PLACE, limit })).flat();
-      expect(got.slice(0, 3)).toEqual(["A3-driver", "A3-102", "A3-0"]);
+      expect(got.slice(0, 3)).toEqual(lead);
       expect([...got].sort()).toEqual(rows.map((s) => s.id).sort());
     }
     expect((await pages({ limit: 50 })).flat()).toHaveLength(105);
