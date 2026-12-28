@@ -12,10 +12,10 @@ import { KIND_LABEL, WATCH_CREDIT, watchUri } from "./stop-watch.js";
 export const MAX_WATCHES = 10;
 
 /** The condition keys each kind takes (today's WATCH_CONDITION_KEYS). */
-const CONDITION_KEYS: Record<string, readonly string[]> = {
+const CONDITION_KEYS = (): Record<string, readonly string[]> => ({
   road: ["event", "events"], station: ["delay_min"], region: ["late_share", "delay_min", "min_trips"],
   place: ["radius_km"], weather: ["min_level"], charger: ["point_id"],
-};
+});
 
 /**
  * A watch refused before anything is read, in today's words (conditionKeyError, roadKeyError):
@@ -23,7 +23,7 @@ const CONDITION_KEYS: Record<string, readonly string[]> = {
  * "A7", "B 5", "L1001"), which is a town and could never fire.
  */
 export function watchKeyError(kind: string, key: string, condition: unknown, language: Language): string | null {
-  const allowed = CONDITION_KEYS[kind];
+  const allowed = CONDITION_KEYS()[kind];
   const given = condition !== null && typeof condition === "object" ? Object.keys(condition) : [];
   const wrong = allowed === undefined ? [] : given.filter((k) => !allowed.includes(k));
   if (allowed !== undefined && wrong.length > 0) {

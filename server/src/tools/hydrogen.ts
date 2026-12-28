@@ -24,13 +24,13 @@ type Address = { street?: string | null; house_number?: string | null; postcode?
 type Refill = { solution: string };
 type Opening = { day: string; from: string; to: string };
 
-const PUMP_WORDS: Readonly<Record<string, Readonly<Record<Language, string>>>> = {
+const PUMP_WORDS = (): Readonly<Record<string, Readonly<Record<Language, string>>>> => ({
   gaseousHydrogen700barCar: { de: "700 bar Pkw", en: "700 bar car", ru: `700 бар, легковые`, bg: `700 бара, леки автомобили`, uk: `700 бар, легкові`, ro: `700 bar autoturisme`, tr: `700 bar otomobil` },
   gaseousHydrogen350barCar: { de: "350 bar Pkw", en: "350 bar car", ru: `350 бар, легковые`, bg: `350 бара, леки автомобили`, uk: `350 бар, легкові`, ro: `350 bar autoturisme`, tr: `350 bar otomobil` },
   gaseousHydrogen350barTruck: { de: "350 bar Lkw/Bus", en: "350 bar truck/bus", ru: `350 бар, грузовики/автобусы`, bg: `350 бара, камиони/автобуси`, uk: `350 бар, вантажівки/автобуси`, ro: `350 bar camioane/autobuze`, tr: `350 bar kamyon/otobüs` },
-};
+});
 const pumpLabel = (s: string, language: Language): string =>
-  PUMP_WORDS[s]?.[language] ?? (pick(language, { de: `Wasserstoff (${s})`, en: `hydrogen (${s})`, ru: `водород (${s})`, bg: `водород (${s})`, uk: `водень (${s})`, ro: `hidrogen (${s})`, tr: `hidrojen (${s})` }));
+  PUMP_WORDS()[s]?.[language] ?? (pick(language, { de: `Wasserstoff (${s})`, en: `hydrogen (${s})`, ru: `водород (${s})`, bg: `водород (${s})`, uk: `водень (${s})`, ro: `hidrogen (${s})`, tr: `hidrojen (${s})` }));
 
 /** "2× 700 bar Pkw, 350 bar Lkw/Bus": one entry per pump class, counted. */
 function pumpsText(refill: readonly Refill[], language: Language): string {

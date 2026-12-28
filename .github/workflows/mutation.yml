@@ -100,9 +100,6 @@ jobs:
       - name: The mutants of the shard
         env:
           SHARD: ${{ matrix.shard }}
-          # Every mutant starts a worker thread. glibc gives threads memory pools of their own, up to eight for each
-          # processor, and seldom returns them; two pools are to hold what lies outside the heap of a test runner.
-          MALLOC_ARENA_MAX: "2"
         # The machine's memory and load beside the mutants: a runner that is stopped halfway says nothing else about itself.
         run: |
           while sleep 5; do echo "machine: $(free -m | awk '/^Mem/ {m=$3" of "$2} /^Swap/ {s=$3} END {print m" MB, swap "s}'), load $(cut -d' ' -f1 /proc/loadavg), $(df -m --output=avail . | tail -1) MB of disk free, largest $(ps -eo rss=,args= --sort=-rss | head -1 | cut -c1-80)"; done &

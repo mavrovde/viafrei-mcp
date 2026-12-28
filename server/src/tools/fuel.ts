@@ -30,13 +30,13 @@ const CHEAPEST_LIMIT = 5;
 /** The live source that asks the provider about an area. */
 const FUEL_SOURCE = "fuel-prices-de";
 
-const FUEL_LABEL: Readonly<Record<string, Readonly<Record<Language, string>>>> = {
+const FUEL_LABEL = (): Readonly<Record<string, Readonly<Record<Language, string>>>> => ({
   e5: { de: "Super E5", en: "Super E5", ru: `Super E5`, bg: `Super E5`, uk: `Super E5`, ro: `Super E5`, tr: `Super E5` },
   e10: { de: "Super E10", en: "Super E10", ru: `Super E10`, bg: `Super E10`, uk: `Super E10`, ro: `Super E10`, tr: `Super E10` },
   diesel: { de: "Diesel", en: "diesel", ru: `дизель`, bg: `дизел`, uk: `дизель`, ro: `motorină`, tr: `dizel` },
-};
+});
 const GRADE_ORDER = ["diesel", "e10", "e5"];
-const gradeWord = (fuel: string, language: Language): string => FUEL_LABEL[fuel]?.[language] ?? fuel;
+const gradeWord = (fuel: string, language: Language): string => FUEL_LABEL()[fuel]?.[language] ?? fuel;
 
 export type FuelAreaWording = "discovering" | "fetching" | "refused" | "unconfigured" | "elsewhere" | "none_here";
 

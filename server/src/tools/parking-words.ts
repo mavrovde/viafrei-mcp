@@ -31,11 +31,11 @@ export function parkingKindText(kind: string, language: Language): string {
 }
 
 /** The API's occupancy states as today's operator's status words (PARKING_STATUS_TEXT); unknown and other say nothing. */
-const STATE_TEXT: Record<string, Words> = {
+const STATE_TEXT = (): Record<string, Words> => ({
   free: { de: "Plätze frei", en: "spaces available", ru: `есть свободные места`, bg: `има свободни места`, uk: `є вільні місця`, ro: `locuri disponibile`, tr: `boş yer var` },
   filling: { de: "fast voll", en: "almost full", ru: `почти заполнено`, bg: `почти пълно`, uk: `майже заповнено`, ro: `aproape plin`, tr: `neredeyse dolu` },
   full: { de: "voll", en: "full", ru: `заполнено`, bg: `пълно`, uk: `заповнено`, ro: `plin`, tr: `dolu` },
-};
+});
 
 /** The occupied share from the reported counts, whole percent; null without both counts. */
 export function occupiedPct(free: number | null, total: number | null): number | null {
@@ -82,7 +82,7 @@ export function parkingOccupancyText(o: T.ParkingSite["occupancy"], language: La
     figureSaid = true;
     parts.push(pick(language, { de: (first ? `zuletzt zu ${pct} % belegt gemeldet` : `zu ${pct} % belegt`), en: first ? `last reported ${pct} % occupied` : `${pct} % occupied`, ru: (first ? `последний раз заявлено занятым на ${pct} %` : `занято на ${pct} %`), bg: (first ? `последно съобщено ${pct} % заето` : `${pct} % заето`), uk: (first ? `востаннє заявлено зайнятим на ${pct} %` : `зайнято на ${pct} %`), ro: (first ? `ultima dată raportat ocupat ${pct} %` : `ocupat ${pct} %`), tr: (first ? `son bildirilen doluluk %${pct}` : `doluluk %${pct}`) }));
   }
-  const word = STATE_TEXT[o.state];
+  const word = STATE_TEXT()[o.state];
   if (word !== undefined) {
     const past = stale && !figureSaid;
     if (parts.length === 0 && o.state === "full") parts.push(pick(language, { de: "als voll gemeldet", en: "reported full", ru: `заявлено как заполненное`, bg: `съобщено като пълно`, uk: `заявлено як заповнене`, ro: `raportat plin`, tr: `dolu bildirildi` }));

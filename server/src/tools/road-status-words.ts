@@ -129,10 +129,10 @@ export function roadStatusText(road: string, s: T.RoadStatus, language: Language
 }
 
 /** A planned or current works entry is named by its bucket; any other by the term the API calls it. */
-const BUCKET: Record<Language, Record<string, string>> = {
+const BUCKET = (): Record<Language, Record<string, string>> => ({
   de: { planned: "Geplante Arbeitsstelle", current: "Laufende Arbeitsstelle", programme: "Arbeitsstelle eines Bauprogramms" },
   en: { planned: "Planned roadworks (geplante Arbeitsstelle)", current: "Current roadworks (laufende Arbeitsstelle)", programme: "Works programme site (Bauprogramm)" }, ru: { planned: "Плановые дорожные работы (geplante Arbeitsstelle)", current: "Текущие дорожные работы (laufende Arbeitsstelle)", programme: "Объект строительной программы (Bauprogramm)" }, bg: { planned: "Планиран ремонт (geplante Arbeitsstelle)", current: "Текущ ремонт (laufende Arbeitsstelle)", programme: "Обект от строителна програма (Bauprogramm)" }, uk: { planned: "Планові дорожні роботи (geplante Arbeitsstelle)", current: "Поточні дорожні роботи (laufende Arbeitsstelle)", programme: "Об'єкт будівельної програми (Bauprogramm)" }, ro: { planned: "Lucrări planificate (geplante Arbeitsstelle)", current: "Lucrări în curs (laufende Arbeitsstelle)", programme: "Șantier al unui program de lucrări (Bauprogramm)" }, tr: { planned: "Planlı yol çalışması (geplante Arbeitsstelle)", current: "Süren yol çalışması (laufende Arbeitsstelle)", programme: "Yapım programı şantiyesi (Bauprogramm)" },
-};
+});
 
 /** A source's name as its attribution line opens ("Arbeitsstellen: Bundesanstalt für Straßen- und Verkehrswesen (BASt)"), its family when none. */
 export function sourceName(family: string, meta: DataMeta): string {
@@ -167,7 +167,7 @@ export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Langu
     const cut = (text: string): string | undefined => cutOrWhole(text, i.sourceFamily, undefined, meta.attribution?.find((a) => a.family === i.sourceFamily));
     const [shown, by, original] = [cut(words), translator(own === undefined ? undefined : t, language), cut(german)];
     return {
-      label: BUCKET[language][i.status] ?? KIND()[language][i.term] ?? i.term,
+      label: BUCKET()[language][i.status] ?? KIND()[language][i.term] ?? i.term,
       road: i.road, namedRoad: i.segments === 0, shown: shown ?? "",
       // A message that may not be cut and is too long for an entry: nothing of it, not its place either.
       ...(shown === undefined ? { withheld: true } : {}),

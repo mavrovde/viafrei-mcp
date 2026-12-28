@@ -57,7 +57,7 @@ export const PIECE_S = 120;
 export const STATIC_MAX = 40;
 export const STATIC_CEILING = Object.freeze({
   "src/app.ts": 385, "src/tools/handlers.ts": 73, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
-  "src/prompts/types.ts": 45, "src/server-card.ts": 45, "src/tools/nearby.ts": 45, "src/tools/fuel.ts": 41,
+  "src/prompts/types.ts": 45, "src/server-card.ts": 45, "src/tools/nearby.ts": 45,
 });
 
 export class Refusal extends Error {}
