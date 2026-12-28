@@ -1,0 +1,16 @@
+[
+  "Im selben Zeitraum mindestens 2 Einschränkungen:",
+  "Im selben Zeitraum mindestens 2 Einschränkungen; hier die ersten 1:",
+  "At least 2 restrictions for the same days:",
+  "At least 2 restrictions for the same days; the first 1:",
+  "За тот же период ограничений: не менее 2:",
+  "За тот же период ограничений: не менее 2; вот первые 1:",
+  "За същия период поне 2 ограничения:",
+  "За същия период поне 2 ограничения; ето първите 1:",
+  "За той самий період обмежень: щонайменше 2:",
+  "За той самий період обмежень: щонайменше 2; ось перші 1:",
+  "Cel puțin 2 restricții pentru aceeași perioadă:",
+  "Cel puțin 2 restricții pentru aceeași perioadă; primele 1:",
+  "Aynı dönem için en az 2 kısıtlama:",
+  "Aynı dönem için en az 2 kısıtlama; ilk 1 tanesi:"
+]

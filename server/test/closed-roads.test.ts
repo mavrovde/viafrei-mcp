@@ -168,14 +168,14 @@ describe("no works, and the lamp's reason is works or a restriction (viafrei-api
   });
   const four = ["a", "b", "c", "d"].map((id) => restriction(id));
   /** The API as it answers: the works and the closures of the window are none, the restrictions those given; null: that read fails. */
-  function serveKinds(restrictions: T.RoadSituation[] | null, lampReason = "narrowing", lampReasons: unknown[] = []): void {
+  function serveKinds(restrictions: T.RoadSituation[] | null, lampReason = "narrowing", lampReasons: unknown[] = [], more = false): void {
     const ex = exampleOf<{ data: Record<string, unknown>; meta: Record<string, unknown> }>("getMotorwayConditions");
     const answer = (url: URL) => {
       const own = url.searchParams.get("kinds") === "restriction";
       if (own && restrictions === null) return problem(503, "unavailable");
       return HttpResponse.json({
         ...ex, data: { ...ex.data, situations: own ? restrictions : [], counts: [], lamp: "amber", lampReason, lampReasons },
-        meta: { ...ex.meta, attribution: own ? [{ family: "works_sn", domain: "roads", text: "Sperrungen Sachsen: Freistaat Sachsen", licence: "dl-de/by-2-0" }] : [], page: { limit: 100, hasMore: false, nextCursor: null } },
+        meta: { ...ex.meta, attribution: own ? [{ family: "works_sn", domain: "roads", text: "Sperrungen Sachsen: Freistaat Sachsen", licence: "dl-de/by-2-0" }] : [], page: { limit: 100, hasMore: own && more, nextCursor: null } },
       });
     };
     mockServer.use(...["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions"].map((op) => rawHandlerFor(op, answer)));
@@ -192,7 +192,8 @@ describe("no works, and the lamp's reason is works or a restriction (viafrei-api
       "- S36: Verkehrseinschränkung · Ort nicht angegeben · 13.04.2026, 00:00 – 31.12.2027, 23:59",
     ]);
     expect(textOf(r)).toContain("Sperrungen Sachsen: Freistaat Sachsen");
-    expect(r.structuredContent).toMatchObject({ counts: { entries: 0 }, events: [], restrictions: four.map(({ id }) => ({ id, kind: "restriction" })) });
+    expect(r.structuredContent).toMatchObject({ counts: { entries: 0 }, events: [], restrictions: [{ id: four[0]!.id, kind: "restriction" }] });
+    expect(r.structuredContent!["restrictions"]).toHaveLength(1);
     expect(asked()).toHaveLength(1);
     expect((await call({ road: "S36", ...window, limit: 1 })).structuredContent!["restrictions"]).toHaveLength(1);
     const banned = [restriction("x", { headline: "Durchfahrtsverbot für Lkw über 7,5 t", headlineBy: "publisher", subtitle: "Ortsdurchfahrt" }), ...four];
@@ -200,6 +201,20 @@ describe("no works, and the lamp's reason is works or a restriction (viafrei-api
     const said: string[] = [];
     for (const l of LANGUAGES) for (const limit of [undefined, 1]) said.push(textOf(await call({ road: "S36", ...window, language: l, ...(limit === undefined ? {} : { limit }) })).split("\n\n")[0]!);
     await pinned("closed-roads", said.join("\n\n"));
+  });
+  it("where the API holds more than were read the count is a lower bound, in every language", async () => {
+    serveKinds([restriction("a"), restriction("b", { headline: "Durchfahrtsverbot", headlineBy: "publisher" })], undefined, undefined, true);
+    const said: string[] = [];
+    for (const language of LANGUAGES) for (const limit of [20, 1]) said.push(textOf(await call({ road: "S36", ...window, limit, language })).split("\n")[2]!);
+    expect(said[0]).toBe("Im selben Zeitraum mindestens 2 Einschränkungen:");
+    await pinned("closed-roads", said);
+  });
+  it("the notes under the answer are about the restrictions it shows", async () => {
+    const lorry = restriction("x", { headline: "Durchfahrtsverbot", headlineBy: "publisher", workFacts: { remainingWidthM: null, maxWeightT: null, speedLimitKmh: null, hoursText: null, from: null, to: null, closedPaths: null, explanation: null, publisherPage: null } });
+    serveKinds([restriction("a"), lorry]);
+    const at = async (limit: number): Promise<string> => textOf(await call({ road: "S36", ...window, limit, language: "en" }));
+    expect(await at(1)).not.toContain("none is published");
+    expect(await at(2)).toContain("Where no width or no weight is stated, none is published");
   });
   it("around a place and in a Land too", async () => {
     serveKinds([restriction("a")]);

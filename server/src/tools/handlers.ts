@@ -966,7 +966,7 @@ function sitesData(d: T.RoadConditionsData, language: Language, limit: number | 
   return { structured: {
     ...asked, from: window.from, to: window.to, counts: exact === null ? null : { entries: exact, ...(closed === 0 || works === null ? {} : { closed, roadworks: works }) }, more: exact === null || exact > rows.length,
     events: rows.map((s) => eventData(s, language)),
-    ...(restrictions === undefined ? {} : { restrictions: restrictions === "unread" ? null : restrictions.slice(0, limit ?? 20).map((s) => eventData(s, language)) }),
+    ...(restrictions === undefined ? {} : { restrictions: restrictions === "unread" ? null : restrictionsShown(restrictions, limit).map((s) => eventData(s, language)) }),
   } };
 }
 
@@ -1004,7 +1004,7 @@ function situationsBody(d: T.RoadConditionsData, language: Language, limit: numb
           ? pick(language, { de: `Im Zeitraum ${span} höchstens ${total} Baustellen; hier die ersten ${rows.length}:`, en: `At most ${total} roadworks sites for ${span}; the first ${rows.length}:`, ru: `За период ${span} не более ${total} участков дорожных работ; вот первые ${rows.length}:`, bg: `За периода ${span} най-много ${total} ремонтни участъка; ето първите ${rows.length}:`, uk: `За період ${span} не більше ${total} ділянок дорожніх робіт; ось перші ${rows.length}:`, ro: `Cel mult ${total} ${roDe(total)}șantiere pentru ${span}; primele ${rows.length}:`, tr: `${span} için en fazla ${total} yol çalışması; ilk ${rows.length} tanesi:` })
           : pick(language, { de: `Im Zeitraum ${span} ${total} Baustellen; hier die ersten ${rows.length}:`, en: `${total} roadworks sites for ${span}; the first ${rows.length}:`, ru: `За период ${span} участков дорожных работ: ${total}; вот первые ${rows.length}:`, bg: `За периода ${span} ${total} ремонтни участъка; ето първите ${rows.length}:`, uk: `За період ${span} ділянок дорожніх робіт: ${total}; ось перші ${rows.length}:`, ro: `${total} ${roDe(total)}șantiere pentru ${span}; primele ${rows.length}:`, tr: `${span} için ${total} yol çalışması; ilk ${rows.length} tanesi:` });
   const localCount = local === undefined ? null : nearbySitesLine(near.length, local, language);
-  const said = [...rows, ...(restrictions === undefined || restrictions === "unread" ? [] : restrictions)];
+  const said = [...rows, ...restrictionsShown(restrictions, limit)];
   // "None" and where it was looked for are one line; over a list the area stands before its count.
   const looked = searched === undefined ? [count] : rows.length === 0 ? [`${count} ${searched}`] : [searched, count];
   return [head, ...looked, localCount, ...rows.map((s) => roadworksLine(s, language)), ...(closuresOf === "unread" ? [closuresUnread(language)] : []), ...restrictionLines(restrictions, limit, language), ...limitsUnsaid(said, language), ...machineNote(said.some((s) => machineSaid(s, language)), language)].filter((x): x is string => x !== null).join("\n");
@@ -1827,8 +1827,8 @@ async function sitesOf(op: "getMotorwayConditions" | "listStateRoadConditions", 
   return { ...withClosures(works, closures), metas: [works.meta, closures.meta], closures: "read" };
 }
 
-/** The restrictions of a window beside an answer without works: those read, or that they could not be read; undefined where none was asked. */
-type Restrictions = readonly T.RoadSituation[] | "unread" | undefined;
+/** The restrictions of a window beside an answer without works: those read, each once, and whether the API holds more; or that they could not be read; undefined where none was asked. */
+type Restrictions = { rows: readonly T.RoadSituation[]; more: boolean } | "unread" | undefined;
 
 /**
  * The lamp's reason "narrowing" is works or a restriction: where the window holds no works and no closure though the
@@ -1842,11 +1842,18 @@ async function restrictionsOf(op: "getMotorwayConditions" | "listRoadConditions"
   const r = await readRoads(ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS), op, { ...query, from: window.from, to: window.to, limit: ROAD_READ, kinds: ["restriction"] })
     .catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
   if (r === undefined) return { restrictions: "unread", metas: [] };
-  const restrictions = r.data.situations.filter((s) => s.kind === "restriction" && ofWindow(s, window, now));
-  return { restrictions, metas: restrictions.length === 0 ? [] : [r.meta] };
+  // One that two sources state, or one source twice, is one: the same line is said and counted once, in the data too.
+  const once = new Map(r.data.situations.filter((s) => s.kind === "restriction" && ofWindow(s, window, now)).reverse().map((s) => [roadworksLine(s, ctx.language), s]));
+  const rows = [...once.values()].reverse();
+  return { restrictions: { rows, more: r.meta.page?.hasMore === true }, metas: rows.length === 0 ? [] : [r.meta] };
 }
 
-/** The restrictions' lines under their count, one a line where two sources state the same; none where none is held. */
+/** The restrictions an answer lists, up to its limit. */
+function restrictionsShown(restrictions: Restrictions, limit: number | undefined): readonly T.RoadSituation[] {
+  return restrictions === undefined || restrictions === "unread" ? [] : restrictions.rows.slice(0, limit ?? 20);
+}
+
+/** The restrictions' lines under their count ("at least" where the API holds more than were read); none where none is held. */
 function restrictionLines(restrictions: Restrictions, limit: number | undefined, language: Language): string[] {
   if (restrictions === undefined) return [];
   if (restrictions === "unread") {
@@ -1857,11 +1864,13 @@ function restrictionLines(restrictions: Restrictions, limit: number | undefined,
       tr: "Kısıtlamalar şu anda okunamadı; bunları check_road_status belirtir.",
     })];
   }
-  const lines = [...new Set(restrictions.map((s) => roadworksLine(s, language)))];
-  if (lines.length === 0) return [];
-  const shown = lines.slice(0, limit ?? 20);
-  const n = nWords()[language].restrictions(lines.length);
-  const first = shown.length === lines.length ? "" : pick(language, { de: `; hier die ersten ${shown.length}`, en: `; the first ${shown.length}`, ru: `; вот первые ${shown.length}`, bg: `; ето първите ${shown.length}`, uk: `; ось перші ${shown.length}`, ro: `; primele ${shown.length}`, tr: `; ilk ${shown.length} tanesi` });
+  const held = restrictions.rows.length;
+  if (held === 0) return [];
+  const shown = restrictionsShown(restrictions, limit).map((s) => roadworksLine(s, language));
+  const all = nWords()[language].restrictions(held);
+  // Russian and Ukrainian name the noun first, the bound stands before the number.
+  const n = !restrictions.more ? all : pick(language, { de: `mindestens ${all}`, en: `At least ${all}`, ru: all.replace(/(?=\d)/u, "не менее "), bg: `поне ${all}`, uk: all.replace(/(?=\d)/u, "щонайменше "), ro: `Cel puțin ${all}`, tr: `en az ${all}` });
+  const first = shown.length === held ? "" : pick(language, { de: `; hier die ersten ${shown.length}`, en: `; the first ${shown.length}`, ru: `; вот первые ${shown.length}`, bg: `; ето първите ${shown.length}`, uk: `; ось перші ${shown.length}`, ro: `; primele ${shown.length}`, tr: `; ilk ${shown.length} tanesi` });
   return [pick(language, { de: `Im selben Zeitraum ${n}${first}:`, en: `${n} for the same days${first}:`, ru: `За тот же период ${n}${first}:`, bg: `За същия период ${n}${first}:`, uk: `За той самий період ${n}${first}:`, ro: `${n} pentru aceeași perioadă${first}:`, tr: `Aynı dönem için ${n}${first}:` }), ...shown];
 }
 
