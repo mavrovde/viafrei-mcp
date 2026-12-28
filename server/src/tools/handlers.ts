@@ -1297,7 +1297,7 @@ function autobahnRows(d: Pick<T.RoadConditionsData, "situations">, now: Date, lo
 }
 
 /** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry listed (`rows`) as today's line; `read`: every entry read, in its order. */
-function autobahnBody(d: T.RoadConditionsData, read: readonly T.RoadSituation[], rows: readonly T.RoadSituation[], language: Language, o: { road?: string; nextPage?: boolean; local?: LocalEntries | undefined; beyond?: string | null; counted?: string | null; searched?: string; dangersUnread?: boolean } = {}): string {
+function autobahnBody(d: T.RoadConditionsData, read: readonly T.RoadSituation[], rows: readonly T.RoadSituation[], language: Language, o: { road?: string; nextPage?: boolean; local?: LocalEntries | undefined; beyond?: string | null; counted?: string | null; searched?: string; dangersUnread?: boolean; unlisted?: string | null } = {}): string {
   const now = new Date();
   const { road, local } = o;
   const head = [`${jamHeadline(d, read, language)}${o.searched === undefined ? "" : ` ${o.searched}`}`, o.counted, local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now),
@@ -1305,7 +1305,7 @@ function autobahnBody(d: T.RoadConditionsData, read: readonly T.RoadSituation[],
     road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => typeof x === "string").join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
-  return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(o.nextPage === true ? [nextPageLines()[language]] : [])].join("\n");
+  return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(o.nextPage === true ? [nextPageLines()[language]] : []), ...(typeof o.unlisted === "string" ? [o.unlisted] : [])].join("\n");
 }
 
 /** A road with more entries than one read holds, whose dangers beyond it could not be read. */
@@ -1355,6 +1355,27 @@ function roadUnlisted(road: string, n: number, more: boolean, language: Language
     ro: `… încă ${least}${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`} despre ${road}, ${n === 1 ? "nelistată" : "nelistate"} aici; o întrebare doar despre ${road} arată mai mult.`,
     tr: `… ${road} için burada listelenmeyen ${least}${n} bildirim daha; yalnızca ${road} sorulursa daha fazlası görünür.`,
   });
+}
+
+/** What a Land's or a circle's list leaves out, as roadUnlisted says it of a road. */
+function areaUnlisted(n: number, more: boolean, language: Language): string {
+  const least = !more ? "" : pick(language, { de: "mindestens ", en: "at least ", ru: "не менее ", bg: "поне ", uk: "щонайменше ", ro: "cel puțin ", tr: "en az " });
+  return pick(language, {
+    de: `… ${least}${n} weitere ${n === 1 ? "Meldung" : "Meldungen"}, hier nicht gelistet; eine Frage zu einer einzelnen Autobahn zeigt mehr.`,
+    en: `… ${least}${n} more ${n === 1 ? "report" : "reports"}, not listed here; a question about one motorway shows more.`,
+    ru: `… ещё сообщений, не перечисленных здесь: ${least}${n}; больше покажет вопрос об одной автомагистрали.`,
+    bg: `… още съобщения, неизброени тук: ${least}${n}; повече показва въпрос за една автомагистрала.`,
+    uk: `… ще повідомлень, не перелічених тут: ${least}${n}; більше покаже запитання про одну автомагістраль.`,
+    ro: `… încă ${least}${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`}, ${n === 1 ? "nelistată" : "nelistate"} aici; o întrebare despre o singură autostradă arată mai mult.`,
+    tr: `… burada listelenmeyen ${least}${n} bildirim daha; tek bir otoyol sorulursa daha fazlası görünür.`,
+  });
+}
+
+/** The most entries, of those a limit lets through, whose text stands whole: what is not in it is said or on the next page, never lost in the cut. */
+function fitting(most: number, text: (n: number) => string): number {
+  let n = most;
+  while (n > 1 && text(n).length > TOOL_RESULT_CHARS) n -= 1;
+  return n;
 }
 
 /**
@@ -1410,45 +1431,70 @@ export function trafficKinds(kinds: readonly string[] | undefined): string[] | u
   return [...new Set(kinds.flatMap((k) => (k === "warning" ? ["jam", "accident", "hazard", "weather", "other"] : [k])))];
 }
 
-/** One road's, Land's or circle's traffic as read: `added` are the dangers beyond the page read, `metas` every read's credits. */
-type TrafficRead = { data: T.RoadConditionsData; meta: DataMeta; metas: DataMeta[]; added: ReadonlySet<string>; dangersUnread: boolean; start: number };
+/**
+ * A place in an answer's pages: the API's page (`page`, its own cursor; undefined: the first), how many entries of it,
+ * in the answer's order, came before (`done`), and of the first page the time its order was made at (`at`) and whether
+ * the dangers of the whole road were read for it (`dangers`). `ours` is false for a cursor this server did not write:
+ * it is the API's.
+ */
+type TrafficCursor = { page: string | undefined; done: number; at: Date; dangers: boolean; ours: boolean };
+
+/** Reads what cursorText wrote. */
+function trafficCursor(cursor: string | undefined, now: Date): TrafficCursor {
+  const m = /^([^.]+)\.(\d{1,6})\.([0-9a-z]{1,8})(-d)?$/u.exec(cursor ?? "");
+  if (m === null) return { page: cursor, done: 0, at: now, dangers: false, ours: false };
+  return { page: m[1] === "0" ? undefined : m[1], done: Number(m[2]), at: new Date(parseInt(m[3]!, 36) * 1000), dangers: m[4] !== undefined, ours: true };
+}
+
+function cursorText(page: string, done: number, c: Pick<TrafficCursor, "at" | "dangers">): string {
+  return `${page}.${done}.${Math.floor(c.at.getTime() / 1000).toString(36)}${c.dangers ? "-d" : ""}`;
+}
+
+/** One road's, Land's or circle's traffic as read; `metas`: every read's credits; `shown`: the dangers the first page held already, on a later one. */
+type TrafficRead = { data: T.RoadConditionsData; meta: DataMeta; metas: DataMeta[]; shown: ReadonlySet<string>; dangersUnread: boolean; cursor: TrafficCursor };
 
 /**
  * Traffic is read a whole page (ROAD_READ), whatever limit is asked, and cut after it is put in order: the API's own order
  * has a hazard behind jams and closures, in a Land behind roadworks too, and a small limit hid it. Where there are more
- * entries than the page holds, the hazards and accidents are read on their own as well. `cursor` counts entries
- * (`start`: how many of the page came before), as the API's does.
+ * entries than the page holds, the hazards and accidents are read on their own as well and stand in the first page's
+ * order; a cursor made with them reads them again, for the same order on every page and none twice on a later one, and
+ * fails where they cannot be read rather than losing entries.
  */
-async function readTraffic(op: "getMotorwayConditions" | "listRoadConditions" | "listStateRoadConditions", query: Record<string, string | string[] | number | undefined>, kinds: string[] | undefined, cursor: string | undefined, ctx: ToolContext): Promise<TrafficRead> {
-  const counted = /^\d+$/u.test(cursor ?? "0");
-  const start = counted ? Number(cursor ?? 0) % ROAD_READ : 0;
-  const page = counted ? Number(cursor ?? 0) - start : 0;
-  const r = await readRoads(ctx.api, op, { ...query, kinds, limit: ROAD_READ, cursor: !counted ? cursor : page === 0 ? undefined : String(page) });
-  const whole = { data: r.data, meta: r.meta, metas: [r.meta], added: new Set<string>(), dangersUnread: false, start };
-  if (cursor !== undefined || r.meta.page?.hasMore !== true || (kinds !== undefined && !kinds.includes("hazard"))) return whole;
-  const beyond = await readRoads(ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS), op, { ...query, kinds: ["hazard", "accident", "other"], limit: ROAD_READ })
-    .catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
+async function readTraffic(op: "getMotorwayConditions" | "listRoadConditions" | "listStateRoadConditions", query: Record<string, string | string[] | number | undefined>, kinds: string[] | undefined, asked: string | undefined, ctx: ToolContext): Promise<TrafficRead> {
+  const cursor = trafficCursor(asked, new Date());
+  const r = await readRoads(ctx.api, op, { ...query, kinds, limit: ROAD_READ, cursor: cursor.page });
+  const whole = { data: r.data, meta: r.meta, metas: [r.meta], shown: new Set<string>(), dangersUnread: false, cursor };
+  const first = asked === undefined;
+  if (first ? r.meta.page?.hasMore !== true || (kinds !== undefined && !kinds.includes("hazard")) : !cursor.dangers) return whole;
+  const beyond = await readRoads(first ? ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS) : ctx.api, op, { ...query, kinds: ["hazard", "accident", "other"], limit: ROAD_READ })
+    .catch((err: unknown) => { if (first && err instanceof ApiError) return undefined; throw err; });
   if (beyond === undefined) return { ...whole, dangersUnread: true };
+  const dangers = beyond.data.situations.filter((s) => autobahnRank(s, cursor.at) < FIRST_AFTER_DANGERS);
+  const read = { ...whole, cursor: { ...cursor, dangers: true } };
+  if (cursor.page !== undefined) return { ...read, shown: new Set(dangers.map((s) => s.id)) };
   const held = new Set(r.data.situations.map((s) => s.id));
-  const now = new Date();
-  const dangers = beyond.data.situations.filter((s) => !held.has(s.id) && autobahnRank(s, now) < FIRST_AFTER_DANGERS);
-  if (dangers.length === 0) return whole;
-  return { ...whole, data: { ...r.data, situations: [...r.data.situations, ...dangers] }, metas: [r.meta, beyond.meta], added: new Set(dangers.map((s) => s.id)) };
+  const added = dangers.filter((s) => !held.has(s.id));
+  return added.length === 0 ? read : { ...read, data: { ...r.data, situations: [...r.data.situations, ...added] }, metas: [r.meta, beyond.meta] };
 }
 
 /**
- * One road's page: the entries listed and the cursor of the next, null on the last. The first page may hold entries that
- * are not of the API's page (dangers beyond it, those near a place): the cursor counts the page's own, and a later page
- * lists only those, in the same order.
+ * A road's entries in the order its answer goes through them, from where the cursor stands. The first page of the API has
+ * the dangers of the whole road and what lies near an asked place among them; a later one leaves out what stood there.
  */
-function trafficPage(read: TrafficRead, rows: readonly T.RoadSituation[], cursor: string | undefined, limit: number): { listed: T.RoadSituation[]; next: string | null } {
-  const ids = new Set(read.data.situations.map((s) => s.id));
-  const own = (s: T.RoadSituation): boolean => ids.has(s.id) && !read.added.has(s.id);
-  const listed = (cursor === undefined ? rows : rows.filter(own).slice(read.start)).slice(0, limit);
-  const done = read.start + listed.filter(own).length;
-  if (done >= rows.filter(own).length) return { listed, next: read.meta.page?.nextCursor ?? null };
-  const page = /^\d+$/u.test(cursor ?? "0") ? Number(cursor ?? 0) - read.start : 0;
-  return { listed, next: String(page + done) };
+function trafficRows(read: TrafficRead, local: LocalEntries | undefined): { rows: T.RoadSituation[]; ranks: number[] } {
+  const { page, done, at, ours } = read.cursor;
+  const later = ours && page !== undefined;
+  const near = new Set(later ? local?.items.map((s) => s.id) : []);
+  const { rows, ranks } = autobahnRows({ situations: read.data.situations.filter((s) => !read.shown.has(s.id) && !near.has(s.id)) }, at, later ? undefined : local);
+  return { rows: rows.slice(done), ranks: ranks.slice(done) };
+}
+
+/** The cursor of what follows `listed` of a road's `left` entries; null on the last page. */
+function nextTraffic(read: TrafficRead, listed: number, left: number): string | null {
+  const { page, done } = read.cursor;
+  if (listed < left) return cursorText(page ?? "0", done + listed, read.cursor);
+  const next = read.meta.page?.nextCursor ?? null;
+  return next === null ? null : cursorText(next, 0, read.cursor);
 }
 
 const checkAutobahnTraffic: Handler = async (args, ctx) => {
@@ -1475,21 +1521,21 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     if (known.length === 0) {
       return toolError(UNKNOWN_ROAD.all(asked.join(", "), registered.length, asked.length === 1 ? nearestMotorways(asked[0]!, registered).join(", ") : "", language), "not_found");
     }
-    // One road's own page is cut by trafficPage; a cursor over several is every road's, and each begins there.
-    const pageRows = (read: TrafficRead, x: { rows: T.RoadSituation[]; ranks: number[] }): typeof x => (asked.length === 1 ? x : { rows: x.rows.slice(read.start), ranks: x.ranks.slice(read.start) });
     const several: AskedRoad[] = all.map((read, i) => {
       const road = asked[i]!;
       const local = localOf(road);
-      return { road, read, local, unknown: read === null ? UNKNOWN_ROAD.one(road, nearestMotorways(road, registered).join(", "), language) : "", ...(read === null ? { rows: [], ranks: [] } : pageRows(read, autobahnRows(read.data, now, read.start === 0 ? local : undefined))) };
+      return { road, read, local, unknown: read === null ? UNKNOWN_ROAD.one(road, nearestMotorways(road, registered).join(", "), language) : "", ...(read === null ? { rows: [], ranks: [] } : trafficRows(read, local)) };
     });
     const nearCredits = near === undefined ? [] : roadWeatherCredits(near.metas, near.first);
     const credits = [...known.flatMap((r) => roadWeatherCredits(r.metas, r.data)), ...nearCredits];
     const filtered = kinds !== undefined || cursor !== undefined;
     if (several.length === 1) {
       const [{ road, rows, local }, read] = [several[0]!, known[0]!];
-      const { listed, next } = trafficPage(read, rows, cursor, limit);
-      const body = autobahnBody(read.data, rows, listed, language, { road, nextPage: next !== null, local, dangersUnread: read.dangersUnread });
-      return toolResult(`${road} — ${body}`, credits, language, {
+      const nextOf = (n: number): string | null => nextTraffic(read, n, rows.length);
+      const text = (n: number): string => `${road} — ${autobahnBody(read.data, rows, rows.slice(0, n), language, { road, nextPage: nextOf(n) !== null, local, dangersUnread: read.dangersUnread })}`;
+      const n = fitting(Math.min(limit, rows.length), text);
+      const [listed, next] = [rows.slice(0, n), nextOf(n)];
+      return toolResult(text(n), credits, language, {
         nextCursor: next, structured: { roads: asked, byRoad: [{ road, known: true, ...autobahnStructured(read.data, read.meta, listed.length, next !== null, filtered) }], events: trafficEntries(listed, language) },
       });
     }
@@ -1505,8 +1551,13 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
   const answer = (read: TrafficRead, o: Parameters<typeof autobahnBody>[4], asked: Record<string, unknown>): CallToolResult => {
     const { rows } = autobahnRows(read.data, now);
     const listed = rows.slice(0, limit);
-    return toolResult(autobahnBody(read.data, rows, listed, language, { ...o, dangersUnread: read.dangersUnread }), roadWeatherCredits(read.metas, read.data), language, {
-      structured: { ...asked, ...autobahnStructured(read.data, read.meta, listed.length, read.meta.page?.hasMore === true || listed.length < rows.length, kinds !== undefined), events: trafficEntries(listed, language) },
+    const further = read.meta.page?.hasMore === true;
+    const text = (n: number): string => {
+      const left = Math.max(rows.length - n, further ? 1 : 0);
+      return autobahnBody(read.data, rows, rows.slice(0, n), language, { ...o, dangersUnread: read.dangersUnread, unlisted: left === 0 ? null : areaUnlisted(left, further, language) });
+    };
+    return toolResult(text(fitting(listed.length, text)), roadWeatherCredits(read.metas, read.data), language, {
+      structured: { ...asked, ...autobahnStructured(read.data, read.meta, listed.length, further || listed.length < rows.length, kinds !== undefined), events: trafficEntries(listed, language) },
     });
   };
   if (land !== undefined) {

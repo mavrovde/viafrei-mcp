@@ -8,7 +8,7 @@ import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES, TOOL_RESULT_CHARS } from "../src/presentation.js";
-import { roadsInTurns, trafficKinds } from "../src/tools/handlers.js";
+import { lampNow, roadsInTurns, trafficKinds } from "../src/tools/handlers.js";
 import { calls, exampleOf, handlerFor, mockServer, problem, rawHandlerFor } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
@@ -172,9 +172,97 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
     } while (cursor !== undefined && got.length < 9);
     expect(got).toEqual([["A3-driver", "A3-crash"], ["A3-jam", "A3-shut"], ["A3-0", "A3-1"], ["A3-2"]]);
   });
+  /** Serves the A3 by the API's paging (a cursor is an offset) and its kinds filter, and `near` around the place. */
+  function servePaged(rows: T.RoadSituation[], near: T.RoadSituation[] = []): void {
+    const answer = (of: T.RoadSituation[]) => (url: URL) => {
+      const kinds = url.searchParams.get("kinds")?.split(",");
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const limit = Number(url.searchParams.get("limit"));
+      const held = of.filter((s) => kinds === undefined || kinds.includes(s.kind));
+      const more = held.length > from + limit;
+      const ex = example();
+      return HttpResponse.json({ ...ex, data: { ...ex.data, counts: [], situations: held.slice(from, from + limit) }, meta: { ...ex.meta, page: { limit, hasMore: more, nextCursor: more ? String(from + limit) : null } } });
+    };
+    mockServer.use(rawHandlerFor("getMotorwayConditions", answer(rows)), rawHandlerFor("listRoadConditions", answer(near)));
+  }
+  /** Every page's ids, to the last. */
+  async function pages(args: Record<string, unknown>): Promise<string[][]> {
+    const got: string[][] = [];
+    let cursor: string | undefined;
+    do {
+      const { r } = await ask({ roads: ["A3"], ...args, ...(cursor === undefined ? {} : { cursor }) });
+      expect(r.isError).toBeUndefined();
+      got.push(ids(r));
+      cursor = (r._meta as { nextCursor?: string } | undefined)?.nextCursor;
+      vi.setSystemTime(Date.now() + 60_000);
+    } while (cursor !== undefined && got.length < 300);
+    return got;
+  }
+  const PLACE = { lat: 50.1, lon: 8.7 };
+  it("one road beside a place: every entry stands on one page, once, in one order, at limits 1, 2 and 5", async () => {
+    const six = some("A3", 6, "kurz").situations;
+    const near = [4, 5].map((i) => ({ ...six[i]!, distanceM: i * 100 }));
+    servePaged([shut("A3"), ...six], near);
+    const order = ["A3-4", "A3-5", "A3-shut", "A3-0", "A3-1", "A3-2", "A3-3"];
+    for (const limit of [1, 2, 5]) {
+      const got = await pages({ ...PLACE, limit });
+      expect(got.flat()).toEqual(order);
+      expect(got).toHaveLength(Math.ceil(7 / limit));
+    }
+  });
+  it("more than the API's page holds: the dangers and the near entries beyond it lead, and come only once", async () => {
+    const works104 = some("A3", 104, "kurz").situations;
+    const rows = [...works104, driver("A3")];
+    const near = [{ ...works104[102]!, distanceM: 50 }];
+    servePaged(rows, near);
+    for (const limit of [1, 2, 5, 50]) {
+      const got = (await pages({ ...PLACE, limit })).flat();
+      expect(got.slice(0, 3)).toEqual(["A3-driver", "A3-102", "A3-0"]);
+      expect([...got].sort()).toEqual(rows.map((s) => s.id).sort());
+    }
+    expect((await pages({ limit: 50 })).flat()).toHaveLength(105);
+  });
+  it("a page whose order needs the dangers fails where they cannot be read, and a cursor made without them asks for none", async () => {
+    const rows = some("A3", 104, "kurz").situations;
+    let fails = false;
+    const serveFailing = () => {
+      servePaged([...rows, driver("A3")]);
+      mockServer.use(rawHandlerFor("getMotorwayConditions", (url) => (fails && url.searchParams.get("kinds") !== null ? problem(503, "unavailable") : HttpResponse.json(paged(rows, url)))));
+    };
+    const paged = (of: T.RoadSituation[], url: URL) => {
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const ex = example();
+      const kinds = url.searchParams.get("kinds") !== null;
+      return { ...ex, data: { ...ex.data, counts: [], situations: kinds ? [driver("A3")] : of.slice(from, from + 100) }, meta: { ...ex.meta, page: { limit: 100, hasMore: !kinds && from === 0, nextCursor: !kinds && from === 0 ? "100" : null } } };
+    };
+    serveFailing();
+    const cursorOf = (r: CallToolResult): string => (r._meta as { nextCursor: string }).nextCursor;
+    const first = cursorOf((await ask({ roads: ["A3"], limit: 2 })).r);
+    fails = true;
+    expect((await ask({ roads: ["A3"], limit: 2, cursor: first })).r.isError).toBe(true);
+    const without = await ask({ roads: ["A3"], limit: 2 });
+    expect(ids(without.r)).toEqual(["A3-0", "A3-1"]);
+    calls.length = 0;
+    expect(ids((await ask({ roads: ["A3"], limit: 2, cursor: cursorOf(without.r) })).r)).toEqual(["A3-2", "A3-3"]);
+    expect(calls).toHaveLength(1);
+  });
+  it("one road whose entries fill the text: what does not stand in it is on the next page", async () => {
+    servePaged(some("A3", 40).situations);
+    const { body, r } = await ask({ roads: ["A3"], limit: 40 });
+    expect(body.length).toBeLessThanOrEqual(TOOL_RESULT_CHARS);
+    expect(listed(body, "A3")).toBe(ids(r).length);
+    expect(body.split("\n").at(-1)).toBe("… weitere Einträge auf der nächsten Seite.");
+    expect((await pages({ limit: 40 })).flat()).toHaveLength(40);
+  });
+  it("a danger in other words than the lamp's leads the list, and the lamp keeps the API's rule", async () => {
+    const say = (id: string, headline: string): T.RoadSituation => other("A3", id, "other", headline, { headlineBy: "publisher" });
+    servePaged([jam("A3"), shut("A3"), say("calm", "Veranstaltung"), say("crash", "Schwerer Unfall"), say("people", "Personen auf Fahrbahn"), say("things", "Gegenstände auf der A3")]);
+    expect((await pages({})).flat()).toEqual(["people", "things", "crash", "A3-jam", "A3-shut", "calm"]);
+    expect(lampNow({ lamp: null, lampReason: null, situations: [say("people", "Personen auf Fahrbahn")] } as never, new Date()).lampReason).not.toBe("safety");
+  });
   it("a cursor over several roads goes on in each of them", async () => {
     serve({ A1: short("A1", 5), A3: short("A3", 3, crash("A3")) });
-    expect(ids((await ask({ roads: ["A1", "A3"], cursor: "3" })).r)).toEqual(["A1-3", "A3-2", "A1-4"]);
+    expect(ids((await ask({ roads: ["A1", "A3"], cursor: `0.3.${Math.floor(Date.now() / 1000).toString(36)}` })).r)).toEqual(["A1-3", "A3-2", "A1-4"]);
   });
   it("a danger beyond the page read is read on its own; where it cannot be, the answer says so in every language", async () => {
     const said: string[] = [];
@@ -202,6 +290,25 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
       expect(ids(r)).toEqual(["A3-driver"]);
       expect(r.structuredContent).toMatchObject({ entriesListed: 1, more: true });
     }
+  });
+  it("a Land and a position say what they leave out, in every language, also where the text is full", async () => {
+    const land = exampleOf<{ data: T.RoadConditionsData; meta: Record<string, unknown> }>("listStateRoadConditions");
+    const said: string[] = [];
+    const serveLand = (n: number, hasMore: boolean, text = "kurz") => mockServer.use(rawHandlerFor("listStateRoadConditions", (url) => HttpResponse.json({ ...land, data: { ...land.data, counts: [], situations: url.searchParams.get("kinds") === null ? some("A3", n, text).situations : [] }, meta: { ...land.meta, page: { limit: 100, hasMore, nextCursor: null } } })));
+    const last = async (args: Record<string, unknown>): Promise<string> => (await ask({ land: "hessen", ...args })).body.split("\n").at(-1)!;
+    for (const language of LANGUAGES) {
+      serveLand(3, false);
+      for (const limit of [1, 2]) said.push(await last({ limit, language }));
+      serveLand(30, true);
+      said.push(await last({ limit: 1, language }));
+    }
+    await pinned("several-roads", said);
+    serveLand(2, false);
+    expect(await last({ limit: 2 })).toMatch(/^• /u);
+    serveLand(40, false, LONG);
+    const { body, r } = await ask({ land: "hessen", limit: 40 });
+    expect(ids(r)).toHaveLength(40);
+    expect(body.split("\n").at(-1)).toMatch(new RegExp(`^… ${40 - listed(body, "A3")} weitere Meldungen, hier nicht gelistet`, "u"));
   });
 });
 

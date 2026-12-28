@@ -107,7 +107,7 @@ describe("check_autobahn_traffic", () => {
     expect(query("getMotorwayConditions").filter((q) => q["kinds"] === "hazard,accident,other" && q["limit"] === "100")).toHaveLength(5);
     calls.length = 0;
     const one = await call("check_autobahn_traffic", { roads: ["A1"], language: "en" });
-    expect(meta(one)["nextCursor"]).toBe("next-1");
+    expect(meta(one)["nextCursor"]).toMatch(/^next-1\.0\.[0-9a-z]+-d$/u);
     expect(body(one)).toBe("A1 — No jam reported.\ntraffic light yellow: roadworks or a restriction.\n… more entries on the next page.");
   });
 
