@@ -260,6 +260,15 @@ describe("no limit hides a danger (viafrei-api#599)", () => {
     expect((await pages({})).flat()).toEqual(["people", "things", "crash", "A3-jam", "A3-shut", "calm"]);
     expect(lampNow({ lamp: null, lampReason: null, situations: [say("people", "Personen auf Fahrbahn")] } as never, new Date()).lampReason).not.toBe("safety");
   });
+  it("a danger is named by a whole word: no lane, hard shoulder or district pushes the full closure off a short list", async () => {
+    const say = (headline: string): T.RoadSituation => other("A3", headline, "other", headline, { headlineBy: "publisher" });
+    const calm = ["Nur ein Fahrstreifen auf der A3 frei", "Standstreifen auf 2 km nicht befahrbar", "Ortsteile auf der Westseite"];
+    servePaged([...calm.map(say), shut("A3")]);
+    expect((await pages({})).flat()).toEqual(["A3-shut", ...calm]);
+    const dangers = ["Personen auf Fahrbahn", "Gegenstände auf der A3", "Fahrzeugteile auf der A3", "Ladungsteile auf dem linken Fahrstreifen", "Reifenteile auf dem Standstreifen", "Lkw-Reifen auf der Fahrbahn", "Tier auf der A3", "Falschfahrerin gemeldet"];
+    servePaged([shut("A3"), ...dangers.map(say)]);
+    expect((await pages({})).flat()).toEqual([...dangers, "A3-shut"]);
+  });
   it("a cursor over several roads goes on in each of them", async () => {
     serve({ A1: short("A1", 5), A3: short("A3", 3, crash("A3")) });
     expect(ids((await ask({ roads: ["A1", "A3"], cursor: `0.3.${Math.floor(Date.now() / 1000).toString(36)}` })).r)).toEqual(["A1-3", "A3-2", "A1-4"]);

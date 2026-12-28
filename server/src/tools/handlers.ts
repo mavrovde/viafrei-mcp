@@ -1628,11 +1628,11 @@ function foldedWords(s: T.RoadSituation): string {
 
 /**
  * A report that names somebody or something on the road in other words than the lamp's rule knows ("Personen auf
- * Fahrbahn", "Gegenstände auf der A3"), for the order of a list alone: the lamp keeps the API's rule (saysDanger).
+ * Fahrbahn", "Gegenstände auf der A3"), by whole words ("Fahrstreifen auf" names no tyre), for the order of a list alone: the lamp keeps the API's rule (saysDanger).
  */
 function namesDanger(s: T.RoadSituation): boolean {
   return (s.kind === "hazard" || s.kind === "accident" || s.kind === "other")
-    && /falschfahr|geisterfahr|(?:person(?:en)?|fussgaenger(?:in(?:nen)?)?|radfahrer|kind(?:er)?|menschen|tiere?|wild|hunde?|pferde?|rinder|kuehe|schafe?|gegenstaende?n?|gegenstand|hindernis(?:se)?|ladung|teile|reifen|baum|baeume|truemmer) (?:liegen |liegt |laufen |laeuft )?auf /u.test(foldedWords(s));
+    && /falschfahr|geisterfahr|\b(?:person(?:en)?|fussgaenger(?:in(?:nen)?)?|radfahrer|kind(?:er)?|menschen|tiere?|wild|hunde?|pferde?|rinder|kuehe|schafe?|gegenstaende?n?|gegenstand|hindernis(?:se)?|ladung|(?:fahrzeug|ladungs|reifen)teile?|reifen|baum|baeume|truemmer) (?:liegen |liegt |laufen |laeuft )?auf /u.test(foldedWords(s));
 }
 
 /**
@@ -2047,7 +2047,7 @@ function restrictionLines(restrictions: Restrictions, limit: number | undefined,
   const all = nWords()[language].restrictions(held);
   // Russian and Ukrainian name the noun first, the bound stands before the number.
   const n = !restrictions.more ? all : pick(language, { de: `mindestens ${all}`, en: `At least ${all}`, ru: all.replace(/(?=\d)/u, "не менее "), bg: `поне ${all}`, uk: all.replace(/(?=\d)/u, "щонайменше "), ro: `Cel puțin ${all}`, tr: `en az ${all}` });
-  const first = shown.length === held ? "" : pick(language, { de: `; hier die ersten ${shown.length}`, en: `; the first ${shown.length}`, ru: `; вот первые ${shown.length}`, bg: `; ето първите ${shown.length}`, uk: `; ось перші ${shown.length}`, ro: `; primele ${shown.length}`, tr: `; ilk ${shown.length} tanesi` });
+  const first = shown.length === held ? "" : shown.length === 1 ? pick(language, { de: "; hier die erste", en: "; the first one", ru: "; вот первое", bg: "; ето първото", uk: "; ось перше", ro: "; prima", tr: "; ilki" }) : pick(language, { de: `; hier die ersten ${shown.length}`, en: `; the first ${shown.length}`, ru: `; вот первые ${shown.length}`, bg: `; ето първите ${shown.length}`, uk: `; ось перші ${shown.length}`, ro: `; primele ${shown.length}`, tr: `; ilk ${shown.length} tanesi` });
   return [pick(language, { de: `Im selben Zeitraum ${n}${first}:`, en: `${n} for the same days${first}:`, ru: `За тот же период ${n}${first}:`, bg: `За същия период ${n}${first}:`, uk: `За той самий період ${n}${first}:`, ro: `${n} pentru aceeași perioadă${first}:`, tr: `Aynı dönem için ${n}${first}:` }), ...shown];
 }
 
