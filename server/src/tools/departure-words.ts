@@ -78,7 +78,7 @@ export function lineLabel(line: string, mode: Mode, routeType: number | null | u
 /** `Gleis` or `Steig`, by mode (today's platformWord). */
 const platformWord = (mode: Mode, language: Language): string => {
   const rails = mode === "rail" || mode === "subway" || mode === "tram";
-  return pick(language, { de: rails ? "Gleis" : "Steig", en: (rails ? "platform" : "stand"), ru: `(rails ? "путь" : "посадочная площадка")`, bg: `(rails ? "коловоз" : "перон")`, uk: `(rails ? "колія" : "посадковий майданчик")`, ro: `(rails ? "linia" : "peronul")`, tr: `(rails ? "peron" : "durak yeri")` });
+  return pick(language, { de: rails ? "Gleis" : "Steig", en: rails ? "platform" : "stand", ru: rails ? "путь" : "посадочная площадка", bg: rails ? "коловоз" : "перон", uk: rails ? "колія" : "посадковий майданчик", ro: rails ? "linia" : "peronul", tr: rails ? "peron" : "durak yeri" });
 };
 
 /** A long-distance trip's train number without DELFI's zero padding, else the line (today's lineShown). */

@@ -48,6 +48,11 @@ describe("a departure in today's words", () => {
     expect(plain("en", row("5", "ferry", 4))).toBe("22:00 ferry 5 → X");
     expect(plain("en", row("7", "other", null))).toBe("22:00 service 7 → X");
   });
+  it("a train's platform and a bus stand by their noun, in every language", () => {
+    const at = (mode: string, routeType: number, platform: string): string[] => LANGUAGES.map((l) => boardLine(row("RE7", mode, routeType, { platform }), false, now, l).split(", ").at(-1)!);
+    expect(at("rail", 106, "7")).toEqual(["Gleis 7", "platform 7", "путь 7", "коловоз 7", "колія 7", "linia 7", "peron 7"]);
+    expect(at("bus", 3, "C")).toEqual(["Steig C", "stand C", "посадочная площадка C", "перон C", "посадковий майданчик C", "peronul C", "durak yeri C"]);
+  });
   it("a long-distance trip shows its train number without the padding; a platform by its noun; no destination said so", () => {
     expect(plain("de", row("ICE 28", "rail", 101, { trainNumber: "082" }))).toBe("22:00 Fernzug 82 → X");
     expect(plain("de", row("RE7", "rail", 106, { trainNumber: "011" }))).toBe("22:00 RE7 → X");
