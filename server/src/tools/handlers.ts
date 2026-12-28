@@ -1189,9 +1189,14 @@ export function jamPlace(s: T.RoadSituation, language: Language): string | null 
   const named = [(s.subtitle ?? "").trim(), head].find((x) => x !== "" && x !== s.road);
   if (named !== undefined) return named;
   if (typeof s.autobahnList === "string" || roadPlace({ ...s, location: null }, language) !== null) return placeAlone(s, language);
-  const { text } = publisherPlace(s, 100, "de");
-  return text === undefined ? inTheMessage(language) : text ?? placeAlone(s, language);
+  const { text } = publisherPlace(s, JAM_PLACE_CHARS, "de");
+  if (text === null) return placeAlone(s, language);
+  // A police message is not cut: one longer than a place in a first line is said to hold it.
+  return text === undefined || text.replace(/…$/u, "").length > JAM_PLACE_CHARS ? inTheMessage(language) : text;
 }
+
+/** The most characters of a message's own text that stand for a jam's place in an answer's first line. */
+const JAM_PLACE_CHARS = 100;
 
 /** The road before a jam's place, unless the place opens with it. */
 function roadBefore(road: string | null, place: string): string {

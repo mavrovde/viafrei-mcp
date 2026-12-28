@@ -72,4 +72,9 @@ describe("a jam's place in the first line (viafrei-api#599, Berlin on 28 Decembe
   it("a police message too long to stand whole is never cut: that it names the place is said", () => {
     expect(head(jam({ sourceFamily: "traffic_sh", description: "Ort ".repeat(200) }))).toBe("1 Stau: B2 Ort steht in der Meldung der Quelle, hier nicht gezeigt.");
   });
+  it("a police message of more than 100 characters does not fill the first line, one of 100 stands whole", () => {
+    const of = (n: number): string => head(jam({ sourceFamily: "traffic_sh", description: `B2 ${"x".repeat(n - 3)}` }));
+    expect(of(100)).toBe(`1 Stau: B2 ${"x".repeat(97)}.`);
+    expect(of(101)).toBe("1 Stau: B2 Ort steht in der Meldung der Quelle, hier nicht gezeigt.");
+  });
 });
