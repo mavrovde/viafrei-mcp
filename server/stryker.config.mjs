@@ -24,6 +24,10 @@ export default {
   disableTypeChecks: false,
   checkers: [],
   coverageAnalysis: "perTest",
+  // A test runner keeps what its mutants leave behind: a shard lost its machine after about 50 of them per runner, four
+  // runners to a shard (2.22.0 to 2.22.2; children were killed 0.1 s before the machine's shutdown signal). A new runner
+  // takes over after this many.
+  maxTestRunnerReuse: 15,
   // The lines of a cut statement another shard judges (scripts/mutation-skip.mjs).
   plugins: ["@stryker-mutator/*", "./scripts/mutation-skip.mjs"],
   ignorers: ["skip-lines"],
