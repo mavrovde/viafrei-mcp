@@ -41,10 +41,11 @@ export const PARALLEL_FULL = 8;
  * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant. A mutant that hangs costs its
  * whole time limit, which no figure here knows: at 240 s one shard of 83 ran into the job's 15 minutes, twice (run
  * 51817235637), and the others took up to 11. A change that WAVE_S holds in one wave is judged with its users and tests,
- * a larger one alone.
+ * a larger one alone. Two test runners share a machine since 2.22.2, not four (stryker.config.mjs), so both are
+ * smaller (170 and 205 before): of the 98 shards of run 52209168868 the longest took 14.5 minutes with four.
  */
-export const WAVE_S = 170;
-export const SHARD_S = 205;
+export const WAVE_S = 110;
+export const SHARD_S = 110;
 /** A statement is cut into pieces of about this many seconds. */
 export const PIECE_S = 120;
 /**
@@ -56,7 +57,7 @@ export const PIECE_S = 120;
 export const STATIC_MAX = 40;
 export const STATIC_CEILING = Object.freeze({
   "src/app.ts": 385, "src/tools/handlers.ts": 73, "src/client-ip.ts": 92, "src/usage-names.ts": 83, "src/prompts/travel.ts": 70,
-  "src/prompts/types.ts": 45, "src/server-card.ts": 45, "src/tools/nearby.ts": 45, "src/tools/fuel.ts": 41,
+  "src/prompts/types.ts": 45, "src/server-card.ts": 45, "src/tools/nearby.ts": 45,
 });
 
 export class Refusal extends Error {}
@@ -103,13 +104,12 @@ export function cutStatement(st, seconds) {
 /** The fewest shards that hold their budget: up to PARALLEL of WAVE_S, else as many as SHARD_S needs. */
 export function shardsFor(statements) {
   if (statements.length === 0) return [];
-  const longest = (shards) => Math.max(...shards.map((s) => s.seconds));
-  // a piece of one line is never cut, so the dearest one may be longer than any budget
-  const dearest = Math.max(...statements.map((s) => s.seconds));
+  // a piece of one line is never cut, so a shard of one piece may be longer than any budget, and it alone
+  const holds = (shards, budget) => shards.every((s) => s.seconds <= budget || s.ranges.length === 1);
   for (const [from, to, budget] of [[1, PARALLEL, WAVE_S], [PARALLEL, statements.length, SHARD_S]]) {
     for (let n = Math.min(from, statements.length); n <= Math.min(to, statements.length); n++) {
       const shards = deal(statements, n);
-      if (longest(shards) <= Math.max(budget, dearest)) return shards;
+      if (holds(shards, budget)) return shards;
     }
   }
   return deal(statements, statements.length);

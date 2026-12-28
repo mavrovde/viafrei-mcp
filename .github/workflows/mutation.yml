@@ -100,7 +100,11 @@ jobs:
       - name: The mutants of the shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: node server/scripts/mutation.mjs shard "$SHARD" "$RUNNER_TEMP/mutation-plan.json" mutation-shard
+        # The machine's memory and load beside the mutants: a runner that is stopped halfway says nothing else about itself.
+        run: |
+          while sleep 5; do echo "machine: $(free -m | awk '/^Mem/ {m=$3" of "$2} /^Swap/ {s=$3} END {print m" MB, swap "s}'), load $(cut -d' ' -f1 /proc/loadavg), $(df -m --output=avail . | tail -1) MB of disk free, largest $(ps -eo rss=,args= --sort=-rss | head -1 | cut -c1-80)"; done &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          node server/scripts/mutation.mjs shard "$SHARD" "$RUNNER_TEMP/mutation-plan.json" mutation-shard
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-shard-${{ matrix.shard }}

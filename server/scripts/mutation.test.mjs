@@ -34,7 +34,7 @@ console.log("the plan of the real scope");
   check(`every mutant is in exactly one shard (${whole.length})`, whole.length > 1000 && JSON.stringify(dealt.sort()) === JSON.stringify(whole), `${dealt.length} dealt`);
   check("the plan counts them", plan.shards.reduce((n, s) => n + s.mutants, 0) === whole.length);
   check("a plan without a base is a full one", plan.mode === "full" && plan.changed.length === 0);
-  check(`no shard of it is over ${SHARD_S} s, and dear statements are cut`, plan.shards.every((s) => s.seconds <= SHARD_S) && plan.shards.some((s) => s.skip !== undefined));
+  check(`no shard of it is over ${SHARD_S} s but one of a single piece, GitHub takes them all (256), and dear statements are cut`, plan.shards.every((s) => s.seconds <= SHARD_S || s.ranges.length === 1) && plan.shards.length <= 256 && plan.shards.some((s) => s.skip !== undefined));
   check("every file that decides how a mutant is judged exists", RUNNER.every((f) => existsSync(join(SERVER, f))));
 }
 
@@ -43,9 +43,10 @@ console.log("the shards");
   const st = (n, seconds) => Array.from({ length: n }, (_, i) => ({ range: `src/a.ts:${i + 1}-${i + 1}`, seconds }));
   check("no statement, no shard", shardsFor([]).length === 0);
   check("a small change is one shard", shardsFor(st(5, 10)).length === 1);
-  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(300, 10)).length === PARALLEL);
-  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 75 && shardsFor(st(1500, 10)).every((s) => s.seconds <= SHARD_S));
+  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(195, 10)).length === PARALLEL);
+  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 137 && shardsFor(st(1500, 10)).every((s) => s.seconds <= SHARD_S));
   check("a long piece of one line does not stop the plan", shardsFor([...st(3, 10), { range: "src/b.ts:1-9", seconds: 4000 }]).length === 2);
+  check("and does not make the others longer", shardsFor([...st(600, 10), { range: "src/b.ts:1-9", seconds: 200 }]).filter((s) => s.seconds > SHARD_S).length === 1);
 }
 
 console.log("a cut statement");

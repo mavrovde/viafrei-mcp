@@ -23,10 +23,10 @@ function KIND_WORDS(): Record<Language, Record<string, string>> {
   en: { fixed: "Fixed cameras", section_control: "Section control", mobile_announced: "Announced mobile checks", measuring_site: "Measuring sites from the city's site table" }, ru: { fixed: "Стационарные камеры", section_control: "Контроль средней скорости на участке", mobile_announced: "Объявленные мобильные проверки", measuring_site: "Пункты измерения из перечня мест города" }, bg: { fixed: "Стационарни камери", section_control: "Контрол на средната скорост в участък", mobile_announced: "Обявени мобилни проверки", measuring_site: "Пунктове за измерване от списъка на места на града" }, uk: { fixed: "Стаціонарні камери", section_control: "Контроль середньої швидкості на ділянці", mobile_announced: "Оголошені мобільні перевірки", measuring_site: "Пункти вимірювання з переліку місць міста" }, ro: { fixed: "Radare fixe", section_control: "Control al vitezei medii pe tronson", mobile_announced: "Controale mobile anunțate", measuring_site: "Puncte de măsurare din lista de amplasamente a orașului" }, tr: { fixed: "Sabit radarlar", section_control: "Ortalama hız koridoru", mobile_announced: "Duyurulan mobil denetimler", measuring_site: "Şehrin yer listesindeki ölçüm noktaları" },
 };
 }
-const ENFORCES_WORDS: Record<Language, Record<string, string>> = {
+const ENFORCES_WORDS = (): Record<Language, Record<string, string>> => ({
   de: { speed: "Geschwindigkeit", red_light: "Rotlicht", speed_red_light: "Geschwindigkeit und Rotlicht" },
   en: { speed: "speed", red_light: "red light", speed_red_light: "speed and red light" }, ru: { speed: "скорость", red_light: "красный свет", speed_red_light: "скорость и красный свет" }, bg: { speed: "скорост", red_light: "червен сигнал", speed_red_light: "скорост и червен сигнал" }, uk: { speed: "швидкість", red_light: "червоне світло", speed_red_light: "швидкість і червоне світло" }, ro: { speed: "viteză", red_light: "culoarea roșie a semaforului", speed_red_light: "viteză și culoarea roșie a semaforului" }, tr: { speed: "hız", red_light: "kırmızı ışık", speed_red_light: "hız ve kırmızı ışık" },
-};
+});
 
 const radiusText = (km: number, language: Language): string => String(km).replace(".", decimalMark(language));
 
@@ -222,7 +222,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   const line = (x: T.SpeedCamera): string => {
     const place = [x.street ?? x.locationLabel ?? coordText(x) ?? c.unnamed, ...(x.municipality === null ? [] : [x.municipality])].join(", ");
     const parts = [
-      ...(x.enforces === null ? [] : [ENFORCES_WORDS[language][x.enforces] ?? x.enforces]),
+      ...(x.enforces === null ? [] : [ENFORCES_WORDS()[language][x.enforces] ?? x.enforces]),
       ...(x.limitKmh === null ? [] : [`${x.limitKmh} km/h`]),
       ...(x.lorryLimitKmh === null ? [] : [c.hgv(x.lorryLimitKmh)]),
       ...(x.direction === null ? [] : [`${c.direction} ${x.direction}`]),
@@ -272,7 +272,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
     kind: x.kind,
     kindLabel: KIND_WORDS()[language][x.kind] ?? x.kind,
     enforces: x.enforces,
-    enforcesLabel: x.enforces === null ? null : (ENFORCES_WORDS[language][x.enforces] ?? x.enforces),
+    enforcesLabel: x.enforces === null ? null : (ENFORCES_WORDS()[language][x.enforces] ?? x.enforces),
     street: x.street,
     locationText: x.locationLabel,
     municipality: x.municipality,
