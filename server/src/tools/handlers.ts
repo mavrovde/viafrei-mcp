@@ -1176,13 +1176,28 @@ function isJam(s: T.RoadSituation): boolean {
   return (s.jam !== undefined && s.jam !== null) || (s.delayMin !== null && s.delayMin > 0);
 }
 
-/** Where a jam is, in the publisher's words (its junction subtitle, else its headline), else on its road (roadPlace); null where neither says. */
+/**
+ * Where a jam is, in the publisher's words (its junction subtitle, else its headline), else on its road (roadPlace), else
+ * in the message's own text, as published; a bare point only where none says, null where there is not even that. A Land's
+ * or a city's message names its street in the text alone (viafrei-api#599: "B2 bei 52.524, 13.412"); the road
+ * operator's opens with the times and names no place there.
+ */
 export function jamPlace(s: T.RoadSituation, language: Language): string | null {
   // A bare kind word ("Stau") names no place.
   const own = publisherHeadline(s).trim();
   const head = /^(?:stau|gefahr|unfall|verkehrsmeldung)$/iu.test(own) ? "" : own;
   const named = [(s.subtitle ?? "").trim(), head].find((x) => x !== "" && x !== s.road);
-  return named ?? placeAlone(s, language);
+  if (named !== undefined) return named;
+  if (typeof s.autobahnList === "string" || roadPlace({ ...s, location: null }, language) !== null) return placeAlone(s, language);
+  const { text } = publisherPlace(s, 100, "de");
+  return text === undefined ? inTheMessage(language) : text ?? placeAlone(s, language);
+}
+
+/** The road before a jam's place, unless the place opens with it. */
+function roadBefore(road: string | null, place: string): string {
+  if (road === null) return "";
+  const [key, own] = [roadKey(place), roadKey(road)];
+  return key.startsWith(own) && !/\d/u.test(key.charAt(own.length)) ? "" : `${road} `;
 }
 
 /**
@@ -1203,7 +1218,8 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampR
   if (total === 0) return counted === undefined ? pick(language, { de: "Kein Stau unter den gelisteten Meldungen.", en: "No jam among the listed reports.", ru: `Среди перечисленных сообщений пробок нет.`, bg: `Сред изброените съобщения няма задръстване.`, uk: `Серед перелічених повідомлень заторів немає.`, ro: `Niciun ambuteiaj printre raportările listate.`, tr: `Listelenen bildirimler arasında trafik sıkışıklığı yok.` }) : pick(language, { de: "Kein Stau gemeldet.", en: "No jam reported.", ru: `Пробок не сообщено.`, bg: `Не е съобщено задръстване.`, uk: `Заторів не повідомлено.`, ro: `Niciun ambuteiaj raportat.`, tr: `Trafik sıkışıklığı bildirilmedi.` });
   const said = jams.slice(0, 3).map((s) => {
     const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
-    return `${s.road === null ? "" : `${s.road} `}${jamPlace(s, language) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` })}${delay}`;
+    const place = jamPlace(s, language) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
+    return `${roadBefore(s.road, place)}${place}${delay}`;
   });
   const more = total - said.length;
   const count = pick(language, { de: (total === 1 ? "1 Stau" : `${total} Staus`), en: total === 1 ? "1 jam" : `${total} jams`, ru: `пробок: ${total}`, bg: (total === 1 ? "1 задръстване" : `${total} задръствания`), uk: `заторів: ${total}`, ro: (total === 1 ? "1 ambuteiaj" : `${total} ${roDe(total)}ambuteiaje`), tr: `${total} trafik sıkışıklığı` });
