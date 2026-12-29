@@ -15,29 +15,33 @@ The authoritative, always-current register is the resource
 **`viafrei://attribution`** on the server itself. Any MCP client can read it. If
 this page and that resource ever disagree, the resource is right and this page is
 stale: tell us and we will fix it. **Every row of the catalogue below was compared
-with that resource as served by server 2.6.16 on 2026-11-14**: 277 sources, the 276
-of server 2.6.14 and 2.6.15 and one added in server 2.6.16, held and answering: the
-**FlixBus and FlixTrain timetable and realtime**, a ninth ODbL database of ours
-([below](#and-the-flixbus-and-flixtrain-departures)). The four added in server 2.6.14,
-all four held and answering, are the
-speed-enforcement lists of **Bottrop**, **Konstanz** and **Essen**, and the **fixed
-speed cameras mapped in OpenStreetMap**, an eighth ODbL database of ours
-([below](#speed-enforcement-locations--seven-towns-and-openstreetmap-for-planning-only)).
-Up to 2.6.13 server 2.6 added, changed or retired no source, and no line or state of
-the 272 moved in 2.6.14 either. The 272 are the 270 of server 2.5.20 and two added
-in server 2.5.23. 263 of the 277 are held (four of those feed no tool: the streets,
-drawn on the site's maps, the area of each Land, shown on the Land pages, the match
-of tram stops to underground stations, which decides which stops have a station
-page, and DB InfraGO's railway network, drawn on the site's live map), 9 are planned
-(licence read, nothing ingested yet) and five are discontinued. The two rows of
-2.5.23 are **VBB's register of lifts and entrances at Berlin and Brandenburg
-stops**, which `check_station_facilities` answers from
-([below](#step-free-access--surveys-and-openstreetmap)), and **DB InfraGO's railway
-network** (Bahn-Geodaten), the Bahn layer of the site's live map
-([below](#the-websites-own-sources)). The row of 2.5.14 is that match: which tram stops
-of the German stop register lie within 300 m of an **underground station mapped in
-OpenStreetMap**, a separate ODbL database of ours
-([below](#and-the-underground-stations-on-viafreides-station-pages)). One more
+with that resource as served by server 2.22.3 on 2026-12-29.** The resource lists 437
+feeds by the API's ids; this page lists the 379 sources they belong to, because one
+source can be read as several feeds (OpenStreetMap as one per Land, FlixBus and
+FlixTrain as seven). 362 of the 379 are held, 9 are planned (licence read, nothing
+ingested yet), 5 are discontinued and 3 are switched on without a successful read so
+far. No source of the last comparison (277 sources, server 2.6.16, 2026-11-14) is
+gone, and 102 are new:
+
+- **33 rows of charging points**, from their operators' own publications
+  ([the charging section](#charging-data--cc-by-40-cc0-10-and-dl-deby-2-0));
+- **40 rows about parking**: residents' and paid parking zones, ticket machines,
+  bays for disabled people, bicycle parking, loading zones, and places for coaches and
+  motorhomes ([below](#parking--many-publishers-many-licences));
+- **28 rows about streets**: roadworks of five towns, cycle routes and services,
+  one-way streets, traffic signs for large vehicles, mobility points, and the route
+  recommendations of Hannover and the Stuttgart region
+  ([below](#street-context-around-a-place)). Hannover's are a **tenth ODbL database**
+  of ours ([below](#and-hannovers-route-recommendations));
+- **1 row about speed enforcement**: the places where Bonn measured, derived from the
+  city's own list of fines ([below](#speed-enforcement-locations--eight-towns-and-openstreetmap-for-planning-only)).
+
+Two lines changed since then: Hamburg's roadworks (Bauweiser) name the licence's
+address, and the motorway operator's 14-day roadworks credit BASt's location list too.
+Four of the held sources feed no tool: the streets, drawn on the site's maps, the area
+of each Land, shown on the Land pages, the match of tram stops to underground stations,
+which decides which stops have a station page, and DB InfraGO's railway network, drawn
+on the site's live map. One more
 change between 2.5.8 and 2.5.28 is not a new row: a charging site counts as **free of
 charge** also when its operator publishes an ad-hoc tariff of 0 that is at most 90
 days old
@@ -47,7 +51,7 @@ shown on the Land pages of viafrei.de and in no tool's answer
 ([below](#destatis--the-area-of-each-land--dl-deby-2-0)). Two lines changed in
 server 2.5.7: MobiData BW's parking rows for **Heidelberg and Konstanz** are now
 credited under CC BY 4.0, the licence both cities now state for their own data
-([the parking section](#parking--many-publishers--six-licences)). smartlab's four
+([the parking section](#parking--many-publishers-many-licences)). smartlab's four
 charging publications (ladenetz.de and ladebusiness) stay **discontinued**: their
 publisher ended them on 2026-10-19, and since server 2.5.6 the sites only they
 carried no longer answer at all; the grace window that was to run until 17 November
@@ -230,7 +234,7 @@ attribution line on the answer you actually got.**
 ODbL's share-alike is on the *database*, not on the sentence: if you build your
 own database out of address or point-of-interest results and use it publicly, you
 owe your recipients the same offer we make. **Our side of that offer stands** —
-ODbL § 4.6 — and the server states it in `viafrei://attribution`: ask, and you get
+ODbL § 4.6 — and this page states it: ask, and you get
 the complete contents of the OpenStreetMap tables we hold and our alterations to
 them, under ODbL 1.0, free of charge, from the contact address in the Impressum on
 viafrei.de. An issue on this repository reaches us too.
@@ -257,11 +261,12 @@ answer you got — `mobilithek_park_nrw_pr`, `mobilithek_park_trucklounge` and
 keep them apart too, and carry their licence with them.
 
 For the ODbL database the server makes the same § 4.6 offer as for the OSM
-tables, stated in `viafrei://attribution`: the database we use publicly — every
+tables: the database we use publicly — every
 row and the full occupancy history, except the rows the publisher marks
 confidential, which no answer uses either — and our alterations, under ODbL 1.0,
-free of charge on request to the contact address in the Impressum on viafrei.de. The same request also gets the P+R NRW data under
-CC BY-SA 4.0 — not an ODbL duty, the register says, but the same channel.
+free of charge on request to the contact address in the Impressum on viafrei.de. The same request
+also gets the P+R NRW data under CC BY-SA, for which the source states no version —
+not an ODbL duty, but the same channel.
 
 ### And the share-alike lorry and stop-access databases
 
@@ -310,6 +315,21 @@ and names the feeds it read in its sources; an answer without a FlixBus or FlixT
 departure carries neither. Our side of the offer is the same as for the other eight:
 the complete contents of that database as CSV, with our alterations, under ODbL 1.0,
 free of charge on request to the contact address in the Impressum on viafrei.de.
+
+### And Hannover's route recommendations
+
+The recommendations of Hannover's traffic management centre are ODbL 1.0, and what we
+keep of them is a **tenth ODbL database** of ours, read on its own and never merged
+with another source. They are the city's recommendations and are named as such. An
+answer or a card that shows one carries the line
+
+```
+Routenempfehlungen Hannover: Landeshauptstadt Hannover – Fachbereich Tiefbau – Sachgebiet Verkehrsmanagement via Mobilithek — enthält Daten aus „Routenempfehlungen der Verkehrsmanagement-Zentrale Hannover“, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet
+```
+
+Our side of the offer is the same as for the other nine: the complete contents of that
+database with our alterations, under ODbL 1.0, free of charge on request to the contact
+address in the Impressum on viafrei.de.
 
 ### And the streets on viafrei.de's maps
 
@@ -385,7 +405,7 @@ the offer is the same as for the other seven ODbL databases before it: the
 complete contents of that database as CSV, with our alterations, under ODbL 1.0,
 free of charge on request to the contact address in the Impressum on viafrei.de.
 Every such answer also carries the § 23 Abs. 1c StVO planning notice
-([below](#speed-enforcement-locations--seven-towns-and-openstreetmap-for-planning-only)).
+([below](#speed-enforcement-locations--eight-towns-and-openstreetmap-for-planning-only)).
 
 ---
 
@@ -427,8 +447,8 @@ The last time each source's
 status was measured from answers was a round of 1,000 questions against server
 1.8.17 on 2026-10-06, before most of the 2.0 sources existed; the
 [test rounds](https://github.com/mavrovde/viafrei-mcp/wiki/Test-rounds) are published
-in the wiki. As of the capture shipped alongside this page (server 2.6.16,
-2026-11-14), it exposes twenty-four tools, twenty-two of them read-only. A routine
+in the wiki. As of the capture shipped alongside this page (server 2.22.3,
+2026-12-29), it exposes twenty-four tools, twenty-two of them read-only. A routine
 re-check of which sources answer leaves both fuel tools out — **`find_cheapest_fuel`
 and `find_fuel_station`** — because Tankerkönig limits how often its interface may
 be asked, and its terms say plainly that bulk retrieval is blocked and the key
@@ -450,7 +470,7 @@ feed, live, in the resource `viafrei://coverage`.
 | `mobilithek_roadworks_ald_th` | Arbeitsstellen Thüringen: © Thüringer Landesamt für Bau und Verkehr (TLBV) 2026 — GeoNutzV, Daten verändert | GeoNutzV | held |
 | `bemas_bw` | Baustellen: Verkehrsministerium Baden-Württemberg (BEMaS) via MobiData BW, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
 | `bw_bedarfsumleitungen` | Bedarfsumleitungen: Verkehrsministerium Baden-Württemberg via MobiData BW, Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | held |
-| `hh_bauweiser` | Baustellen (Bauweiser): Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet | dl-de/by-2-0 | held |
+| `hh_bauweiser` | Baustellen (Bauweiser): Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
 | `hh_verkehrskameras` | Verkehrskameras: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, (BVM), Datenlizenz Deutschland – Namensnennung – Version 2.0 | dl-de/by-2-0 **plus a condition of use** | held |
 | `mobilithek_nms_events` | Verkehrsmeldungen der Polizei: Landesbetrieb Straßenbau NRW (VIZ.NRW) via Mobilithek, Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | held |
 | `polizei_hamburg_lms` | Verkehrsmeldungen Hamburg: Polizei Hamburg – Landesmeldestelle, übermittelt im NMS-Gesamtdatensatz der VIZ.NRW via Mobilithek | dl-de/zero-2-0 | held |
@@ -483,7 +503,7 @@ feed, live, in the resource `viafrei://coverage`.
 | `mobilithek_roadworks_nrw_lvz` | Arbeitsstellen Nordrhein-Westfalen (ohne Autobahnen): Landesbetrieb Straßenbau Nordrhein-Westfalen via Mobilithek, Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | held |
 | `mobilithek_los_nrw` | Verkehrslage Nordrhein-Westfalen: © Die Autobahn GmbH des Bundes 2026 — GeoNutzV, Daten verändert | GeoNutzV | held |
 | `mobilithek_los_nrw_lanes` | Verkehrslage Nordrhein-Westfalen: © Die Autobahn GmbH des Bundes 2026 — GeoNutzV, Daten verändert | GeoNutzV | held (backup) |
-| `mobilithek_ald_14d` | Arbeitsstellen auf Autobahnen (14 Tage): Die Autobahn GmbH des Bundes \| MIA via Mobilithek, eingeschränkte Nutzung, kostenfrei, bearbeitet | "eingeschränkte Nutzung, kostenfrei", no licence text — see below | held |
+| `mobilithek_ald_14d` | Arbeitsstellen auf Autobahnen (14 Tage): Die Autobahn GmbH des Bundes \| MIA via Mobilithek, eingeschränkte Nutzung, kostenfrei, bearbeitet; Ortsangaben: TMC Location Code List der Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet | "eingeschränkte Nutzung, kostenfrei", no licence text — see below | held |
 | `mobilithek_roadworks_akd` | Arbeitsstellen kürzerer Dauer auf Autobahnen (geplant): Die Autobahn GmbH des Bundes \| MIA via Mobilithek, eingeschränkte Nutzung, kostenfrei | "eingeschränkte Nutzung, kostenfrei", no licence text, **plus a condition note** — see below | held |
 | `mobilithek_routing_bab` | Strategisches Routing: Die Autobahn des Bundes GmbH via Mobilithek, Open Data (freie Nutzung) | "Open Data (freie Nutzung)" — see below | held |
 | `mobilithek_routing_bayern` | Strategisches Routing Bayern: © Die Autobahn GmbH des Bundes 2026 — GeoNutzV, Daten verändert | GeoNutzV | held |
@@ -517,6 +537,34 @@ feed, live, in the resource `viafrei://coverage`.
 | `aachen_fussgaengerzonen` | Zugang Fußgängerzonen: Stadt Aachen (2026), Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet | dl-de/by-2-0 | held |
 | `muenchen_lieferzonen` | Datenquelle: dl-de/by-2-0: Landeshauptstadt München – opendata.muenchen.de (bearbeitet) | dl-de/by-2-0 | held |
 | `muenchen_3l_zonen` | Datenquelle: dl-de/by-2-0: Landeshauptstadt München – opendata.muenchen.de (bearbeitet) | dl-de/by-2-0 | held |
+| `augsburg-radwege` | Radwege: Stadt Augsburg, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `augsburg-servicepunkte-fahrrad` | Servicepunkte Fahrrad: Stadt Augsburg, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `bayern-fernradwege` | Fernradwege — Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `bochum-baustellen` | Baustellen: Stadt Bochum, CC0 1.0 | CC0 1.0 | held |
+| `freiburg-radnetz` | Radwegenetz — Datengrundlage: Stadt Freiburg, www.freiburg.de, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `freiburg-reparaturstationen` | Daten: VAG Freiburg, www.vag-freiburg.de, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Fahrrad-Reparaturstationen“, bearbeitet | dl-de/by-2-0 | held |
+| `freiburg-verkehrszeichen` | Verkehrszeichen — Datengrundlage: Stadt Freiburg, www.freiburg.de, Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet | dl-de/by-2-0 | held |
+| `hannover-routenempfehlungen` | Routenempfehlungen Hannover: Landeshauptstadt Hannover – Fachbereich Tiefbau – Sachgebiet Verkehrsmanagement via Mobilithek — enthält Daten aus „Routenempfehlungen der Verkehrsmanagement-Zentrale Hannover“, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet | **ODbL 1.0** | held |
+| `herne-baustellen` | Baustellen: Stadt Herne, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `hh-einbahnstrassen` | Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Einbahnstraßen Hamburg“, bearbeitet | dl-de/by-2-0 | held |
+| `hh-fahrradluftstationen` | Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Fahrradluftstationen Hamburg“, bearbeitet | dl-de/by-2-0 | held |
+| `hh-radrouten` | Radnetz Hamburg: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `hh-switch-punkte` | Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „hvv switch Punkte Hamburg“, bearbeitet | dl-de/by-2-0 | held |
+| `hh-verkehrszeichen` | Verkehrszeichen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `karlsruhe-einbahnstrassen` | Einbahnstraßen: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `koeln-fahrradstrassen` | Fahrradstraßen: Stadt Köln, Datenlizenz Deutschland – Zero – Version 2.0, bearbeitet | dl-de/zero-2-0 | held |
+| `krefeld-radknotenpunkte` | Radknotenpunkte: Stadt Krefeld, Datenlizenz Deutschland – Zero – Version 2.0, bearbeitet | dl-de/zero-2-0 | held |
+| `muensterland-radknotenpunkte` | Radwege-Knotenpunktnetz Münsterland: Stadt Münster (Daten: Landesbehörden NRW, Radroutenplaner NRW), Datenlizenz Deutschland – Zero – Version 2.0, bearbeitet | dl-de/zero-2-0 | held |
+| `norderstedt-baustellen` | Baustellen: Herausgeber: Stadtverwaltung Norderstedt, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `rhein-kreis-neuss-ebike-laden` | E-Bike-Ladestationen: Rhein-Kreis Neuss, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `rostock-baustellen` | Baustellen: Hanse- und Universitätsstadt Rostock, CC0 1.0 | CC0 1.0 | held |
+| `rostock-fahrradreparatursets` | Fahrradreparatursets: Hanse- und Universitätsstadt Rostock (opendata-hro.de), CC0 1.0 | CC0 1.0 | held |
+| `rostock-mobilpunkte` | Mobilpunkte: Hanse- und Universitätsstadt Rostock (opendata-hro.de), CC0 1.0 | CC0 1.0 | held |
+| `stuttgart-strategisches-routing` | Strategisches Routing Region Stuttgart: D BW Verband Region Stuttgart via Mobilithek, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Strategisches Routing in Region Stuttgart (…), Daten verändert | dl-de/by-2-0 | held |
+| `viersen-radrouten` | Radrouten: Kreis Viersen, Datenlizenz Deutschland – Zero – Version 2.0, bearbeitet | dl-de/zero-2-0 | held |
+| `wesel-baustellen` | Baustellen: Stadt Wesel, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `wuppertal-einbahnstrassen` | Einbahnstraßen: Stadt Wuppertal, Ressort Vermessung, Katasteramt und Geodaten, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `wuppertal-radwege` | Radwege: Stadt Wuppertal, Ressort Vermessung, Katasteramt und Geodaten, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
 | **Lorry routes** — feeds `check_road_status` with `vehicle`; site: the lorry block on the road card, and the lorry networks of SEVAS and ivm on the motorway pages | | | |
 | `lorry_bast_langlkw` | Lang-Lkw-Netz: Bundesanstalt für Straßen- und Verkehrswesen (BASt), Positivnetz Lang-LKW (Auszug Bundesfernstraßen), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet | CC BY 4.0 **plus a condition of use** | held |
 | `lorry_hh_langlkw` | Lang-Lkw-Netz Hamburg (Feldversuch 2015): Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, (BVM), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Daten verändert | dl-de/by-2-0 | held |
@@ -530,7 +578,7 @@ feed, live, in the resource `viafrei://coverage`.
 | `lorry_dresden_verbotszonen` | Lkw-Verbotszonen: Landeshauptstadt Dresden (Quelle: Geodaten Sachsen), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 **plus a condition of use** | held |
 | `lorry_dresden_vorrangrouten` | Lkw-Vorrangroutennetz: Landeshauptstadt Dresden (Quelle: Geodaten Sachsen), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
 | `lorry_hh_gst_netz` | Großraum- und Schwertransport-Netz Hamburg: Freie und Hansestadt Hamburg, Landesbetrieb Verkehr (LBV), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Daten verändert | dl-de/by-2-0 **plus a condition of use** | held |
-| **Speed enforcement (planning only)** — feeds `find_speed_cameras` (every answer, empty answer and refusal opens with the § 23 Abs. 1c StVO notice); site: the speed-camera card on the place pages, under the same notice ([below](#speed-enforcement-locations--seven-towns-and-openstreetmap-for-planning-only)) | | | |
+| **Speed enforcement (planning only)** — feeds `find_speed_cameras` (every answer, empty answer and refusal opens with the § 23 Abs. 1c StVO notice); site: the speed-camera card on the place pages, under the same notice ([below](#speed-enforcement-locations--eight-towns-and-openstreetmap-for-planning-only)) | | | |
 | `mobilithek_speed_aachen` | Geschwindigkeitskontrollen der Stadt Aachen: Stadt Aachen, Fachbereich Sicherheit und Ordnung, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Daten verändert | dl-de/by-2-0 | held |
 | `mobilithek_speed_duesseldorf` | Stationäre Verkehrsüberwachung Düsseldorf: Landeshauptstadt Düsseldorf – Ordnungsamt, Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | held |
 | `mobilithek_speed_karlsruhe` | Blitzer Stationär Karlsruhe: Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
@@ -539,6 +587,7 @@ feed, live, in the resource `viafrei://coverage`.
 | `mobilithek_speed_konstanz` | Blitzerdaten Konstanz: Stadt Konstanz, Bürgeramt – Abt. Verkehrswesen (Offene Daten Konstanz), CC BY 4.0, bearbeitet | CC BY 4.0 | held |
 | `essen_geschwindigkeit` | Geschwindigkeitsüberwachung Essen: Datenquelle: Stadt Essen – opendata.essen.de, Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet | dl-de/by-2-0 | held |
 | `osm_speed_cameras` | Blitzer (OpenStreetMap): © OpenStreetMap-Mitwirkende, ODbL 1.0 | **ODbL 1.0** | held |
+| `bonn-messorte` | Messorte der Geschwindigkeitsüberwachung Bonn, abgeleitet aus „Bußgelder fließender Verkehr 2024“: Datenquelle: Open Data Stadt Bonn (Eigene Berechnungen eingefügt), CC0 1.0 | CC0 1.0 | held |
 | **Rail and public transport** — feeds `get_train_departures` (the DELFI timetable also answers an empty or unreadable board), `get_departures`, `check_transit_disruption` (VBN's share where DELFI's trips in Niedersachsen and Bremen are mostly untimed), `describe_station` (DB's own board at the category 1 and 2 stations, since 2.6.13), `watch_situation`; site: the transit card (live departures, the district's punctuality, VBB's in Berlin and Brandenburg), the station pages, and the home's block of the stations most affected now | | | |
 | `db_timetables` | Fahrplandaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
 | `dbinfrago_streckennetz` | Datenquelle: DB InfraGO AG, Bahn-Geodaten / 2026, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
@@ -637,6 +686,39 @@ feed, live, in the resource `viafrei://coverage`.
 | `ocpdb_chargecloud` | Ladepunkte und Verfügbarkeit: chargecloud (CC0 1.0) via MobiData BW (NVBW), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Daten geändert | dl-de/by-2-0 | held |
 | `ocpdb_taubert` | Ladepunkte und Verfügbarkeit: Taubert Consulting (CC0 1.0) via MobiData BW (NVBW), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Daten geändert | dl-de/by-2-0 | held |
 | `hh_emobility` | Ladestatus: Freie und Hansestadt Hamburg, Behörde für Wirtschaft und Innovation, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `afir_ahbet_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: AH Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_ahbet_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: AH Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_enerando_chargepool_stat` | Ladepunkte und Verfügbarkeit: Chargepool Enerando Technologies GmbH via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_eulektro_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_eulektro_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_evry_dyn` | Ladepunkte und Verfügbarkeit: Evry Operations GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_evry_stat` | Ladepunkte und Verfügbarkeit: Evry Operations GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_heinrich_koch_dyn` | Ladepunkte und Verfügbarkeit: Heinrich Koch Internationale Spedition GmbH & Co. KG via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_heinrich_koch_stat` | Ladepunkte und Verfügbarkeit: Heinrich Koch Internationale Spedition GmbH & Co. KG via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_innocept_stat` | Ladepunkte: innocept mobility GmbH via Mobilithek, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `afir_inselwerke_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Inselwerke eG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_inselwerke_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Inselwerke eG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_ladegmbh_dyn` | Ladepunkte und Verfügbarkeit: LADE GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_ladegmbh_stat` | Ladepunkte und Verfügbarkeit: LADE GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_ladesonne_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Ladesonne GmbH & Co. KG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_ladesonne_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Ladesonne GmbH & Co. KG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_m8mit_dyn` | Ladepunkte und Verfügbarkeit: msu solutions GmbH via Mobilithek, Open Data (freie Nutzung) | "Open Data (freie Nutzung)" — see below | held |
+| `afir_m8mit_stat` | Ladepunkte und Verfügbarkeit: msu solutions GmbH via Mobilithek, Open Data (freie Nutzung) | "Open Data (freie Nutzung)" — see below | held |
+| `afir_midorion_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Midorion) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_midorion_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Midorion) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_parklade_dyn` | Ladepunkte und Verfügbarkeit: ParkLade via Mobilithek, Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | no data yet |
+| `afir_parklade_stat` | Ladepunkte und Verfügbarkeit: ParkLade via Mobilithek, Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | no data yet |
+| `afir_planungsbuero_jansen_stat` | Ladepunkte und Verfügbarkeit: Planungsbüro Jansen GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | no data yet |
+| `afir_pump_dyn` | Ladepunkte und Verfügbarkeit: 800 Volt Technologies GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_rmbet_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: R & M Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_rmbet_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: R & M Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_sonnenstrom_dyn` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Sonnenstrom-Saarpfalz-OHG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_sonnenstrom_stat` | Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Sonnenstrom-Saarpfalz-OHG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804) | no licence named; AFIR Art. 20 — see below | held |
+| `afir_stadtwerke_leipzig_dyn` | Ladepunkte und Verfügbarkeit: Stadtwerke Leipzig GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_stadtwerke_leipzig_stat` | Ladepunkte und Verfügbarkeit: Stadtwerke Leipzig GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_virta_dyn` | Ladepunkte und Verfügbarkeit: Virta International GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_virta_stat` | Ladepunkte und Verfügbarkeit: Virta International GmbH via Mobilithek, CC0 1.0 | CC0 1.0 | held |
+| `afir_widu_muehlenbau_stat` | Ladepunkte und Verfügbarkeit: WIDU Mühlenbau via Mobilithek, CC0 1.0 | CC0 1.0 | held |
 | **Parking** — feeds `find_parking` (each site's amenities as its publisher states them, and the `facilities` filter), `find_nearby`; site: the parking card (München forecast included; the share-alike lorry parks and P+R sites, Hamburg's coach places and on-street bays in blocks of their own) and the motorway pages (parking and rest, with the amenity filters) | | | |
 | `mobilithek_truckpark_static_geonutzv` | LKW-Parken: © Lkw-Parken BAB Deutschland / Bundesministerium für Verkehr (BMV) 2026 — GeoNutzV, Daten verändert | GeoNutzV | held |
 | `mobilithek_park_bosch_static` | Lkw-Parken: Bosch Service Solutions via Mobilithek, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
@@ -707,6 +789,46 @@ feed, live, in the resource `viafrei://coverage`.
 | `hh_reisebusparkplaetze` | Reisebusparkplätze: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (BVM), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
 | `hh_parkraum` | Öffentlicher Parkraum: Freie und Hansestadt Hamburg, Landesbetrieb Verkehr, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
 | `berlin_park_ride` | Park-and-Ride-Anlagen: Land Berlin, Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt (Umland: Verkehrsverbund Berlin-Brandenburg), Datenlizenz Deutschland – Zero – Version 2.0 | dl-de/zero-2-0 | held |
+| `aachen-bewohnerparkzonen` | Bewohnerparkzonen: Stadt Aachen (2026), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Bewohnerparkzonen Stadt Aachen“, bearbeitet | dl-de/by-2-0 | held |
+| `bielefeld-behindertenparkplaetze` | Schwerbehindertenparkplätze: Stadt Bielefeld, Amt für Verkehr, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `bielefeld-bewohnerparkzonen` | Bewohnerparkzonen: Stadt Bielefeld, Amt für Geoinformation und Kataster, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `bw-fahrradparken` | Fahrradabstellanlagen: RadVIS BW, Stadt Konstanz, Stadt Reutlingen, Stadt Nagold via MobiData BW, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `bw-fahrradparken-bahn` | Fahrradboxen: Deutsche Bahn AG via MobiData BW, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `bw-fahrradparken-haltestellen` | Fahrradabstellanlagen an Haltestellen: Nahverkehrsgesellschaft Baden-Württemberg mbH (NVBW) via MobiData BW, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `bw-fahrradparken-herrenberg` | Fahrradabstellanlagen: Stadt Herrenberg via MobiData BW, CC0 1.0 | CC0 1.0 | held |
+| `duesseldorf-bewohnerparken` | Bewohnerparkgebiete: Landeshauptstadt Düsseldorf, Amt für Verkehrsmanagement, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `elmshorn-parkscheinautomaten` | Parkscheinautomaten: © Stadt Elmshorn, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `elmshorn-parkzonen` | Parkzonen: © Stadt Elmshorn, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `freiburg-behindertenparkplaetze` | Behindertenparkplätze — Datengrundlage: Stadt Freiburg, www.freiburg.de, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet | dl-de/by-2-0 | held |
+| `freiburg-parkscheinautomaten` | Datengrundlage: Stadt Freiburg, www.freiburg.de, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Parkscheinautomaten der Stadt Freiburg i. Br.“, bearbeitet | dl-de/by-2-0 | held |
+| `hh-behindertenstellplaetze` | Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz: …, bearbeitet | dl-de/by-2-0 | held |
+| `hh-bewohnerparkgebiete` | Quellenvermerk: Freie und Hansestadt Hamburg, Landesbetrieb Verkehr, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Bewohnerparkgebiete Hamburg“, bearbeitet | dl-de/by-2-0 | held |
+| `hh-fahrradbuegel-eimsbuettel` | Fahrradbügel: Freie und Hansestadt Hamburg, Bezirksamt Eimsbüttel, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `hh-ladezonen` | Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz: …, bearbeitet | dl-de/by-2-0 | held |
+| `hh-lastenradbuegel-eimsbuettel` | Lastenradbügel: Freie und Hansestadt Hamburg, Bezirksamt Eimsbüttel, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `karlsbau-p13` | Parkhaus Karlsbau: Betriebsgesellschaft Karlsbau Freiburg mbH via Mobilithek, Open Data (freie Nutzung) | "Open Data (freie Nutzung)" — see below | held |
+| `karlsruhe-bewohnerparken` | Bewohnerparken: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `karlsruhe-busparkplaetze` | Busparkplätze: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `karlsruhe-fahrradabstellanlagen` | Fahrradabstellanlagen: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `karlsruhe-parkscheinautomaten` | Parkscheinautomatenflächen: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `karlsruhe-wohnmobilparkplaetze` | Wohnmobilparkplätze: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `koeln-behindertenparkplaetze` | Daten: Stadt Köln, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `koeln-bewohnerparkgebiete` | Bewohnerparkgebiete: Stadt Köln, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `koeln-busparkplaetze` | Daten: Stadt Köln, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `krefeld-bewohnerparken` | Bewohnerparken: Stadt Krefeld, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `moers-bewohnerparken` | Bewohnerparkzonen: Stadt Moers, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `neuss-behindertenparkplaetze` | Daten: Stadt Neuss, CC0 1.0 | CC0 1.0 | held |
+| `norderstedt-bike-and-ride` | Bike+Ride: Stadt Norderstedt, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0) | dl-de/zero-2-0 | held |
+| `norderstedt-parkscheinautomaten` | Parkscheinautomaten: Stadtverwaltung Norderstedt, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Parkscheinautomaten (Flächen)“, bearbeitet | dl-de/by-2-0 | held |
+| `norderstedt-parkzonen` | Parkzonen: Stadtverwaltung Norderstedt, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz „Parkzonen“, bearbeitet | dl-de/by-2-0 | held |
+| `rostock-fahrradparken` | Fahrradparken: Hanse- und Universitätsstadt Rostock (opendata-hro.de), CC0 1.0 | CC0 1.0 | held |
+| `rostock-reisebusparkplaetze` | Daten: Hanse- und Universitätsstadt Rostock, CC0 1.0 | CC0 1.0 | held |
+| `rothenburg-wohnmobilstellplaetze` | Wohnmobilstellplätze: Stadt Rothenburg ob der Tauber, CC0 1.0 | CC0 1.0 | held |
+| `ulm-behindertenparkplaetze` | Daten: Digitale Agenda - Stadt Ulm, CC0 1.0 | CC0 1.0 | held |
+| `wuppertal-bewohnerparkzonen` | Bewohnerparkzonen: Stadt Wuppertal, Ressort Straßen und Verkehr, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `wuppertal-bike-and-ride` | Bike+Ride-Anlagen: Stadt Wuppertal, Ressort Straßen und Verkehr, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `wuppertal-city-parkzonen` | City-Parkzonen: Stadt Wuppertal, Ressort Straßen und Verkehr, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
+| `wuppertal-radabstellanlagen` | Radabstellanlagen: Stadt Wuppertal, Ressort Vermessung, Katasteramt und Geodaten, CC BY 4.0, bearbeitet | CC BY 4.0 | held |
 | **Bike sharing** — feeds `find_sharing`; site: shared bikes within 1 km on the transit card | | | |
 | `gbfs_nextbike` | Bikesharing: nextbike GmbH (GBFS), CC0 1.0 | CC0 1.0 | held |
 | `gbfs_donkey` | Bikesharing: Donkey Republic (GBFS), CC0 1.0 | CC0 1.0 | held |
@@ -1217,7 +1339,8 @@ Eco-Movement's availability feeds are CC BY 4.0.
   them.
 - **"Open Data (freie Nutzung)"** is the access point's label on some operators'
   feeds (EDRI's and ENERANDO's availability, Grid & Co.'s and Road's both feeds,
-  Monta's master file, and since server 2.3.23 ELU Mobility's both feeds), with no
+  Monta's master file, since server 2.3.23 ELU Mobility's both feeds, and now msu solutions'
+  both feeds), with no
   licence text behind it, as for the two message feeds above. We name the operator on
   every answer and claim no more than that, and we never sell these data or give
   them to a business customer.
@@ -1227,7 +1350,10 @@ Eco-Movement's availability feeds are CC BY 4.0.
   2023/1804, Art. 20, obliges the operator to make exactly these data available free
   of charge and without restriction through the national access point for re-use by
   any data user. So they appear inside answers and on the charging cards, with that
-  line, and are never sold, exported in bulk or given to a business customer.
+  line, and are never sold, exported in bulk or given to a business customer. The same
+  holds for the feeds of **Eulektro**, published for itself and for six operators, and
+  for one more master file of **ENERANDO Technologies**' Chargepool: their rows above say
+  "no licence named", and their line names the Regulation.
 - **Chargepool states "lizenzfrei".** ENERANDO Technologies' Chargepool publication
   (since server 2.3.23) gives "lizenzfrei" (licence-free) as its condition of use,
   with no licence text; its source note is credited as written, and the data are not
@@ -1403,7 +1529,7 @@ that are otherwise about weather, fuel or charging.
 
 Licence: <https://www.geonames.org>
 
-### Parking — many publishers · six licences
+### Parking — many publishers, many licences
 
 The licences are **not uniform** — DL-DE Zero, dl-de/by-2-0, CC BY 4.0, GeoNutzV,
 CC BY-SA and ODbL all occur — so each source has its own row, and each answer
@@ -1660,6 +1786,11 @@ answered, each is read weekly or daily, and none is a route recommendation.
 - **Aachen** (Stadt Aachen, dl-de/by-2-0): the entrances to a pedestrian zone, with
   their sign and the delivery hours the city states; no stated hours is never read
   as no deliveries.
+- **More towns, a Kreis and two Länder**, new in this comparison: residents' and paid
+  parking zones, one-way streets, cycle routes, cycle parking and services, traffic
+  signs for large vehicles, mobility points and loading zones, each under its own row
+  and line in the table above. `find_parking` shows what is about parking,
+  `check_road_status` with a place that and the rest.
 - **München** (the Mobilitätsreferat, dl-de/by-2-0), since server 2.2.12: the
   loading and delivery bays with the rule the city signs there. Some carry an
   occupancy sensor; the city states that the sensors' reading is not part of the
@@ -1776,11 +1907,11 @@ survey states what is built, not whether a lift is working now.
   state counts for three hours after the city's newest message and is then
   unknown. Loading zones are stored and answered by no tool yet.
 
-### Speed enforcement locations — seven towns and OpenStreetMap, for planning only
+### Speed enforcement locations — eight towns and OpenStreetMap, for planning only
 
 Since server 2.5.4 the tool `find_speed_cameras` and a card on the place pages list
 the speed-enforcement locations towns publish: four at first, seven since server
-2.6.14, with OpenStreetMap's fixed cameras beside them. **Every answer, every empty
+2.6.14 and eight today, with OpenStreetMap's fixed cameras beside them. **Every answer, every empty
 answer and every refusal opens with the § 23 Abs. 1c StVO notice**, in the answer's
 language with the German original beside it and again as `_meta.conditionNote`: a
 person driving may not use a device or app function that shows traffic enforcement
@@ -1801,6 +1932,9 @@ speed cameras, and no live position of a mobile unit is held.
   publisher does not say whether a camera stands at a site, so every Köln row is a
   **measuring site** and is never called a fixed camera; the rows are shown for Köln
   as a whole and never placed on a map. Only the site tables are read.
+- **Bonn** (CC0 1.0): the places where the city measured speed, derived from its list
+  of fines in moving traffic of 2024, with the number of cases. They are measuring
+  sites of a past year, are called that, and are never a fixed camera.
 - **Aachen** (Stadt Aachen, Fachbereich Sicherheit und Ordnung, dl-de/by-2-0, "Daten
   verändert": aggregated per site and direction): the city's log of this year's
   mobile checks, by street and direction, with no coordinate, for the town as a
@@ -1946,11 +2080,12 @@ traffic messages, planned until 2.5.1, are held as a backup since 2.5.2.
 (ladenetz.de and ladebusiness), whose publisher ended them on 2026-10-19; since
 server 2.5.6 the sites only they carried no longer answer (see the charging section).
 
-**Held back.** Nothing at server 2.6.16. ivm's two lorry feeds, held back at 2.2.6,
-answer since 2.2.7 under the credit their terms prescribe.
+**Held back.** A few charging feeds that are collected or prepared, whose terms do not
+yet allow showing them. They are in no answer, on no card and not in the server's
+register, so they have no row here either.
 
-**No data yet.** None at server 2.6.16. Berlin's park-and-ride sites, the one such
-row at 2.2.14, answer now.
+**No data yet.** ParkLade's two charging feeds and the master file of Planungsbüro
+Jansen, at server 2.22.3.
 
 **Not built:**
 
@@ -2013,13 +2148,11 @@ row at 2.2.14, answer now.
   register at `viafrei://attribution` is generated from the same place. A line
   that existed only in documentation would be a line nobody emits.
 - The catalogue above was **generated** from that register and **compared** line
-  by line with it as served by server 2.6.16 on 2026-11-14, not typed: every id it
-  lists is here, once, with its line and licence as served. Two lines are printed
-  shorter than served, and marked (…): ivm's lines carry their dataset's offer
-  link inside the line, and this page carries no deep links into the catalogues we
-  fetch through. No row was added at 2.3.12, 2.3.18, in 2.6 up to 2.6.13 or in 2.6.15; the one added in 2.6.16, the four added in 2.6.14, the two added in 2.5.23, the one added in 2.5.14, the one added in 2.5.8, the six added in 2.5.4, the three added between
-  2.4.4 and 2.4.9, the eight added in 2.4.2 and 2.4.3, the fourteen added at 2.3.23
-  and the 25 added at 2.2.14 were taken from the same resource.
+  by line with it as served by server 2.22.3 on 2026-12-29, not typed: every source it
+  lists is here, once, with its line and licence as served. Five lines are printed
+  shorter than served, and marked (…): the two of ivm, two of Hamburg and that of the
+  Stuttgart region carry the link or number of their dataset inside the line, and this
+  page carries no deep links into the catalogues we fetch through.
 - Every row in our internal register records the licence, the operative sentence,
   the date it was read and who may do what with the data. Rows are re-verified
   **quarterly** and whenever a provider announces a change.

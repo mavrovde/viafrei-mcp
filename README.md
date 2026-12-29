@@ -111,7 +111,8 @@ feeds and what is held back; the resource `viafrei://coverage` is the server's o
 
 *"Is there a severe weather warning for Freiburg?"* calls `check_weather_warnings` with
 `place: "Freiburg im Breisgau"` and `language: "en"`. Server 2.22.3 answered on 2026-12-29 at 04:36
-Berlin time, unedited except one address, shortened to "…":
+Berlin time, unedited except one address, shortened to "…". The answer itself carries that address whole: show
+the source lines as you receive them, not as they are printed here.
 
 ```text
 The road-weather station data are unverified point measurements and do not reflect conditions on a road section; there is no entitlement to regular and complete deliveries. Binding original: „Die Daten der Glättemeldeanlagen stellen ungeprüfte Punktmessungen dar und spiegeln nicht die Verhältnisse auf einem Straßenabschnitt wider. Es besteht kein Anspruch auf regelmäßige und vollständige Datenlieferungen.“
