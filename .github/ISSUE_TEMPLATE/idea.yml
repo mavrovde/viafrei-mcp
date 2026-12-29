@@ -13,9 +13,9 @@ body:
           are proposing one, a link to its terms is the most useful thing in the
           issue. [SOURCES.md](https://github.com/mavrovde/viafrei-mcp/blob/main/SOURCES.md) shows the shape of what
           we can accept.
-        - **The tool catalogue lives on the server, whose source is closed.** An
-          idea for a new tool is still welcome here - this repository is the
-          address for it - it just will not be implemented in this repository.
+        - **An answer needs its data in the ViaFrei API first.** The server is in
+          this repository, under `server/`, and reads every answer from the API.
+          An idea for a new tool is welcome here either way.
   - type: textarea
     id: want
     attributes:

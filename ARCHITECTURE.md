@@ -9,7 +9,7 @@ This repository holds two programs and the documents that describe them.
                                                       MCP server (server/)
                                                                         │ HTTPS, one read per answer part
                                                                         v
-                                                         the public ViaFrei API
+                                                         the ViaFrei API (viafrei-api)
 ```
 
 ## The bridge (`src/`)

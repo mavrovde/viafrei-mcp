@@ -132,6 +132,8 @@ jobs:
           npm run check:readme
           npm run check:sources
           npm run check:source-names
+      - name: The documents name what exists (links, headings, files, npm scripts)
+        run: npm run check:links
       - name: Every job is bounded
         run: npm run check:timeouts
       - name: No known hole in what is shipped (high or critical)
