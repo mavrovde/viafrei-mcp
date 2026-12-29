@@ -14,6 +14,7 @@ import { ApiError } from "../src/api/client.js";
 import { pinned } from "./pinned.js";
 import { haversineM } from "../src/tools/location.js";
 import { connect, textOf } from "./harness.js";
+import { atMoment } from "./moment.js";
 import { placeZoneVerdict } from "../src/tools/driving-rules.js";
 import { GAPS, HANDLERS, jamHeadline, lampText, lorryLine, nearestMotorways, poiOrder, roadworksWindow } from "../src/tools/handlers.js";
 import type * as T from "../src/api/types.js";
@@ -572,6 +573,7 @@ describe("find_charging_station", () => {
   const site = (o: Record<string, unknown>, summary: Record<string, unknown>) => ({ ...ex<Record<string, unknown>[]>("listChargingOptions")[0], ...o, summary });
   for (const language of LANGS) {
     it(`renders points, power and free points (${language}); passes every filter`, async () => {
+      atMoment("2026-04-01T10:00:00Z");
       serve("listChargingOptions", [
         site({ name: "Laden Mitte", distanceM: 2985 }, { chargePoints: 3, availableNow: 1, maxPowerKw: 150 }),
         site({ name: null, operator: "Strom AG" }, { chargePoints: 2, availableNow: null, maxPowerKw: null }),
@@ -2011,6 +2013,7 @@ describe("a town and a thing the place search does not hold", () => {
 
 describe("works their publisher states in several sections (viafrei-api #546)", () => {
   it("check_road_status near a place names them once, with each section", async () => {
+    atMoment("2026-04-01T10:00:00Z");
     const own = { from: "2026-03-15T23:00:00Z", until: "2026-12-31T23:00:00Z" };
     const sec = (id: string, o: object = {}) => ({ id, kind: "closure", severity: "road_closed", validity: own, location: { lat: 52.5, lon: 12.3 }, distanceM: 600, place: "L96, 761 m", lanes: { closed: 1, total: 1 }, lengthM: 761, ...o });
     const base = ex<{ situations: Record<string, unknown>[] }>("listRoadConditions");
@@ -2632,6 +2635,7 @@ describe("stations", () => {
 describe("watch_situation and stop_watch", () => {
   for (const language of LANGS) {
     it(`a watch (${language}): today's sentence, the condition sent as JSON and said back with its defaults, the watch service's credit`, async () => {
+      atMoment("2026-04-01T10:00:00Z");
       const w = ex<Record<string, unknown>>("getWatch");
       serve("getWatch", { ...w, kind: "road", key: "A1", condition: { event: "any", events: ["restrictions", "jams"] }, note: null, situations: [situation({ road: "A1", headline: "Stau" })] });
       const r = await call("watch_situation", { kind: "road", key: "A1", request: "jams", hours: 2, until: "2026-03-30T05:00:00+02:00", condition: { event: "any" }, language });
@@ -2718,6 +2722,7 @@ describe("watch_situation and stop_watch", () => {
 
 describe("the credit footer and _meta of a tool answer", () => {
   it("names the sources, the licence and the data time in Berlin", async () => {
+    atMoment("2026-04-01T10:00:00Z");
     const r = await call("find_cheapest_fuel", { ...at, language: "de" });
     // The data time is today's: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
     expect(footer(r)).toBe("Quelle: Synthetic data from family gamma, licence CC BY 4.0. (https://gamma.example/terms/tankerkoenig_gamma; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Stand 30.03. 02:00");
@@ -2735,6 +2740,7 @@ describe("the credit footer and _meta of a tool answer", () => {
   });
 
   it("a place found by name credits the place search's row after the answer's own, and never moves the data time; coordinates credit nothing more", async () => {
+    atMoment("2026-04-01T10:00:00Z");
     const place = { family: "gazetteer_x", text: "Ortsdaten: Gazetteer X", licence: "CC BY 4.0", shareAlike: false };
     // Of the candidates' credits only the picked row's family is said: the other candidate's source is not.
     const other = { family: "gazetteer_y", text: "Ortsdaten: Gazetteer Y", licence: "CC BY 4.0", shareAlike: false };

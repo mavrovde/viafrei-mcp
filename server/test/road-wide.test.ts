@@ -5,6 +5,7 @@
  */
 import { LANGUAGES } from "../src/presentation.js";
 import { describe, expect, it } from "vitest";
+import { atMoment } from "./moment.js";
 import type * as T from "../src/api/types.js";
 import { autobahnLine as autobahnLineOf, factWords, HANDLERS, jamWords, lampText, phaseEndWords, plannedNowLines, roadWideLine, stampText } from "../src/tools/handlers.js";
 import { credited } from "./credited.js";
@@ -89,6 +90,7 @@ describe("check_autobahn_traffic's head and last line", () => {
 describe("the short-duration roadworks planned now", () => {
   const plan = (where: string | null, from: string | null, to: string | null) => ({ where, window: { from, to } });
   it("label, road, the publisher's words and the window per the plan; the end's day only when it differs", () => {
+    atMoment("2026-04-01T10:00:00Z");
     expect(plannedNowLines("A9", [plan("A9 von Ingolstadt-Süd (AS) nach Neuburg (AS) Grünpflege", "2026-03-29T17:00:00Z", "2026-03-30T04:00:00Z"), plan(null, "2026-03-30T06:00:00Z", "2026-03-30T14:00:00Z")], "en")).toEqual([
       "• Short-duration roadworks (Autobahn GmbH plan) A9: A9 von Ingolstadt-Süd (AS) nach Neuburg (AS) Grünpflege — per the plan now 2026-03-29 19:00–2026-03-30 06:00",
       "• Short-duration roadworks (Autobahn GmbH plan) A9 — per the plan now 2026-03-30 08:00–16:00",

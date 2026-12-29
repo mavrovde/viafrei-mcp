@@ -58,7 +58,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/mutation.yml
 
-  # A test that reads the calendar is green until New Year: the suite as if on later days (server/test/suite-clock.ts).
+  # The suite starts at a fixed moment (server/test/suite-clock.ts), which hides a test that holds only on that day or in
+  # that year: here the moment is so many days later, and such a test is red.
   later-days:
     name: The tests on later days
     needs: question

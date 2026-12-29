@@ -4,6 +4,7 @@
  * times, and the truck-parking consent asked once per session.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { atMoment } from "./moment.js";
 import { HttpResponse } from "msw";
 import { ApiClient, ApiError, apiConfigFromEnv, atParam } from "../src/api/client.js";
 import { apiFailure, berlinDateTime, berlinTime, eur, km, languageOf, notAvailable, toolResult, TOOL_RESULT_CHARS, withPlaceCredits } from "../src/presentation.js";
@@ -118,6 +119,7 @@ describe("the result envelope", () => {
   });
 
   it("no attribution and no data time: the generation time, no source line, nothing optional in _meta", () => {
+    atMoment("2026-04-01T10:00:00Z");
     const r = toolResult("B", [meta({ attribution: [a("x", "X", { shareAlike: false })] }), meta()], "de", { nextCursor: null });
     expect((r.content[0] as { text: string }).text).toBe("B\n\nQuelle: X · Stand 30.03. 02:00");
     const bare = toolResult("B", [meta({ generatedAt: "2026-01-01T12:00:00Z" })], "de");
