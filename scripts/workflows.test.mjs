@@ -133,8 +133,10 @@ function faults(files) {
     if (!night.includes('\non:\n  schedule:\n    - cron: "47 1 * 1-3,11,12 *" # UTC, November to March\n    - cron: "47 0 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
     if (!textOf('mutation-nightly.yml', 'question').includes('scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"')) out.push('mutation-nightly.yml: does not ask whether main has changed');
     if (!textOf('mutation-nightly.yml', 'mutation').includes("    if: needs.question.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml")) out.push('mutation-nightly.yml: does not judge every mutant when it must');
+    const later = textOf('mutation-nightly.yml', 'later-days');
+    if (!later.includes("    if: needs.question.outputs.run == 'true'\n") || [5, 70, 400].some((days) => !later.includes(`run: node server/scripts/shifted-clock.mjs ${String(days)}\n`) && !later.trimEnd().endsWith(`run: node server/scripts/shifted-clock.mjs ${String(days)}`))) out.push('mutation-nightly.yml: does not run the tests on later days');
     const red = textOf('mutation-nightly.yml', 'report');
-    if (!red.includes("    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}\n") || !red.includes('run: scripts/mutation-night.sh report')) out.push('mutation-nightly.yml: a red night opens no issue');
+    if (!red.includes("    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && (needs.mutation.result != 'success' || needs.later-days.result != 'success'))) }}\n") || !red.includes('run: scripts/mutation-night.sh report')) out.push('mutation-nightly.yml: a red night opens no issue');
     if ((night.match(/: write/gu) ?? []).length !== 1 || !red.includes('      issues: write ')) out.push('mutation-nightly.yml: more than the report may write');
     for (const [name, text] of Object.entries(files)) if (/gh workflow run mutation/u.test(text.replace(/^ *#.*$/gmu, ''))) out.push(`${name} starts the run of every mutant`);
     return out;
@@ -168,6 +170,8 @@ console.log('the wiring of CI and the release');
         ['a second time a night', 'once a night', plant('mutation-nightly.yml', '* 4-10 *', '* * *')],
         ['a night that does not ask', 'whether main has changed', plant('mutation-nightly.yml', 'mutation-night.sh needed', 'mutation-night.sh other')],
         ['a night without mutants', 'when it must', plant('mutation-nightly.yml', "outputs.run == 'true'\n", "outputs.run == 'false'\n")],
+        ['a night without the later days', 'on later days', plant('mutation-nightly.yml', 'shifted-clock.mjs 400', 'shifted-clock.mjs 4')],
+        ['a red later day nobody hears of', 'opens no issue', plant('mutation-nightly.yml', " || needs.later-days.result != 'success'", '')],
         ['a red night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', 'always() && github.ref', 'success() && github.ref')],
         ['a cancelled night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', 'always() && github.ref', '!cancelled() && github.ref')],
         ['a gate that cannot read the nights', 'for a red night', plant('publish.yml', '      actions: read # CI', '      actions: none # CI')],
@@ -261,6 +265,7 @@ console.log("Stryker's own test configuration");
     const stryker = (await import('../server/stryker.config.mjs')).default;
     const main = read('server/vitest.config.ts');
     const own = read(`server/${stryker.vitest?.configFile}`);
+    check('every run of the suite starts at the same moment, whatever the day', [main, own, read('server/vitest.static.config.ts')].every((text) => /setupFiles:\s*\[[^\]]*test\/suite-clock\.ts"/u.test(text)) && existsSync(join(ROOT, 'server/test/suite-clock.ts')));
     const argvOf = (text) => /execArgv:\s*\[([^\]]*)\]/u.exec(text)?.[1] ?? '?';
     check('the main suite keeps --expose-gc, and Stryker runs on a config without a V8 flag, which its threads refuse', argvOf(main).includes('--expose-gc') && argvOf(own).trim() === '' && !own.includes('mergeConfig('));
     check('the garbage-collection case is left out there alone, by name', !main.includes('MUTATION_NO_GC') && /MUTATION_NO_GC:\s*"1"/u.test(own) && /it\.skipIf\(process\.env\.MUTATION_NO_GC === "1"\)\("a held stream survives a garbage collection/u.test(read('server/test/transport/session-cap.test.ts')));

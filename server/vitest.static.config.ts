@@ -21,5 +21,5 @@ writeFileSync(join(dir, "mutants.json"), JSON.stringify(mutants.map((m) => ({ id
 export default defineConfig({
   ...stryker,
   plugins: [{ name: "instrumented-sources", enforce: "pre", transform: (_code: string, id: string) => instrumented.get(id.split("?")[0]!) }],
-  test: { ...stryker.test, setupFiles: ["test/fresh-modules.ts", "test/static-suite-setup.ts"], testTimeout: 20_000, hookTimeout: 20_000 },
+  test: { ...stryker.test, setupFiles: ["test/fresh-modules.ts", "test/suite-clock.ts", "test/static-suite-setup.ts"], testTimeout: 20_000, hookTimeout: 20_000 },
 });

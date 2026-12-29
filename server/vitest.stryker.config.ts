@@ -16,4 +16,4 @@ import base from "./vitest.config";
 // test file (the whole suite: 21 s for 44). Every mutant's run still starts a fresh
 // worker, and test/fresh-modules.ts reads our own modules anew for every file.
 // Spread, not mergeConfig: mergeConfig concatenates arrays and keeps the flag.
-export default defineConfig({ ...base, test: { ...base.test, exclude: [...configDefaults.exclude, "test/static-tables.test.ts"], execArgv: [], isolate: false, setupFiles: ["test/fresh-modules.ts"], testTimeout: 5_000, hookTimeout: 5_000, env: { ...base.test?.env, MUTATION_NO_GC: "1" } } });
+export default defineConfig({ ...base, test: { ...base.test, exclude: [...configDefaults.exclude, "test/static-tables.test.ts"], execArgv: [], isolate: false, setupFiles: ["test/fresh-modules.ts", "test/suite-clock.ts"], testTimeout: 5_000, hookTimeout: 5_000, env: { ...base.test?.env, MUTATION_NO_GC: "1" } } });

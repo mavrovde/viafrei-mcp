@@ -61,6 +61,11 @@ older than 48 hours or there is none, and when it did not succeed and its report
 job did not either. Before the first night, and after nights that did not run,
 start one by hand; the refusal says how.
 
+The same night runs the server's tests as if 5, 70 and 400 days later
+(`node server/scripts/shifted-clock.mjs 400`): a test that reads the calendar
+is red there, not on New Year's Day. The suite starts at a fixed moment
+(`server/test/suite-clock.ts`); a test that needs another one sets it.
+
 A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed
 test names (`server/scripts/mutation-scope.mjs`, whose head also says what it

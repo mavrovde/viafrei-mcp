@@ -85,7 +85,7 @@ report() {
   [[ $run =~ ^[0-9]+$ ]] || { echo "report needs GITHUB_RUN_ID" >&2; exit 2; }
   jobs=$("$GH" api --paginate "repos/$GH_REPO/actions/runs/$run/jobs?per_page=100" \
     --jq '.jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion)"') || jobs="- the jobs could not be read"
-  body="The run of every mutant on commit $GITHUB_SHA is red: the gate refused (a mutant survived, or too few were killed: mutation.yml), or a job did not finish.
+  body="The run of every mutant on commit $GITHUB_SHA is red: the gate refused (a mutant survived, or too few were killed: mutation.yml), a test failed on a later day (server/scripts/shifted-clock.mjs), or a job did not finish.
 
 ${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$run
 
