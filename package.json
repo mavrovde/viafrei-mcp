@@ -83,6 +83,7 @@
     "check:docs": "node scripts/gen-api-doc.mjs --check",
     "docs:readme": "node scripts/gen-readme-catalogue.mjs",
     "check:readme": "node scripts/gen-readme-catalogue.mjs --check",
+    "check:links": "node scripts/check-links.mjs",
     "check:sources": "node scripts/check-sources.mjs",
     "probe:catalogue": "node scripts/probe-catalogue.mjs",
     "probe:freshness": "node scripts/probe-freshness.mjs",

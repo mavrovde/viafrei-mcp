@@ -9,7 +9,7 @@ This repository holds the **bridge** — a stdio↔Streamable-HTTP relay to
 `https://mcp.viafrei.de/mcp`, published to npm — and, under `server/`, the
 **MCP server** itself, the program behind `https://mcp.viafrei.de/mcp`.
 
-The server reads every answer from the public ViaFrei API; it holds no
+The server reads every answer from the ViaFrei API; it holds no
 database. Its tool catalogue is `server/catalogue/catalogue.json`, a copy of
 the `catalogue.json` at the root, and it is served byte for byte. It calls no
 provider itself: a live DB Timetables board is asked of the API's live
@@ -38,7 +38,7 @@ npm run test:e2e:mock    # MCP over Streamable HTTP against Prism mocking the sa
 contract, pinned by commit, and is never edited here. The operations this
 repository proposes to the API live apart, in
 `server/test/fixtures/api-proposed.json` (each marked `x-proposed`), merged in by
-`scripts/gen-operations.mjs` and `test/api-mock.ts`; the server asks a proposed
+`server/scripts/gen-operations.mjs` and `server/test/api-mock.ts`; the server asks a proposed
 operation only once the API's own `/v1/openapi.json` lists it.
 `npm run check:operations` fails when the generated operation table is stale. The pre-release job in `publish.yml` runs the same
 end-to-end checks against the real API release `server/api.pin` names.
@@ -116,6 +116,7 @@ npm run check:leaks     # the repository itself (CI adds -- --history for every 
 npm run test:leaks      # the sweep's own history scope, on a throwaway repository
 npm run check:docs      # API.md matches catalogue.json
 npm run check:readme    # the README's catalogue section matches catalogue.json
+npm run check:links     # every link, heading, file and npm script the documents name exists
 npm run check:sources   # the counts SOURCES.md states agree with catalogue.json
 npm run check:source-names  # no source is named in the code (scripts/source-names-exceptions.json says what may)
 npm run test:scripts    # every self-test beside the scripts (scripts/*.test.*); one alone: node scripts/<name>.test.mjs

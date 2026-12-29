@@ -17,9 +17,9 @@
       access itself.
 - [ ] **No key, token, internal hostname, port or path** in the diff, in an
       example, or in a test fixture.
-- [ ] `CHANGELOG.md` has an entry under the version being cut, in the existing
-      voice: what changed and what it means for somebody who installed the last
-      version.
+- [ ] The commit subject is a Conventional Commit that says what changed for
+      somebody who installed the last version: release-please writes
+      `CHANGELOG.md` from it.
 - [ ] If this changes a flag, an environment variable, an exit code or a message,
       `README.md` and `helpText` say the same thing as the code.
 - [ ] If this touches what a licence requires — an attribution line, a purpose

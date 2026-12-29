@@ -9,7 +9,7 @@ the server's own text, reproduced verbatim, because that text is what an
 assistant reads when it decides which tool to call; paraphrasing it here would
 document a different server.
 
-**It is a dated snapshot, taken on 2026-11-20.** Generating this file makes
+**It is a dated snapshot, taken on 2026-12-29.** Generating this file makes
 it impossible for the document and the snapshot to disagree — CI regenerates and
 compares — but it cannot keep the snapshot from ageing against the live server,
 because a capture is a point in time. **The source of truth is the running
@@ -17,11 +17,11 @@ server:** connect any MCP client and call `tools/list`.
 
 | | |
 | --- | --- |
-| Server | `viafrei` 2.22.3 (set by hand; the capture is of 2.6.40 and is taken again after the 2.22.3 deploy) |
+| Server | `viafrei` 2.22.3 |
 | MCP protocol | `2025-06-18` |
 | Streamable HTTP | https://mcp.viafrei.de/mcp |
 | Legacy HTTP+SSE | https://mcp.viafrei.de/sse |
-| Captured from | `https://mcp.viafrei.de/mcp` on 2026-11-20 |
+| Captured from | `https://mcp.viafrei.de/mcp` on 2026-12-29 |
 | Surface | 24 tools, 10 resources, 2 resource templates, 9 prompts |
 | Parameter schemas | JSON Schema draft-07 |
 | Capabilities | `tools`, `resources`, `prompts`, `logging` |
@@ -46,6 +46,8 @@ register ids of [SOURCES.md](SOURCES.md)). `check_road_status` for a place
 adds `uncoveredRoadClasses` (`federal`, `state`, `district`, `municipal`): the
 road classes no source of the town or the Land itself reports there. No field
 means that no such gap is recorded, not that every road is covered.
+`find_charging_station` and `find_parking` carry `distanceM`, the distance from the
+asked place in metres, on each site that has one.
 `find_charging_station` adds `dataPublished` to a site: when its source last
 published the address and charge points, a date or a time with its zone as the
 source states it. It is not the time of the live status (`status.observedAt`).
@@ -884,5 +886,5 @@ single call.
 ---
 
 Generated from `catalogue.json` by `scripts/gen-api-doc.mjs`. The snapshot was
-read from `https://mcp.viafrei.de/mcp` on 2026-11-20; no tool was invoked to
+read from `https://mcp.viafrei.de/mcp` on 2026-12-29; no tool was invoked to
 produce it, so no data provider was contacted.
