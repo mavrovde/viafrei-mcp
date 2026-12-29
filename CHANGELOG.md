@@ -7,6 +7,33 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.23.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.22.3...v2.23.0) (2026-12-29)
+
+
+### Added
+
+* **fuel:** every fuel price says when it was refreshed ([7b8d93b](https://github.com/mavrovde/viafrei-mcp/commit/7b8d93bcf71db6f7cbd19326178e7c6c6b77187d))
+* **fuel:** every fuel price says when it was refreshed ([6cc1927](https://github.com/mavrovde/viafrei-mcp/commit/6cc1927e8e706e632bbcc41068c51818c070a1c3))
+
+
+### Fixed
+
+* **fuel:** one kind of space in a refreshed date on every Node version ([60a3353](https://github.com/mavrovde/viafrei-mcp/commit/60a3353af37bf2d170622e5c41d9694da5a82bdc))
+* **fuel:** Ukrainian says "об 11:23" before eleven ([98d0161](https://github.com/mavrovde/viafrei-mcp/commit/98d0161a70e3649eb6c08c29a01e4a84247a7af9))
+* **home:** the server's page says what is true today ([0208b7f](https://github.com/mavrovde/viafrei-mcp/commit/0208b7ffb8b1447cbff7d758182fc7fede31788b))
+* **home:** the sharing tool gives shared bikes; what is not covered abroad ([b484503](https://github.com/mavrovde/viafrei-mcp/commit/b484503aed99c424f352c30700a7f22576fdaf12))
+
+
+### Documentation
+
+* a README of a quarter of its length, and documents that say what runs today ([40afcb6](https://github.com/mavrovde/viafrei-mcp/commit/40afcb603378968b86b522424908e46341c42761))
+* a short README, the recorded answers in ANSWERS.md, a check of links ([d035a2c](https://github.com/mavrovde/viafrei-mcp/commit/d035a2c92cdf063a95d2332b6d6262128706db6e))
+* **api:** API.md names distanceM, which only the old README told ([b073c85](https://github.com/mavrovde/viafrei-mcp/commit/b073c85c6c25d8d2af8f852bb6dbd8ffd1a96ba5))
+* SOURCES.md lists the 379 sources of server 2.22.3, compared line by line on 2026-12-29 ([399b31d](https://github.com/mavrovde/viafrei-mcp/commit/399b31d26b5a60f46eec36ec7a1186f61eaa472b))
+* SOURCES.md lists the 379 sources of today, and states the ODbL offer itself ([57295a7](https://github.com/mavrovde/viafrei-mcp/commit/57295a740eaa640a6fdb7dbda84381bd9671c382))
+* what is not covered, a fresh snapshot of the catalogue, and links that arrive ([d05315d](https://github.com/mavrovde/viafrei-mcp/commit/d05315d5cd58257a402f4f099309980089b493cb))
+* where the ODbL offer stands, and P+R NRW without a version ([6752dde](https://github.com/mavrovde/viafrei-mcp/commit/6752dde9b7aa6f51dcc6aa01799dc471f3efe1f7))
+
 ## [2.22.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.22.2...v2.22.3) (2026-12-28)
 
 
