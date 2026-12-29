@@ -94,6 +94,51 @@ export function datedTime(iso: string, language: Language, now: Date = new Date(
   return language === "en" ? `${day} ${time}` : `${localDay(iso, language, other)} ${time}`;
 }
 
+/** The words around a time of our own check: "refreshed", what stands before a calendar date, and "just now". */
+function refreshedWords(language: Language): { head: string; date: string; now: string } {
+  return pick(language, {
+    de: { head: "aktualisiert", date: "am ", now: "gerade eben" },
+    en: { head: "refreshed", date: "on ", now: "just now" },
+    ru: { head: "обновлено", date: "", now: "только что" },
+    bg: { head: "обновено", date: "на ", now: "току-що" },
+    uk: { head: "оновлено", date: "", now: "щойно" },
+    ro: { head: "actualizat", date: "pe ", now: "chiar acum" },
+    tr: { head: "güncelleme:", date: "", now: "az önce" },
+  });
+}
+
+/**
+ * When we last checked a value: "refreshed 12 minutes ago (13:21)" under an hour, then "refreshed today at 09:15",
+ * "refreshed yesterday at 18:40", "refreshed on 19 November at 11:23" (with the year where it is not this one), by
+ * Berlin's calendar. The clock time stands beside the relative one because a chat is read later. A time in the
+ * future (clocks apart) is "just now"; "" for no time. Only for the time of OUR check, never a publisher's own time.
+ * Plural forms, "yesterday" and the word before the time of day are Intl's.
+ */
+export function refreshedText(iso: string | null | undefined, language: Language, now: Date = new Date()): string {
+  const read = iso === null || iso === undefined ? NaN : Date.parse(iso);
+  if (Number.isNaN(read)) return "";
+  const at = new Date(Math.min(read, now.getTime()));
+  const w = refreshedWords(language);
+  const locale = localeOf(language);
+  const seconds = Math.floor((now.getTime() - at.getTime()) / 1000);
+  if (seconds < 3600) {
+    const ago = new Intl.RelativeTimeFormat(locale);
+    const words = seconds < 1 ? w.now : seconds < 60 ? ago.format(-seconds, "second") : ago.format(-Math.floor(seconds / 60), "minute");
+    return `${w.head} ${words} (${berlinTime(at.toISOString())})`;
+  }
+  const day = berlinDay(at);
+  const today = berlinDay(now);
+  const daysAgo = (Date.parse(day) - Date.parse(today)) / 86_400_000;
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: BERLIN, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    ...(daysAgo >= -1 || day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+  }).formatToParts(at);
+  if (daysAgo < -1) return `${w.head} ${w.date}${parts.map((p) => p.value).join("")}`;
+  // " at 09:15" as the language joins a date and a time.
+  const time = parts.slice(parts.findIndex((p) => p.type === "hour") - 1).map((p) => p.value).join("");
+  return `${w.head} ${new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(daysAgo, "day")}${time}`;
+}
+
 /**
  * The stamp of an answer whose source is asked on a schedule (today's checkedAsOfLabel): "As of <the last check>",
  * and ", unchanged since <t>" when the data shown last changed a minute or more before that check. Undefined
