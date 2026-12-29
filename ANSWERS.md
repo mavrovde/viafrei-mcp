@@ -1399,7 +1399,7 @@ Where we hold no price, the answer says so, offers the next step, and lists the
 OpenStreetMap stations nearby — never with an invented price. Where we do hold
 prices, each priced station is listed with its price per litre and its open state;
 this page shows none, because of the
-[MTS-K condition](README.md#-using-the-data-you-get-back).
+[MTS-K condition](README.md#%EF%B8%8F-using-the-data-you-get-back).
 *Edited: place keys and a second Weimar removed from the first line, two stations and one source omitted.*
 </details>
 
@@ -1480,4 +1480,4 @@ surface itself, with what that forecast is not.
 **Why the source line matters.** Every answer ends with one, and it is the
 licence speaking: show it to whoever reads the answer. Copy the line the server
 sends you, not the ones on this page, which are shortened. See
-[Using the data you get back](README.md#-using-the-data-you-get-back).
+[Using the data you get back](README.md#%EF%B8%8F-using-the-data-you-get-back).
