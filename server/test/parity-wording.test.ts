@@ -376,9 +376,11 @@ describe("today's wording, from the parity run (lane A)", () => {
         const kept = c.body.split("\n").map((l, i) => ({ l, i })).filter((x) => !absent.has(x.i));
         // A section left out whole leaves its blank line behind: one blank line between sections, as the answer has.
         const lines = rule?.squeeze === true ? kept.filter((x, k) => !(x.l === "" && kept[k - 1]?.l === "")) : kept;
-        const want = lines.map((x) => x.l);
+        // The time of an open state is the fuel price's own, said once beside the price since after the run.
+        const fuelTime = c.tool.includes("fuel") || c.tool === "find_nearby";
+        const want = lines.map((x) => (fuelTime ? x.l.replace(/ \((?:Stand|as of) HH:MM\)$/u, "") : x.l));
         // The levels the units name are said since after the parity run: its sentences end the first line.
-        const got = bodyOf(r).split("\n").map((l) => (c.tool === "check_station_facilities" ? l.replace(/ (?:Ebenen? und Gleise? |Levels and platforms|Whether a level|Ob eine Ebene).*$/u, "") : l));
+        const got = bodyOf(r).split("\n").map((l) => (fuelTime ? l.replace(/, (?:aktualisiert|refreshed) [^(]+\(\d{2}:\d{2}\)/gu, "") : l)).map((l) => (c.tool === "check_station_facilities" ? l.replace(/ (?:Ebenen? und Gleise? |Levels and platforms|Whether a level|Ob eine Ebene).*$/u, "") : l));
         const gapAt = new Set([...(GAP_LINES[key]?.lines ?? []), ...byRule(rule?.gap), ...byRule(rule?.tailGap)]);
         const gap = new Set(lines.flatMap((x, k) => (gapAt.has(x.i) ? [k] : [])));
         expect(got.length).toBe(want.length);

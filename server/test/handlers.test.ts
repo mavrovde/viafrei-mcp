@@ -14,6 +14,7 @@ import { ApiError } from "../src/api/client.js";
 import { pinned } from "./pinned.js";
 import { haversineM } from "../src/tools/location.js";
 import { connect, textOf } from "./harness.js";
+import { atMoment } from "./moment.js";
 import { placeZoneVerdict } from "../src/tools/driving-rules.js";
 import { GAPS, HANDLERS, jamHeadline, lampText, lorryLine, nearestMotorways, poiOrder, roadworksWindow } from "../src/tools/handlers.js";
 import type * as T from "../src/api/types.js";
@@ -512,6 +513,11 @@ describe("find_roadworks_ahead", () => {
 });
 
 describe("fuel", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-30T00:20:00Z"));
+  });
+  afterEach(() => { vi.useRealTimers(); });
   const station = (o: Record<string, unknown>) => ({ ...ex<Record<string, unknown>[]>("listFuelOptions")[0], ...o });
   const stations = [
     station({ name: "Aral Mitte", brand: "Aral", distanceM: 1234, prices: [{ fuel: "e10", priceEur: 1.699, reportedAt: "2026-03-30T00:00:00Z", current: true }, { fuel: "diesel", priceEur: 1.589, reportedAt: "2026-03-30T00:00:00Z", current: true }] }),
@@ -540,7 +546,7 @@ describe("fuel", () => {
     expect(query("listFuelOptions")).toEqual([{ at: "52.52,13.405", radius_m: "3000", brand: "Aral", name: "Mitte", open_now: "true", open_at: "2026-03-30T08:00", whole_day: "false", sort: "price", limit: "2", lang: "en" }]);
     expect(body(r).split("\n").slice(1)).toEqual([
       'Filling stations around 52.520, 13.405 (within 3 km) — brand Aral, name contains "Mitte", open now, open at 2026-03-30T08:00+02:00:',
-      "1. Aral, Marktweg 1, 10001 Kansilkamp — diesel 1.589 €/l, Super E10 1.699 €/l, 1.2 km, open",
+      "1. Aral, Marktweg 1, 10001 Kansilkamp — diesel 1.589 €/l, Super E10 1.699 €/l, refreshed 20 minutes ago (02:00), 1.2 km, open",
       "2. Freie Tankstelle, Marktweg 1, 10001 Kansilkamp — no price yet, 0.6 km, closed",
     ]);
   });
@@ -567,6 +573,7 @@ describe("find_charging_station", () => {
   const site = (o: Record<string, unknown>, summary: Record<string, unknown>) => ({ ...ex<Record<string, unknown>[]>("listChargingOptions")[0], ...o, summary });
   for (const language of LANGS) {
     it(`renders points, power and free points (${language}); passes every filter`, async () => {
+      atMoment("2026-04-01T10:00:00Z");
       serve("listChargingOptions", [
         site({ name: "Laden Mitte", distanceM: 2985 }, { chargePoints: 3, availableNow: 1, maxPowerKw: 150 }),
         site({ name: null, operator: "Strom AG" }, { chargePoints: 2, availableNow: null, maxPowerKw: null }),
@@ -1345,7 +1352,10 @@ describe("find_nearby and find_sharing", () => {
   });
 
   for (const language of LANGS) {
-    it(`find_nearby without categories: one line per vehicle category, in the fixed order, places joined, the price's time when over an hour (${language})`, async () => {
+    it(`find_nearby without categories: one line per vehicle category, in the fixed order, places joined, each price with its time (${language})`, async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-03-30T12:00:00Z"));
+      onTestFinished(() => { vi.useRealTimers(); });
       const now = Date.now();
       const old = new Date(now - 2 * 60 * 60 * 1000).toISOString();
       const fresh = new Date(now - 10 * 60 * 1000).toISOString();
@@ -1353,12 +1363,10 @@ describe("find_nearby and find_sharing", () => {
       serve("listNearby", { fuel: [nbFuel("Tank A", "Aral", 300, fresh), nbFuel(null, null, 400, old, false)], charging: [charging], parking: [], stations: [nbStation], junctions: [nbJunction("Musterstadt-Nord", "A101"), nbJunction("Musterstadt A101-Süd", "A101", 3500), nbJunction("Ortsumgehung", "B2", 40)] });
       const r = await call("find_nearby", { ...at, language });
       expect(query("listNearby")).toEqual([{ at: "52.52,13.405", lang: language }]);
-      const t = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(old));
-      const sameDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(old)) === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(now));
-      if (!sameDay) return; // the dated form is asserted by the clock's own test, not across midnight
       expect(body(r).split("\n")).toEqual(language === "de" ? [
         "In der Nähe von 52.520, 13.405 (Umkreis 5 km):",
-        `- Tankstellen, Super E5: Aral, 1,789 €/l (0,3 km); Tankstelle, 1,789 €/l (0,4 km, nicht aktuell: Preis von ${t})`,
+        "- Tankstellen, Super E5: Aral, 1,789 €/l (0,3 km), aktualisiert vor 10 Minuten (13:50); Tankstelle, 1,789 €/l (0,4 km), aktualisiert heute um 12:00",
+        "  Ältere Preise können sich seitdem geändert haben.",
         "- Ladepunkte: EnBW (1,8 km)",
         "- Parkplätze: nichts im Umkreis",
         "- Bahnhöfe: Musterstadt Hbf (2,5 km)",
@@ -1366,7 +1374,8 @@ describe("find_nearby and find_sharing", () => {
         "- Weitere Anschlussstellen (keiner Autobahn zugeordnet, z. B. autobahnähnliche Bundesstraßen): Ortsumgehung (B2) (40 m)",
       ] : [
         "Near 52.520, 13.405 (within 5 km):",
-        `- fuel stations, Super E5: Aral, 1.789 €/l (0.3 km); Tankstelle, 1.789 €/l (0.4 km, not current: price from ${t})`,
+        "- fuel stations, Super E5: Aral, 1.789 €/l (0.3 km), refreshed 10 minutes ago (13:50); Tankstelle, 1.789 €/l (0.4 km), refreshed today at 12:00",
+        "  Older prices may have changed since then.",
         "- charging: EnBW (1.8 km)",
         "- parking: nothing nearby",
         "- stations: Musterstadt Hbf (2.5 km)",
@@ -2004,6 +2013,7 @@ describe("a town and a thing the place search does not hold", () => {
 
 describe("works their publisher states in several sections (viafrei-api #546)", () => {
   it("check_road_status near a place names them once, with each section", async () => {
+    atMoment("2026-04-01T10:00:00Z");
     const own = { from: "2026-03-15T23:00:00Z", until: "2026-12-31T23:00:00Z" };
     const sec = (id: string, o: object = {}) => ({ id, kind: "closure", severity: "road_closed", validity: own, location: { lat: 52.5, lon: 12.3 }, distanceM: 600, place: "L96, 761 m", lanes: { closed: 1, total: 1 }, lengthM: 761, ...o });
     const base = ex<{ situations: Record<string, unknown>[] }>("listRoadConditions");
@@ -2625,6 +2635,7 @@ describe("stations", () => {
 describe("watch_situation and stop_watch", () => {
   for (const language of LANGS) {
     it(`a watch (${language}): today's sentence, the condition sent as JSON and said back with its defaults, the watch service's credit`, async () => {
+      atMoment("2026-04-01T10:00:00Z");
       const w = ex<Record<string, unknown>>("getWatch");
       serve("getWatch", { ...w, kind: "road", key: "A1", condition: { event: "any", events: ["restrictions", "jams"] }, note: null, situations: [situation({ road: "A1", headline: "Stau" })] });
       const r = await call("watch_situation", { kind: "road", key: "A1", request: "jams", hours: 2, until: "2026-03-30T05:00:00+02:00", condition: { event: "any" }, language });
@@ -2711,6 +2722,7 @@ describe("watch_situation and stop_watch", () => {
 
 describe("the credit footer and _meta of a tool answer", () => {
   it("names the sources, the licence and the data time in Berlin", async () => {
+    atMoment("2026-04-01T10:00:00Z");
     const r = await call("find_cheapest_fuel", { ...at, language: "de" });
     // The data time is today's: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
     expect(footer(r)).toBe("Quelle: Synthetic data from family gamma, licence CC BY 4.0. (https://gamma.example/terms/tankerkoenig_gamma; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Stand 30.03. 02:00");
@@ -2728,6 +2740,7 @@ describe("the credit footer and _meta of a tool answer", () => {
   });
 
   it("a place found by name credits the place search's row after the answer's own, and never moves the data time; coordinates credit nothing more", async () => {
+    atMoment("2026-04-01T10:00:00Z");
     const place = { family: "gazetteer_x", text: "Ortsdaten: Gazetteer X", licence: "CC BY 4.0", shareAlike: false };
     // Of the candidates' credits only the picked row's family is said: the other candidate's source is not.
     const other = { family: "gazetteer_y", text: "Ortsdaten: Gazetteer Y", licence: "CC BY 4.0", shareAlike: false };

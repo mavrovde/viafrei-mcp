@@ -9,6 +9,7 @@ import { http, HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { API_BASE, calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
+import { atMoment } from "./moment.js";
 import { BOARD_ASK, boardMinutes, MAX_BOARD_PARTS, onlyStationWords, REFRESH_WAIT, TRAIN_BOARD_SOURCE } from "../src/tools/trains.js";
 
 type Body = { data: Record<string, unknown>; meta: Record<string, unknown> };
@@ -52,6 +53,7 @@ const body = (r: CallToolResult): string => textOf(r).slice(0, textOf(r).lastInd
 describe("the board's lines", () => {
   for (const language of LANGS) {
     it(`delay, cancellation, platform change, line or category and number, destination (${language})`, async () => {
+      atMoment("2026-04-01T10:00:00Z");
       mockServer.use(settled(), boards({ "8001001": { departures: [
         dep({ plannedAt: "2026-03-30T00:30:00Z", expectedAt: "2026-03-30T00:35:00Z", delayMin: 5, platformChanged: true, platform: "7" }),
         dep({ plannedAt: "2026-03-30T00:20:00Z", line: "RE 1", category: "RE", cancelled: true, delayMin: 3, expectedAt: "2026-03-30T03:00:00Z" }),

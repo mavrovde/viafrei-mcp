@@ -61,6 +61,12 @@ older than 48 hours or there is none, and when it did not succeed and its report
 job did not either. Before the first night, and after nights that did not run,
 start one by hand; the refusal says how.
 
+The server's tests start at a fixed moment (`server/test/suite-clock.ts`), so
+they say the same on every day. The same night runs them with that moment 5, 70
+and 400 days later (`node server/scripts/shifted-clock.mjs 400`): a test that
+holds only on that day or in that year is red there. Such a test sets its own
+moment (`atMoment`, `server/test/moment.ts`).
+
 A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed
 test names (`server/scripts/mutation-scope.mjs`, whose head also says what it

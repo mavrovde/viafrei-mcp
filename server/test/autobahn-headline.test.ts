@@ -8,6 +8,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
+import { atMoment } from "./moment.js";
 import type * as T from "../src/api/types.js";
 import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, landCountsLine, lampLine, lampNow, nearbySitesLine, redClosure, ROAD_NEAR_PAGES, ROAD_READ } from "../src/tools/handlers.js";
 
@@ -139,6 +140,7 @@ describe("find_roadworks_ahead with a road and a place (#289 C7, #290 C6; round 
   }
   const args = { road: "A3", place: "Frankfurt am Main", from: "2026-11-30", to: "2026-12-06" };
   it("the road's sites near the place lead, nearest first with their distance; the road-wide and local counts both said", async () => {
+    atMoment("2026-11-24T21:13:00Z");
     world([site("Altdorf - Nürnberg"), site("Frankfurter Kreuz", { location: north(9) }), site("Würzburg", { location: north(26) }), site("Offenbacher Kreuz", { location: north(4) }), site("no point", { location: null })]);
     const l = body(await call("find_roadworks_ahead", { ...args, language: "en" })).split("\n");
     // The road-wide figure is the API's own count of the road (the example's counts: 8), beside the 5 rows listed.

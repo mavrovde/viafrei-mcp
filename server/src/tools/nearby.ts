@@ -5,16 +5,15 @@
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { decimalMark, standTime, toolResult, type Language, pick } from "../presentation.js";
+import { decimalMark, refreshedText, standTime, toolResult, type Language, pick } from "../presentation.js";
 import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import { cityListWords } from "./city-list-words.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
-import { fuelAreaText, fuelCoverage, readOnlyAreaWording } from "./fuel.js";
+import { fuelAreaText, fuelCoverage, olderPricesNote, readOnlyAreaWording } from "./fuel.js";
 import { osmFuelInline } from "./fuel-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 
 export const DEFAULT_RADIUS_KM = 5;
-const HOUR_MS = 60 * 60 * 1000;
 
 /** The categories the cities' own lists answer, and the kind each is there. */
 function cityKind(category: string): string | undefined {
@@ -54,7 +53,6 @@ const COPY = {
     otherJunctions: "Weitere Anschlussstellen (keiner Autobahn zugeordnet, z. B. autobahnähnliche Bundesstraßen)",
     needNone: (d: string) => `nichts im Umkreis von ${d} in den OpenStreetMap-Daten`,
     needRadius: (d: string, wide: boolean) => (wide ? `wenige in der Nähe, Umkreis ${d}` : `Umkreis ${d}`),
-    priceFrom: (t: string, current: boolean) => (current ? `, Preis von ${t}` : `, nicht aktuell: Preis von ${t}`),
   },
   en: {
     head: (around: string, km: number) => `Near ${around} (within ${km} km):`,
@@ -62,8 +60,7 @@ const COPY = {
     otherJunctions: "Other junctions (not on a motorway we can name, e.g. dual-carriageway federal roads)",
     needNone: (d: string) => `nothing within ${d} in the OpenStreetMap data`,
     needRadius: (d: string, wide: boolean) => (wide ? `few nearby, within ${d}` : `within ${d}`),
-    priceFrom: (t: string, current: boolean) => (current ? `, price from ${t}` : `, not current: price from ${t}`),
-  }, ru: { head: (around: string, km: number) => `Рядом с ${around} (радиус ${km} км):`, none: "ничего в радиусе", noPrice: "нет цен в радиусе", otherJunctions: "Другие развязки (не на автомагистрали, которую мы можем назвать, напр. федеральные дороги с разделёнными полосами)", needNone: (d: string) => `ничего в радиусе ${d} в данных OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `мало поблизости, радиус ${d}` : `радиус ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, цена от ${t}` : `, не актуально: цена от ${t}`), }, bg: { head: (around: string, km: number) => `Близо до ${around} (радиус ${km} км):`, none: "нищо в радиуса", noPrice: "няма цени в радиуса", otherJunctions: "Други възли (не на магистрала, която можем да назовем, напр. федерални пътища с разделени платна)", needNone: (d: string) => `нищо в радиус от ${d} в данните на OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `малко наблизо, радиус ${d}` : `радиус ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, цена от ${t}` : `, не е актуално: цена от ${t}`), }, uk: { head: (around: string, km: number) => `Поблизу ${around} (радіус ${km} км):`, none: "нічого в радіусі", noPrice: "немає цін у радіусі", otherJunctions: "Інші розв'язки (не на автомагістралі, яку ми можемо назвати, напр. федеральні дороги з розділеними смугами)", needNone: (d: string) => `нічого в радіусі ${d} у даних OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `мало поблизу, радіус ${d}` : `радіус ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, ціна від ${t}` : `, не актуально: ціна від ${t}`), }, ro: { head: (around: string, km: number) => `Lângă ${around} (rază ${km} km):`, none: "nimic în rază", noPrice: "niciun preț în rază", otherJunctions: "Alte noduri (nu pe o autostradă pe care o putem numi, de ex. drumuri federale cu două benzi pe sens)", needNone: (d: string) => `nimic pe o rază de ${d} în datele OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `puține în apropiere, rază ${d}` : `rază ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, preț din ${t}` : `, neactual: preț din ${t}`), }, tr: { head: (around: string, km: number) => `${around} yakını (yarıçap ${km} km):`, none: "yarıçapta hiçbir şey yok", noPrice: "yarıçapta fiyat yok", otherJunctions: "Diğer kavşaklar (adını verebileceğimiz bir otoyolda olmayan, örn. bölünmüş federal yollar)", needNone: (d: string) => `OpenStreetMap verilerinde ${d} içinde hiçbir şey yok`, needRadius: (d: string, wide: boolean) => (wide ? `yakında az, yarıçap ${d}` : `yarıçap ${d}`), priceFrom: (t: string, current: boolean) => (current ? `, fiyat zamanı ${t}` : `, güncel değil: fiyat zamanı ${t}`), },
+  }, ru: { head: (around: string, km: number) => `Рядом с ${around} (радиус ${km} км):`, none: "ничего в радиусе", noPrice: "нет цен в радиусе", otherJunctions: "Другие развязки (не на автомагистрали, которую мы можем назвать, напр. федеральные дороги с разделёнными полосами)", needNone: (d: string) => `ничего в радиусе ${d} в данных OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `мало поблизости, радиус ${d}` : `радиус ${d}`), }, bg: { head: (around: string, km: number) => `Близо до ${around} (радиус ${km} км):`, none: "нищо в радиуса", noPrice: "няма цени в радиуса", otherJunctions: "Други възли (не на магистрала, която можем да назовем, напр. федерални пътища с разделени платна)", needNone: (d: string) => `нищо в радиус от ${d} в данните на OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `малко наблизо, радиус ${d}` : `радиус ${d}`), }, uk: { head: (around: string, km: number) => `Поблизу ${around} (радіус ${km} км):`, none: "нічого в радіусі", noPrice: "немає цін у радіусі", otherJunctions: "Інші розв'язки (не на автомагістралі, яку ми можемо назвати, напр. федеральні дороги з розділеними смугами)", needNone: (d: string) => `нічого в радіусі ${d} у даних OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `мало поблизу, радіус ${d}` : `радіус ${d}`), }, ro: { head: (around: string, km: number) => `Lângă ${around} (rază ${km} km):`, none: "nimic în rază", noPrice: "niciun preț în rază", otherJunctions: "Alte noduri (nu pe o autostradă pe care o putem numi, de ex. drumuri federale cu două benzi pe sens)", needNone: (d: string) => `nimic pe o rază de ${d} în datele OpenStreetMap`, needRadius: (d: string, wide: boolean) => (wide ? `puține în apropiere, rază ${d}` : `rază ${d}`), }, tr: { head: (around: string, km: number) => `${around} yakını (yarıçap ${km} km):`, none: "yarıçapta hiçbir şey yok", noPrice: "yarıçapta fiyat yok", otherJunctions: "Diğer kavşaklar (adını verebileceğimiz bir otoyolda olmayan, örn. bölünmüş federal yollar)", needNone: (d: string) => `OpenStreetMap verilerinde ${d} içinde hiçbir şey yok`, needRadius: (d: string, wide: boolean) => (wide ? `yakında az, yarıçap ${d}` : `yarıçap ${d}`), },
 } as const;
 
 /** "0,2 km", "35 m" under 50 m: metres are what a driver says that close. */
@@ -191,9 +188,9 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       const osmLine = osmFuelInline(language, d.osmFuel ?? []);
       lines.push(`- ${label}, Super E5: ${list(rows, (s) => {
         const p = s.prices[0];
-        const age = p === undefined || now.getTime() - new Date(p.reportedAt).getTime() <= HOUR_MS ? "" : c.priceFrom(clock(p.reportedAt, language, now), p.current);
-        return `${s.brand?.trim() || s.name?.trim() || "Tankstelle"}${p === undefined ? "" : `, ${priceText(p.priceEur, language)}`} (${kmText(s.distanceM, language)}${age})`;
+        return `${s.brand?.trim() || s.name?.trim() || "Tankstelle"}${p === undefined ? "" : `, ${priceText(p.priceEur, language)}`} (${kmText(s.distanceM, language)})${p === undefined ? "" : `, ${refreshedText(p.reportedAt, language, now)}`}`;
       })}`);
+      if (rows.some((s) => s.prices[0]?.current === false)) lines.push(`  ${olderPricesNote(language)}`);
       if (osmLine !== null) lines.push(`- ${osmLine}`);
     } else if (cat === "charging") {
       const rows = d.charging ?? [];

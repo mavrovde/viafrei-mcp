@@ -15,7 +15,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiError, problemCode, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
 import { log, redact } from "../log.js";
 import type * as T from "../api/types.js";
-import { decimalMark, standTime, toolResult, type Language, pick, roDe } from "../presentation.js";
+import { decimalMark, refreshedText, toolResult, type Language, pick, roDe } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, type Args, type Handler, type ToolContext } from "./context.js";
 import { kmText } from "./nearby.js";
 import { FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../refresh-budget.js";
@@ -154,12 +154,15 @@ async function detailsOf(ctx: ToolContext, rows: readonly T.FuelStation[]): Prom
   }));
 }
 
-/** The open state as observed with the price (openText): past tense, with the price's time. */
-function observedOpen(s: T.FuelStation, p: T.FuelPrice | undefined, language: Language): string {
+/** The open state as observed with the price (openText): past tense; its time is the price's, said once beside the price. */
+function observedOpen(s: T.FuelStation, language: Language): string {
   if (s.openingState !== "open" && s.openingState !== "closed") return pick(language, { de: "Öffnungszeit unbekannt", en: "opening hours unknown", ru: `часы работы неизвестны`, bg: `работното време е неизвестно`, uk: `години роботи невідомі`, ro: `program necunoscut`, tr: `çalışma saatleri bilinmiyor` });
-  const seen = p === undefined ? "" : pick(language, { de: ` (Stand ${standTime(p.reportedAt, language)})`, en: ` (as of ${standTime(p.reportedAt, language)})`, ru: ` (по состоянию на ${standTime(p.reportedAt, language)})`, bg: ` (към ${standTime(p.reportedAt, language)})`, uk: ` (станом на ${standTime(p.reportedAt, language)})`, ro: ` (situația la ${standTime(p.reportedAt, language)})`, tr: ` (veri zamanı ${standTime(p.reportedAt, language)})` });
-  return s.openingState === "open" ? `${pick(language, { de: "zuletzt offen", en: "open when last seen", ru: `было открыто при последней проверке`, bg: `отворено при последната проверка`, uk: `було відчинено під час останньої перевірки`, ro: `deschis la ultima verificare`, tr: `son görüldüğünde açıktı` })}${seen}` : `${pick(language, { de: "zuletzt geschlossen", en: "closed when last seen", ru: `было закрыто при последней проверке`, bg: `затворено при последната проверка`, uk: `було зачинено під час останньої перевірки`, ro: `închis la ultima verificare`, tr: `son görüldüğünde kapalıydı` })}${seen}`;
+  return s.openingState === "open" ? pick(language, { de: "zuletzt offen", en: "open when last seen", ru: `было открыто при последней проверке`, bg: `отворено при последната проверка`, uk: `було відчинено під час останньої перевірки`, ro: `deschis la ultima verificare`, tr: `son görüldüğünde açıktı` }) : pick(language, { de: "zuletzt geschlossen", en: "closed when last seen", ru: `было закрыто при последней проверке`, bg: `затворено при последната проверка`, uk: `було зачинено під час останньої перевірки`, ro: `închis la ultima verificare`, tr: `son görüldüğünde kapalıydı` });
 }
+
+/** Said once under a list that holds a price past the provider's window (`current` false); each price says its own age. */
+export const olderPricesNote = (language: Language): string =>
+  pick(language, { de: "Ältere Preise können sich seitdem geändert haben.", en: "Older prices may have changed since then.", ru: "Более старые цены с тех пор могли измениться.", bg: "По-старите цени може да са се променили оттогава.", uk: "Старіші ціни відтоді могли змінитися.", ro: "Prețurile mai vechi s-ar fi putut schimba între timp.", tr: "Daha eski fiyatlar o zamandan beri değişmiş olabilir." });
 
 /**
  * A refresh ask or read the API refused, logged at warn with the API's problem code and the parameters it named
@@ -325,11 +328,13 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
     : listedNotCurrent > 0
       ? pick(language, { de: `${grade} um ${around} (Umkreis ${radiusKm} km), aktuelle Preise günstigste zuerst, ${after}:`, en: `${grade} around ${around} (within ${radiusKm} km), current prices cheapest first, ${after}:`, ru: `${grade} вокруг ${around} (радиус ${radiusKm} км), актуальные цены, сначала самые низкие, ${after}:`, bg: `${grade} около ${around} (радиус ${radiusKm} км), актуални цени, най-евтините първо, ${after}:`, uk: `${grade} навколо ${around} (радіус ${radiusKm} км), актуальні ціни, спочатку найнижчі, ${after}:`, ro: `${grade} în jurul ${around} (rază ${radiusKm} km), prețuri actuale, cele mai ieftine primele, ${after}:`, tr: `${around} çevresinde ${grade} (yarıçap ${radiusKm} km), güncel fiyatlar en ucuzu önce, ${after}:` })
       : pick(language, { de: `${grade} um ${around} (Umkreis ${radiusKm} km), günstigste zuerst:`, en: `${grade} around ${around} (within ${radiusKm} km), cheapest first:`, ru: `${grade} вокруг ${around} (радиус ${radiusKm} км), сначала самые низкие цены:`, bg: `${grade} около ${around} (радиус ${radiusKm} км), най-евтините първо:`, uk: `${grade} навколо ${around} (радіус ${radiusKm} км), спочатку найнижчі ціни:`, ro: `${grade} în jurul ${around} (rază ${radiusKm} km), cele mai ieftine primele:`, tr: `${around} çevresinde ${grade} (yarıçap ${radiusKm} km), en ucuzu önce:` });
+  const now = new Date();
   const lines = rows.map((s, i) => {
     const p = s.prices.find((x) => x.fuel === fuel);
-    const stale = p !== undefined && !p.current ? (pick(language, { de: " (nicht aktuell)", en: " (not current)", ru: ` (не актуально)`, bg: ` (не е актуално)`, uk: ` (не актуально)`, ro: ` (neactual)`, tr: ` (güncel değil)` })) : "";
-    return `${i + 1}. ${stationLabel(s, addresses[i] ?? null)} — ${p === undefined ? "–" : fmtPrice(p.priceEur, language)}${stale}, ${kmText(s.distanceM ?? 0, language)}, ${wholeDayOpen(details[i] ?? null, s, language) ?? observedOpen(s, p, language)}`;
+    return `${i + 1}. ${stationLabel(s, addresses[i] ?? null)} — ${p === undefined ? "–" : `${fmtPrice(p.priceEur, language)}, ${refreshedText(p.reportedAt, language, now)}`}, ${kmText(s.distanceM ?? 0, language)}, ${wholeDayOpen(details[i] ?? null, s, language, now) ?? observedOpen(s, language)}`;
   });
+  // With no current price at all the head says it.
+  const older = hasStale && !noneCurrent ? `\n${olderPricesNote(language)}` : "";
   const short = rows.length >= limit
     ? ""
     : pick(language, { de: `\nPreise liegen mir nur für ${rows.length === 1 ? "eine Tankstelle" : `${rows.length} Tankstellen`} im Umkreis von ${radiusKm} km vor (${grade}, gewünscht: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — ein größerer Umkreis (bis ${FUEL_MAX_RADIUS_KM} km) findet vielleicht mehr` : ""}.`, en: `\nI hold a ${grade} price for only ${rows.length === 1 ? "one station" : `${rows.length} stations`} within ${radiusKm} km (asked for: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — a wider radius (up to ${FUEL_MAX_RADIUS_KM} km) may find more` : ""}.`, ru: `\nЦены есть у меня только для ${rows.length} АЗС в радиусе ${radiusKm} км (${grade}, запрошено: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — больший радиус (до ${FUEL_MAX_RADIUS_KM} км), возможно, найдёт больше` : ""}.`, bg: `\nИмам цени само за ${rows.length === 1 ? "една бензиностанция" : `${rows.length} бензиностанции`} в радиус от ${radiusKm} км (${grade}, поискани: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — по-голям радиус (до ${FUEL_MAX_RADIUS_KM} км) може да намери повече` : ""}.`, uk: `\nЦіни є в мене лише для ${rows.length} АЗС у радіусі ${radiusKm} км (${grade}, запитано: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — більший радіус (до ${FUEL_MAX_RADIUS_KM} км), можливо, знайде більше` : ""}.`, ro: `\nAm un preț pentru ${grade} doar la ${rows.length === 1 ? "o benzinărie" : `${rows.length} ${roDe(rows.length)}benzinării`} pe o rază de ${radiusKm} km (cerute: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — o rază mai mare (până la ${FUEL_MAX_RADIUS_KM} km) poate găsi mai multe` : ""}.`, tr: `\n${radiusKm} km yarıçapta yalnızca ${rows.length} istasyon için ${grade} fiyatım var (istenen: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — daha geniş bir yarıçap (en fazla ${FUEL_MAX_RADIUS_KM} km) daha fazlasını bulabilir` : ""}.` });
@@ -345,7 +350,7 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
   // Today's stamp: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
   const stamp = observed.length === 0 ? {} : { asOf: observed[0]! };
   const refreshing = refreshingText(refreshed, language).map((x) => `\n${x}`).join("");
-  return toolResult(`${head}\n${lines.join("\n")}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, stamp);
+  return toolResult(`${head}\n${lines.join("\n")}${older}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, stamp);
 };
 
 /** The rows cheapest first by `fuel`: current prices before older ones, unpriced last, equal prices in the API's order (the sort is stable). */
@@ -357,13 +362,16 @@ export function cheapestOrder(rows: readonly T.FuelStation[], fuel: string): T.F
   return rows.map((s) => ({ s, k: key(s) })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1]).map((x) => x.s);
 }
 
-/** "Diesel 2,500 €/l, Super E10 2,340 €/l, Super E5 2,400 €/l": the asked grade, else every grade held. */
-function pricesText(s: T.FuelStation, fuel: string | undefined, language: Language): string {
+/**
+ * "diesel 2.500 €/l, Super E10 2.340 €/l, refreshed 12 minutes ago (13:21)": the asked grade, else every grade held.
+ * One time for all of them where they were checked together, else each price's own.
+ */
+function pricesText(s: T.FuelStation, fuel: string | undefined, language: Language, now: Date): string {
   const ps = s.prices.filter((p) => fuel === undefined || p.fuel === fuel).sort((a, b) => GRADE_ORDER.indexOf(a.fuel) - GRADE_ORDER.indexOf(b.fuel));
   if (ps.length === 0) return pick(language, { de: "noch kein Preis", en: "no price yet", ru: `цены пока нет`, bg: `още няма цена`, uk: `ціни поки немає`, ro: `încă fără preț`, tr: `henüz fiyat yok` });
-  // A price older than the provider's window is marked (round 2.7.9 Q25: prices of 23.11. read as current).
-  const stale = (p: T.FuelPrice): string => (p.current ? "" : pick(language, { de: ` (nicht aktuell, Stand ${standTime(p.reportedAt, language)})`, en: ` (not current, as of ${standTime(p.reportedAt, language)})`, ru: ` (не актуально, по состоянию на ${standTime(p.reportedAt, language)})`, bg: ` (не е актуално, към ${standTime(p.reportedAt, language)})`, uk: ` (не актуально, станом на ${standTime(p.reportedAt, language)})`, ro: ` (neactual, situația la ${standTime(p.reportedAt, language)})`, tr: ` (güncel değil, veri zamanı ${standTime(p.reportedAt, language)})` }));
-  return ps.map((p) => `${gradeWord(p.fuel, language)} ${fmtPrice(p.priceEur, language)}${stale(p)}`).join(", ");
+  const said = ps.map((p) => ({ price: `${gradeWord(p.fuel, language)} ${fmtPrice(p.priceEur, language)}`, at: refreshedText(p.reportedAt, language, now) }));
+  const at = said[0]!.at;
+  return said.every((x) => x.at === at) ? `${said.map((x) => x.price).join(", ")}, ${at}` : said.map((x) => `${x.price}, ${x.at}`).join("; ");
 }
 
 /** opennessText without the hours' date, which the contract does not carry. */
@@ -443,12 +451,13 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   const head = pick(language, { de: `Tankstellen um ${around} (Umkreis ${radiusKm} km)${filters}:`, en: `Filling stations around ${around} (within ${radiusKm} km)${filters}:`, ru: `АЗС вокруг ${around} (радиус ${radiusKm} км)${filters}:`, bg: `Бензиностанции около ${around} (радиус ${radiusKm} км)${filters}:`, uk: `АЗС навколо ${around} (радіус ${radiusKm} км)${filters}:`, ro: `Benzinării în jurul ${around} (rază ${radiusKm} km)${filters}:`, tr: `${around} çevresindeki akaryakıt istasyonları (yarıçap ${radiusKm} km)${filters}:` });
   const lines = r.data.map((s, i) => {
     const d = details[i] ?? null;
-    return `${i + 1}. ${stationLabel(s, d?.address ?? null)} — ${[pricesText(s, fuel, language), kmText(s.distanceM ?? 0, language), hoursOpenness(d, language, now) ?? openness(s, language)].join(", ")}`;
+    return `${i + 1}. ${stationLabel(s, d?.address ?? null)} — ${[pricesText(s, fuel, language, now), kmText(s.distanceM ?? 0, language), hoursOpenness(d, language, now) ?? openness(s, language)].join(", ")}`;
   });
   // Today's block of the stations OpenStreetMap maps without a price, when the API lists them.
   const osm = osmFuelLines(language, (q as { osmUnpriced?: readonly T.OsmFuelStation[] }).osmUnpriced ?? []);
   // Today's stamp: the newest price observation among the stations shown, not the feed's last write.
   const newest = r.data.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => p.reportedAt)).sort().at(-1);
+  const older = r.data.some((s) => s.prices.some((p) => (fuel === undefined || p.fuel === fuel) && !p.current)) ? [olderPricesNote(language)] : [];
   const refreshing = refreshingText(refreshed, language);
-  return toolResult([head, ...lines, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
+  return toolResult([head, ...lines, ...older, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
 };

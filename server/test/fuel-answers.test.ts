@@ -1,16 +1,21 @@
 /**
  * find_cheapest_fuel and find_fuel_station on prices that are not current (#299): cheapest first is true with
  * current and stale rows mixed, the head says when no price is current and drops the "not in the ranking" line,
- * and a stale price is marked, in German and English. Built on the API contract's listFuelOptions example rows.
+ * and every price says when it was refreshed, in German and English. Built on the API contract's listFuelOptions example rows.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-30T00:12:30Z"));
+});
 afterEach(() => {
+  vi.useRealTimers();
   mockServer.resetHandlers();
   calls.length = 0;
 });
@@ -60,14 +65,15 @@ describe("find_cheapest_fuel, current and stale prices mixed", () => {
       expect(lines(r).slice(1, 6).map((l) => l.split(" — ")[0])).toEqual(["1. C", "2. E", "3. A", "4. B", "5. D"]);
     });
 
-    it(`the head says current prices first, then older; a stale price is marked; the unranked line counts only the unlisted (${language})`, async () => {
+    it(`the head says current prices first, then older; every price says its time, an older one that it may have changed, once; the unranked line counts only the unlisted (${language})`, async () => {
       mixed();
       const r = await call("find_cheapest_fuel", { ...at, language });
       const de = language === "de";
       expect(lines(r)[0]).toBe(de ? "Super E10 um 52.520, 13.405 (Umkreis 5 km), aktuelle Preise günstigste zuerst, danach ältere oder keine Preise:" : "Super E10 around 52.520, 13.405 (within 5 km), current prices cheapest first, then older or no prices:");
-      expect(lines(r)[1]).toBe(de ? "1. C — 1,649 €/l, 0,9 km, zuletzt offen (Stand 30.03. 02:00)" : "1. C — 1.649 €/l, 0.9 km, open when last seen (as of 2026-03-30 02:00)");
-      expect(lines(r)[4]).toBe(de ? "4. B — 1,599 €/l (nicht aktuell), 0,5 km, zuletzt offen (Stand 23.03. 09:00)" : "4. B — 1.599 €/l (not current), 0.5 km, open when last seen (as of 2026-03-23 09:00)");
+      expect(lines(r)[1]).toBe(de ? "1. C — 1,649 €/l, aktualisiert vor 12 Minuten (02:00), 0,9 km, zuletzt offen" : "1. C — 1.649 €/l, refreshed 12 minutes ago (02:00), 0.9 km, open when last seen");
+      expect(lines(r)[4]).toBe(de ? "4. B — 1,599 €/l, aktualisiert am 23. März um 09:00, 0,5 km, zuletzt offen" : "4. B — 1.599 €/l, refreshed on 23 March at 09:00, 0.5 km, open when last seen");
       expect(lines(r)[5]).toBe(de ? "5. D — –, 0,1 km, zuletzt offen" : "5. D — –, 0.1 km, open when last seen");
+      expect(lines(r)[6]).toBe(de ? "Ältere Preise können sich seitdem geändert haben." : "Older prices may have changed since then.");
       expect(lines(r).at(-1)).toBe(de
         ? "3 der 9 Tankstellen im Umkreis haben keinen Super E10-Preis aus den letzten 30 Minuten (älter oder noch keiner) und stehen nicht in der Rangfolge."
         : "3 of the 9 stations within the radius have no Super E10 price from the last 30 minutes (older, or none yet) and are not in the ranking.");
@@ -125,14 +131,14 @@ describe("find_cheapest_fuel, no current price", () => {
       expect(lines(r)).toEqual(de
         ? [
             "Super E10 um 52.520, 13.405 (Umkreis 5 km): Keine Tankstelle hat einen aktuellen Super E10-Preis. Hier die zuletzt gemeldeten Preise, günstigste zuerst; sie können sich seitdem geändert haben:",
-            "1. B — 1,599 €/l (nicht aktuell), 0,5 km, zuletzt offen (Stand 23.03. 09:00)",
-            "2. A — 1,699 €/l (nicht aktuell), 3,0 km, zuletzt offen (Stand 23.03. 09:00)",
+            "1. B — 1,599 €/l, aktualisiert am 23. März um 09:00, 0,5 km, zuletzt offen",
+            "2. A — 1,699 €/l, aktualisiert am 23. März um 09:00, 3,0 km, zuletzt offen",
             "Preise liegen mir nur für 2 Tankstellen im Umkreis von 5 km vor (Super E10, gewünscht: 5) — ein größerer Umkreis (bis 25 km) findet vielleicht mehr.",
           ]
         : [
             "Super E10 around 52.520, 13.405 (within 5 km): no station has a current Super E10 price. These are the last prices reported, cheapest first; they may have changed since:",
-            "1. B — 1.599 €/l (not current), 0.5 km, open when last seen (as of 2026-03-23 09:00)",
-            "2. A — 1.699 €/l (not current), 3.0 km, open when last seen (as of 2026-03-23 09:00)",
+            "1. B — 1.599 €/l, refreshed on 23 March at 09:00, 0.5 km, open when last seen",
+            "2. A — 1.699 €/l, refreshed on 23 March at 09:00, 3.0 km, open when last seen",
             "I hold a Super E10 price for only 2 stations within 5 km (asked for: 5) — a wider radius (up to 25 km) may find more.",
           ]);
     });
@@ -141,13 +147,25 @@ describe("find_cheapest_fuel, no current price", () => {
 
 describe("find_fuel_station, a stale price", () => {
   for (const language of LANGS) {
-    it(`is marked not current with its as-of time; a current one is not (${language})`, async () => {
+    it(`says when it was refreshed, as a current one does; that it may have changed is said once (${language})`, async () => {
       serve("listFuelOptions", [row("A", 3000, 1.699, false, OLD), row("B", 500, 1.599, true)]);
       const r = await call("find_fuel_station", { ...at, language });
       expect(lines(r).slice(1)).toEqual(language === "de"
-        ? ["1. A — Super E10 1,699 €/l (nicht aktuell, Stand 23.03. 09:00), 3,0 km, offen", "2. B — Super E10 1,599 €/l, 0,5 km, offen"]
-        : ["1. A — Super E10 1.699 €/l (not current, as of 2026-03-23 09:00), 3.0 km, open", "2. B — Super E10 1.599 €/l, 0.5 km, open"]);
+        ? ["1. A — Super E10 1,699 €/l, aktualisiert am 23. März um 09:00, 3,0 km, offen", "2. B — Super E10 1,599 €/l, aktualisiert vor 12 Minuten (02:00), 0,5 km, offen", "Ältere Preise können sich seitdem geändert haben."]
+        : ["1. A — Super E10 1.699 €/l, refreshed on 23 March at 09:00, 3.0 km, open", "2. B — Super E10 1.599 €/l, refreshed 12 minutes ago (02:00), 0.5 km, open", "Older prices may have changed since then."]);
     });
   }
 });
 
+describe("find_fuel_station, several grades", () => {
+  const grades = (dieselAt: string) => {
+    const r = row("A", 3000, 1.699, true);
+    return { ...r, prices: [r.prices[0], { ...r.prices[0], fuel: "diesel", priceEur: 1.589, reportedAt: dieselAt }] };
+  };
+  it("checked together say their time once; checked apart, each its own", async () => {
+    serve("listFuelOptions", [grades(NOW)]);
+    expect(lines(await call("find_fuel_station", { ...at, language: "en" }))[1]).toBe("1. A — diesel 1.589 €/l, Super E10 1.699 €/l, refreshed 12 minutes ago (02:00), 3.0 km, open");
+    serve("listFuelOptions", [grades("2026-03-29T20:00:00Z")]);
+    expect(lines(await call("find_fuel_station", { ...at, language: "en" }))[1]).toBe("1. A — diesel 1.589 €/l, refreshed yesterday at 22:00; Super E10 1.699 €/l, refreshed 12 minutes ago (02:00), 3.0 km, open");
+  });
+});
