@@ -234,7 +234,7 @@ attribution line on the answer you actually got.**
 ODbL's share-alike is on the *database*, not on the sentence: if you build your
 own database out of address or point-of-interest results and use it publicly, you
 owe your recipients the same offer we make. **Our side of that offer stands** —
-ODbL § 4.6 — and the server states it in `viafrei://attribution`: ask, and you get
+ODbL § 4.6 — and this page states it: ask, and you get
 the complete contents of the OpenStreetMap tables we hold and our alterations to
 them, under ODbL 1.0, free of charge, from the contact address in the Impressum on
 viafrei.de. An issue on this repository reaches us too.
@@ -261,11 +261,12 @@ answer you got — `mobilithek_park_nrw_pr`, `mobilithek_park_trucklounge` and
 keep them apart too, and carry their licence with them.
 
 For the ODbL database the server makes the same § 4.6 offer as for the OSM
-tables, stated in `viafrei://attribution`: the database we use publicly — every
+tables: the database we use publicly — every
 row and the full occupancy history, except the rows the publisher marks
 confidential, which no answer uses either — and our alterations, under ODbL 1.0,
-free of charge on request to the contact address in the Impressum on viafrei.de. The same request also gets the P+R NRW data under
-CC BY-SA 4.0 — not an ODbL duty, the register says, but the same channel.
+free of charge on request to the contact address in the Impressum on viafrei.de. The same request
+also gets the P+R NRW data under CC BY-SA, for which the source states no version —
+not an ODbL duty, but the same channel.
 
 ### And the share-alike lorry and stop-access databases
 
