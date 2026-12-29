@@ -46,6 +46,8 @@ register ids of [SOURCES.md](SOURCES.md)). `check_road_status` for a place
 adds `uncoveredRoadClasses` (`federal`, `state`, `district`, `municipal`): the
 road classes no source of the town or the Land itself reports there. No field
 means that no such gap is recorded, not that every road is covered.
+`find_charging_station` and `find_parking` carry `distanceM`, the distance from the
+asked place in metres, on each site that has one.
 `find_charging_station` adds `dataPublished` to a site: when its source last
 published the address and charge points, a date or a time with its zone as the
 source states it. It is not the time of the live status (`status.observedAt`).
