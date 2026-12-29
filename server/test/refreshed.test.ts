@@ -55,6 +55,11 @@ describe("refreshedText, in every language", () => {
     expect([1, 2, 5, 21, 22].map((n) => minutes("uk", n))).toEqual(["оновлено 1 хвилину тому", "оновлено 2 хвилини тому", "оновлено 5 хвилин тому", "оновлено 21 хвилину тому", "оновлено 22 хвилини тому"]);
     expect([1, 2, 19, 20, 21].map((n) => minutes("ro", n))).toEqual(["actualizat acum 1 minut", "actualizat acum 2 minute", "actualizat acum 19 minute", "actualizat acum 20 de minute", "actualizat acum 21 de minute"]);
     expect([1, 2, 21].map((n) => minutes("bg", n))).toEqual(["обновено преди 1 минута", "обновено преди 2 минути", "обновено преди 21 минути"]);
+    // Ukrainian "at": об before eleven, о before every other hour
+    const uk = (iso: string): string => refreshedText(iso, "uk", new Date("2026-12-29T12:33:00Z"));
+    expect(["2026-12-29T10:00:00Z", "2026-12-28T10:59:00Z", "2026-12-29T09:59:00Z", "2026-12-28T11:11:00Z", "2026-11-19T09:11:00Z"].map(uk)).toEqual([
+      "оновлено сьогодні об 11:00", "оновлено учора об 11:59", "оновлено сьогодні о 10:59", "оновлено учора о 12:11", "оновлено 19 листопада о 10:11",
+    ]);
     expect(all("2026-12-29T12:32:20Z")).toEqual({
       de: "aktualisiert vor 40 Sekunden (13:32)", en: "refreshed 40 seconds ago (13:32)", ru: "обновлено 40 секунд назад (13:32)", bg: "обновено преди 40 секунди (13:32)",
       uk: "оновлено 40 секунд тому (13:32)", ro: "actualizat acum 40 de secunde (13:32)", tr: "güncelleme: 40 saniye önce (13:32)",
@@ -82,11 +87,11 @@ describe("refreshedText, in every language", () => {
     });
     expect(all("2026-11-19T10:23:00Z")).toEqual({
       de: "aktualisiert am 19. November um 11:23", en: "refreshed on 19 November at 11:23", ru: "обновлено 19 ноября в 11:23", bg: "обновено на 19 ноември в 11:23",
-      uk: "оновлено 19 листопада о 11:23", ro: "actualizat pe 19 noiembrie la 11:23", tr: "güncelleme: 19 Kasım 11:23",
+      uk: "оновлено 19 листопада об 11:23", ro: "actualizat pe 19 noiembrie la 11:23", tr: "güncelleme: 19 Kasım 11:23",
     });
     expect(all("2025-11-19T10:23:00Z")).toEqual({
       de: "aktualisiert am 19. November 2025 um 11:23", en: "refreshed on 19 November 2025 at 11:23", ru: "обновлено 19 ноября 2025 г. в 11:23", bg: "обновено на 19 ноември 2025 г. в 11:23",
-      uk: "оновлено 19 листопада 2025 р. о 11:23", ro: "actualizat pe 19 noiembrie 2025 la 11:23", tr: "güncelleme: 19 Kasım 2025 11:23",
+      uk: "оновлено 19 листопада 2025 р. об 11:23", ro: "actualizat pe 19 noiembrie 2025 la 11:23", tr: "güncelleme: 19 Kasım 2025 11:23",
     });
   });
 });

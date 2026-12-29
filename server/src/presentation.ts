@@ -133,9 +133,12 @@ export function refreshedText(iso: string | null | undefined, language: Language
     timeZone: BERLIN, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     ...(daysAgo >= -1 || day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
   }).formatToParts(at);
+  const hour = parts.findIndex((p) => p.type === "hour");
+  // Ukrainian "at" before eleven is "об"; Intl writes "о" before every hour.
+  if (language === "uk" && parts[hour]!.value === "11") parts[hour - 1]!.value = parts[hour - 1]!.value.replace(/о $/u, "об ");
   if (daysAgo < -1) return `${w.head} ${w.date}${parts.map((p) => p.value).join("")}`;
   // " at 09:15" as the language joins a date and a time.
-  const time = parts.slice(parts.findIndex((p) => p.type === "hour") - 1).map((p) => p.value).join("");
+  const time = parts.slice(hour - 1).map((p) => p.value).join("");
   return `${w.head} ${new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(daysAgo, "day")}${time}`;
 }
 
