@@ -132,7 +132,7 @@ export function refreshedText(iso: string | null | undefined, language: Language
   const parts = new Intl.DateTimeFormat(locale, {
     timeZone: BERLIN, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     ...(daysAgo >= -1 || day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
-  }).formatToParts(at);
+  }).formatToParts(at).map((p) => ({ ...p, value: p.value.replace(/[\u00a0\u202f]/gu, " ") })); // which space stands before "г." differs from one Node to the next
   const hour = parts.findIndex((p) => p.type === "hour");
   // Ukrainian "at" before eleven is "об"; Intl writes "о" before every hour.
   if (language === "uk" && parts[hour]!.value === "11") parts[hour - 1]!.value = parts[hour - 1]!.value.replace(/о $/u, "об ");
