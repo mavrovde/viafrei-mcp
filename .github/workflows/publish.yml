@@ -156,6 +156,13 @@ jobs:
       # compose.e2e.yaml (written here) pins the images, lets the role api_access log in
       # with this run's password (db-access, the way the API's own load stack does it) and
       # hands the API the access store and a pepper. Every secret is random per run.
+      # Three more things a served API has and this fixture world has not. db-answers writes how
+      # each source is answered into the register (a file of the API's release tag; without it
+      # the API serves on its restricting side and refuses the train board), and counts again
+      # which source holds rows of what, as every loader does (the migration counted them before
+      # the seed: none, and fuel is refused). The API gets the tag's registry of the live
+      # sources, so a train board refresh can be asked; no live refresher runs, a refresh stays
+      # pending and the board held answers.
       - name: Start the API on the database release it pins, with the fixture world and keyed access
         working-directory: api
         env:
@@ -197,19 +204,42 @@ jobs:
               command:
                 - |
                   echo "alter role api_access login password :'pw';" | psql -X -q -v ON_ERROR_STOP=1 -v pw="$$API_ACCESS_PASSWORD" "$$DATABASE_URL"
+            db-answers:
+              extends: { file: compose.yaml, service: db-migrate }
+              image: "${E2E_DB_IMAGE:?}"
+              depends_on:
+                db-seed: { condition: service_completed_successfully }
+              volumes:
+                - ./internal/testkit/answerseed/seed.json:/answers.json:ro
+              command:
+                - |
+                  psql -X -q -1 -v ON_ERROR_STOP=1 "$$DATABASE_URL" <<'SQL'
+                  \set answers `cat /answers.json`
+                  update public.source_register r
+                     set answers = v.value -> 'answers', may_translate = (v.value ->> 'may_translate')::boolean
+                    from jsonb_each(:'answers'::jsonb) v join public.contract_sources s on s.source_ref = v.key
+                   where r.source_id = s.register_id;
+                  select 1 / count(*) as stated from public.source_register where answers is not null;
+                  select control.family_holdings_refresh(null);
+                  SQL
             api:
               image: "${E2E_API_IMAGE:?}"
               pull_policy: always
               depends_on:
                 db-access: { condition: service_completed_successfully }
+                db-answers: { condition: service_completed_successfully }
+              volumes:
+                - ./test/live/registry.json:/live-sources.json:ro
               environment:
+                VFAPI_REFRESH_SOURCES_FILE: /live-sources.json
                 VFAPI_ACCESS_URL: postgres://api_access:${API_ACCESS_PASSWORD:?}@db/test_contract?sslmode=disable
                 VFAPI_AUTH_PEPPER: ${VFAPI_AUTH_PEPPER:?}
           YAML
           docker compose -f compose.yaml -f compose.e2e.yaml up -d --wait api || { docker compose -f compose.yaml -f compose.e2e.yaml logs --no-color | tail -200; exit 1; }
       # A key the way the API's scripts/load-test.sh issues one: a plan with every scope and
       # every signed-off source of the fixture world, then keys issue, whose second line is
-      # the key. It is masked before it is written anywhere.
+      # the key. It is masked before it is written anywhere. The key is one of ViaFrei's own
+      # callers for the use of a consumer: the fuel prices' terms allow no other.
       - name: A key for the fixture world
         id: key
         working-directory: api
@@ -219,10 +249,10 @@ jobs:
           sources=$("${compose[@]}" exec -T db psql -U owner -d test_contract -v ON_ERROR_STOP=1 -tAqc \
             "select string_agg(source_ref, ',' order by source_ref) from contract.source where review_signed_on is not null")
           [ -n "$sources" ] || { echo "::error::the fixture world has no signed-off source"; exit 1; }
-          "${compose[@]}" exec -T api /app keys plan -name e2e -use-class commercial -tier standard \
+          "${compose[@]}" exec -T api /app keys plan -name e2e -use-class consumer -tier standard \
             -scopes places,roads,energy,parking,transit,accessibility,weather,rules,history -sources "$sources" \
             -rate 100000 -burst 100000 -actor mcp-e2e > /dev/null
-          key=$("${compose[@]}" exec -T api /app keys issue -plan e2e -label mcp-e2e -contact ops@example.test -actor mcp-e2e | sed -n 2p)
+          key=$("${compose[@]}" exec -T api /app keys issue -plan e2e -label mcp-e2e -contact ops@example.test -audience own -actor mcp-e2e | sed -n 2p)
           [ -n "$key" ] || { echo "::error::the API's key tool issued no key"; exit 1; }
           echo "::add-mask::${key}"
           echo "key=${key}" >> "$GITHUB_OUTPUT"
