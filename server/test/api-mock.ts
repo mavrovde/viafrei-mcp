@@ -163,8 +163,9 @@ export const unknownParameters = (instance: string, names: readonly string[], de
     { status: 400, headers: { "content-type": "application/problem+json" } },
   );
 
-export const problem = (status: number, code: string, detail = code): Response =>
-  HttpResponse.json({ type: `https://api.viafrei.de/problems/${code}`, title: code, status, detail, code, retryable: status === 429 || status >= 500 }, { status, headers: { "content-type": "application/problem+json" } });
+/** `refused`: the parameters a 400 names. */
+export const problem = (status: number, code: string, detail = code, refused?: readonly string[]): Response =>
+  HttpResponse.json({ type: `https://api.viafrei.de/problems/${code}`, title: code, status, detail, code, retryable: status === 429 || status >= 500, ...(refused === undefined ? {} : { errors: refused.map((parameter) => ({ parameter, code: "invalid", detail })) }) }, { status, headers: { "content-type": "application/problem+json" } });
 
 /**
  * The contract's listStations example (API 1.1.x) holds two bus stops and no DB station. The test world (the default

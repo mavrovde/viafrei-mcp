@@ -260,7 +260,7 @@ describe("the refresh", () => {
   });
 
   it("a number the refresher refuses, in German", async () => {
-    mockServer.use(http.post(`${API_BASE}/v1/refreshes`, () => problem(400, "invalid-parameter")));
+    mockServer.use(http.post(`${API_BASE}/v1/refreshes`, () => problem(400, "invalid-parameter", "x", ["body.subject.eva"])));
     const r = await ask({ eva_no: "1234567", language: "de" });
     expect(textOf(r)).toBe("Die DB-Fahrplanschnittstelle kennt keinen Bahnhof mit der Nummer 1234567. Bitte den Bahnhofsnamen nennen.");
   });

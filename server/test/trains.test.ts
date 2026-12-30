@@ -129,7 +129,7 @@ describe("get_train_departures with an EVA number: refresh, then the API's board
   });
 
   it("a number the refresher refuses (400): names it and asks for the station's name; no board is read", async () => {
-    mockServer.use(createRefresh(() => problem(400, "invalid-parameter", "body.subject.eva")));
+    mockServer.use(createRefresh(() => problem(400, "invalid-parameter", "x", ["body.subject.eva"])));
     const r = await ask({ eva_no: "1234567" });
     expect(r.isError).toBe(true);
     expect(textOf(r)).toContain("no station with the number 1234567");

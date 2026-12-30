@@ -94,7 +94,7 @@ describe("each refusal's code and reason", () => {
 });
 
 describe("an API failure's code, set where it is worded", () => {
-  const want: Record<ApiFailure, string> = { not_found: "not_found", invalid: "invalid_input", rate_limited: "limit_reached", not_configured: "unavailable", refused: "unavailable", unavailable: "unavailable" };
+  const want: Record<ApiFailure, string> = { not_found: "not_found", not_offered: "unavailable", invalid: "invalid_input", rate_limited: "limit_reached", not_configured: "unavailable", refused: "unavailable", unavailable: "unavailable" };
   for (const [kind, code] of Object.entries(want) as [ApiFailure, string][]) {
     it(`${kind} is ${code}`, () => {
       expect(toolErrorCodeOf(apiFailure(new ApiError(kind, "x"), "en"))).toBe(code);

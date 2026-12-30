@@ -5,7 +5,7 @@
  * question. Nothing here lists names of places or countries.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, atParam, type ApiClient, type Attribution, type DataMeta, type Envelope, type LatLon, type Params } from "../api/client.js";
+import { ApiError, atParam, saysUnknown, type ApiClient, type Attribution, type DataMeta, type Envelope, type LatLon, type Params } from "../api/client.js";
 import type { OperationId } from "../api/operations.js";
 import type * as T from "../api/types.js";
 import { creditPlace, pick, toolError, toolResult, type Language } from "../presentation.js";
@@ -27,11 +27,11 @@ const ABROAD = "outside_germany";
 
 /**
  * A read that looks a name up (resolvePlace, listPlaces, listStations). It answers an unknown name with 200 and no row;
- * a 404 says the operation is switched off or not offered. That is an outage, never "I do not know Köln".
+ * a "not found" is no answer to it. That is an outage, never "I do not know Köln".
  */
 export async function byName<D>(api: ApiClient, op: OperationId, params: Params): Promise<Envelope<D>> {
   return api.get<D>(op, params).catch((err: unknown) => {
-    if (err instanceof ApiError && err.kind === "not_found") throw new ApiError("unavailable", err.message, err.status, err.problem);
+    if (saysUnknown(err)) throw new ApiError("unavailable", err.message, err.status, err.problem);
     throw err;
   });
 }

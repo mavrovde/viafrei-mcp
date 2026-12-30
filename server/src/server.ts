@@ -73,6 +73,7 @@ export function withErrorCode(result: CallToolResult, code: ToolErrorCode): Call
 /** Each API failure's reason code. */
 export const API_FAILURE_CODE: Readonly<Record<ApiFailure, ToolErrorCode>> = {
   not_found: "not_found",
+  not_offered: "unavailable",
   invalid: "invalid_input",
   rate_limited: "limit_reached",
   not_configured: "unavailable",

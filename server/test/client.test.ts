@@ -92,9 +92,18 @@ describe("ApiClient", () => {
   });
 
   it("maps problems to kinds", async () => {
-    for (const [status, kind] of [[401, "not_configured"], [403, "refused"], [404, "not_found"], [410, "not_found"], [400, "invalid"], [429, "rate_limited"], [503, "unavailable"]] as const) {
+    for (const [status, kind] of [[401, "not_configured"], [403, "refused"], [404, "not_offered"], [410, "not_offered"], [400, "invalid"], [429, "rate_limited"], [503, "unavailable"]] as const) {
       mockServer.use(handlerFor("listPlaces", () => problem(status, "x")));
       await expect(api.get("listPlaces", { q: "x" })).rejects.toMatchObject({ kind, status });
+    }
+    // Not found is the API's own word for a thing that is not there, of its own type; anything else is its own state.
+    for (const [answer, kind] of [
+      [() => problem(404, "not-found", "No station with this id."), "not_found"], [() => problem(410, "gone"), "not_found"], [() => problem(404, "feature-disabled"), "not_offered"],
+      [() => problem(404, "not-found", "Nothing exists at this path."), "not_offered"], [() => problem(400, "invalid-parameter", "x", ["body.source"]), "not_offered"],
+      [() => problem(400, "invalid-parameter", "x", ["body.subject.eva"]), "invalid"],
+    ] as const) {
+      mockServer.use(handlerFor("listPlaces", answer));
+      await expect(api.get("listPlaces", { q: "x" })).rejects.toMatchObject({ kind });
     }
   });
 

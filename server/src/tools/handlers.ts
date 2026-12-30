@@ -6,7 +6,7 @@
 import { departuresRefusal } from "./departures-input.js";
 import { anyLive, BOARD, boardLine, boardNote, liveShareAlikeSubject, timeBeside } from "./departure-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, type DataMeta, type Envelope, type LatLon, type TermsOffer } from "../api/client.js";
+import { orInstead, orUnknown, refusesValue, ApiError, type DataMeta, type Envelope, type LatLon, type TermsOffer } from "../api/client.js";
 import { log } from "../log.js";
 import { SID_REGISTER_ID } from "../source-exceptions.js";
 import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
@@ -1516,7 +1516,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
       : await areaPages("listRoadConditions", { at: atParam(pos.at), radius_m: radiusM(radiusKm), kinds, road_class: ["motorway"] }, ctx);
     const localOf = (road: string): LocalEntries | undefined => (pos === undefined || near === undefined ? undefined : { ...localEntries(road, near.situations, pos.label ?? str(args["place"]) ?? null, radiusKm), ...(near.unread === null ? {} : { partial: true, read: near.unread }) });
     const all = await Promise.all(asked.map((road) => readTraffic("getMotorwayConditions", { road }, kinds, cursor, ctx)
-      .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; })));
+      .catch(orUnknown)));
     const registered = all.includes(null) ? (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road) : [];
     const known = all.filter((r): r is TrafficRead => r !== null);
     if (known.length === 0) {
@@ -1834,7 +1834,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
   if (road !== undefined && /^A\s?\d+$/i.test(road) && args["place"] === undefined && args["lat"] === undefined) {
     const code = asked!;
     const r = await readRoads(ctx.api, "getMotorwayConditions", { road: code, horizon_days: horizon, limit: ROAD_READ })
-      .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
+      .catch(orUnknown);
     if (r === null) {
       const registered = (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road);
       return toolError(unknownMotorwaySentence(language, code, nearestMotorways(code, registered)), "not_found");
@@ -2092,7 +2092,7 @@ const findRoadworksAhead: Handler = async (args, ctx) => {
   if (road !== undefined) {
     const code = road.replace(/\s/g, "").toUpperCase();
     const r = await sitesOf("getMotorwayConditions", { road: code, from: window.from, to: window.to }, ctx)
-      .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
+      .catch(orUnknown);
     // A number no register knows: today's refusal, with the nearest real numbers (as check_road_status).
     if (r === null) {
       const registered = (await ctx.api.get<{ road: string }[]>("listMotorways", {})).data.map((m) => m.road);
@@ -2575,7 +2575,7 @@ const findAddress: Handler = async (args, ctx) => {
   const q = str(args["query"]);
   const r = await ctx.api.get<T.AddressData>("listAddresses", { q, limit: num(args["limit"]) }).catch((err: unknown) => {
     // The API refuses a street and number alone (400): said in the person's words, asking for the town, never its generic sentence.
-    if (err instanceof ApiError && err.kind === "invalid" && q !== undefined && noTown(q)) return null;
+    if (refusesValue(err, "q") && q !== undefined && noTown(q)) return null;
     throw err;
   });
   if (r === null) {
@@ -2724,8 +2724,7 @@ async function stopBoards(at: LatLon, args: Args, ctx: ToolContext): Promise<Env
     });
     return r.data === null ? undefined : { ...r, data: r.data };
   } catch (err) {
-    if (err instanceof ApiError && err.kind === "not_found") return undefined;
-    throw err;
+    return orInstead(err);
   }
 }
 
@@ -2829,7 +2828,7 @@ const getDepartures: Handler = async (args, ctx) => {
   if (id !== undefined && STATION_ID.test(id)) {
     // A station id this tool printed goes straight to its board; no lookup by code.
     const r = await ctx.api.get<T.Board>("listStationDepartures", { stationId: id, from: str(args["when"]), duration_min: num(args["duration_min"]), modes: strs(args["modes"]), limit: num(args["limit"]) })
-      .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
+      .catch(orUnknown);
     if (r === null) return NOT_KNOWN.stop(id, language);
     return boardAnswer(r, [r.meta], language, r.data.station.location ? await coachesNear(r.data.station.location, ctx, args) : undefined);
   }
@@ -2924,7 +2923,7 @@ const checkStationFacilities: Handler = async (args, ctx) => {
     const stop = any?.station;
     if (stop === undefined) return refusal ?? any?.refusal ?? NOT_KNOWN.facilityStation(asked, language);
     const own = await ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: stop.id, kind, limit })
-      .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
+      .catch(orUnknown);
     if (own !== null && own.data.counts.active + own.data.counts.inactive + own.data.counts.unknown > 0) {
       return toolResult(facilitiesText(language, own.data, kind, limit, [], own.meta.attribution), [own.meta], language, { structured: facilitiesData(language, own.data, limit) });
     }
@@ -2949,8 +2948,7 @@ async function stationPage(stationId: string, stationName: string, departures: n
     const r = await ctx.api.get<T.ApiStationPage>("getStationPage", { stationId, departures });
     return r.data === null ? undefined : { data: pageFromApi(r.data, stationName), meta: r.meta };
   } catch (err) {
-    if (err instanceof ApiError && err.kind === "not_found") return undefined;
-    throw err;
+    return orInstead(err);
   }
 }
 
@@ -3105,7 +3103,7 @@ const watchSituation: Handler = async (args, ctx) => {
   });
   // A place with no DWD warn cell: a fact of the data, answered as today's server answers it, not an error.
   const r = kind === "weather" && resolved.label !== undefined
-    ? await asked.catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; })
+    ? await asked.catch(orUnknown)
     : await asked;
   if (r === null) return toolResult(WEATHER_NO_CELL[language](resolved.label!), [], language, { structured: { watchOpened: false, reason: "no_warn_cell" } });
   const id = ctx.watches.add({ watchId: r.data.watchId, uri: r.data.uri, kind: r.data.kind, key: r.data.key }, key);

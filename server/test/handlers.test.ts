@@ -1217,8 +1217,8 @@ describe("find_place, find_poi, find_address", () => {
   }
 
   it("find_address with a street and number alone: the API's 400 said in the person's words, asking for the town (place_missing)", async () => {
-    // The API's answer to "Hauptstraße 1" on prod: a 400 whose sentence names no parameter.
-    mockServer.use(handlerFor("listAddresses", () => problem(400, "invalid-parameter", "One or more parameters are invalid.")));
+    // The API's answer to "Hauptstraße 1" on prod: a 400 whose sentence names no parameter, and its errors do.
+    mockServer.use(handlerFor("listAddresses", () => problem(400, "invalid-parameter", "One or more parameters are invalid.", ["query.q"])));
     const de = await call("find_address", { query: " Hauptstraße 1 ", language: "de" });
     expect(de.isError).toBe(true);
     expect(body(de)).toBe("„Hauptstraße 1“ habe ich als Straße und Hausnummer gelesen — dazu fehlt der Ort oder die Postleitzahl. Bitte mit angeben, z. B. „Hauptstraße 1, Fulda“.");
@@ -2123,7 +2123,7 @@ describe("parity of four answers with today's server", () => {
      * listStopBoards answers 404 here, so the stops are read one by one (the path these cases hold to today's answer).
      */
     function world(named: unknown[], near: unknown[], boards: (path: string) => unknown[] | "fail"): void {
-      mockServer.use(handlerFor("listStopBoards", () => problem(404, "not_found")));
+      mockServer.use(handlerFor("listStopBoards", () => problem(404, "not-found")));
       gazetteer([placeRow("Berlin", "municipality", 52.52, 13.405, { districtCode: "11000" }), ...(named as { name: string; location: { lat: number; lon: number } }[]).map((x) => placeRow(x.name, "stop", x.location.lat, x.location.lon, { nameEn: "Berlin Alexanderplatz" }))]);
       mockServer.use(handlerFor("listStations", (url) => HttpResponse.json({ ...exampleOf<Body>("listStations"), data: url.searchParams.get("q") !== null ? named : near })));
       mockServer.use(handlerFor("listStationDepartures", (url) => {
@@ -2206,7 +2206,7 @@ describe("parity of four answers with today's server", () => {
       const get = vi.fn(async (op: string, params: Record<string, unknown>) => {
         const meta = { attribution: [], freshness: [] };
         // An API without the proposed one-read board around a place (listStopBoards).
-        if (op === "listStopBoards" || op === "listCoachDepartures") throw new ApiError("not_found", "not offered", 404);
+        if (op === "listStopBoards" || op === "listCoachDepartures") throw new ApiError("not_offered", "not offered", 404);
         if (op === "listStations") return { data: [station("1:a", 21), station("1:b", 400)], meta };
         if (op === "listStationDepartures") {
           if (params["stationId"] === "1:b") throw fault;
@@ -2502,7 +2502,7 @@ describe("stations", () => {
   }
 
   it("get_departures with only a place or a position: no empty station search (the API refuses one), the stop nearest it", async () => {
-    mockServer.use(handlerFor("listStopBoards", () => problem(404, "not_found")));
+    mockServer.use(handlerFor("listStopBoards", () => problem(404, "not-found")));
     const r = await call("get_departures", { place: "Leipzig", language: "de" });
     expect(r.isError).not.toBe(true);
     expect(query("listStations")).toEqual([{ at: expect.stringMatching(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/u) as string, radius_m: "5000", limit: "40", lang: "de" }]);
@@ -2526,7 +2526,7 @@ describe("stations", () => {
       expect(await call("describe_station", { eva_no: "8000207", language })).toEqual({ content: [{ type: "text", text: language === "de" ? "Zu EVA 8000207 halten wir keinen Bahnhofseintrag. Aufzüge: check_station_facilities; Abfahrten: get_train_departures." : "We hold no station record for EVA 8000207. Lifts: check_station_facilities; departures: get_train_departures." }], isError: true, _meta: { errorCode: "not_found" } });
     });
     it(`describe_station (${language}): position, lifts and escalators, the next departures`, async () => {
-      mockServer.use(handlerFor("getStationPage", () => problem(404, "not_found"))); // no page: the facilities and the board are read
+      mockServer.use(handlerFor("getStationPage", () => problem(404, "not-found"))); // no page: the facilities and the board are read
       serve("listStationDepartures", board(deps.slice(0, 2)));
       const r = await call("describe_station", { station: "Schömpingbach Hbf", language });
       expect(query("listStationDepartures")).toEqual([{ limit: "10", lang: language }]);
@@ -2560,7 +2560,7 @@ describe("stations", () => {
       expect(query("resolvePlace")).toHaveLength(1);
       expect(query("listStationFacilities")).toEqual([{ limit: "20", lang: "en" }]);
       expect(calls.find((c) => c.operationId === "listStationFacilities")?.url.pathname).toContain(encodeURIComponent("stop-charlottenplatz"));
-      mockServer.use(handlerFor("listStationFacilities", () => problem(404, "not_found")));
+      mockServer.use(handlerFor("listStationFacilities", () => problem(404, "not-found")));
       expect(body(await call("check_station_facilities", { station: "Stuttgart Charlottenplatz", language: "de" }))).toBe("„Stuttgart Charlottenplatz“ kenne ich als Haltestelle, aber nicht als Bahnhof der DB, und für diese Haltestelle wird kein Zustand von Aufzügen und Fahrtreppen veröffentlicht. Ihre stufenfreien Steige, wo erhoben: describe_station.");
       // A stop whose lifts the API does publish: they are said as a station's are.
       serve("listStationFacilities", facilities([unit("7", "elevator", "zu Gleis 1", "inactive")]));
@@ -2603,7 +2603,7 @@ describe("stations", () => {
   });
 
   it("describe_station lists the lifts out of service first, then by kind and track, a unit without a place said so", async () => {
-    mockServer.use(handlerFor("getStationPage", () => problem(404, "not_found"))); // no page: the facilities and the board are read
+    mockServer.use(handlerFor("getStationPage", () => problem(404, "not-found"))); // no page: the facilities and the board are read
     const f = (id: string, kind: string, position: string | null, state: string) => ({ id, kind, position, state, sourceFamily: "fasta" });
     serve("listStationFacilities", { station: { name: "Schömpingbach Hbf" }, counts: { active: 2, inactive: 1, unknown: 1 },
       facilities: [f("1", "elevator", "zu Gleis 2", "active"), f("2", "escalator", "Westseite", "unknown"), f("3", "elevator", "zu Gleis 1", "active"), f("4", "escalator", "zu Gleis 9", "inactive")] });
@@ -2612,7 +2612,7 @@ describe("stations", () => {
   });
 
   it("describe_station with no departures asked reads no board", async () => {
-    mockServer.use(handlerFor("getStationPage", () => problem(404, "not_found"))); // no page: the facilities and the board are read
+    mockServer.use(handlerFor("getStationPage", () => problem(404, "not-found"))); // no page: the facilities and the board are read
     const r = await call("describe_station", { station: "Schömpingbach Hbf", departures: 0, language: "en" });
     expect(ops().sort()).toEqual(["getStationPage", "listStationFacilities", "listStations"]);
     expect(body(r)).toBe([
@@ -2621,7 +2621,7 @@ describe("stations", () => {
       "Parking and charging:", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 48.38815, lon 7.51821.",
     ].join("\n"));
     calls.length = 0;
-    mockServer.use(handlerFor("getStationPage", () => problem(404, "not_found")));
+    mockServer.use(handlerFor("getStationPage", () => problem(404, "not-found")));
     await call("describe_station", { station: "Schömpingbach Hbf", departures: 2, language: "en" });
     expect(query("listStationDepartures")).toEqual([{ limit: "2", lang: "en" }]);
   });

@@ -55,12 +55,12 @@ describe("which operations the API offers", () => {
     expect(seen).toEqual([OPENAPI_PATH]);
   });
 
-  it("an operation in the document is asked; one not in it is answered not_found with no request", async () => {
+  it("an operation in the document is asked; one not in it is not offered, with no request", async () => {
     const { api, seen } = fakeApi(json(doc(["x", "plantedA"])));
     expect((await api.get(A, { q: "Sylt" })).data).toEqual(envelope.data);
     const err = await api.get(C, { q: "s" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).kind).toBe("not_found");
+    expect((err as ApiError).kind).toBe("not_offered");
     expect(seen).toEqual([OPENAPI_PATH, "/v1/planted-a"]);
   });
 
@@ -88,7 +88,7 @@ describe("which operations the API offers", () => {
     }
     // The proposed operation is not asked while the list cannot be read: the released path answers.
     const unsent = await api.get(A, { q: "Sylt" }).catch((e: unknown) => e);
-    expect((unsent as ApiError).kind).toBe("not_found");
+    expect((unsent as ApiError).kind).toBe("not_offered");
     expect(seen).toEqual([OPENAPI_PATH]);
     expect(warn.mock.calls).toEqual([[{ kind: "rate_limited", status: 429, document: OPENAPI_PATH }, "the API's list of operations could not be read; proposed operations are not asked, the released ones answer"]]);
     vi.setSystemTime(Date.now() + DISCOVERY_RETRY_MS - 1);
@@ -118,7 +118,7 @@ describe("which operations the API offers", () => {
   it("an operation that fails after the document listed it keeps its own failure", async () => {
     const fetch = vi.fn(async (input: string | URL) => (new URL(String(input)).pathname === OPENAPI_PATH
       ? new Response(JSON.stringify(doc(["plantedA"])), { status: 200 })
-      : new Response(JSON.stringify({ detail: "gone" }), { status: 404 })));
+      : new Response(JSON.stringify({ type: "https://api.viafrei.de/problems/not-found", detail: "gone" }), { status: 404 })));
     const api = new ApiClient({ baseUrl: BASE, key: "k", fetch: fetch as unknown as typeof globalThis.fetch });
     const err = await api.get(A, { q: "Sylt" }).catch((e: unknown) => e);
     expect([(err as ApiError).kind, (err as ApiError).message, (err as ApiError).status]).toEqual(["not_found", "plantedA: gone", 404]);

@@ -211,7 +211,7 @@ describe("check_autobahn_traffic", () => {
 
   it("a whole read with no road-wide figures: its entries counted; an unknown road beside a known one is named so", async () => {
     mockServer.use(handlerFor("getMotorwayConditions", (url) => (url.pathname.endsWith("/A999/conditions")
-      ? HttpResponse.json({ type: "about:blank", status: 404, title: "Not Found", code: "not_found" }, { status: 404, headers: { "content-type": "application/problem+json" } })
+      ? HttpResponse.json({ type: "https://api.viafrei.de/problems/not-found", status: 404, title: "Not Found" }, { status: 404, headers: { "content-type": "application/problem+json" } })
       : HttpResponse.json({ data: { ...exampleOf<Body>("getMotorwayConditions").data, lampReasons: [], situations: [situation({ kind: "jam" }), situation({ kind: "closure" }), situation({}), situation({ kind: "hazard" })] }, meta: { ...exampleOf<Body>("getMotorwayConditions").meta, page: { hasMore: false } } }))));
     const s = sc(await call("check_autobahn_traffic", { roads: ["A8", "A999"] }));
     expect(s["byRoad"]).toEqual([expect.objectContaining({ road: "A8", counts: { jams: 1, closures: 1, closuresPlanned: 0, roadworks: 1 }, countsFrom: "entries" }), { road: "A999", known: false }]);

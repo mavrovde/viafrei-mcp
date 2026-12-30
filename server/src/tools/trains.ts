@@ -13,7 +13,7 @@
  * `dbTimetables: { answered: false, reason: "unavailable" }`.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, type DataMeta, type Envelope } from "../api/client.js";
+import { ApiError, refusesValue, type DataMeta, type Envelope } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
@@ -49,7 +49,7 @@ async function refresh(ctx: ToolContext, eva: string): Promise<Outcome> {
   try {
     r = await ctx.api.post<T.RefreshData>("createRefresh", { source: TRAIN_BOARD_SOURCE, subject: { eva } });
   } catch (err) {
-    if (err instanceof ApiError && (err.kind === "invalid" || err.kind === "rate_limited")) throw err;
+    if (refusesValue(err, "eva") || (err instanceof ApiError && err.kind === "rate_limited")) throw err;
     log.warn({ eva, ...failureOf(err) }, "train board refresh not asked");
     return "not_asked";
   }
@@ -243,7 +243,7 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
   try {
     parts = await Promise.all(asked.map((eva) => part(ctx, eva, ask)));
   } catch (err) {
-    if (err instanceof ApiError && err.kind === "invalid") {
+    if (refusesValue(err, "eva")) {
       return toolError(pick(language, { de: `Die DB-Fahrplanschnittstelle kennt keinen Bahnhof mit der Nummer ${asked.join(", ")}. Bitte den Bahnhofsnamen nennen.`, en: `The DB timetable interface knows no station with the number ${asked.join(", ")}. Please give the station's name.`, ru: `Интерфейс расписания DB не знает вокзала с номером ${asked.join(", ")}. Пожалуйста, назовите вокзал по имени.`, bg: `Интерфейсът за разписания на DB не познава гара с номер ${asked.join(", ")}. Моля, посочете името на гарата.`, uk: `Інтерфейс розкладу DB не знає вокзалу з номером ${asked.join(", ")}. Будь ласка, назвіть вокзал на ім'я.`, ro: `Interfața de orare DB nu cunoaște nicio gară cu numărul ${asked.join(", ")}. Vă rugăm să dați numele gării.`, tr: `DB tarife arayüzü ${asked.join(", ")} numaralı bir istasyon bilmiyor. Lütfen istasyonun adını verin.` }), "not_found");
     }
     throw err;
