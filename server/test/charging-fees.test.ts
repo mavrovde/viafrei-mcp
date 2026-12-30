@@ -59,7 +59,7 @@ describe("the prices of a charge point", () => {
   });
   it("the weekdays a fee applies on, in the language's short form; the operator's sentence only where it alone says what counts", () => {
     const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "holiday"];
-    expect(oneFee({ capAmount: null, hours: [{ from: "08:00", to: "20:00", days, zone: "local" }] })).toBe("ab 120 Minuten nach Ladeende, Mo, Di, Mi, Do, Fr, Sa, So, holiday 08:00–20:00");
+    expect(oneFee({ capAmount: null, hours: [{ from: "08:00", to: "20:00", days, zone: "local" }] })).toBe("ab 120 Minuten nach Ladeende, Mo, Di, Mi, Do, Fr, Sa, So, andere Tage 08:00–20:00");
     expect(oneFee({ texts: [{ language: "de", text: "Satz" }] })).not.toContain("Satz");
   });
   it("a fee whose time is over is not said", () => {
@@ -97,12 +97,34 @@ describe("the prices of a charge point", () => {
   it("a record's points: the cheapest one's prices whole, and whether others differ", () => {
     const [a, b, noKwh] = [prices({ perKwh: eur(0.7) }), prices({ perSession: eur(1) }), prices({ perKwh: null, perMinute: eur(0.1) })];
     for (const none of [[], [{}], [{ prices: null }]]) expect(pricesOfPoints(none)).toBeNull();
-    expect(pricesOfPoints([{ prices: a }, { prices: null }, { prices: a }])).toEqual({ prices: a, from: false, feesDiffer: false });
-    expect(pricesOfPoints([{ prices: noKwh }, { prices: a }, { prices: b }])).toEqual({ prices: b, from: true, feesDiffer: true });
-    expect(pricesOfPoints([{ prices: noKwh }, { prices: noKwh }, { prices: a }])).toEqual({ prices: a, from: false, feesDiffer: true });
+    expect(pricesOfPoints([{ prices: a }, { prices: null }, { prices: a }])).toEqual({ prices: a, from: false, feesDiffer: false, otherKinds: false });
+    expect(pricesOfPoints([{ prices: noKwh }, { prices: a }, { prices: b }])).toEqual({ prices: b, from: true, feesDiffer: true, otherKinds: false });
+    expect(pricesOfPoints([{ prices: noKwh }, { prices: noKwh }, { prices: a }])).toEqual({ prices: a, from: false, feesDiffer: true, otherKinds: false });
+    expect(pricesOfPoints([{ prices: noKwh }])).toEqual({ prices: noKwh, from: false, feesDiffer: false, otherKinds: false });
     for (const o of [{ perMinute: eur(1) }, { timeFees: [fee()] }]) expect(pricesOfPoints([{ prices: a }, { prices: { ...a, ...o } }])!.feesDiffer).toBe(true);
     expect(feesData(null)).toEqual({});
-    expect(feesData({ prices: a, from: true, feesDiffer: false })).toEqual({ prices: a, pricesDiffer: true, feesDiffer: false });
+    const data = { prices: a, from: false, feesDiffer: false, otherKinds: false };
+    expect([feesData(data), feesData({ ...data, from: true }), feesData({ ...data, otherKinds: true })].map((x) => x["pricesDiffer"])).toEqual([false, true, true]);
+    expect(feesData(data)).toEqual({ prices: a, pricesDiffer: false, feesDiffer: false });
+  });
+  it("the lowest price of a record is the lowest of one kind: with the tax, else without it, else those that do not say; never across kinds", () => {
+    const at = (amount: number, tax: string): { prices: T.ChargingPrices } => ({ prices: prices({ perKwh: eur(amount, tax) }) });
+    const chosen = (...points: { prices: T.ChargingPrices }[]) => {
+      for (const order of [points, [...points].reverse()]) {
+        const p = pricesOfPoints(order)!;
+        expect([p.prices.perKwh!.amount, p.prices.perKwh!.tax]).toEqual([points[0]!.prices.perKwh!.amount, points[0]!.prices.perKwh!.tax]);
+      }
+      const { from, otherKinds } = pricesOfPoints(points)!;
+      return { from, otherKinds };
+    };
+    expect(chosen(at(0.6, "included"), at(0.4, "excluded"), at(0.3, "not_stated"))).toEqual({ from: false, otherKinds: true });
+    expect(chosen(at(0.6, "included"), at(0.7, "included"), at(0.4, "excluded"))).toEqual({ from: true, otherKinds: true });
+    expect(chosen(at(0.5, "excluded"), at(0.3, "not_stated"))).toEqual({ from: false, otherKinds: true });
+    expect(chosen(at(0.3, "not_stated"), at(0.5, "a_later_word"))).toEqual({ from: true, otherKinds: false });
+    const said = LANGUAGES.map((l) => pricesText(at(0.6, "included").prices, { from: false, feesDiffer: false, otherKinds: true }, l, NOW)!);
+    expect(new Set(said).size).toBe(LANGUAGES.length);
+    expect(said[0]).toMatch(/^0,60 €\/kWh inkl\. USt; an anderen Ladepunkten Preise mit anderer Steuerangabe, nicht direkt vergleichbar \(/u);
+    expect(de({})).not.toContain("vergleichbar");
   });
 });
 

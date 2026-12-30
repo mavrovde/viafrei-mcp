@@ -43,7 +43,7 @@ operation only once the API's own `/v1/openapi.json` lists it.
 `npm run check:operations` fails when the generated operation table is stale. The pre-release job in `publish.yml` runs the same
 end-to-end checks against the real API release `server/api.pin` names.
 
-#### Mutation testing: every release, never per pull request
+#### Mutation testing: every release, before its tag; no other pull request
 
 Coverage shows which lines ran, not whether a test would notice a wrong
 answer. StrykerJS (vitest runner, `server/stryker.config.mjs`) changes one
@@ -53,7 +53,7 @@ kill. The scope is every `.ts` file under `server/src` except the generated ones
 
 | Run | When | Red |
 |---|---|---|
-| changed | every release, before anything is published (`publish.yml` calls `mutation.yml` on the tag) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
+| changed | release-please's pull request, whenever its content changes (`mutation-release.yml`), so a red one costs no version; by hand on any branch (`gh workflow run mutation-release.yml --ref <branch>`). `publish.yml` takes a green run on exactly the tag's tree, counted from the same published release, and else judges them itself before anything is published | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
 | full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; above it a survivor is listed and turns nothing red. A red night opens one issue or comments it, and no release goes on while it is open (`scripts/mutation-night.sh`) |
 
 The release gate also refuses when the newest completed full run on `main` is
@@ -71,7 +71,7 @@ A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed
 test names (`server/scripts/mutation-scope.mjs`, whose head also says what it
 cannot see). A change of the runner judges everything. The plan deals the
-statements over at most 18 shards at a time (8 at night) by what they cost
+statements over at most 18 shards at a time (10 on a release's pull request, 8 at night) by what they cost
 (`server/scripts/mutation-costs.json`) and counts the mutants of each; the
 **Mutation testing** job refuses a report that does not hold exactly those, so a
 shard that skipped or lost one is red. The job summary holds the score per file

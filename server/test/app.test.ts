@@ -191,7 +191,7 @@ describe("the legacy HTTP+SSE pair", () => {
       await client.connect(new SSEClientTransport(new URL(`${base}/sse`), { fetch: appFetch }));
       expect((await client.listTools()).tools).toHaveLength(loadCatalogue().tools.length);
       const r = await client.callTool({ name: "find_place", arguments: { query: "Köln", language: "de" } });
-      expect(textOf(r)).toContain("1. Matfienland — state");
+      expect(textOf(r)).toContain("1. Matfienland — Bundesland");
       await client.close();
       for (const q of ["?sessionId=nope", ""]) {
         const m = await appFetch(`${base}/messages${q}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(LIST) });

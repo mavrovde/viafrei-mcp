@@ -11,6 +11,7 @@ import { alsoNamed, liveShareAlikeSubject, namesList } from "./departure-words.j
 import { placeData, unitPlace } from "./facilities.js";
 import { alertHead } from "./transit-words.js";
 import { byMachine, machineNote } from "./translations.js";
+import { wordOf } from "./closed-list.js";
 
 /** Today's LIST_SHOWN: lines a list shows before it counts the rest. */
 export const LIST_SHOWN = 20;
@@ -170,7 +171,10 @@ export function departureLine(r: T.StationPageDeparture, now: Date, language: La
   return `- ${standTime(r.planned, language, now)} ${line}${alsoNamed(r, language)}${r.destination === null ? "" : ` → ${r.destination}`}${platform}: ${state}`;
 }
 
-/** Today's railReasonLine. */
+/** A lamp's colour; one not known here as none. */
+const lampWord = (lamp: string | undefined, language: Language): string => wordOf(W()[language].lamp, lamp) ?? W()[language].lamp.unknown;
+
+/** Today's railReasonLine; "" for a kind of reason not known here. */
 export function railReasonLine(r: T.RailReason, language: Language): string {
   const w = W()[language].ampelWhy;
   const side = (s: "dep" | "arr" | "both" | undefined): string => (s === undefined || s === "both" ? "" : ` (${s === "dep" ? w.dep : w.arr})`);
@@ -181,7 +185,8 @@ export function railReasonLine(r: T.RailReason, language: Language): string {
     case "platform": return w.platform(r.n ?? 0);
     case "alert": return w.alert(r.n ?? 0);
     case "sight": return w.sight;
-    case "line": return w.line(r.long === true ? w.long : (r.line ?? ""), W()[language].lamp[r.lamp ?? "unknown"]);
+    case "line": return w.line(r.long === true ? w.long : (r.line ?? ""), lampWord(r.lamp, language));
+    default: return "";
   }
 }
 
@@ -255,27 +260,30 @@ export function stationPageSectionsText(page: NonNullable<T.StationPage>, langua
       case "rail_ampel": {
         // No time and nothing held: no lamp was read, so none is said (never "too few trips").
         if (s.asOf === null && (s.reasons ?? []).length === 0 && (s.lines ?? []).length === 0 && (s.lamp ?? "unknown") === "unknown") break;
-        const reasons = (s.reasons ?? []).map((x) => railReasonLine(x, language));
+        const reasons = (s.reasons ?? []).map((x) => railReasonLine(x, language)).filter((x) => x !== "");
         const lamp = s.lamp ?? "unknown";
-        const sentence = reasons.length > 0 ? reasons.join(" · ") : lamp === "green" ? w.ampelWhy.green : w.ampelWhy.few;
-        out.push("", `${w.ampel}: ${w.lamp[lamp]} — ${sentence}${dated(s.asOf, language, now)}`);
+        const sentence = reasons.length > 0 ? reasons.join(" · ") : (s.reasons ?? []).length > 0 ? undefined : wordOf({ green: w.ampelWhy.green, yellow: w.ampelWhy.few, red: w.ampelWhy.few, unknown: w.ampelWhy.few }, lamp);
+        out.push("", `${w.ampel}: ${lampWord(lamp, language)}${sentence === undefined ? "" : ` — ${sentence}`}${dated(s.asOf, language, now)}`);
         const lines = s.lines ?? [];
-        if (lines.length > 0) out.push(`${w.ampelWhy.lines}: ${lines.map((l) => `${l.long ? w.ampelWhy.long : l.line} ${w.lamp[l.lamp]}`).join(", ")}`);
+        if (lines.length > 0) out.push(`${w.ampelWhy.lines}: ${lines.map((l) => `${l.long ? w.ampelWhy.long : l.line} ${lampWord(l.lamp, language)}`).join(", ")}`);
         break;
       }
       case "step_free_now": {
         const ok = s.platforms ?? [];
         const blocked = s.blocked ?? [];
-        if (s.asOf === null && ok.length === 0 && blocked.length === 0 && (s.steplessAccess ?? "unknown") === "unknown") break;
-        const confirmed = ok.filter((p) => p.lift !== "unknown");
-        const unknownLift = ok.filter((p) => p.lift === "unknown");
+        if (s.asOf === null && ok.length === 0 && blocked.length === 0 && wordOf<string>(w.stepless, s.steplessAccess) === undefined) break;
+        // "out" stands among the blocked ones; any other word than these does not confirm the lift
+        const works = (p: T.StationPagePlatform): boolean => p.lift === undefined || p.lift === "ok" || p.lift === "none";
+        const confirmed = ok.filter(works);
+        const unknownLift = ok.filter((p) => !works(p));
         const label = (p: T.StationPagePlatform): string => platformLabel(p, language);
         out.push("", `${confirmed.length > 0 ? w.stepFree : w.stepFreeNeutral}${dated(s.asOf, language, now)}:`);
         if (confirmed.length > 0) out.push(`- ${w.reachable}: ${confirmed.map(label).join(", ")}`);
         if (unknownLift.length > 0) out.push(`- ${w.reachableUnknown}: ${unknownLift.map(label).join(", ")}`);
         if (blocked.length > 0) out.push(`- ${w.blocked}: ${blocked.map(label).join(", ")}`);
         const stepless = s.steplessAccess ?? null;
-        if (ok.length === 0 && blocked.length === 0 && stepless !== null && stepless !== "unknown") out.push(`- ${w.stepless[stepless]}`);
+        const access = wordOf<string>(w.stepless, stepless);
+        if (ok.length === 0 && blocked.length === 0 && access !== undefined) out.push(`- ${access}`);
         break;
       }
       case "lifts": {
@@ -283,7 +291,7 @@ export function stationPageSectionsText(page: NonNullable<T.StationPage>, langua
         if (units.length === 0) break;
         const liftLine = (u: T.StationPageLift): string => {
           const extra = [u.reason === null ? null : `${w.reason}: ${u.reason}`, u.resumeAt === null ? null : `${w.back} ${standTime(u.resumeAt, language, now)}`].filter((x): x is string => x !== null);
-          return `- ${liftLabel(u, language)}: ${w.state[u.state]}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
+          return `- ${liftLabel(u, language)}: ${wordOf<string>(w.state, u.state) ?? w.state.unknown}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
         };
         out.push("", `${w.lifts}${dated(s.asOf, language, now)}:`, ...listed(units, liftLine, language), ...machineNote(units.slice(0, LIST_SHOWN).some((u) => u.description !== null && u.tracks.length === 0 && byMachine(u.descriptionTranslation, language)), language));
         break;

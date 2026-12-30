@@ -14,6 +14,7 @@ import type { Attribution } from "../api/client.js";
 import type { Language, Words } from "../presentation.js";
 import { levelsLine, operatorsLine, otherOperators } from "./facility-cover.js";
 import { byMachine, machineNote, translated } from "./translations.js";
+import { wordOf } from "./closed-list.js";
 
 type Facility = StationFacilitiesData["facilities"][number];
 type StationFacilitiesData = T.StationFacilitiesData;
@@ -258,6 +259,9 @@ const dayIn = (language: Language, day: string): string => (pick(language, { de:
 /** Today's platformAccessSays: the inventory states something there. */
 export const platformAccessSays = (s: PlatformStation): boolean => s.station !== null || s.list.some((p) => p.stated || p.heightCm !== null);
 
+/** A stated answer in words; one not known here as unknown. */
+const said = (words: Readonly<Record<T.Limitation, string>>, answer: string): string => wordOf(words, answer) ?? words.unknown;
+
 /** Today's platformLine: "Platforms 1, 2: step-free · wheelchair accessible · platform height 96 cm · …". */
 export function platformLine(language: Language, p: Platform): string {
   const c = PLATFORM_COPY()[language];
@@ -265,7 +269,7 @@ export function platformLine(language: Language, p: Platform): string {
   const name = named !== null && language !== "de" && p.tracks.length > 0 && /^platforms? [\d\s/a-z,]*$/iu.test(named) ? null : named;
   const label = p.tracks.length > 0 ? `${c.tracks(p.tracks)}${name === null ? "" : ` (${name})`}` : (name ?? c.platform);
   const height = p.heightCm === null ? null : c.height(p.heightCm.min, p.heightCm.max);
-  const facts = p.stated ? [c.stepFree[p.stepFree], c.wheelchair[p.wheelchair], height, c.tactileGuidance[p.tactileGuidance], c.levelBoarding[p.levelBoarding]] : [height, c.noFacts];
+  const facts = p.stated ? [said(c.stepFree, p.stepFree), said(c.wheelchair, p.wheelchair), height, said(c.tactileGuidance, p.tactileGuidance), said(c.levelBoarding, p.levelBoarding)] : [height, c.noFacts];
   return `${label}: ${facts.filter((x): x is string => x !== null).join(" · ")}`;
 }
 
@@ -275,7 +279,7 @@ export function platformText(language: Language, s: PlatformStation, fallbackNam
   const order: readonly T.Limitation[] = ["yes", "partial", "no", "unknown"];
   const counts = order.filter((k) => s.stepFreeCounts[k] > 0).map((k) => c.countStepFree(k, s.stepFreeCounts[k], s.total)).join(", ");
   const head = c.head(s.name ?? fallbackName, counts === "" ? c.noFacts : counts);
-  const station = s.station === null ? null : c.station(`${c.stepFree[s.station.stepFree]}, ${c.wheelchair[s.station.wheelchair]}`);
+  const station = s.station === null ? null : c.station(`${said(c.stepFree, s.station.stepFree)}, ${said(c.wheelchair, s.station.wheelchair)}`);
   const shown = s.list.slice(0, PLATFORMS_MAX);
   const lines = [[head, station].filter((x): x is string => x !== null).join(" "), ...shown.map((p) => platformLine(language, p))];
   if (s.total > shown.length) lines.push(c.more(s.total - shown.length));

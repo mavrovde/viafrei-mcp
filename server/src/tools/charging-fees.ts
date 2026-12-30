@@ -6,6 +6,7 @@
 import type * as T from "../api/types.js";
 import { berlinDateTime, decimalMark, localeOf, pick, type Language } from "../presentation.js";
 import { translated } from "./translations.js";
+import { wordOf } from "./closed-list.js";
 
 /** "0,10 €": as published, to its six decimals, trailing zeros past the cents trimmed. */
 function money(amount: number, currency: string, language: Language): string {
@@ -14,10 +15,12 @@ function money(amount: number, currency: string, language: Language): string {
   return `${whole}${cents === "00" ? "" : `${decimalMark(language)}${cents}`} ${currency === "EUR" ? "€" : currency}`;
 }
 
+export const taxNotStated = (language: Language): string => pick(language, { de: "Steuer nicht angegeben", en: "tax not stated", ru: "налог не указан", bg: "данъкът не е посочен", uk: "податок не вказано", ro: "taxa nu este indicată", tr: "vergi belirtilmemiş" });
+
 function taxText(tax: string, language: Language): string {
   if (tax === "included") return pick(language, { de: "inkl. USt", en: "incl. VAT", ru: "вкл. НДС", bg: "с ДДС", uk: "з ПДВ", ro: "cu TVA", tr: "KDV dâhil" });
   if (tax === "excluded") return pick(language, { de: "zzgl. USt", en: "plus VAT", ru: "без НДС", bg: "без ДДС", uk: "без ПДВ", ro: "fără TVA", tr: "KDV hariç" });
-  return pick(language, { de: "Steuer nicht angegeben", en: "tax not stated", ru: "налог не указан", bg: "данъкът не е посочен", uk: "податок не вказано", ro: "taxa nu este indicată", tr: "vergi belirtilmemiş" });
+  return taxNotStated(language);
 }
 
 /** From and until which minute a fee runs, and what the minutes count from only where the operator says it. */
@@ -45,10 +48,11 @@ function hoursText(hours: T.TimeFee["hours"], language: Language): string | null
   if (hours.length === 0) return null;
   const codes = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   // 1 January 2024 was a Monday
-  const name = (d: string): string => (codes.includes(d) ? new Intl.DateTimeFormat(localeOf(language), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + codes.indexOf(d)))) : d);
+  const name = (d: string): string => (codes.includes(d) ? new Intl.DateTimeFormat(localeOf(language), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + codes.indexOf(d)))) : pick(language, { de: "andere Tage", en: "other days", ru: "другие дни", bg: "други дни", uk: "інші дні", ro: "alte zile", tr: "diğer günler" }));
   return hours.map((h) => {
     const on = h.days.map(name).join(", ");
-    const zone = h.zone === "utc" ? pick(language, { de: " UTC laut Betreiber", en: " UTC as the operator states", ru: " UTC по данным оператора", bg: " UTC според оператора", uk: " UTC за даними оператора", ro: " UTC conform operatorului", tr: " UTC, işletmeciye göre" }) : "";
+    const zones: Record<T.FeeZone, string> = { local: "", utc: pick(language, { de: " UTC laut Betreiber", en: " UTC as the operator states", ru: " UTC по данным оператора", bg: " UTC според оператора", uk: " UTC за даними оператора", ro: " UTC conform operatorului", tr: " UTC, işletmeciye göre" }) };
+    const zone = wordOf(zones, h.zone) ?? pick(language, { de: " (Zeitzone nicht bekannt)", en: " (time zone not known)", ru: " (часовой пояс неизвестен)", bg: " (часовата зона не е известна)", uk: " (часовий пояс невідомий)", ro: " (fus orar necunoscut)", tr: " (saat dilimi bilinmiyor)" });
     return `${on === "" ? "" : `${on} `}${h.from}–${h.to}${zone}`;
   }).join("; ");
 }
@@ -85,9 +89,10 @@ const perMinute = (a: T.ChargingAmount, tax: (a: T.ChargingAmount) => string, la
  * Every published price of one charge point in one text: "0,62 €/kWh inkl. USt, dazu 0,10 € je Minute ab 120 Minuten
  * nach Ladeende, höchstens 20 € (Preisstand 23.12.2026, 03:21)". `from`: other points of the place cost another price per
  * kWh; `feesDiffer`: their further fees differ; `further`: a fee is charged beside the price per kWh, said to exist where
- * none is named. The tax stands with each amount that states another than the one before.
+ * none is named; `otherKinds`: other points' prices state the tax in another way, so which is lower is not known. The tax
+ * stands with each amount that states another than the one before.
  */
-export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: boolean; further?: boolean }, language: Language, now: Date): string | null {
+export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: boolean; further?: boolean; otherKinds?: boolean }, language: Language, now: Date): string | null {
   let last: string | null = null;
   const tax = (a: T.ChargingAmount): string => {
     if (a.tax === last) return "";
@@ -105,10 +110,14 @@ export function pricesText(p: T.ChargingPrices, o: { from: boolean; feesDiffer: 
   if (kwh === null && fees.length === 0) return null;
   const plus = pick(language, { de: "dazu", en: "plus", ru: "плюс", bg: "плюс", uk: "плюс", ro: "plus", tr: "ayrıca" });
   const differ = o.feesDiffer ? pick(language, { de: "; an anderen Ladepunkten andere Gebühren", en: "; other charge points have other fees", ru: "; на других точках другие сборы", bg: "; на други точки таксите са различни", uk: "; на інших точках інші збори", ro: "; la alte puncte taxele diferă", tr: "; diğer noktalarda ücretler farklı" }) : "";
+  const others = o.otherKinds === true ? pick(language, {
+    de: "; an anderen Ladepunkten Preise mit anderer Steuerangabe, nicht direkt vergleichbar", en: "; other charge points state prices with other tax terms, not directly comparable", ru: "; на других точках цены с другим указанием налога, напрямую не сравнимы",
+    bg: "; на други точки цените са с друго указание за данъка и не са пряко сравними", uk: "; на інших точках ціни з іншою вказівкою податку, напряму не порівнянні", ro: "; la alte puncte prețuri cu altă mențiune a taxei, nu direct comparabile", tr: "; diğer noktalarda fiyatların vergi bilgisi farklı, doğrudan karşılaştırılamaz",
+  }) : "";
   const at = p.updatedAt === null ? pick(language, { de: "Preisstand nicht angegeben", en: "date of the price not stated", ru: "дата цены не указана", bg: "датата на цената не е посочена", uk: "дату ціни не вказано", ro: "data prețului nu este indicată", tr: "fiyat tarihi belirtilmemiş" })
     : `${pick(language, { de: "Preisstand", en: "price as of", ru: "цена на", bg: "цена към", uk: "ціна на", ro: "preț la", tr: "fiyat tarihi" })} ${berlinDateTime(p.updatedAt, language)}`;
   const beside = fees.length > 0 ? [`${plus} ${fees.join("; ")}`] : o.further === true ? [feesUnread(language)] : [];
-  return `${kwh === null ? fees.join("; ") : [kwh, ...beside].join(", ")}${differ} (${at})`;
+  return `${kwh === null ? fees.join("; ") : [kwh, ...beside].join(", ")}${others}${differ} (${at})`;
 }
 
 /** That further fees are charged, where the answer knows it and names none: a price per kWh never stands alone then. */
@@ -116,15 +125,24 @@ export const feesUnread = (language: Language): string => pick(language, {
   de: "dazu weitere Gebühren des Betreibers", en: "plus further fees of the operator", ru: "плюс другие сборы оператора", bg: "плюс други такси на оператора", uk: "плюс інші збори оператора", ro: "plus alte taxe ale operatorului", tr: "ayrıca işletmecinin başka ücretleri",
 });
 
-/** Of a record's points (an answer not folded by place): all prices of the one with the lowest price per kWh, and whether others differ. */
-export function pricesOfPoints(points: readonly { prices?: T.ChargingPrices | null }[]): { prices: T.ChargingPrices; from: boolean; feesDiffer: boolean } | null {
+/** The prices of a record's points: one point's whole, whether others of its kind cost another price per kWh, whether others' fees differ, and whether others state theirs with another word on the tax (none where the API folded the points and does not say). */
+export type PointPrices = { prices: T.ChargingPrices; from: boolean; feesDiffer: boolean; otherKinds?: boolean };
+
+/**
+ * Of a record's points (an answer not folded by place): all prices of the one with the lowest price per kWh, and whether
+ * others differ. The lowest is the lowest of one kind, as the API takes a place's: among the prices with the tax, else
+ * among those without it, else among those whose source does not say. Prices of two kinds are never compared.
+ */
+export function pricesOfPoints(points: readonly { prices?: T.ChargingPrices | null }[]): PointPrices | null {
   const priced = points.flatMap((x) => (x.prices === undefined || x.prices === null ? [] : [x.prices]));
-  const amount = (p: T.ChargingPrices): number => p.perKwh?.amount ?? Infinity;
-  const [first] = [...priced].sort((a, b) => amount(a) - amount(b) || 0);
+  const kind = (p: T.ChargingPrices): number => (p.perKwh === null ? 3 : wordOf({ included: 0, excluded: 1 }, p.perKwh.tax) ?? 2);
+  const amount = (p: T.ChargingPrices): number => p.perKwh?.amount ?? 0;
+  const [first] = [...priced].sort((a, b) => kind(a) - kind(b) || amount(a) - amount(b));
   if (first === undefined) return null;
+  const perKwh = priced.filter((p) => p.perKwh !== null);
   const fees = (p: T.ChargingPrices): string => JSON.stringify([p.perMinute, p.perSession, p.timeFees]);
-  return { prices: first, from: priced.some((p) => p.perKwh !== null && p.perKwh.amount !== first.perKwh?.amount), feesDiffer: new Set(priced.map(fees)).size > 1 };
+  return { prices: first, from: perKwh.some((p) => kind(p) === kind(first) && amount(p) !== amount(first)), feesDiffer: new Set(priced.map(fees)).size > 1, otherKinds: perKwh.some((p) => kind(p) !== kind(first)) };
 }
 
 /** The prices as data, amounts and the operator's sentences as published; nothing where none is. */
-export const feesData = (p: { prices: T.ChargingPrices; from: boolean; feesDiffer: boolean } | null): Record<string, unknown> => (p === null ? {} : { prices: p.prices, pricesDiffer: p.from, feesDiffer: p.feesDiffer });
+export const feesData = (p: PointPrices | null): Record<string, unknown> => (p === null ? {} : { prices: p.prices, pricesDiffer: p.from || p.otherKinds === true, feesDiffer: p.feesDiffer });

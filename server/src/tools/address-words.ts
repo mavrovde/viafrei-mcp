@@ -10,6 +10,7 @@ import type * as T from "../api/types.js";
 import type { Language } from "../presentation.js";
 import { landOf } from "./region.js";
 import { poiCategoryWord } from "./osm-words.js";
+import { wordOf } from "./closed-list.js";
 
 /** Today's fold: two points of one street and number, no contradicting postcode or town, this close are one door. */
 export const SAME_OBJECT_M = 150;
@@ -68,9 +69,10 @@ const WORDS = {
 
 /** Today's osmTypeWord: what the loader stored, and nothing it did not. */
 export function osmTypeWord(type: T.Address["osmType"], language: Language): string | null {
-  if (type === undefined || type === null) return null;
-  if (language === "de") return type === "node" ? "Adresspunkt (OSM-Knoten)" : type === "way" ? "Umriss, meist das Gebäude (OSM-Weg; Punkt = Mitte)" : "mehrteiliger Umriss (OSM-Relation; Punkt = Mitte)";
-  return type === "node" ? "address point (OSM node)" : type === "way" ? "outline, usually the building (OSM way; point = its centre)" : "multipart outline (OSM relation; point = its centre)";
+  const words: Record<T.OsmType, string> = language === "de"
+    ? { node: "Adresspunkt (OSM-Knoten)", way: "Umriss, meist das Gebäude (OSM-Weg; Punkt = Mitte)", relation: "mehrteiliger Umriss (OSM-Relation; Punkt = Mitte)" }
+    : { node: "address point (OSM node)", way: "outline, usually the building (OSM way; point = its centre)", relation: "multipart outline (OSM relation; point = its centre)" };
+  return wordOf(words, type) ?? null;
 }
 
 /** Today's AT_ADDRESS_SHOWN and AT_ADDRESS_M. */

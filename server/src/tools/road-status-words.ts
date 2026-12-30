@@ -11,6 +11,7 @@ import { cutOrWhole, factWords, inTheMessage, KIND } from "./handlers.js";
 import { translated, translatedQuote, translator } from "./translations.js";
 import { phaseData, withPhase } from "./words-phase.js";
 import type { DataMeta } from "../api/client.js";
+import { wordOf } from "./closed-list.js";
 
 /** Today's MAX_LIMIT: one answer holds at most this many entries. */
 export const ROAD_STATUS_MAX = 11;
@@ -167,7 +168,7 @@ export function roadStatusOf(s: T.ApiRoadStatus, meta: DataMeta, language: Langu
     const cut = (text: string): string | undefined => cutOrWhole(text, i.sourceFamily, undefined, meta.attribution?.find((a) => a.family === i.sourceFamily));
     const [shown, by, original] = [cut(words), translator(own === undefined ? undefined : t, language), cut(german)];
     return {
-      label: BUCKET()[language][i.status] ?? KIND()[language][i.term] ?? i.term,
+      label: wordOf(BUCKET()[language], i.status) ?? wordOf(KIND()[language], i.term) ?? KIND()[language].other,
       road: i.road, namedRoad: i.segments === 0, shown: shown ?? "",
       // A message that may not be cut and is too long for an entry: nothing of it, not its place either.
       ...(shown === undefined ? { withheld: true } : {}),

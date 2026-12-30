@@ -13,6 +13,7 @@ import type * as T from "../api/types.js";
 import { berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
 import { kmText } from "./nearby.js";
 import { fill } from "./road-context.js";
+import { NOT_KNOWN, wordOf } from "./closed-list.js";
 
 /** The API's kinds as today's terms (presentation/language.ts TERMS): the English term carries the German sign word. */
 function KIND_TERM(): Record<string, Words> {
@@ -82,7 +83,9 @@ export function parkingOccupancyText(o: T.ParkingSite["occupancy"], language: La
     figureSaid = true;
     parts.push(pick(language, { de: (first ? `zuletzt zu ${pct} % belegt gemeldet` : `zu ${pct} % belegt`), en: first ? `last reported ${pct} % occupied` : `${pct} % occupied`, ru: (first ? `последний раз заявлено занятым на ${pct} %` : `занято на ${pct} %`), bg: (first ? `последно съобщено ${pct} % заето` : `${pct} % заето`), uk: (first ? `востаннє заявлено зайнятим на ${pct} %` : `зайнято на ${pct} %`), ro: (first ? `ultima dată raportat ocupat ${pct} %` : `ocupat ${pct} %`), tr: (first ? `son bildirilen doluluk %${pct}` : `doluluk %${pct}`) }));
   }
-  const word = STATE_TEXT()[o.state];
+  // A state not known here is said as that where nothing else is reported, never as "none published".
+  const listed: Record<T.OccupancyState, true> = { free: true, filling: true, full: true, closed: true, unknown: true, other: true };
+  const word = STATE_TEXT()[o.state] ?? (parts.length === 0 && o.state != null && wordOf(listed, o.state) === undefined ? NOT_KNOWN : undefined);
   if (word !== undefined) {
     const past = stale && !figureSaid;
     if (parts.length === 0 && o.state === "full") parts.push(pick(language, { de: "als voll gemeldet", en: "reported full", ru: `заявлено как заполненное`, bg: `съобщено като пълно`, uk: `заявлено як заповнене`, ro: `raportat plin`, tr: `dolu bildirildi` }));

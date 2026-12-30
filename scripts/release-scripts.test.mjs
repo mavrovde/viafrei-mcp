@@ -57,6 +57,36 @@ console.log('tree-green.sh: only a completed, green CI run on exactly this tree'
         check(`${label}: no`, says(ask({ [list]: '71', 'actions/runs/71': answer }), false));
     }
     check('not a tree: a wrong call', ask({}, 'main').code === 2);
+    // A release's mutants: the same question of another workflow, by the release they were counted from.
+    const judged = (gh, args = ['mutants-v1.2.0', 'mutation-release.yml']) => run('tree-green.sh', [tree, ...args], { gh });
+    const mutants = `actions/artifacts?name=mutants-v1.2.0-${tree}`;
+    const yes = judged({ [mutants]: '81', 'actions/runs/81': '.github/workflows/mutation-release.yml completed success' });
+    check('the mutants judged on the proposal: yes, by that run', says(yes, true) && yes.out.includes('\nrun=81\n'), yes.out);
+    for (const [label, gh] of [
+        ['judged against another release', { [`actions/artifacts?name=mutants-v1.1.0-${tree}`]: '81', 'actions/runs/81': '.github/workflows/mutation-release.yml completed success' }],
+        ['a green CI run under that name', { [mutants]: '81', 'actions/runs/81': '.github/workflows/ci.yml completed success' }],
+        ['a red run', { [mutants]: '81', 'actions/runs/81': '.github/workflows/mutation-release.yml completed failure' }],
+        ['a run still going', { [mutants]: '81', 'actions/runs/81': '.github/workflows/mutation-release.yml in_progress null' }],
+        ['none', { [mutants]: '' }],
+        ['a listing that cannot be read', { [mutants]: null }],
+    ]) {
+        const r = judged(gh);
+        check(`the mutants, ${label}: no`, says(r, false) && !r.out.includes('run='), r.out);
+    }
+    check('a name without its workflow, or another name: a wrong call', judged({}, ['mutants-v1.2.0']).code === 2 && judged({}, ['mutants-', 'mutation-release.yml']).code === 2);
+}
+
+console.log('mutation-base.sh: the last published release a change is counted from');
+{
+    const ask = (published, version, on) => run('mutation-base.sh', [version, on], { gh: { 'releases?per_page=100': published } });
+    const is = (r, base) => r.code === 0 && r.out.trim() === base;
+    const list = 'v1.10.0\nv1.9.1\nv1.2.0';
+    check('a proposal and its tag: the newest published one below, by version and not by letter', is(ask(list, 'v1.10.2', 'branch'), 'v1.10.0') && is(ask(list, 'v1.10.2', 'tag'), 'v1.10.0'));
+    check('a version published already: itself on a branch, the one below on its tag', is(ask(list, 'v1.10.0', 'branch'), 'v1.10.0') && is(ask(list, 'v1.10.0', 'tag'), 'v1.9.1'));
+    check('a newer one published is no base', is(ask(list, 'v1.9.2', 'tag'), 'v1.9.1'));
+    check('none published: none', is(ask('', 'v0.1.0', 'tag'), '') && is(ask('nightly', 'v0.1.0', 'branch'), ''));
+    check('the releases cannot be read: red', ask(null, 'v1.10.2', 'tag').code === 1);
+    check('a wrong call is refused', ask(list, '1.10.2', 'tag').code === 2 && ask(list, 'v1.10.2', 'main').code === 2);
 }
 
 console.log('release-checks.sh: the mutants and the real API, both with success');

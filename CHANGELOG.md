@@ -9,6 +9,8 @@ History note: on 2026-12-02 this repository's history was rewritten to remove th
 
 ## [2.24.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.0...v2.24.1) (2026-12-30)
 
+Tagged, never published: no image and no npm package carry this version; see the next release.
+
 
 ### Fixed
 
@@ -18,11 +20,11 @@ History note: on 2026-12-02 this repository's history was rewritten to remove th
 
 ### Documentation
 
-* **release:** 2.24.1 is the first published release of 2.24, so the notes of 2.24.0 are its notes too ([e77162c](https://github.com/mavrovde/viafrei-mcp/commit/e77162c03fefabb8d8f44166454abe31bcabad7b))
+* **release:** the notes of 2.24.0 say that it was not published ([e77162c](https://github.com/mavrovde/viafrei-mcp/commit/e77162c03fefabb8d8f44166454abe31bcabad7b))
 
 ## [2.24.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.23.0...v2.24.0) (2026-12-30)
 
-Tagged, never published: no image and no npm package carry this version. 2.24.1 is the first published release of 2.24, and everything below is in it.
+Tagged, never published: no image and no npm package carry this version; see the next release.
 
 
 ### Added

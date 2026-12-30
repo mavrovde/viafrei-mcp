@@ -52,6 +52,7 @@ import { poiCategoryWord } from "./osm-words.js";
 import { addressAnswer, normalizeName } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
+import { notKnown, wordOf } from "./closed-list.js";
 
 
 const noneText = (language: Language, what: string, searched?: string): string =>
@@ -97,7 +98,7 @@ export function closedWord(s: T.RoadSituation, what: string, language: Language,
     if (language === "de" && /sperr/iu.test(what) && /Anschlussstelle|Auffahrt|Abfahrt|Ausfahrt|Zufahrt|Rampe|(?<!\p{L})AS(?!\p{L})/u.test(what)) return undefined;
     return pick(language, { de: "Anschlussstelle gesperrt", en: "junction ramp closed", ru: "съезд закрыт", bg: "пътният възел е затворен", uk: "з’їзд закрито", ro: "racord închis", tr: "kavşak bağlantısı kapalı" });
   }
-  if (language === "de" ? /sperr/iu.test(what) : what === KIND()[language]["closure"]) return undefined;
+  if (language === "de" ? /sperr/iu.test(what) : what === KIND()[language].closure) return undefined;
   return pick(language, { de: "gesperrt", en: "closed", ru: "закрыто", bg: "затворено", uk: "закрито", ro: "închis", tr: "kapalı" });
 }
 
@@ -113,7 +114,7 @@ function closes(s: T.RoadSituation, now: Date): boolean {
 
 /** The kind an entry's line leads with: works that close their road are a closure, whatever kind they came under. */
 function kindWord(s: T.RoadSituation, language: Language, now: Date): string {
-  return KIND()[language][s.kind === "roadworks" && closes(s, now) ? "closure" : s.kind] ?? s.kind;
+  return wordOf(KIND()[language], s.kind === "roadworks" && closes(s, now) ? "closure" : s.kind) ?? KIND()[language].other;
 }
 
 /** That an entry's position is approximate, where the API says so (2.33.0's positionApproximate); undefined else. */
@@ -156,7 +157,7 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
   const where = [s.road ?? "", s.directionText ?? ""].filter((x) => x.trim() !== "").join(" ");
   // A situation with no road starts with its words.
   const what = headlineWords(s, language);
-  const word = KIND()[language]["recommendation"]!;
+  const word = KIND()[language].recommendation;
   // Said to be a recommendation whatever its headline says, so it is not read as a rule.
   const closed = isRecommendation(s) && what !== word ? word : closedWord(s, what, language);
   return `- ${where === "" ? "" : `${where}: `}${closed === undefined ? "" : `${closed} · `}${what} · ${[streetOf(s, language), ...worksSaid(s, language, now)].join(" · ")}${delay}${s.wordsPhase === undefined ? `${planned}${until}` : ` · ${withPhase(s, until.trim(), language)}`}${lineEnd(s, language)}`;
@@ -208,15 +209,17 @@ export function lorryLine(x: T.LorryRule, language: Language): string {
 }
 
 /** The lamp's colour and its reason in words, as today's server says them (autobahn-ampel.ts); the code is never read out. */
-function lampWords(language: Language): Record<string, string> {
+function lampWords(language: Language): Record<T.Lamp, string> {
   // Built per call, as lorryLayer: at module level each of its mutants is static and runs the whole suite.
-  const words: Record<Language, Record<string, string>> = {
+  const words: Record<Language, Record<T.Lamp, string>> = {
     de: { red: "Rot", amber: "Gelb", green: "Grün" },
     en: { red: "red", amber: "yellow", green: "green" }, ru: { red: "красный", amber: "жёлтый", green: "зелёный" }, bg: { red: "червено", amber: "жълто", green: "зелено" }, uk: { red: "червоний", amber: "жовтий", green: "зелений" }, ro: { red: "roșu", amber: "galben", green: "verde" }, tr: { red: "kırmızı", amber: "sarı", green: "yeşil" },
   };
   return words[language];
 }
-function REASON(): Record<Language, Record<string, string>> {
+/** A reason the API gives that has no word here: that there is one, never which. */
+const otherReason = (language: Language): string => pick(language, { de: "ein anderer Grund", en: "another reason", ru: "другая причина", bg: "друга причина", uk: "інша причина", ro: "alt motiv", tr: "başka bir neden" });
+function REASON(): Record<Language, Record<T.LampReasonCode, string>> {
   return {
   de: {
     road_closed: "Vollsperrung", ramp_closed: "Anschlussstelle gesperrt", safety: "Gefahr auf der Fahrbahn", bridge_closed: "Brücke gesperrt",
@@ -231,20 +234,29 @@ function REASON(): Record<Language, Record<string, string>> {
 };
 }
 
+/** How grave a lamp is. One not known here, or not given, stands above green: it may be any, so green never hides it. */
+function lampRank(lamp: string | null | undefined): number {
+  return wordOf({ green: 0, amber: 2, red: 3 } satisfies Record<T.Lamp, number>, lamp) ?? 1;
+}
+
 export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal">, language: Language, listed = false): string {
-  const lamp = lampWords(language)[d.lamp] ?? d.lamp;
+  const lamp = wordOf(lampWords(language), d.lamp) ?? notKnown(language);
+  const light = pick(language, { de: `Ampel ${lamp}`, en: `traffic light ${lamp}`, ru: `светофор ${lamp}`, bg: `светофар ${lamp}`, uk: `світлофор ${lamp}`, ro: `semafor ${lamp}`, tr: `trafik ışığı ${lamp}` });
   // `listed`: closures stand in the list and none is in force, so the sentence says "in force", never that nothing is reported.
   if (listed && d.lamp === "green") {
     return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts in Kraft gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing in force reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD нет сообщений о действующих событиях — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD не е съобщено нищо в сила — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD немає повідомлень про чинні події — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic în vigoare raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD yürürlükte bir şey bildirmedi — yolun açık olduğunun garantisi değil` });
   }
-  if (d.lampReason === null || d.lamp === "green") {
+  if (d.lamp === "green") {
     return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD ничего не сообщено — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD нищо не е съобщено — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD нічого не повідомлено — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD hiçbir şey bildirmedi — yolun açık olduğunun garantisi değil` });
   }
+  // Only green says that nothing is reported: a lamp not known here is said to be not known, a colour without its reason alone.
+  if (d.lampReason === null || wordOf(lampWords(language), d.lamp) === undefined) return light;
   // Today's ampel adds "(und N weitere Gründe)" over its folded reasons. The API's lampReasons count every
   // situation unfolded, so the count is the proposed lampReasonsTotal, said only where the API sends it.
   const more = (d.lampReasonsTotal ?? 1) - 1;
   const tail = more <= 0 ? "" : pick(language, { de: ` (und ${more} ${more === 1 ? "weiterer Grund" : "weitere Gründe"})`, en: ` (and ${more} more ${more === 1 ? "reason" : "reasons"})`, ru: ` (и ещё причин: ${more})`, bg: ` (и още ${more} ${more === 1 ? "причина" : "причини"})`, uk: ` (і ще причин: ${more})`, ro: ` (și încă ${more} ${more === 1 ? "motiv" : "motive"})`, tr: ` (ve ${more} neden daha)` });
-  return pick(language, { de: `Ampel ${lamp}: ${REASON().de[d.lampReason] ?? d.lampReason}${tail}`, en: `traffic light ${lamp}: ${REASON().en[d.lampReason] ?? d.lampReason}${tail}`, ru: `светофор ${lamp}: ${pick(language, REASON())[d.lampReason] ?? d.lampReason}${tail}`, bg: `светофар ${lamp}: ${pick(language, REASON())[d.lampReason] ?? d.lampReason}${tail}`, uk: `світлофор ${lamp}: ${pick(language, REASON())[d.lampReason] ?? d.lampReason}${tail}`, ro: `semafor ${lamp}: ${pick(language, REASON())[d.lampReason] ?? d.lampReason}${tail}`, tr: `trafik ışığı ${lamp}: ${pick(language, REASON())[d.lampReason] ?? d.lampReason}${tail}` });
+  const why = wordOf(REASON()[language], d.lampReason) ?? otherReason(language);
+  return `${light}: ${why}${tail}`;
 }
 
 /** A situation in force at `now`: begun (a start exactly now is begun) and not ended (an end exactly now is ended); one whose words are of a phase not in force is not. */
@@ -321,9 +333,11 @@ export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp"
   if (live.some(closesCarriageway) || live.length > ramps + textRamps) return d;
   const starts = closures.filter((s) => !inForce(s, now) && closureScopeOf(s) !== "ramp").map(wordsStart).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
   const rest = reasons.filter((r) => r.reason !== "road_closed");
-  const next = rest.find((r) => r.lamp === "red" && r.reason !== "ramp_closed") ?? rest[0];
+  // The gravest reason left, a ramp's yellow at most; one of a lamp not known here is never passed over for a green one.
+  const rank = (r: T.LampReason): number => lampRank(r.reason === "ramp_closed" ? "amber" : r.lamp);
+  const next = rest.reduce<T.LampReason | undefined>((a, r) => (a === undefined || rank(r) > rank(a) ? r : a), undefined);
   // A ramp closed in force is yellow at least, the API's count of it or not.
-  const rampNow = textRamps > 0 && (next === undefined || next.lamp === "green");
+  const rampNow = textRamps > 0 && (next === undefined || rank(next) < lampRank("amber"));
   const lamp = rampNow ? "amber" : next === undefined ? "green" : next.reason === "ramp_closed" ? "amber" : next.lamp;
   const total = d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: Math.max(1, d.lampReasonsTotal - 1) };
   return { lamp, lampReason: rampNow ? "ramp_closed" : next?.reason ?? null, ...total, ...(starts[0] === undefined ? {} : { plannedFrom: starts[0] }) };
@@ -607,7 +621,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
   // A motorway asked by its number: today's counts head, one entry per event with its provider text, and the rest counted.
   // The road's own reports by reason; a source's limited sight and the DWD's warnings are no road event.
   const counts = (d.lampReasons ?? []).filter((r) => r.count > 0 && r.reason !== "limited_sight" && !WEATHER_REASONS.has(r.reason));
-  const head = counts.length === 0 ? null : pick(language, { de: `${what}: ${counts.map((r) => `${r.count}× ${COUNT_WORDS().de[r.reason] ?? r.reason}`).join(", ")}.`, en: `${what}: ${counts.map((r) => `${r.count}× ${COUNT_WORDS().en[r.reason] ?? r.reason}`).join(", ")}.`, ru: `${what}: ${counts.map((r) => `${r.count}× ${pick(language, COUNT_WORDS())[r.reason] ?? r.reason}`).join(", ")}.`, bg: `${what}: ${counts.map((r) => `${r.count}× ${pick(language, COUNT_WORDS())[r.reason] ?? r.reason}`).join(", ")}.`, uk: `${what}: ${counts.map((r) => `${r.count}× ${pick(language, COUNT_WORDS())[r.reason] ?? r.reason}`).join(", ")}.`, ro: `${what}: ${counts.map((r) => `${r.count}× ${pick(language, COUNT_WORDS())[r.reason] ?? r.reason}`).join(", ")}.`, tr: `${what}: ${counts.map((r) => `${r.count}× ${pick(language, COUNT_WORDS())[r.reason] ?? r.reason}`).join(", ")}.` });
+  const head = counts.length === 0 ? null : pick(language, { de: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.`, en: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.`, ru: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.`, bg: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.`, uk: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.`, ro: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.`, tr: `${what}: ${counts.map((r) => `${r.count}× ${wordOf(COUNT_WORDS()[language], r.reason) ?? otherReason(language)}`).join(", ")}.` });
   // The rest is counted over the deduplicated entries read, the closures among them named.
   const rest = all.slice(rows.length);
   const closures = rest.filter(isClosure).length;
@@ -620,7 +634,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
 }
 
 /** A situation's kind in words, the German term beside the English one as today's answer names it. */
-export function KIND(): Record<Language, Record<string, string>> {
+export function KIND(): Record<Language, Record<T.RoadKind, string>> {
   return {
   de: { closure: "Sperrung", roadworks: "Baustelle", jam: "Stau", accident: "Unfall", hazard: "Gefahr", restriction: "Einschränkung", weather: "Wetter", recommendation: "Empfehlung des Herausgebers", other: "Meldung" },
   en: { closure: "Closure (Sperrung)", roadworks: "Roadworks (Baustelle)", jam: "Jam (Stau)", accident: "Accident (Unfall)", hazard: "Hazard (Gefahr)", restriction: "Restriction (Einschränkung)", weather: "Weather (Wetter)", recommendation: "Recommendation by the publisher (Empfehlung)", other: "Report (Meldung)" }, ru: { closure: "Перекрытие (Sperrung)", roadworks: "Дорожные работы (Baustelle)", jam: "Пробка (Stau)", accident: "Авария (Unfall)", hazard: "Опасность (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендация издателя (Empfehlung)", other: "Сообщение (Meldung)" }, bg: { closure: "Затваряне (Sperrung)", roadworks: "Ремонт (Baustelle)", jam: "Задръстване (Stau)", accident: "Катастрофа (Unfall)", hazard: "Опасност (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Време (Wetter)", recommendation: "Препоръка на издателя (Empfehlung)", other: "Съобщение (Meldung)" }, uk: { closure: "Перекриття (Sperrung)", roadworks: "Дорожні роботи (Baustelle)", jam: "Затор (Stau)", accident: "Аварія (Unfall)", hazard: "Небезпека (Gefahr)", restriction: "Обмеження (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендація видавця (Empfehlung)", other: "Повідомлення (Meldung)" }, ro: { closure: "Închidere (Sperrung)", roadworks: "Lucrări (Baustelle)", jam: "Ambuteiaj (Stau)", accident: "Accident (Unfall)", hazard: "Pericol (Gefahr)", restriction: "Restricție (Einschränkung)", weather: "Vreme (Wetter)", recommendation: "Recomandare a editorului (Empfehlung)", other: "Raportare (Meldung)" }, tr: { closure: "Kapanma (Sperrung)", roadworks: "Yol çalışması (Baustelle)", jam: "Trafik sıkışıklığı (Stau)", accident: "Kaza (Unfall)", hazard: "Tehlike (Gefahr)", restriction: "Kısıtlama (Einschränkung)", weather: "Hava (Wetter)", recommendation: "Yayıncının önerisi (Empfehlung)", other: "Bildirim (Meldung)" },
@@ -645,7 +659,8 @@ const isClosure = (s: T.RoadSituation): boolean => !isRecommendation(s) && (s.ki
  * (the subtitle "AS X (aus Richtung Y)", "Auffahrt auf …") and name no carriageway section; else the API's scope.
  */
 export function closureScopeOf(s: T.RoadSituation): "ramp" | "carriageway" | null {
-  const scope = s.closureScope ?? null;
+  // A scope not known here says nothing: the words and the severity decide, as where none is given.
+  const scope = wordOf({ ramp: "ramp", carriageway: "carriageway" } as const, s.closureScope) ?? null;
   if (scope === "ramp" || !isClosure(s)) return scope;
   // The patterns built per call: a module-level pattern's mutants are static, each a whole-suite run (STATIC_MAX).
   // A location statement: a ramp's ("Von Auffahrt auf die A8:", "Anschlussstelle gesperrt") or the carriageway's ("Von A9:").
@@ -670,8 +685,8 @@ const closesCarriageway = (s: T.RoadSituation): boolean => {
   return scope === "carriageway" || (scope === null && s.severity === "road_closed");
 };
 
-/** The lamp reasons as counted nouns ("13× junction ramp closed"): no article, unlike the lamp's sentence. */
-function COUNT_WORDS(): Record<Language, Record<string, string>> {
+/** The lamp reasons as counted nouns ("13× junction ramp closed"): no article, unlike the lamp's sentence. The DWD's and a source's limited sight are no road event and not counted. */
+function COUNT_WORDS(): Record<Language, Record<Exclude<T.LampReasonCode, "weather_warning" | "slippery" | "limited_sight">, string>> {
   return {
   de: { road_closed: "Vollsperrung", ramp_closed: "Anschlussstelle gesperrt", safety: "Gefahr auf der Fahrbahn", bridge_closed: "Brücke gesperrt", long_jam: "langer Stau", jam: "Stau", warning: "Verkehrsmeldung", narrowing: "Baustelle oder Einschränkung" },
   en: { road_closed: "full closure", ramp_closed: "junction ramp closed", safety: "danger on the road", bridge_closed: "bridge closed", long_jam: "long jam", jam: "jam", warning: "traffic report", narrowing: "roadworks or a restriction" }, ru: { road_closed: "полное перекрытие", ramp_closed: "закрыт съезд развязки", safety: "опасность на дороге", bridge_closed: "мост закрыт", long_jam: "длинная пробка", jam: "пробка", warning: "дорожное сообщение", narrowing: "дорожные работы или ограничение" }, bg: { road_closed: "пълно затваряне", ramp_closed: "затворен изход на възел", safety: "опасност на пътя", bridge_closed: "затворен мост", long_jam: "дълго задръстване", jam: "задръстване", warning: "пътно съобщение", narrowing: "ремонт или ограничение" }, uk: { road_closed: "повне перекриття", ramp_closed: "закритий з'їзд розв'язки", safety: "небезпека на дорозі", bridge_closed: "міст закрито", long_jam: "довгий затор", jam: "затор", warning: "дорожнє повідомлення", narrowing: "дорожні роботи або обмеження" }, ro: { road_closed: "închidere totală", ramp_closed: "bretea de nod închisă", safety: "pericol pe carosabil", bridge_closed: "pod închis", long_jam: "ambuteiaj lung", jam: "ambuteiaj", warning: "informare de trafic", narrowing: "lucrări sau o restricție" }, tr: { road_closed: "tam kapanma", ramp_closed: "kavşak rampası kapalı", safety: "yolda tehlike", bridge_closed: "köprü kapalı", long_jam: "uzun trafik sıkışıklığı", jam: "trafik sıkışıklığı", warning: "trafik bildirimi", narrowing: "yol çalışması veya kısıtlama" },
@@ -757,7 +772,9 @@ const isCode = (t: string): boolean => /^[A-Za-z][a-z]+(?:[A-Z][a-z]+)+$/u.test(
 
 /** The publisher's own headline: "" for a provider code, for one ViaFrei worded (headlineBy) and for none. */
 function publisherHeadline(s: T.RoadSituation): string {
-  return s.headlineBy === "viafrei" || isCode(s.headline) ? "" : s.headline;
+  // Who worded it is not said by an older API; a value not known here is no publisher's.
+  const publishers = s.headlineBy == null || s.headlineBy === "publisher";
+  return !publishers || isCode(s.headline) ? "" : s.headline;
 }
 
 /**
@@ -770,12 +787,12 @@ export function headlineWords(s: T.RoadSituation, language: Language): string {
   if (own.trim() !== "") return translated(s.titleTranslation, language) ?? own;
   const word = s.headlineBy !== "viafrei" ? undefined
     : language === "de" ? s.headline : s.headlineTranslation?.language === language ? s.headlineTranslation.text : undefined;
-  return word === undefined || word.trim() === "" ? KIND()[language][s.kind] ?? s.kind : word;
+  return word === undefined || word.trim() === "" ? wordOf(KIND()[language], s.kind) ?? KIND()[language].other : word;
 }
 
 /** The structured result's headline: a headline the API sends is kept as it is (ViaFrei's in the answer's language), an empty one is said in our words. */
 function structuredHeadline(s: T.RoadSituation, language: Language): string {
-  return s.headlineBy === "viafrei" || s.headline.trim() === "" ? headlineWords(s, language) : translated(s.titleTranslation, language) ?? s.headline;
+  return (s.headlineBy != null && s.headlineBy !== "publisher") || s.headline.trim() === "" ? headlineWords(s, language) : translated(s.titleTranslation, language) ?? s.headline;
 }
 
 /**
@@ -1076,28 +1093,34 @@ export function jamWords(language: Language, j: T.RoadJam, now: Date): string {
   if (j.endText !== null) {
     const p = j.endPlace;
     parts.push(p === null ? pick(language, { de: `Stauende bei ${quoted(j.endText)}`, en: `end of the jam at ${quoted(j.endText)}`, ru: `конец пробки у ${quoted(j.endText)}`, bg: `край на задръстването при ${quoted(j.endText)}`, uk: `кінець затору біля ${quoted(j.endText)}`, ro: `capătul ambuteiajului la ${quoted(j.endText)}`, tr: `sıkışıklığın sonu ${quoted(j.endText)} yakınında` })
-      : p.km === null ? pick(language, { de: `Stauende bei ${p.place}`, en: `end of the jam at ${p.place}`, ru: `конец пробки у ${p.place}`, bg: `край на задръстването при ${p.place}`, uk: `кінець затору біля ${p.place}`, ro: `capătul ambuteiajului la ${p.place}`, tr: `sıkışıklığın sonu ${p.place} yakınında` })
+      : p.km === null || p.side === "at" ? pick(language, { de: `Stauende bei ${p.place}`, en: `end of the jam at ${p.place}`, ru: `конец пробки у ${p.place}`, bg: `край на задръстването при ${p.place}`, uk: `кінець затору біля ${p.place}`, ro: `capătul ambuteiajului la ${p.place}`, tr: `sıkışıklığın sonu ${p.place} yakınında` })
+      // on which side of the place is not known here: how far from it, and no side
+      : !["past", "before"].includes(p.side) ? pick(language, { de: `Stauende ${k(p.km)} von ${p.place} entfernt`, en: `end of the jam ${k(p.km)} from ${p.place}`, ru: `конец пробки в ${k(p.km)} от ${p.place}`, bg: `край на задръстването на ${k(p.km)} от ${p.place}`, uk: `кінець затору за ${k(p.km)} від ${p.place}`, ro: `capătul ambuteiajului la ${k(p.km)} de ${p.place}`, tr: `sıkışıklığın sonu ${p.place} noktasına ${k(p.km)} uzaklıkta` })
       : pick(language, { de: `Stauende ${k(p.km)} ${p.side === "past" ? "hinter" : "vor"} ${p.place}`, en: `end of the jam ${k(p.km)} ${p.side === "past" ? "past" : "before"} ${p.place}`, ru: `конец пробки в ${k(p.km)} ${p.side === "past" ? "за" : "до"} ${p.place}`, bg: `край на задръстването на ${k(p.km)} ${p.side === "past" ? "след" : "преди"} ${p.place}`, uk: `кінець затору за ${k(p.km)} ${p.side === "past" ? "після" : "перед"} ${p.place}`, ro: `capătul ambuteiajului la ${k(p.km)} ${p.side === "past" ? "după" : "înainte de"} ${p.place}`, tr: `sıkışıklığın sonu ${p.place} ${p.side === "past" ? "sonrasında" : "öncesinde"} ${k(p.km)}` }));
   }
   if (j.lengthKm !== null && j.lengthKm >= 0.05) parts.push(pick(language, { de: `ca. ${k(j.lengthKm)} lang`, en: `about ${k(j.lengthKm)} long`, ru: `длиной около ${k(j.lengthKm)}`, bg: `дълго около ${k(j.lengthKm)}`, uk: `завдовжки близько ${k(j.lengthKm)}`, ro: `lung de aproximativ ${k(j.lengthKm)}`, tr: `yaklaşık ${k(j.lengthKm)} uzunluğunda` }));
   if (j.trend !== null) {
     const t = j.trend;
     const ago = Math.max(1, Math.round((now.getTime() - new Date(t.earlier.at).getTime()) / 60_000));
-    const was = t.metric === "length" ? `${pick(language, { de: "ca.", en: "about", ru: `около`, bg: `около`, uk: `близько`, ro: `aproximativ`, tr: `yaklaşık` })} ${k(t.earlier.value / 1000)}` : `${Math.round(t.earlier.value / 60) >= 0 ? "+" : ""}${Math.round(t.earlier.value / 60)} min`;
-    const word = pick(language, { de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }[t.direction], en: { growing: "growing", stable: "steady", shrinking: "easing" }[t.direction], ru: pick(language, { ru: { growing: "растёт", stable: "без изменений", shrinking: "уменьшается" }, bg: { growing: "расте", stable: "без промяна", shrinking: "намалява" }, uk: { growing: "зростає", stable: "без змін", shrinking: "зменшується" }, ro: { growing: "crește", stable: "stabil", shrinking: "scade" }, tr: { growing: "büyüyor", stable: "değişmiyor", shrinking: "azalıyor" }, de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }, en: { growing: "growing", stable: "steady", shrinking: "easing" } })[t.direction], bg: pick(language, { ru: { growing: "растёт", stable: "без изменений", shrinking: "уменьшается" }, bg: { growing: "расте", stable: "без промяна", shrinking: "намалява" }, uk: { growing: "зростає", stable: "без змін", shrinking: "зменшується" }, ro: { growing: "crește", stable: "stabil", shrinking: "scade" }, tr: { growing: "büyüyor", stable: "değişmiyor", shrinking: "azalıyor" }, de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }, en: { growing: "growing", stable: "steady", shrinking: "easing" } })[t.direction], uk: pick(language, { ru: { growing: "растёт", stable: "без изменений", shrinking: "уменьшается" }, bg: { growing: "расте", stable: "без промяна", shrinking: "намалява" }, uk: { growing: "зростає", stable: "без змін", shrinking: "зменшується" }, ro: { growing: "crește", stable: "stabil", shrinking: "scade" }, tr: { growing: "büyüyor", stable: "değişmiyor", shrinking: "azalıyor" }, de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }, en: { growing: "growing", stable: "steady", shrinking: "easing" } })[t.direction], ro: pick(language, { ru: { growing: "растёт", stable: "без изменений", shrinking: "уменьшается" }, bg: { growing: "расте", stable: "без промяна", shrinking: "намалява" }, uk: { growing: "зростає", stable: "без змін", shrinking: "зменшується" }, ro: { growing: "crește", stable: "stabil", shrinking: "scade" }, tr: { growing: "büyüyor", stable: "değişmiyor", shrinking: "azalıyor" }, de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }, en: { growing: "growing", stable: "steady", shrinking: "easing" } })[t.direction], tr: pick(language, { ru: { growing: "растёт", stable: "без изменений", shrinking: "уменьшается" }, bg: { growing: "расте", stable: "без промяна", shrinking: "намалява" }, uk: { growing: "зростає", stable: "без змін", shrinking: "зменшується" }, ro: { growing: "crește", stable: "stabil", shrinking: "scade" }, tr: { growing: "büyüyor", stable: "değişmiyor", shrinking: "azalıyor" }, de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }, en: { growing: "growing", stable: "steady", shrinking: "easing" } })[t.direction] });
-    parts.push(pick(language, { de: `${word} (vor ${ago} Min.: ${was})`, en: `${word} (${was} ${ago} min ago)`, ru: `${word} (${ago} мин назад: ${was})`, bg: `${word} (преди ${ago} мин: ${was})`, uk: `${word} (${ago} хв тому: ${was})`, ro: `${word} (acum ${ago} min: ${was})`, tr: `${word} (${ago} dk önce: ${was})` }));
+    const figures: Record<T.JamMetric, string> = { length: `${pick(language, { de: "ca.", en: "about", ru: `около`, bg: `около`, uk: `близько`, ro: `aproximativ`, tr: `yaklaşık` })} ${k(t.earlier.value / 1000)}`, delay: `${Math.round(t.earlier.value / 60) >= 0 ? "+" : ""}${Math.round(t.earlier.value / 60)} min` };
+    const was = wordOf(figures, t.metric);
+    const directions: Record<Language, Record<T.JamDirection, string>> = { de: { growing: "wächst", stable: "unverändert", shrinking: "geht zurück" }, en: { growing: "growing", stable: "steady", shrinking: "easing" }, ru: { growing: "растёт", stable: "без изменений", shrinking: "уменьшается" }, bg: { growing: "расте", stable: "без промяна", shrinking: "намалява" }, uk: { growing: "зростає", stable: "без змін", shrinking: "зменшується" }, ro: { growing: "crește", stable: "stabil", shrinking: "scade" }, tr: { growing: "büyüyor", stable: "değişmiyor", shrinking: "azalıyor" } };
+    const word = wordOf(directions[language], t.direction);
+    if (word !== undefined && was !== undefined) parts.push(pick(language, { de: `${word} (vor ${ago} Min.: ${was})`, en: `${word} (${was} ${ago} min ago)`, ru: `${word} (${ago} мин назад: ${was})`, bg: `${word} (преди ${ago} мин: ${was})`, uk: `${word} (${ago} хв тому: ${was})`, ro: `${word} (acum ${ago} min: ${was})`, tr: `${word} (${ago} dk önce: ${was})` }));
   }
-  if (j.usual !== null) {
+  const verdicts: Record<T.JamVerdict, boolean> = { usual: true, unusual: false };
+  const usual = wordOf(verdicts, j.usual?.verdict);
+  if (j.usual !== null && usual !== undefined) {
     const u = j.usual;
     const hours = `${String(u.hour).padStart(2, "0")}–${String((u.hour + 1) % 24).padStart(2, "0")}`;
     const day = WEEKDAY()[language][u.weekday - 1] ?? "";
-    const usual = u.verdict === "usual";
     parts.push(pick(language, { de: `für ${day} ${hours} Uhr ${usual ? "üblich" : "ungewöhnlich"} (Stau in ${u.jamWeeks} von ${u.weeks} Wochen)`, en: `${usual ? "usual" : "unusual"} for ${day} ${hours} (jammed in ${u.jamWeeks} of ${u.weeks} weeks)`, ru: `${usual ? "обычно" : "необычно"} для ${day} ${hours} ч (пробка в ${u.jamWeeks} из ${u.weeks} недель)`, bg: `${usual ? "обичайно" : "необичайно"} за ${day} ${hours} ч (задръстване в ${u.jamWeeks} от ${u.weeks} седмици)`, uk: `${usual ? "звично" : "незвично"} для ${day} ${hours} год (затор у ${u.jamWeeks} з ${u.weeks} тижнів)`, ro: `${usual ? "obișnuit" : "neobișnuit"} pentru ${day} ${hours} (ambuteiaj în ${u.jamWeeks} din ${u.weeks} săptămâni)`, tr: `${day} ${hours} için ${usual ? "olağan" : "olağandışı"} (${u.weeks} haftanın ${u.jamWeeks} haftasında sıkışıklık)` }));
   }
-  if (j.howLong !== null) {
+  const days: Record<T.JamDays, boolean> = { weekday: false, weekend: true };
+  const weekend = wordOf(days, j.howLong?.dayKind);
+  if (j.howLong !== null && weekend !== undefined) {
     const h = j.howLong;
     const span = h.fromHours === h.toHours ? String(h.toHours) : `${h.fromHours}–${h.toHours}`;
-    const weekend = h.dayKind === "weekend";
     parts.push(pick(language, { de: `Staus an dieser Stelle lösten sich ${weekend ? "am Wochenende" : "werktags"} meist innerhalb von ${span} Std. auf (${h.cases} Fälle in ${h.weeks} Wochen)`, en: `jams here usually cleared within ${span} h ${weekend ? "at weekends" : "on weekdays"} (${h.cases} cases in ${h.weeks} weeks)`, ru: `пробки здесь ${weekend ? "в выходные" : "в будни"} обычно рассасывались за ${span} ч (${h.cases} случаев за ${h.weeks} недель)`, bg: `задръстванията тук ${weekend ? "през уикенда" : "в делнични дни"} обикновено се разсейваха до ${span} ч (${h.cases} случая за ${h.weeks} седмици)`, uk: `затори тут ${weekend ? "у вихідні" : "у будні"} зазвичай розсмоктувалися за ${span} год (${h.cases} випадків за ${h.weeks} тижнів)`, ro: `ambuteiajele de aici se dizolvau de obicei în ${span} h ${weekend ? "în weekend" : "în zilele lucrătoare"} (${h.cases} cazuri în ${h.weeks} săptămâni)`, tr: `buradaki sıkışıklıklar ${weekend ? "hafta sonları" : "hafta içi"} genellikle ${span} saat içinde açıldı (${h.weeks} haftada ${h.cases} vaka)` }));
   }
   if (j.routeRecommendations.length > 0) {
@@ -1970,7 +1993,7 @@ function filteredTotal(r: RoadAnswer): number | undefined {
 }
 
 /** The two reads as one: the rows in turns, the closures first, the counts of both, and the graver of the two lamps. */
-function withClosures(works: RoadAnswer, closures: RoadAnswer): { data: T.RoadConditionsData; page: DataMeta["page"] } {
+export function withClosures(works: RoadAnswer, closures: RoadAnswer): { data: T.RoadConditionsData; page: DataMeta["page"] } {
   if (closures.data.situations.length === 0) return { data: works.data, page: works.meta.page };
   const { counts: _, ...data } = works.data;
   const [a, b] = [filteredTotal(works), filteredTotal(closures)];
@@ -1978,8 +2001,7 @@ function withClosures(works: RoadAnswer, closures: RoadAnswer): { data: T.RoadCo
   // A page's total is a ceiling while there are more (sitesCount); the counts of the filtered set are exact.
   const ceiling = works.meta.page?.total !== undefined || closures.meta.page?.total !== undefined;
   const total = a === undefined || b === undefined ? undefined : a + b;
-  const grave = (d: T.RoadConditionsData): number => ["green", "amber", "red"].indexOf(d.lamp ?? "");
-  const { lamp, lampReason, lampReasons, lampReasonsTotal } = grave(closures.data) > grave(works.data) ? closures.data : works.data;
+  const { lamp, lampReason, lampReasons, lampReasonsTotal } = lampRank(closures.data.lamp) > lampRank(works.data.lamp) ? closures.data : works.data;
   return {
     data: {
       ...data, lamp, lampReason, ...(lampReasons === undefined ? {} : { lampReasons }), ...(lampReasonsTotal === undefined ? {} : { lampReasonsTotal }),
@@ -2765,7 +2787,7 @@ function shareAlikeOf(departures: readonly T.Departure[], metas: readonly DataMe
  */
 async function coachesNear(at: LatLon, ctx: ToolContext, stop?: Args): Promise<Envelope<T.CoachesData> | undefined> {
   const modes = stop === undefined ? undefined : strs(stop["modes"]);
-  const asked = (vehicle: string): boolean => modes === undefined || modes.includes(vehicle === "train" ? "rail" : "bus");
+  const asked = (vehicle: string): boolean => modes === undefined || modes.includes(wordOf<string>({ coach: "bus", train: "rail" } satisfies Record<T.CoachVehicle, string>, vehicle) ?? "");
   if (stop !== undefined && (str(stop["when"]) !== undefined || (!asked("coach") && !asked("train")))) return undefined;
   const r = await optionalRead<T.CoachesData>(ctx, "listCoachDepartures", { at: atParam(at), radius_m: stop === undefined ? COACH_RADIUS_M : COACH_STOP_RADIUS_M, limit: COACH_LIMIT });
   return r === undefined ? undefined : { ...r, data: { ...r.data, departures: r.data.departures.filter((d) => asked(d.vehicle)) } };

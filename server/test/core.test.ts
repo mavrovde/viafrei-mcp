@@ -11,6 +11,7 @@ import { apiFailure, berlinDateTime, berlinTime, eur, km, languageOf, notAvailab
 import type { Language } from "../src/presentation.js";
 import { afterYes, SID_CONDITION_NOTE, SID_TERMS_URL, termsAvailable, termsQuestion, termsUnknown } from "../src/sid-consent.js";
 import { SessionWatches } from "../src/tools/context.js";
+import { NO_META } from "../src/tools/named-place.js";
 import { API_BASE, calls, handlerFor, mockServer } from "./api-mock.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -92,6 +93,13 @@ describe("ApiClient", () => {
 });
 
 describe("the result envelope", () => {
+  it("an envelope said by its credits alone credits the answer and never dates it, wherever it stands", () => {
+    const held = { ...NO_META, attribution: [{ family: "places", text: "Places", licence: "CC BY 4.0" }] };
+    const read = { requestId: "r", generatedAt: "2026-01-01T12:00:00Z", language: "de" };
+    for (const metas of [[held, read], [read, held]]) expect(toolResult("B", metas, "de")._meta).toMatchObject({ asOf: "2026-01-01T12:00:00Z", attribution: "Places" });
+    atMoment("2026-02-03T04:05:06Z");
+    expect(toolResult("B", [held], "de")._meta).toMatchObject({ asOf: "2026-02-03T04:05:06.000Z", attribution: "Places" });
+  });
   const meta = (o: Record<string, unknown> = {}) => ({ requestId: "r", generatedAt: "2026-03-30T00:00:00Z", language: "de", ...o });
   const a = (family: string, text: string, o: Record<string, unknown> = {}) => ({ family, text, ...o });
 

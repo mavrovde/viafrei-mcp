@@ -5,6 +5,7 @@
  */
 import type * as T from "../api/types.js";
 import { berlinDateTime, pick, type Language } from "../presentation.js";
+import { wordOf } from "./closed-list.js";
 
 export type Phased = { validity: { from: string | null; until: string | null }; wordsPhase?: T.WordsPhase };
 
@@ -35,7 +36,7 @@ const endReached = (p: T.WordsPhase, state: T.WordsPhase["state"], now: Date): b
 export const wordsStart = (s: Phased): string | null => (s.wordsPhase === undefined ? s.validity.from : s.wordsPhase.from);
 
 /** Whether the words are of a phase that is not in force at `now`: not begun yet, or over. */
-export const phaseIdle = (s: Phased, now: Date): boolean => s.wordsPhase !== undefined && stateOf(s, now) !== "in_force";
+export const phaseIdle = (s: Phased, now: Date): boolean => ["not_begun", "ended"].includes(stateOf(s, now) ?? "");
 
 /** Whether what the words say is still to come at `now`. */
 export const wordsToCome = (s: Phased, now: Date): boolean => (s.wordsPhase === undefined ? instant(s.validity.from) > now.getTime() : stateOf(s, now) === "not_begun");
@@ -49,13 +50,17 @@ export function phaseWords(p: T.WordsPhase, worksUntil: string | null, language:
     : until !== null ? pick(language, { de: `bis ${until}`, en: `until ${until}`, ru: `до ${until}`, bg: `до ${until}`, uk: `до ${until}`, ro: `până la ${until}`, tr: `${until} tarihine kadar` })
     : null;
   const name = pick(language, { de: "diese Bauphase", en: "this phase of the works", ru: "этот этап работ", bg: "този етап от ремонта", uk: "цей етап робіт", ro: "această fază a lucrărilor", tr: "çalışmanın bu aşaması" });
+  // A state not known here says nothing beside the phase's own times.
+  const states: Record<T.PhaseState, string> = {
+    in_force: pick(language, { de: "läuft", en: "in force", ru: "действует", bg: "в сила", uk: "діє", ro: "în vigoare", tr: "yürürlükte" }),
+    not_begun: pick(language, { de: "noch nicht begonnen", en: "not begun yet", ru: "ещё не начался", bg: "още не е започнал", uk: "ще не почався", ro: "încă neîncepută", tr: "henüz başlamadı" }),
+    ended: pick(language, { de: "beendet", en: "over", ru: "завершён", bg: "приключил", uk: "завершений", ro: "încheiată", tr: "sona erdi" }),
+  };
   const state = endReached(p, at, now) ? pick(language, {
     de: "Ende dieser Bauphase erreicht, die nächste ist noch nicht gelesen", en: "end of this phase reached, the next one has not been read yet", ru: "срок этого этапа истёк, следующий ещё не прочитан", bg: "краят на този етап е достигнат, следващият още не е прочетен",
     uk: "строк цього етапу минув, наступний ще не прочитано", ro: "sfârșitul acestei faze a fost atins, următoarea nu a fost încă citită", tr: "bu aşamanın sonuna gelindi, bir sonraki henüz okunmadı",
-  }) : at === "in_force" ? pick(language, { de: "läuft", en: "in force", ru: "действует", bg: "в сила", uk: "діє", ro: "în vigoare", tr: "yürürlükte" })
-    : at === "not_begun" ? pick(language, { de: "noch nicht begonnen", en: "not begun yet", ru: "ещё не начался", bg: "още не е започнал", uk: "ще не почався", ro: "încă neîncepută", tr: "henüz başlamadı" })
-    : pick(language, { de: "beendet", en: "over", ru: "завершён", bg: "приключил", uk: "завершений", ro: "încheiată", tr: "sona erdi" });
-  return `${name}: ${[span, state].filter((x) => x !== null).join(", ")}`;
+  }) : wordOf(states, at);
+  return `${name}: ${[span, state].filter((x) => x != null).join(", ")}`;
 }
 
 /** An entry's time as its line says it (`whole`, "" for none): of works told in phases the phase's beside its words, then the whole works' as such. */
