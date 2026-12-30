@@ -1229,7 +1229,7 @@ describe("find_place, find_poi, find_address", () => {
     // A town alone ("Fulda") or any text with no house number is no street and number: the API's own refusal.
     for (const query of ["Hauptstraße 1, Fulda", "Hauptstraße 1 36037", "Fulda", "xyzzy"]) {
       const r = await call("find_address", { query, language: "en" });
-      expect(body(r)).toMatch(/^I cannot search with this name: it is too short or not complete/u);
+      expect(body(r)).toMatch(/^I cannot search with this name: it is too short, too long or not complete/u);
       expect(r._meta).not.toHaveProperty("errorReason");
     }
   });
