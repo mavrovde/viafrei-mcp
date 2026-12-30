@@ -7,6 +7,28 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.24.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.1...v2.24.2) (2026-12-30)
+
+
+### Fixed
+
+* **charging:** the lowest price of a charging record is taken among prices of one tax kind ([faac274](https://github.com/mavrovde/viafrei-mcp/commit/faac27402577a72a9165b0759c655418250bc556))
+* **server:** a name the search refuses may also be too long ([3a2fee6](https://github.com/mavrovde/viafrei-mcp/commit/3a2fee686cf4f7a1b3c2e512259e61fb24d7f0f2))
+* **server:** an envelope said by its credits alone never dates an answer ([eea6dc4](https://github.com/mavrovde/viafrei-mcp/commit/eea6dc4b6a688f0caa2847dd66cac5b614fd2640))
+* **server:** an unknown value never ends as the harmless one ([ff47858](https://github.com/mavrovde/viafrei-mcp/commit/ff4785841176ce55ae11802578e5015e35d74aed))
+* **tools:** a value the API adds is said as not known, never as one of the known ones ([7abbd2f](https://github.com/mavrovde/viafrei-mcp/commit/7abbd2fce347e8e4c833d2a01ffb5760007a22d9))
+* **tools:** a value the server does not know is never said as one it knows ([93e0d77](https://github.com/mavrovde/viafrei-mcp/commit/93e0d775d6a8c21039d08090bbc6da324fa1e19c))
+
+
+### Documentation
+
+* **changelog:** 2.24.0 and 2.24.1 were tagged and never published ([8fd13c3](https://github.com/mavrovde/viafrei-mcp/commit/8fd13c34cbbf78b3ad282d89949eb92e44cc4c7d))
+
+
+### Build and CI
+
+* **release:** the mutants of a release are judged on its pull request, before the tag ([66e76eb](https://github.com/mavrovde/viafrei-mcp/commit/66e76eb49b5c82e8e90da80f37b86bfd8a43fede))
+
 ## [2.24.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.0...v2.24.1) (2026-12-30)
 
 Tagged, never published: no image and no npm package carry this version; see the next release.
