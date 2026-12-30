@@ -10,8 +10,10 @@ import { wordOf } from "./closed-list.js";
 import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import { cityListWords } from "./city-list-words.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
+import { ruleData, rulesNote, ruleText } from "./car-park-words.js";
 import { fuelAreaText, fuelCoverage, olderPricesNote, readOnlyAreaWording } from "./fuel.js";
 import { osmFuelInline } from "./fuel-words.js";
+import { openingNow } from "./opening-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 
 export const DEFAULT_RADIUS_KM = 5;
@@ -128,6 +130,12 @@ export function needHead(n: { radiusM: number; widened: boolean; places: readonl
   return pick(language, { de: `${radius}, die nächsten ${n.places.length} von ${n.total}`, en: `${radius}, the nearest ${n.places.length} of ${n.total}`, ru: `${radius}, ближайшие ${n.places.length} из ${n.total}`, bg: `${radius}, най-близките ${n.places.length} от ${n.total}`, uk: `${radius}, найближчі ${n.places.length} з ${n.total}`, ro: `${radius}, cele mai apropiate ${n.places.length} din ${n.total}`, tr: `${radius}, ${n.total} yerin en yakın ${n.places.length} tanesi` });
 }
 
+/** ", 3 of 57": how many are named of how many there are; "" where the API gives no greater total. */
+export function ofTotal(shown: number, total: number | undefined, language: Language): string {
+  if (total === undefined || total <= shown) return "";
+  return pick(language, { de: `, ${shown} von ${total}`, en: `, ${shown} of ${total}`, ru: `, ${shown} из ${total}`, bg: `, ${shown} от ${total}`, uk: `, ${shown} з ${total}`, ro: `, ${shown} din ${total}`, tr: `, ${total} içinden ${shown}` });
+}
+
 /**
  * The everyday needs as structuredContent: per need its radius, whether it was widened, the API's total and the places
  * nearest first, as the old platform's needsStructured gave them; nothing when no need answered.
@@ -201,8 +209,11 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
     } else if (cat === "parking") {
       const rows = d.parking ?? [];
       const osm = d.osmParking ?? [];
-      if (rows.length > 0 || osm.length === 0) lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` }))} (${kmText(s.distanceM ?? 0, language)})`)}`);
-      if (osm.length > 0) lines.push(`- ${OSM_PARKING[language][rows.length > 0 ? "also" : "alone"]}: ${list(osm, (s) => `${s.name.trim()} (${kmText(s.distanceM, language)})`)}`);
+      if (rows.length > 0 || osm.length === 0) lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` }))} (${[openingNow(s, language, now), kmText(s.distanceM ?? 0, language)].filter((x) => x !== undefined).join(", ")})`)}`);
+      // In the API's order: those a visitor may use first, each named with who may park there.
+      if (osm.length > 0) lines.push(`- ${OSM_PARKING[language][rows.length > 0 ? "also" : "alone"]}${ofTotal(osm.length, d.osmParkingTotal, language)}: ${osm.map((s) => `${s.name.trim()} (${[ruleText(s, language), kmText(s.distanceM, language)].filter((x) => x !== null).join(", ")})`).join("; ")}`);
+      const unstated = rulesNote(osm, language);
+      if (unstated !== undefined) lines.push(`  ${unstated}`);
     } else if (cat === "station") {
       const rows = d.stations ?? [];
       lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name} (${kmText(s.distanceM ?? 0, language)})`)}`);
@@ -247,7 +258,8 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       ...(cityKinds.length === 0 ? {} : { cityLists: cityListsStructured(cityKinds, read) }),
       fuel: (d.fuel ?? []).map((s) => ({ name: s.brand?.trim() || s.name?.trim() || "Tankstelle", distanceKm: km1(s.distanceM), price: s.prices[0]?.priceEur ?? null, fuel: "e5", observedAt: s.prices[0]?.reportedAt ?? null, priceOlderThan24h: s.prices[0]?.current === false })),
       charging: (d.charging ?? []).map((s) => ({ name: s.name ?? s.operator ?? "Ladestation", distanceKm: km1(s.distanceM) })),
-      parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM) })),
+      parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM), ...(s.openingState === undefined ? {} : { openingState: s.openingState, openUntil: s.openUntil ?? null, opensAt: s.opensAt ?? null }) })),
+      ...(d.osmParkingTotal === undefined ? {} : { osmParking: (d.osmParking ?? []).map((s) => ({ name: s.name, distanceKm: km1(s.distanceM), ...ruleData(s) })), osmParkingTotal: d.osmParkingTotal }),
       station: (d.stations ?? []).map((s) => ({ name: s.name, lat: s.location.lat, lon: s.location.lon })),
       junction: (d.junctions ?? []).map((j) => ({ name: j.name, road: j.road, onMotorway: onMotorway(j), lat: j.location.lat, lon: j.location.lon })),
       // The everyday places the text lists, nearest first, under their own licence (#294 AC3, round Q81: the text named

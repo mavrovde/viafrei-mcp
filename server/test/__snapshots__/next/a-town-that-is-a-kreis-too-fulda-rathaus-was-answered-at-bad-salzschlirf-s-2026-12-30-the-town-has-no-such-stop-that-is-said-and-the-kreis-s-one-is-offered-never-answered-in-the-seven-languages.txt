@@ -1,0 +1,14 @@
+In Fulda finde ich „Fulda, Rathaus“ nicht als Haltestelle. Die folgenden liegen außerhalb der Stadt, ich rate nicht. Ist eine davon gemeint? Dann bitte mit dem genauen Namen erneut fragen:
+1. Bad Salzschlirf Rathaus — Haltestelle, Hessen, Fulda, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243
+I find no stop "Fulda, Rathaus" in the town of Fulda. These stand outside the town, and I do not guess. Is one of them meant? Then please ask again with its exact name:
+1. Bad Salzschlirf Rathaus — stop, Hesse, district Fulda, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243
+В городе Fulda я не нахожу остановки «Fulda, Rathaus». Следующие расположены за его пределами, я не угадываю. Имеется в виду одна из них? Тогда спросите снова, указав точное название:
+1. Bad Salzschlirf Rathaus — остановка, Гессен, район Fulda, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243
+В град Fulda не намирам спирка „Fulda, Rathaus“. Следните са извън него, не гадая. Някоя от тях ли се има предвид? Тогава попитайте отново с точното име:
+1. Bad Salzschlirf Rathaus — спирка, Хесен, окръг Fulda, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243
+У місті Fulda я не знаходжу зупинки «Fulda, Rathaus». Наступні розташовані за його межами, я не вгадую. Мається на увазі одна з них? Тоді запитайте знову, вказавши точну назву:
+1. Bad Salzschlirf Rathaus — зупинка, Гессен, район Fulda, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243
+În orașul Fulda nu găsesc stația „Fulda, Rathaus”. Următoarele se află în afara orașului, nu ghicesc. Vă referiți la una dintre ele? Atunci întrebați din nou cu numele exact:
+1. Bad Salzschlirf Rathaus — stație, Hessa, districtul Fulda, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243
+Fulda şehrinde "Fulda, Rathaus" durağını bulamıyorum. Aşağıdakiler şehrin dışında, tahmin etmiyorum. Bunlardan biri mi kastediliyor? Öyleyse tam adıyla yeniden sorun:
+1. Bad Salzschlirf Rathaus — durak, Hessen, Fulda ilçesi, 50.62430, 9.50760 — stop_id 1:Bad Salzschlirf Rathaus50.6243

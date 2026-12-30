@@ -114,8 +114,8 @@ function abroad(q: string, suggestions: readonly T.SuggestedPlace[], language: L
   return toolError(`${said} ${offer}`, "not_found");
 }
 
-/** Why the names are offered: several places bear the asked name, or several stops do; the text names several places; none bears it and these are near it; or a place is named and these are its stations. */
-export type Offer = "alike" | "stops" | "several" | "similar" | "stations";
+/** Why the names are offered: several places bear the asked name, or several stops do; the text names several places; none bears it and these are near it; a place is named and these are its stations; or the town named has none and these stand outside it. */
+export type Offer = "alike" | "stops" | "several" | "similar" | "stations" | { readonly outside: string };
 
 /** A name offered: a place, or a station with the ids a tool takes it by (stop_id, eva_no); its Kreis where a read said it. */
 export type Offered = T.SuggestedPlace & { readonly kreis?: string | null; readonly stopId?: string | null; readonly evaNo?: string | null };
@@ -173,6 +173,17 @@ function question(q: string, language: Language, why: Offer): string {
       uk: `У «${q}» названо кілька місць, я не вгадую. Яке мається на увазі? Запитайте ще раз, вказавши одне місце та його землю (Land) або lat і lon:`,
       ro: `„${q}” numește mai multe locuri, așa că nu ghicesc. Care este cel dorit? Întrebați din nou doar cu acel loc și landul (Land) său sau cu lat și lon:`,
       tr: `"${q}" birden fazla yer adı içeriyor, tahmin etmiyorum. Hangisi kastediliyor? Lütfen yalnızca o yer ve eyaleti (Land) ile ya da lat ve lon ile yeniden sorun:`,
+    });
+  }
+  if (typeof why === "object") {
+    return pick(language, {
+      de: `In ${why.outside} finde ich „${q}“ nicht als Haltestelle. Die folgenden liegen außerhalb der Stadt, ich rate nicht. Ist eine davon gemeint? Dann bitte mit dem genauen Namen erneut fragen:`,
+      en: `I find no stop "${q}" in the town of ${why.outside}. These stand outside the town, and I do not guess. Is one of them meant? Then please ask again with its exact name:`,
+      ru: `В городе ${why.outside} я не нахожу остановки «${q}». Следующие расположены за его пределами, я не угадываю. Имеется в виду одна из них? Тогда спросите снова, указав точное название:`,
+      bg: `В град ${why.outside} не намирам спирка „${q}“. Следните са извън него, не гадая. Някоя от тях ли се има предвид? Тогава попитайте отново с точното име:`,
+      uk: `У місті ${why.outside} я не знаходжу зупинки «${q}». Наступні розташовані за його межами, я не вгадую. Мається на увазі одна з них? Тоді запитайте знову, вказавши точну назву:`,
+      ro: `În orașul ${why.outside} nu găsesc stația „${q}”. Următoarele se află în afara orașului, nu ghicesc. Vă referiți la una dintre ele? Atunci întrebați din nou cu numele exact:`,
+      tr: `${why.outside} şehrinde "${q}" durağını bulamıyorum. Aşağıdakiler şehrin dışında, tahmin etmiyorum. Bunlardan biri mi kastediliyor? Öyleyse tam adıyla yeniden sorun:`,
     });
   }
   if (why === "stations") {
@@ -249,6 +260,22 @@ export function countryIn(q: string, language: Language): string | undefined {
 }
 
 /**
+ * The town a stop's name carries ("München, Marienplatz", "Hauptbahnhof München", "Köln Nippes"), as today's server
+ * reads it (main get_departures.ts, the town out of the question): a part before or after a comma, else a word, that
+ * the place resolver says is a town's name. undefined when none is one.
+ */
+export async function townIn(q: string, ctx: ToolContext): Promise<{ name: string; code: string | null } | undefined> {
+  const comma = q.split(",").map((p) => p.trim()).filter((p) => p !== "");
+  const words = q.split(/[\s,]+/u).filter((w) => w.length >= 3 && !/\d/u.test(w));
+  // At most four reads, on the not-found path only.
+  for (const candidate of [...new Set([...(comma.length > 1 ? comma : []), ...words])].slice(0, 4)) {
+    const { place } = await lookUp(candidate, ctx);
+    if (place?.kind === "municipality") return { name: place.name ?? candidate, code: place.code ?? null };
+  }
+  return undefined;
+}
+
+/**
  * A station a text names; or none, with the answer to give where the text says something all the same. `settled`: that
  * answer stands whatever kind of station is searched (the text names a town, or several stations bear it).
  */
@@ -260,10 +287,10 @@ const stationFold = (name: string): string => normalizeName(name).replace(/\bhau
 const offered = (s: T.Station): Offered => ({ name: s.name, kind: "stop", location: s.location, districtCode: s.districtCode ?? null, stopId: s.id, evaNo: s.eva });
 
 /** A station with the Kreis it stands in, which tells it from another of its name; without it where that read fails. */
-async function inItsKreis(s: T.Station, ctx: ToolContext): Promise<{ row: Offered; meta: DataMeta }> {
+async function inItsKreis(s: T.Station, ctx: ToolContext): Promise<{ row: Offered; meta: DataMeta; town: string | undefined }> {
   const there = await ctx.api.get<T.LocationData>("describeLocation", { at: atParam(s.location) }).catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
   const district = there?.data.district;
-  return { row: { ...offered(s), kreis: district?.name ?? null, districtCode: s.districtCode ?? district?.code ?? null }, meta: there?.meta ?? NO_META };
+  return { row: { ...offered(s), kreis: district?.name ?? null, districtCode: s.districtCode ?? district?.code ?? null }, meta: there?.meta ?? NO_META, town: there?.data.gemeinde?.code };
 }
 
 /** The kinds of place that hold stations and are none. */
@@ -277,7 +304,9 @@ const atStationM = (): number => 1_000;
 /** The station that stands where the resolver says it does: of its very name, else the nearest whose name holds it. */
 async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContext): Promise<{ station: T.Station | undefined; meta: DataMeta }> {
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: name, at: atParam(at), radius_m: atStationM(), limit: 10, ...only });
-  return { station: data.find((s) => stationFold(s.name) === stationFold(name)) ?? data[0], meta };
+  // The search reads a town in the name and then answers with its whole Kreis, however far from the point.
+  const here = data.filter((s) => metres(s.location, at) <= atStationM());
+  return { station: here.find((s) => stationFold(s.name) === stationFold(name)) ?? here[0], meta };
 }
 
 /**
@@ -335,5 +364,22 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   const { at, kind, name } = found.place;
   if (holdsStations(kind)) return (kind === "municipality" ? await mainStation(name ?? q, at, only, ctx) : undefined) ?? whichStation(q, at, only, ctx);
   const there = data.find((s) => metres(s.location, at) <= atStationM());
-  return there === undefined ? stationAt(name ?? q, at, only, ctx) : { station: there, meta };
+  const beside = there === undefined ? await stationAt(name ?? q, at, only, ctx) : { station: there, meta };
+  return beside.station === undefined && data.length > 0 ? (await inKreisOnly(q, data, meta, ctx)) ?? beside : beside;
+}
+
+/**
+ * No stop stands where the text's place is, but the search holds some of the name. A town that is a Kreis too ("Fulda",
+ * 226 names in production on 2026-12-30) is searched as the whole Kreis. The town comes first: what stands in it is
+ * offered alone, else it is said that the town has none, and the Kreis's ones are offered, never taken. Undefined
+ * where the stops found are of neither: a namesake elsewhere is not offered.
+ */
+async function inKreisOnly(q: string, data: readonly T.Station[], meta: DataMeta, ctx: ToolContext): Promise<NamedStation | undefined> {
+  const town = await townIn(q, ctx);
+  if (town === undefined) return undefined;
+  const rows = await Promise.all(data.slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
+  const inTown = rows.filter((r) => r.town !== undefined && r.town === town.code);
+  const shown = inTown.length > 0 ? inTown : rows.filter((r) => r.town !== undefined && normalizeName(r.row.kreis ?? "") === normalizeName(town.name));
+  if (shown.length === 0) return undefined;
+  return { station: undefined, meta, refusal: whichOne(q, shown.map((r) => r.row), [meta, ...shown.map((r) => r.meta)], ctx.language, inTown.length > 0 ? "similar" : { outside: town.name }) };
 }

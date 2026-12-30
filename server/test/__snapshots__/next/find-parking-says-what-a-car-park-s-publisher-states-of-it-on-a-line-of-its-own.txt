@@ -1,0 +1,13 @@
+Parken um 50.000, 10.000 (Umkreis 10 km), nächste zuerst:
+1. Möniltal Parken — Rastanlage, 39,0 km, 231 Plätze, 106 frei, zu 54 % belegt, Status laut Betreiber: Plätze frei (Stand 21:53)
+   geschlossen, öffnet am 30.03. 06:00 (Mo–Fr 06:00–22:00, Sa 08:00–20:00, an Feiertagen geschlossen); Gebühr: 2 EUR; Höchstparkdauer 13 h; Behindertenstellplätze: 4; Marktweg 1, 10001 Kansilkamp
+
+Quelle: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/park_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Stand 30.03. 01:57
+Fehlt eine Angabe „frei“, veröffentlicht der Betreiber keine Belegung — das heißt nicht, dass die Anlage voll ist.
+
+Parking around 50.000, 10.000 (within 10 km), nearest first:
+1. Möniltal Parken — Rest area (Rastanlage), 39.0 km, 231 spaces, 106 free, 54 % occupied, operator's status: spaces available (as of 21:53)
+   closed, opens 2026-03-30 06:00 (Mon–Fri 06:00–22:00, Sat 08:00–20:00, closed on public holidays); fee: "2 EUR"; longest stay 13 h; spaces for disabled people: 4; Marktweg 1, 10001 Kansilkamp
+
+Source: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/park_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · As of 2026-03-30 01:57
+Where no "free" count is shown the operator publishes no occupancy — it does not mean the site is full.

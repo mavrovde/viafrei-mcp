@@ -2607,6 +2607,17 @@
           "type": "array",
           "uniqueItems": true
         }
+      },
+      {
+        "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
+        "explode": false,
+        "in": "query",
+        "name": "osm_cursor",
+        "schema": {
+          "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
+          "pattern": "^[0-9]{1,4}$",
+          "type": "string"
+        }
       }
     ],
     "listSpeedCameras": [

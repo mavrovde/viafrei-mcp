@@ -1,0 +1,7 @@
+de: OpenStreetMap verzeichnet dort insgesamt 57; die nächsten mit cursor "25".
+en: OpenStreetMap maps 57 there in all; the next ones with cursor "25".
+ru: Всего в OpenStreetMap там отмечено 57; следующие — с cursor "25".
+bg: OpenStreetMap отбелязва там общо 57; следващите — с cursor "25".
+uk: Усього в OpenStreetMap там позначено 57; наступні — з cursor "25".
+ro: OpenStreetMap indică acolo în total 57; următoarele cu cursor "25".
+tr: OpenStreetMap orada toplam 57 otopark gösteriyor; sonrakiler için cursor "25".

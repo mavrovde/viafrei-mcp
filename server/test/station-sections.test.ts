@@ -100,9 +100,9 @@ describe("the board, the alerts, parking", () => {
     expect(text([sec("service_alerts", { alerts: [] })])).toEqual([""]);
   });
   it("parking: DB's facts and the two tools at the point", () => {
-    expect(text([sec("parking_charging", { facilities: ["has_parking", "has_taxi_rank"], point: { lat: 50.943031, lon: 6.958729 } })]))
+    expect(text([sec("parking_charging", { facilities: ["parking", "taxiRank"], point: { lat: 50.943031, lon: 6.958729 } })]))
       .toEqual(["", "Parking and charging:", "- per DB: car park, taxi rank", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 50.94303, lon 6.95873."]);
-    expect(text([sec("parking_charging", { facilities: ["has_bicycle_parking"], point: null })], "de")).toEqual(["", "Parken und Laden:", "- laut DB: Fahrradstellplätze"]);
+    expect(text([sec("parking_charging", { facilities: ["bicycleParking"], point: null })], "de")).toEqual(["", "Parken und Laden:", "- laut DB: Fahrradstellplätze"]);
     expect(text([sec("parking_charging", { facilities: [], point: null })])).toEqual([""]);
     expect(text([sec("parking_charging", { facilities: [], point: { lat: 1, lon: 2 } })])).toEqual(["", "Parking and charging:", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 1.00000, lon 2.00000."]);
   });
@@ -139,7 +139,7 @@ describe("the page as the API sends it", () => {
       apiSec("platforms", { platforms: { releasedOn: null, stations: [{ name: null, total: 2, list: [{ name: null, tracks: ["1"], stated: true, facts: { stepFree: "yes" }, heightCm: { min: 76, max: 76 } }, { name: "B", tracks: [], stated: false, facts: { stepFree: "no" }, heightCm: null }] }] } }),
       apiSec("departures", { departures: [apiDep(), apiDep({ platform: "12", plannedPlatform: "11", platformChanged: true, delayMin: null, noForecast: true })] }),
       apiSec("service_alerts", { alerts: [{ header: "Bauarbeiten", lines: [], atStation: true, until: null }] }),
-      apiSec("parking_charging", { facilities: { flags: ["has_taxi_rank"], location: { lat: 50.9, lon: 6.9 } } }),
+      apiSec("parking_charging", { facilities: { flags: ["taxiRank"], location: { lat: 50.9, lon: 6.9 } } }),
     ]), "Köln");
     expect(stationPageSectionsText(p, "en", NOW).split("\n")).toEqual([
       "Köln Hbf — Station page: https://alpha.example/en/station/koeln-hbf",

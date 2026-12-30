@@ -9,6 +9,8 @@ import { banDate, banDayJsonOf, banDayLine } from "../src/tools/driving-rules.js
 import { HANDLERS } from "../src/tools/handlers.js";
 import { inputCheck } from "../src/validate.js";
 import { loadCatalogue } from "../src/catalogue.js";
+import { LANGUAGES } from "../src/presentation.js";
+import { pinned } from "./pinned.js";
 
 const at = (iso: string): Date => new Date(iso);
 
@@ -17,6 +19,12 @@ describe("the calendar of § 30 Abs. 4 StVO", () => {
     for (const easter of ["2019-04-21", "2024-03-31", "2025-04-20", "2026-04-05", "2027-03-28", "2038-04-25", "2285-03-22"]) {
       expect(easterSunday(Number(easter.slice(0, 4)))).toBe(easter);
     }
+  });
+
+  it("the twelve holidays' names in the seven languages, the German one beside each other", async () => {
+    const keys = banHolidays(2026).map((h) => h.key);
+    expect(new Set(keys).size).toBe(12);
+    await pinned("holidays", LANGUAGES.map((l) => `${l}: ${keys.map((k) => holidayName(k, l)).join("; ")}`).join("\n"));
   });
 
   it("the twelve holidays of a year, in order, the Land-only three with exactly the Länder the law names", () => {
