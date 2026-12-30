@@ -12,6 +12,7 @@ import type * as T from "../api/types.js";
 import { decimalMark, localDay, localeOf, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, str, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
+import { weekText, type DayHours } from "./opening-words.js";
 import { aroundText } from "./weather-words.js";
 
 /** Today's default and largest radius, and default list length. */
@@ -22,7 +23,6 @@ const H2_STATIONS = 5;
 type Vehicle = "car" | "truck" | undefined;
 type Address = { street?: string | null; house_number?: string | null; postcode?: string | null; city?: string | null };
 type Refill = { solution: string };
-type Opening = { day: string; from: string; to: string };
 
 const PUMP_WORDS = (): Readonly<Record<string, Readonly<Record<Language, string>>>> => ({
   gaseousHydrogen700barCar: { de: "700 bar Pkw", en: "700 bar car", ru: `700 бар, легковые`, bg: `700 бара, леки автомобили`, uk: `700 бар, легкові`, ro: `700 bar autoturisme`, tr: `700 bar otomobil` },
@@ -37,32 +37,6 @@ function pumpsText(refill: readonly Refill[], language: Language): string {
   const counts = new Map<string, number>();
   for (const p of refill) counts.set(p.solution, (counts.get(p.solution) ?? 0) + 1);
   return [...counts].map(([s, n]) => `${n > 1 ? `${n}× ` : ""}${pumpLabel(s, language)}`).join(", ");
-}
-
-const DAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "publicholidays"] as const;
-function DAY_WORDS(): Readonly<Record<Language, Readonly<Record<string, string>>>> {
-  return {
-  de: { monday: "Mo", tuesday: "Di", wednesday: "Mi", thursday: "Do", friday: "Fr", saturday: "Sa", sunday: "So", publicholidays: "Feiertage" },
-  en: { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun", publicholidays: "public holidays" }, ru: { monday: "Пн", tuesday: "Вт", wednesday: "Ср", thursday: "Чт", friday: "Пт", saturday: "Сб", sunday: "Вс", publicholidays: "праздники" }, bg: { monday: "Пн", tuesday: "Вт", wednesday: "Ср", thursday: "Чт", friday: "Пт", saturday: "Сб", sunday: "Нд", publicholidays: "празници" }, uk: { monday: "Пн", tuesday: "Вт", wednesday: "Ср", thursday: "Чт", friday: "Пт", saturday: "Сб", sunday: "Нд", publicholidays: "святкові дні" }, ro: { monday: "Lu", tuesday: "Ma", wednesday: "Mi", thursday: "Jo", friday: "Vi", saturday: "Sâ", sunday: "Du", publicholidays: "sărbători legale" }, tr: { monday: "Pzt", tuesday: "Sal", wednesday: "Çar", thursday: "Per", friday: "Cum", saturday: "Cmt", sunday: "Paz", publicholidays: "resmî tatiller" },
-};
-}
-
-/** The published periods as one line, consecutive weekdays with the same hours folded ("Mo–Fr 06:00–22:00"). */
-function openingText(opening: readonly Opening[], language: Language): string {
-  const order = DAY_ORDER as readonly string[];
-  const byDay = new Map<string, string[]>();
-  for (const p of opening) byDay.set(p.day, [...(byDay.get(p.day) ?? []), `${p.from}–${p.to}`]);
-  const days = [...DAY_ORDER.filter((d) => byDay.has(d)), ...[...byDay.keys()].filter((d) => !order.includes(d))];
-  const word = (d: string): string => DAY_WORDS()[language][d] ?? d;
-  const groups: { first: string; last: string; hours: string }[] = [];
-  for (const d of days) {
-    const hours = (byDay.get(d) ?? []).sort().join(", ");
-    const prev = groups[groups.length - 1];
-    const idx = order.indexOf(d);
-    if (prev !== undefined && idx > 0 && idx < 7 && order.indexOf(prev.last) === idx - 1 && prev.hours === hours) prev.last = d;
-    else groups.push({ first: d, last: d, hours });
-  }
-  return groups.map((g) => `${g.first === g.last ? word(g.first) : `${word(g.first)}–${word(g.last)}`} ${g.hours}`).join(", ");
 }
 
 /** The Berlin calendar day, as YYYY-MM-DD. */
@@ -92,7 +66,8 @@ function relativeIn(delta: number, language: Language): string {
   const n = Math.abs(delta);
   if (n < 60) return rtf.format(delta, "day");
   const months = Math.floor(n / 30.44);
-  if (months < 24) return rtf.format(Math.sign(delta) * months, "month");
+  // Counted, never "last month": 60 days ago is one counted month and two in the calendar.
+  if (months < 24) return new Intl.RelativeTimeFormat(localeOf(language)).format(Math.sign(delta) * months, "month");
   return rtf.format(Math.sign(delta) * Math.floor(n / 365.25), "year");
 }
 
@@ -144,7 +119,7 @@ function COPY() {
 
 function stationLine(s: T.HydrogenStation, language: Language, now: Date): string {
   const c = COPY()[language];
-  const opening = Array.isArray(s.opening) ? (s.opening as Opening[]) : null;
+  const opening = Array.isArray(s.opening) ? (s.opening as DayHours[]) : null;
   const updated = s.providerUpdatedAt === null ? null : new Date(s.providerUpdatedAt);
   const address = addressText(s.address as Address | null);
   const parts = [
@@ -152,7 +127,7 @@ function stationLine(s: T.HydrogenStation, language: Language, now: Date): strin
     ...(address === null ? [] : [address]),
     pumpsText(Array.isArray(s.refill) ? (s.refill as Refill[]) : [], language),
     ...(s.operator === null ? [] : [`${c.operator}: ${s.operator}`]),
-    opening === null ? c.hoursUnknown : `${c.hours}: ${openingText(opening, language)}`,
+    opening === null ? c.hoursUnknown : `${c.hours}: ${weekText(opening, language)}`,
     updated === null ? c.updatedUnknown : c.updated(dateText(updated, language), recordAge(updated, now, language)),
   ];
   return `${s.name ?? s.brand ?? c.unnamed} — ${parts.join(" · ")}`;

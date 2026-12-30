@@ -618,6 +618,18 @@ describe("find_charging_station", () => {
 
 describe("find_hydrogen_station", () => {
   const h2 = (o: Record<string, unknown>) => ({ ...ex<{ stations: Record<string, unknown>[] }>("listHydrogenOptions").stations[0], ...o });
+  it("how old an entry is, in the five languages Intl words: days up to 59, months up to 23, then years", async () => {
+    const ages: string[] = [];
+    atMoment("2026-12-29T12:00:00Z");
+    for (const language of ["ru", "bg", "uk", "ro", "tr"]) {
+      for (const day of ["2026-12-30", "2026-12-29", "2026-12-28", "2026-11-19", "2026-10-31", "2026-10-30", "2025-01-01", "2024-12-20", "2022-12-01"]) {
+        serve("listHydrogenOptions", { stations: [h2({ providerUpdatedAt: `${day}T08:00:00Z` })], nearest: null });
+        const line = body(await call("find_hydrogen_station", { ...at, language })).split("\n").find((l) => l.startsWith("1. "))!;
+        ages.push(`${language} ${day} ${line.split(" · ").at(-1)!}`);
+      }
+    }
+    await pinned("hydrogen", ages.join("\n"));
+  });
   it("lists the stations in the radius: name or brand, address, pumps, operator, hours, the record's age", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-22T17:00:00Z"));
@@ -685,7 +697,7 @@ describe("find_parking", () => {
     const r = await call("find_parking", { road: "a 7", kind: "any", only_with_free_spaces: false, language: "en" });
     expect(paths("listMotorwayParking")).toEqual(["/v1/motorways/A7/parking-options"]);
     expect(query("listMotorwayParking")).toEqual([{ lang: "en" }]);
-    expect(body(r)).toBe("Parking along the A7:\n1. Stunsaltal Parken — Rest area (Rastanlage), 229 spaces, last reported 32 free, 86 % occupied, operator's status: spaces available (as of 17:37, 4 h 22 min ago)");
+    expect(body(r)).toBe("Parking along the A7:\n1. Stunsaltal Parken — Rest area (Rastanlage), 229 spaces, last reported 32 free, 86 % occupied, operator's status: spaces available (as of 17:37, 4 h 22 min ago)\nFees, opening hours and who may park there are not known here.");
     expect(textOf(r).endsWith("\nWhere no \"free\" count is shown the operator publishes no occupancy — it does not mean the site is full.")).toBe(true);
   });
 
@@ -1114,7 +1126,7 @@ describe("find_place, find_poi, find_address", () => {
       '"Apotheke" in Köln:',
       "1. Pharmacy Pößfül — Apotheke, Marktweg 1, 10001 Kansilkamp, 0,2 km von Köln, 47.60983, 7.89724",
       "2. Apotheke — Marktweg, Kansilkamp, 47.60983, 7.89724",
-      "3. Einrichtung — 1, 10001, 1,8 km von Köln, 47.60983, 7.89724",
+      "3. Einrichtung — 10001, 1,8 km von Köln, 47.60983, 7.89724",
       "",
       "Stand der OpenStreetMap-Daten: 2026-02-26",
     ].join("\n"));

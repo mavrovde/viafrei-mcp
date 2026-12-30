@@ -16,7 +16,7 @@ import { autobahnLine as autobahnLineOf, headlineWords, roadEventLine as roadEve
 import { alertLines } from "../src/tools/transit-words.js";
 import { facilitiesData, facilitiesText } from "../src/tools/facilities.js";
 import { notesOnce } from "../src/presentation.js";
-import { liftsData, pageFromApi, stationPageSectionsText } from "../src/tools/station-sections.js";
+import { stationData, pageFromApi, stationPageSectionsText } from "../src/tools/station-sections.js";
 import { machineNote, translated, translatedQuote } from "../src/tools/translations.js";
 
 const autobahnLine = credited(autobahnLineOf);
@@ -210,7 +210,7 @@ describe("where a lift is", () => {
 
 describe("where a lift is, as data", () => {
   const lift = (id: string, state: "active" | "inactive", t?: T.MessageTranslation) => ({ id, kind: "elevator", position: `Halle ${id}`, state, equipmentNo: null, ...(t === undefined ? {} : { positionTranslation: t }) });
-  const lifts = (n: number, t?: T.MessageTranslation) => liftsData(pageFromApi({ pageUrl: null, sections: [{ id: "lifts", asOf: null, sources: [], lifts: Array.from({ length: n }, (_, i) => lift(String(i), "active", t)) }] }, "Musterstadt"), "ru");
+  const lifts = (n: number, t?: T.MessageTranslation) => stationData(pageFromApi({ pageUrl: null, sections: [{ id: "lifts", asOf: null, sources: [], lifts: Array.from({ length: n }, (_, i) => lift(String(i), "active", t)) }] }, "Musterstadt"), "ru");
   const units = (list: ReturnType<typeof lift>[], total: number, limit: number) => facilitiesData("ru", { station: { name: "Musterstadt" }, counts: { active: total, inactive: 0, unknown: 0 }, facilities: list } as unknown as T.StationFacilitiesData, limit);
   it("a translated position has the operator's German beside it, any other has none", () => {
     const said = { position: "зал", positionOriginal: "Halle 0", positionMachineTranslated: true };

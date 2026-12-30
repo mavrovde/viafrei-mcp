@@ -15,9 +15,10 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiError, problemCode, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
 import { log, redact } from "../log.js";
 import type * as T from "../api/types.js";
-import { decimalMark, refreshedText, toolResult, type Language, pick, roDe } from "../presentation.js";
+import { addressLine, decimalMark, refreshedText, toolResult, type Language, pick, roDe } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, type Args, type Handler, type ToolContext } from "./context.js";
 import { kmText } from "./nearby.js";
+import { openingNow } from "./opening-words.js";
 import { FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../refresh-budget.js";
 
 /** The provider's radius ceiling (MAX_RADIUS_KM) and the default radius of a fuel question. */
@@ -126,23 +127,15 @@ function berlinIso(iso: string): string {
 function stationLabel(s: T.FuelStation, a: T.FuelAddress | null): string {
   const has = (x: string | null | undefined): x is string => typeof x === "string" && x.trim() !== "";
   const who = [s.brand, s.name].filter(has)[0] ?? "Tankstelle";
-  const street = a !== null && has(a.street) ? [a.street, a.number].filter(has).join(" ") : null;
-  const town = a === null ? null : [a.postcode, a.place].filter(has).join(" ");
-  const where = [street, town].filter(has).join(", ");
-  return where === "" ? who : `${who}, ${where}`;
+  const where = addressLine(a);
+  return where === null ? who : `${who}, ${where}`;
 }
 
 /**
- * The listed stations' addresses. The contract's list item (FuelStation, listFuelOptions) carries no
- * address; only getFuelStation's FuelStationData does, and today's server names each station by its street
- * and place. So every listed station costs one more read, as many as the list's limit, in parallel; an API
- * error reads as "no address". The reads go when the list item carries the address (an API-side change).
+ * Each listed station's detail (getFuelStation), null on an API error. The list's item carries no address, and a
+ * station is named by its street and place: so every listed one costs one more read, in parallel, as many as the
+ * list's limit. The reads go when the list's item carries the address (an API-side change).
  */
-async function addressesOf(ctx: ToolContext, rows: readonly T.FuelStation[]): Promise<(T.FuelAddress | null)[]> {
-  return (await detailsOf(ctx, rows)).map((d) => d?.address ?? null);
-}
-
-/** Each listed station's detail (getFuelStation), null on an API error. */
 async function detailsOf(ctx: ToolContext, rows: readonly T.FuelStation[]): Promise<(T.FuelStationData | null)[]> {
   return Promise.all(rows.map(async (s) => {
     try {
@@ -154,8 +147,13 @@ async function detailsOf(ctx: ToolContext, rows: readonly T.FuelStation[]): Prom
   }));
 }
 
-/** The open state as observed with the price (openText): past tense; its time is the price's, said once beside the price. */
-function observedOpen(s: T.FuelStation, language: Language): string {
+/**
+ * "open until 22:00" where the hours say what holds next; else the open state as observed with the price (openText):
+ * past tense; its time is the price's, said once beside the price.
+ */
+function observedOpen(s: T.FuelStation, language: Language, now: Date): string {
+  const until = (s.openUntil ?? s.opensAt ?? null) === null ? undefined : openingNow(s, language, now);
+  if (until !== undefined) return until;
   if (s.openingState !== "open" && s.openingState !== "closed") return pick(language, { de: "Öffnungszeit unbekannt", en: "opening hours unknown", ru: `часы работы неизвестны`, bg: `работното време е неизвестно`, uk: `години роботи невідомі`, ro: `program necunoscut`, tr: `çalışma saatleri bilinmiyor` });
   return s.openingState === "open" ? pick(language, { de: "zuletzt offen", en: "open when last seen", ru: `было открыто при последней проверке`, bg: `отворено при последната проверка`, uk: `було відчинено під час останньої перевірки`, ro: `deschis la ultima verificare`, tr: `son görüldüğünde açıktı` }) : pick(language, { de: "zuletzt geschlossen", en: "closed when last seen", ru: `было закрыто при последней проверке`, bg: `затворено при последната проверка`, uk: `було зачинено під час останньої перевірки`, ro: `închis la ultima verificare`, tr: `son görüldüğünde kapalıydı` });
 }
@@ -331,7 +329,7 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
   const now = new Date();
   const lines = rows.map((s, i) => {
     const p = s.prices.find((x) => x.fuel === fuel);
-    return `${i + 1}. ${stationLabel(s, addresses[i] ?? null)} — ${p === undefined ? "–" : `${fmtPrice(p.priceEur, language)}, ${refreshedText(p.reportedAt, language, now)}`}, ${kmText(s.distanceM ?? 0, language)}, ${wholeDayOpen(details[i] ?? null, s, language, now) ?? observedOpen(s, language)}`;
+    return `${i + 1}. ${stationLabel(s, addresses[i] ?? null)} — ${p === undefined ? "–" : `${fmtPrice(p.priceEur, language)}, ${refreshedText(p.reportedAt, language, now)}`}, ${kmText(s.distanceM ?? 0, language)}, ${wholeDayOpen(details[i] ?? null, s, language, now) ?? observedOpen(s, language, now)}`;
   });
   // With no current price at all the head says it.
   const older = hasStale && !noneCurrent ? `\n${olderPricesNote(language)}` : "";
@@ -375,9 +373,9 @@ function pricesText(s: T.FuelStation, fuel: string | undefined, language: Langua
 }
 
 /** opennessText without the hours' date, which the contract does not carry. */
-function openness(s: T.FuelStation, language: Language): string {
-  if (s.openingState === "open") return pick(language, { de: "offen", en: "open", ru: `открыто`, bg: `отворено`, uk: `відчинено`, ro: `deschis`, tr: `açık` });
-  if (s.openingState === "closed") return pick(language, { de: "geschlossen", en: "closed", ru: `закрыто`, bg: `затворено`, uk: `зачинено`, ro: `închis`, tr: `kapalı` });
+function openness(s: T.FuelStation, language: Language, now: Date): string {
+  const state = openingNow(s, language, now);
+  if (state !== undefined) return state;
   return pick(language, { de: "Öffnung unbekannt", en: "opening state unknown", ru: `режим работы неизвестен`, bg: `дали е отворено, е неизвестно`, uk: `режим роботи невідомий`, ro: `stare de deschidere necunoscută`, tr: `açık olup olmadığı bilinmiyor` });
 }
 
@@ -451,7 +449,7 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   const head = pick(language, { de: `Tankstellen um ${around} (Umkreis ${radiusKm} km)${filters}:`, en: `Filling stations around ${around} (within ${radiusKm} km)${filters}:`, ru: `АЗС вокруг ${around} (радиус ${radiusKm} км)${filters}:`, bg: `Бензиностанции около ${around} (радиус ${radiusKm} км)${filters}:`, uk: `АЗС навколо ${around} (радіус ${radiusKm} км)${filters}:`, ro: `Benzinării în jurul ${around} (rază ${radiusKm} km)${filters}:`, tr: `${around} çevresindeki akaryakıt istasyonları (yarıçap ${radiusKm} km)${filters}:` });
   const lines = r.data.map((s, i) => {
     const d = details[i] ?? null;
-    return `${i + 1}. ${stationLabel(s, d?.address ?? null)} — ${[pricesText(s, fuel, language, now), kmText(s.distanceM ?? 0, language), hoursOpenness(d, language, now) ?? openness(s, language)].join(", ")}`;
+    return `${i + 1}. ${stationLabel(s, d?.address ?? null)} — ${[pricesText(s, fuel, language, now), kmText(s.distanceM ?? 0, language), hoursOpenness(d, language, now) ?? openness(s, language, now)].join(", ")}`;
   });
   // Today's block of the stations OpenStreetMap maps without a price, when the API lists them.
   const osm = osmFuelLines(language, (q as { osmUnpriced?: readonly T.OsmFuelStation[] }).osmUnpriced ?? []);

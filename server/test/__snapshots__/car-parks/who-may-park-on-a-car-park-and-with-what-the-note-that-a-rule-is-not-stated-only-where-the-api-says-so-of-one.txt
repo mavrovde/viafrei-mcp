@@ -1,0 +1,7 @@
+de: Steht neben einem Namen nicht, wer dort parken darf, ist es nicht angegeben.
+en: Where it is not said beside a name who may park there, it is not stated.
+ru: Если рядом с названием не сказано, кому можно там парковаться, это не указано.
+bg: Където до името не пише кой може да паркира там, това не е посочено.
+uk: Якщо поруч із назвою не сказано, кому можна там паркуватися, це не вказано.
+ro: Unde lângă nume nu scrie cine poate parca acolo, acest lucru nu este precizat.
+tr: Adın yanında kimin park edebileceği yazmıyorsa, bu belirtilmemiştir.

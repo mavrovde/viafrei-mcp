@@ -1,0 +1,7 @@
+de: Keine weiteren Parkplätze.
+en: No further car parks.
+ru: Больше парковок нет.
+bg: Няма повече паркинги.
+uk: Більше парковок немає.
+ro: Nu mai sunt alte parcări.
+tr: Başka otopark yok.

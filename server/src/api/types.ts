@@ -4,6 +4,16 @@
  */
 import type { LatLon } from "./client.js";
 
+/** API 2.39: the opening state now with its end, and the published hours; every field is absent before that release. */
+export type OpeningTimes = { weekdays: string[]; publicHolidays: boolean; from: string; to: string };
+export type OpeningException = { from: string | null; to: string | null; open: boolean | null; text: string | null };
+/** `alwaysOpen` null: the hours could not be read whole, `text` holds them. `publicHolidays`: stated, closed or not_stated. */
+export type OpeningHours = { alwaysOpen: boolean | null; times: OpeningTimes[] | null; publicHolidays: string; exceptions: OpeningException[]; text: string | null };
+export type OpeningFacts = { openingState?: string; openUntil?: string | null; opensAt?: string | null; openingHours?: OpeningHours | null };
+/** API 2.39: who may park on a car park, with what, and what says so (OSMCarPark, Poi); null: not stated; absent before that release. */
+export type CarParkRule = { whoMayPark?: string[] | null; forVehicles?: string[] | null; ruleStatedBy?: string[] | null };
+export type WhoMayPark = "public" | "visitors" | "customers" | "permit" | "residents" | "employees" | "disabled" | "delivery" | "emergency_services" | "private" | "not_public" | "other";
+export type ParkingVehicle = "car" | "electric_car" | "shared_car" | "taxi" | "service_vehicle" | "lorry" | "coach" | "motorhome" | "bicycle";
 /** The closed lists whose values are said in words, as the contract has them (test/closed-lists.test.ts compares them). */
 export type PriceBasis = "net" | "gross" | "not_stated";
 export type OsmType = "node" | "way" | "relation";
@@ -62,10 +72,10 @@ export type AddressObject = { name: string; alsoNamed: string[]; kinds: { catego
 export type AddressData = { addresses: Address[]; objects?: AddressObject[] };
 /** FuelStation */
 export type FuelPrice = { fuel: string; priceEur: number; reportedAt: string; current: boolean };
-export type FuelStation = { id: string; name: string; brand: string | null; location: LatLon; distanceM?: number; openingState: string; prices: FuelPrice[] };
+export type FuelStation = { id: string; name: string; brand: string | null; location: LatLon; distanceM?: number; openingState: string; prices: FuelPrice[] } & OpeningFacts;
 /** FuelStationData (getFuelStation): one station with its postal address. */
 export type FuelAddress = { street: string | null; number: string | null; postcode: string | null; place: string | null };
-export type FuelStationData = { id: string; name: string | null; brand: string | null; location: LatLon; address: FuelAddress | null; aroundTheClock: boolean; openingState: string; prices: FuelPrice[] ;
+export type FuelStationData = OpeningFacts & { id: string; name: string | null; brand: string | null; location: LatLon; address: FuelAddress | null; aroundTheClock: boolean; openingState: string; prices: FuelPrice[] ;
   /** Proposed (today's detail_refreshed_at and its freshness): when the station's opening hours were last read. */
   hoursRefreshedAt?: string | null; hoursFreshness?: "fresh" | "stale" | null;
 };
@@ -117,12 +127,17 @@ export type HydrogenStation = {
 export type HydrogenData = { stations: HydrogenStation[]; nearest: HydrogenStation | null };
 /** ParkingSite */
 /** OSMCarPark (ParkingMeta.around.osmCarParks): an OpenStreetMap car park (ODbL), no capacity, no occupancy. */
-export type OsmCarPark = {
+export type OsmCarPark = CarParkRule & {
   id: string; name: string | null; operator: string | null; street: string | null; houseNo: string | null; zip: string | null; town: string | null;
   location: LatLon; distanceM: number;
 };
 /** ParkingMeta.around: null fields where not read (a lorry or rest-area question, a key without OpenStreetMap). */
-export type ParkingAround = { osmCarParks: OsmCarPark[] | null; osmDataAsOf: string | null; roadContext: ParkingContextItem[] | null } | null;
+export type ParkingAround = {
+  osmCarParks: OsmCarPark[] | null;
+  /** API 2.39: which page osmCarParks is; its total counts them before same-named ones are joined. */
+  osmPage?: { total: number; nextCursor: string | null; hasMore: boolean };
+  osmDataAsOf: string | null; roadContext: ParkingContextItem[] | null;
+} | null;
 /** The publisher's facts of an entry, as published. */
 export type ContextFacts = Readonly<Record<string, unknown>> | null;
 /** ParkingContextItem: a town's coach place or on-street bay beside the parking sites; kindTotal and kindVariants count its kind around the point. */
@@ -137,7 +152,14 @@ export type RoadContextKind = { kind: string; name?: string | null; radiusM: num
 export type RoadContextData = { kinds: RoadContextKind[]; cameras: { radiusM: number; total: number; items: { id: string; label: string | null; distanceM: number; sourceFamily: string }[] } };
 /** MotorwayParkingMeta.scope (ParkingScope): what listMotorwayParking keeps over every page, whatever limit asks. `sites` still counts the sites of a family that needs terms (a page of only such sites is answered empty, they are counted here); a report the terms hold back counts as none, so such a site is one of `withoutOccupancy`. */
 export type ParkingScope = { sites: number; withoutOccupancy: number };
-export type ParkingSite = {
+/** API 2.39: what a car park's publisher states of it; null: not stated; absent before that release. */
+export type ParkingFee = { charged: boolean | null; text: string | null; hours: string | null };
+export type ParkingStay = { minutes: number | null; unlimited: boolean; text: string };
+export type ParkingFacts = OpeningFacts & {
+  fee?: ParkingFee | null; maxStay?: ParkingStay | null; note?: string | null; address?: FuelAddress | null; addressText?: string | null;
+  capacityTotal?: number | null; capacityDisabled?: number | null; factsUpdatedAt?: string | null; factsReadAt?: string | null;
+};
+export type ParkingSite = ParkingFacts & {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
   /** `percent`: how full, as the source publishes it, where it states no counts (the Toll Collect SID: free and total always null). */
   occupancy: { free: number | null; total: number | null; percent?: number | null; state: string; observedAt: string | null } | null; termsRequired: boolean;
@@ -172,7 +194,7 @@ export type SpeedCamera = { id: string; kind: string; enforces: string | null; s
 };
 export type SpeedData = { official: SpeedCamera[]; officialTotal: number; osm: SpeedCamera[]; osmTotal: number };
 /** Poi, PoiPage */
-export type Poi = {
+export type Poi = CarParkRule & {
   name: string | null; brand?: string | null; location: LatLon; dataAsOf?: string | null; category: string; kind: string | null; street: string | null; number: string | null; postcode: string | null; place: string | null; distanceM: number | null;
   /** Proposed (today's): the nearest address of an object without one (another OSM object's, said as such), and the Land of its extract (AGS key) where it vouches for it. */
   nearestAddress?: { street: string | null; number: string | null; postcode: string | null; place: string | null; distanceM: number } | null;
@@ -194,7 +216,9 @@ export type NearbyData = {
   /** Proposed (today's): the charging point register's release where a register row is among the charging rows shown. */
   chargingRegister?: { releasedOn: string | null } | null;
   /** Proposed (today's PARKING_OSM_NEAR): car parks OpenStreetMap maps near the point (ODbL, no capacity or occupancy). */
-  osmParking?: { id: string; name: string; distanceM: number }[];
+  osmParking?: ({ id: string; name: string | null; distanceM: number } & CarParkRule)[];
+  /** API 2.39: how many car parks OpenStreetMap maps in the radius. */
+  osmParkingTotal?: number;
   /** total: API 2.1.1, the need's places within radiusM in all, of which places lists the nearest. */
   needs?: NearbyNeed[];
 };
@@ -475,6 +499,11 @@ export type ParkingBay = {
 export type ParkingBayCounts = { total: number; sensors: number; free: number; occupied: number; unknown: number; staticSites: number; staticSpaces: number };
 export type ParkingBaysData = { kind: string; counts: ParkingBayCounts; bays: ParkingBay[] };
 
+/** API 2.39: what DB's register states of a station's facilities (each it has or has not), its telephone and its staffed services. */
+export type StationFacility = "parking" | "bicycleParking" | "localPublicTransport" | "publicFacilities" | "lockerSystem" | "taxiRank" | "travelNecessities" | "wifi" | "travelCentre" | "railwayMission" | "dbLounge" | "lostAndFound" | "carRental";
+export type StationService = "information_desk" | "local_service" | "mobility_service";
+export type StationStaff = OpeningFacts & { service: string; onSite: boolean | null; meetingPoint: string | null };
+export type StationServices = { facilities?: { facility: string; present: boolean }[]; servicePhone?: string | null; mobilityService?: string | null; staff?: StationStaff[] };
 /** getStationPage, as describe_station says it (pageFromApi reads the API's StationPageEnvelope.data into it): today's station page, its sections built by the page's own rules. */
 export type RailLamp = "red" | "yellow" | "green" | "unknown";
 export type RailReason = { kind: "late" | "cancelled" | "median" | "platform" | "alert" | "sight" | "line"; n?: number; of?: number; side?: "dep" | "arr" | "both"; min?: number; line?: string; long?: boolean; lamp?: RailLamp };
@@ -490,7 +519,7 @@ export type StationPageSection = {
   lamp?: RailLamp; reasons?: RailReason[]; lines?: { line: string; long: boolean; lamp: RailLamp }[];
   platforms?: StationPagePlatform[]; blocked?: StationPagePlatform[]; steplessAccess?: "yes" | "partial" | "no" | "unknown" | null;
   units?: StationPageLift[]; rows?: StationPageDeparture[]; alerts?: StationPageAlert[];
-  facilities?: string[]; point?: LatLon | null;
+  facilities?: string[]; services?: StationServices; point?: LatLon | null;
 };
 /** pageUrl: null for a stop DB's register does not hold that no station page lists (API 2.0.4). */
 export type StationPage = { station: { name: string }; pageUrl: string | null; sections: StationPageSection[] } | null;
@@ -507,7 +536,7 @@ export type ApiPageSection = {
   platforms?: { releasedOn: string | null; stations: { name: string | null; total: number; list: { name: string | null; tracks: string[]; stated: boolean; facts: { stepFree: Access }; heightCm: { min: number; max: number } | null }[] }[] };
   departures?: { plannedAt: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; platformChanged: boolean; delayMin: number | null; cancelled: boolean; noForecast: boolean; otherNames?: readonly string[] }[];
   alerts?: StationPageAlert[];
-  facilities?: { flags: string[]; location: LatLon | null };
+  facilities?: { flags: string[]; location: LatLon | null } & StationServices;
 };
 /**
  * pageUrl: a register station's page; for a stop the register does not hold, its page under the nearest station page

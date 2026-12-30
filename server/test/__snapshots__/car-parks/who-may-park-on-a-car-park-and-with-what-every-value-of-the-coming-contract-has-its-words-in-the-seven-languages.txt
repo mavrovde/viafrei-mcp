@@ -1,0 +1,188 @@
+public
+de: öffentlich
+en: public
+ru: для всех
+bg: за всички
+uk: для всіх
+ro: pentru toți
+tr: herkese açık
+
+visitors
+de: nur für Besucher
+en: only for visitors
+ru: только для посетителей
+bg: само за посетители
+uk: лише для відвідувачів
+ro: numai pentru vizitatori
+tr: yalnızca ziyaretçiler için
+
+customers
+de: nur für Kunden
+en: only for customers
+ru: только для клиентов
+bg: само за клиенти
+uk: лише для клієнтів
+ro: numai pentru clienți
+tr: yalnızca müşteriler için
+
+permit
+de: nur für Inhaber einer Parkberechtigung
+en: only for permit holders
+ru: только для владельцев разрешения на парковку
+bg: само за притежатели на разрешително за паркиране
+uk: лише для власників дозволу на паркування
+ro: numai pentru titulari ai unui permis de parcare
+tr: yalnızca park izni sahipleri için
+
+residents
+de: nur für Anwohner
+en: only for residents
+ru: только для местных жителей
+bg: само за местни жители
+uk: лише для місцевих мешканців
+ro: numai pentru riverani
+tr: yalnızca bölge sakinleri için
+
+employees
+de: nur für Beschäftigte
+en: only for staff
+ru: только для сотрудников
+bg: само за служители
+uk: лише для працівників
+ro: numai pentru angajați
+tr: yalnızca çalışanlar için
+
+disabled
+de: nur für Inhaber eines Behindertenparkausweises
+en: only for holders of a disabled parking permit
+ru: только для владельцев парковочного удостоверения инвалида
+bg: само за притежатели на карта за паркиране за хора с увреждания
+uk: лише для власників паркувальної картки для осіб з інвалідністю
+ro: numai pentru titulari ai unui card de parcare pentru persoane cu dizabilități
+tr: yalnızca engelli park kartı sahipleri için
+
+delivery
+de: nur für Lieferverkehr
+en: only for deliveries
+ru: только для доставки
+bg: само за доставки
+uk: лише для доставки
+ro: numai pentru livrări
+tr: yalnızca teslimat araçları için
+
+emergency_services
+de: nur für Einsatzkräfte (Feuerwehr, Polizei)
+en: only for emergency services (fire brigade, police)
+ru: только для экстренных служб (пожарные, полиция)
+bg: само за спешни служби (пожарна, полиция)
+uk: лише для екстрених служб (пожежники, поліція)
+ro: numai pentru servicii de urgență (pompieri, poliție)
+tr: yalnızca acil durum ekipleri (itfaiye, polis) için
+
+private
+de: privat, nur mit Erlaubnis des Eigentümers
+en: private, only with the owner's permission
+ru: частная территория, только с разрешения владельца
+bg: частен имот, само с разрешение на собственика
+uk: приватна територія, лише з дозволу власника
+ro: privat, numai cu acordul proprietarului
+tr: özel, yalnızca sahibinin izniyle
+
+not_public
+de: nicht öffentlich
+en: not public
+ru: не для общего пользования
+bg: не е за обществено ползване
+uk: не для загального користування
+ro: fără acces public
+tr: halka açık değil
+
+other
+de: nur für eine andere Gruppe
+en: only for another group
+ru: только для другой группы
+bg: само за друга група
+uk: лише для іншої групи
+ro: numai pentru alt grup
+tr: yalnızca başka bir grup için
+
+car
+de: nur für Pkw
+en: only for cars
+ru: только для легковых автомобилей
+bg: само за леки автомобили
+uk: лише для легкових автомобілів
+ro: numai pentru autoturisme
+tr: yalnızca otomobiller için
+
+electric_car
+de: nur für Elektroautos
+en: only for electric cars
+ru: только для электромобилей
+bg: само за електромобили
+uk: лише для електромобілів
+ro: numai pentru mașini electrice
+tr: yalnızca elektrikli otomobiller için
+
+shared_car
+de: nur für Carsharing-Autos
+en: only for shared cars
+ru: только для автомобилей каршеринга
+bg: само за споделени автомобили
+uk: лише для автомобілів каршерингу
+ro: numai pentru mașini de car sharing
+tr: yalnızca paylaşımlı otomobiller için
+
+taxi
+de: nur für Taxis
+en: only for taxis
+ru: только для такси
+bg: само за таксита
+uk: лише для таксі
+ro: numai pentru taxiuri
+tr: yalnızca taksiler için
+
+service_vehicle
+de: nur für Dienstfahrzeuge
+en: only for service vehicles
+ru: только для служебных автомобилей
+bg: само за служебни автомобили
+uk: лише для службових автомобілів
+ro: numai pentru vehicule de serviciu
+tr: yalnızca hizmet araçları için
+
+lorry
+de: nur für Lkw
+en: only for lorries
+ru: только для грузовиков
+bg: само за камиони
+uk: лише для вантажівок
+ro: numai pentru camioane
+tr: yalnızca kamyonlar için
+
+coach
+de: nur für Reisebusse
+en: only for coaches
+ru: только для туристических автобусов
+bg: само за туристически автобуси
+uk: лише для туристичних автобусів
+ro: numai pentru autocare
+tr: yalnızca tur otobüsleri için
+
+motorhome
+de: nur für Wohnmobile
+en: only for motorhomes
+ru: только для автодомов
+bg: само за кемпери
+uk: лише для автодомів
+ro: numai pentru autorulote
+tr: yalnızca motokaravanlar için
+
+bicycle
+de: nur für Fahrräder
+en: only for bicycles
+ru: только для велосипедов
+bg: само за велосипеди
+uk: лише для велосипедів
+ro: numai pentru biciclete
+tr: yalnızca bisikletler için

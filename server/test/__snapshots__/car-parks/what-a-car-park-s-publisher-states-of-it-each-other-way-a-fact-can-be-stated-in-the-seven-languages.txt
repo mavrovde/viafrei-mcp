@@ -1,0 +1,80 @@
+free
+de: kostenlos
+en: free of charge
+ru: бесплатно
+bg: безплатно
+uk: безкоштовно
+ro: gratuit
+tr: ücretsiz
+
+charged
+de: gebührenpflichtig
+en: a fee is charged
+ru: платно
+bg: платено
+uk: платно
+ro: cu plată
+tr: ücretli
+
+charged at hours
+de: gebührenpflichtig 8-18 Uhr
+en: a fee is due "8-18 Uhr"
+ru: плата взимается "8-18 Uhr"
+bg: такса се дължи "8-18 Uhr"
+uk: плата стягується "8-18 Uhr"
+ro: taxa se plătește "8-18 Uhr"
+tr: ücretli saatler "8-18 Uhr"
+
+words alone
+de: Gebühr: siehe Aushang
+en: fee: "siehe Aushang"
+ru: плата: "siehe Aushang"
+bg: такса: "siehe Aushang"
+uk: плата: "siehe Aushang"
+ro: taxă: "siehe Aushang"
+tr: ücret: "siehe Aushang"
+
+unlimited
+de: Parkdauer unbegrenzt
+en: no limit on the stay
+ru: время стоянки не ограничено
+bg: без ограничение на престоя
+uk: час стоянки не обмежено
+ro: durată de parcare nelimitată
+tr: park süresi sınırsız
+
+days
+de: Höchstparkdauer 3 Tage
+en: longest stay 3 days
+ru: стоянка не дольше 3 дн.
+bg: най-дълъг престой 3 дни
+uk: стоянка не довше 3 дн.
+ro: durata maximă 3 zile
+tr: en uzun park süresi 3 gün
+
+many days
+de: Höchstparkdauer 21 Tage
+en: longest stay 21 days
+ru: стоянка не дольше 21 дн.
+bg: най-дълъг престой 21 дни
+uk: стоянка не довше 21 дн.
+ro: durata maximă 21 de zile
+tr: en uzun park süresi 21 gün
+
+words
+de: Höchstparkdauer 3 Std.
+en: longest stay "3 Std."
+ru: стоянка не дольше "3 Std."
+bg: най-дълъг престой "3 Std."
+uk: стоянка не довше "3 Std."
+ro: durata maximă "3 Std."
+tr: en uzun park süresi "3 Std."
+
+no space for disabled people
+de: keine Behindertenstellplätze
+en: no spaces for disabled people
+ru: мест для людей с инвалидностью нет
+bg: няма места за хора с увреждания
+uk: місць для людей з інвалідністю немає
+ro: fără locuri pentru persoane cu dizabilități
+tr: engelliler için yer yok

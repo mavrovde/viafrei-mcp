@@ -10,7 +10,8 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
-import { atParam, isResult, num, position, radiusM, str, type Handler } from "./context.js";
+import type { DataMeta } from "../api/client.js";
+import { atParam, isResult, num, optionalRead, position, radiusM, str, type Handler, type ToolContext } from "./context.js";
 import { haversineM } from "./location.js";
 import { byName, isNamed, lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
 import { searchedLine } from "./reach.js";
@@ -128,18 +129,29 @@ function landOf(p: T.PlaceItem, language: Language): string | null {
 }
 
 /** "Essen — Stadt/Gemeinde, Nordrhein-Westfalen, 306 km, 51.45560, 7.01160": kind, Land, distance, coordinate. */
-function line(p: T.PlaceItem, language: Language, near: boolean): string {
+function line(p: T.PlaceItem, language: Language, near: boolean, abroad = false): string {
   const land = landOf(p, language);
   const parts = [
     wordOf(KIND_WORD(), p.kind)?.[language] ?? null,
     land,
     kreisWord(p.kreis, language),
+    abroad ? pick(language, { de: "wohl nicht in Deutschland", en: "probably not in Germany", ru: "вероятно, не в Германии", bg: "вероятно не е в Германия", uk: "імовірно, не в Німеччині", ro: "probabil nu în Germania", tr: "muhtemelen Almanya'da değil" }) : null,
     near && p.distanceM !== undefined ? `${(p.distanceM / 1000).toFixed(0)} km` : null,
     `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`,
   ];
   // An English answer gives the English name beside the German one, which signs and local apps use.
   const name = language === "en" && p.nameEn !== undefined && p.nameEn.trim() !== "" && p.nameEn !== p.name ? `${p.name} (${p.nameEn.trim()})` : p.name;
   return `${name} — ${parts.filter((x) => x !== null && x !== "").join(", ")}`;
+}
+
+/**
+ * The rows that by the API may stand outside Germany, with the reads that say so: coaches stop abroad too ("Paris (Bercy Seine)"), and
+ * only such a stop is held without a Land. Which country it is, the API does not say.
+ */
+async function standAbroad(rows: readonly T.PlaceItem[], ctx: ToolContext): Promise<ReadonlyMap<T.PlaceItem, DataMeta>> {
+  const unplaced = rows.filter((p) => (p.kind === "station_area" || p.kind === "stop") && (p.districtCode ?? null) === null && p.kreis === undefined);
+  const reads = await Promise.all(unplaced.map((p) => optionalRead<T.LocationData>(ctx, "describeLocation", { at: atParam(p.location) })));
+  return new Map(unplaced.flatMap((p, i) => (reads[i]?.data.mayLieOutsideGermany === true ? [[p, reads[i].meta] as const] : [])));
 }
 
 export const findPlace: Handler = async (args, ctx) => {
@@ -183,8 +195,9 @@ export const findPlace: Handler = async (args, ctx) => {
   const n = rows.length;
   // The API lists the places of the name first: with a similar one on the page, no further one of the name follows.
   const head = r.meta.page?.hasMore === true && named.length === r.data.length ? c.more(query, n, MAX_RESULTS) : n === 1 ? c.one(query) : c.head(query, n);
+  const abroad = await standAbroad(rows, ctx);
   // The place index is reference data: its day, never the clock time of its load or of this read; no day known,
   // none said or sent (no _meta.asOf, asOfLocal or structured asOf, rather than the time of this read).
   const asOf = typeof r.meta.asOf === "string" ? r.meta.asOf : undefined;
-  return toolResult([head, ...rows.map((p, i) => `${i + 1}. ${line(p, language, at !== undefined)}`)].join("\n"), [r.meta], language, asOf === undefined ? { asOf: null } : { asOfLabel: asOfDayLabel(asOf, language) });
+  return toolResult([head, ...rows.map((p, i) => `${i + 1}. ${line(p, language, at !== undefined, abroad.has(p))}`)].join("\n"), [r.meta, ...abroad.values()], language, asOf === undefined ? { asOf: null } : { asOfLabel: asOfDayLabel(asOf, language) });
 };

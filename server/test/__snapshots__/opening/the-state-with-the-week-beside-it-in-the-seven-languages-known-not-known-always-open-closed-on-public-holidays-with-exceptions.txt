@@ -1,0 +1,44 @@
+known
+de: offen bis 22:00 (Mo–Fr 06:00–22:00)
+en: open until 22:00 (Mon–Fri 06:00–22:00)
+ru: открыто до 22:00 (Пн–Пт 06:00–22:00)
+bg: отворено до 22:00 (Пн–Пт 06:00–22:00)
+uk: відчинено до 22:00 (Пн–Пт 06:00–22:00)
+ro: deschis până la 22:00 (Lu–Vi 06:00–22:00)
+tr: 22:00 saatine kadar açık (Pzt–Cum 06:00–22:00)
+
+not known
+de: Öffnungszeiten Mo–Fr 06:00–22:00, ob jetzt offen ist, ist nicht bekannt
+en: opening hours Mon–Fri 06:00–22:00, whether it is open now is not known
+ru: часы работы Пн–Пт 06:00–22:00, открыто ли сейчас, неизвестно
+bg: работно време Пн–Пт 06:00–22:00, дали е отворено сега, не е известно
+uk: години роботи Пн–Пт 06:00–22:00, чи відчинено зараз, невідомо
+ro: program Lu–Vi 06:00–22:00, nu se știe dacă este deschis acum
+tr: çalışma saatleri Pzt–Cum 06:00–22:00, şu anda açık olup olmadığı bilinmiyor
+
+always, but closed now
+de: geschlossen, öffnet am 31.12. 06:00 (sonst rund um die Uhr)
+en: closed, opens 2026-12-31 06:00 (otherwise around the clock)
+ru: закрыто, откроется 31.12 06:00 (в остальное время круглосуточно)
+bg: затворено, отваря на 31.12 06:00 (иначе денонощно)
+uk: зачинено, відчиниться 31.12 06:00 (в інший час цілодобово)
+ro: închis, se deschide pe 31.12 06:00 (în rest non-stop)
+tr: kapalı, açılış 31/12 06:00 (diğer zamanlarda 24 saat)
+
+public holidays
+de: offen bis 22:00 (Mo–Fr 06:00–22:00, an Feiertagen geschlossen)
+en: open until 22:00 (Mon–Fri 06:00–22:00, closed on public holidays)
+ru: открыто до 22:00 (Пн–Пт 06:00–22:00, в праздники закрыто)
+bg: отворено до 22:00 (Пн–Пт 06:00–22:00, затворено на празници)
+uk: відчинено до 22:00 (Пн–Пт 06:00–22:00, у святкові дні зачинено)
+ro: deschis până la 22:00 (Lu–Vi 06:00–22:00, închis de sărbătorile legale)
+tr: 22:00 saatine kadar açık (Pzt–Cum 06:00–22:00, resmî tatillerde kapalı)
+
+exceptions
+de: offen bis 22:00 (Mo–Fr 06:00–22:00); Ausnahme: geschlossen 31.12. 14:00 – 01.01.2027 06:00, offen 06.01.2027 08:00 – 06.01.2027 12:00
+en: open until 22:00 (Mon–Fri 06:00–22:00); exception: closed 2026-12-31 14:00 – 2027-01-01 06:00, open 2027-01-06 08:00 – 2027-01-06 12:00
+ru: открыто до 22:00 (Пн–Пт 06:00–22:00); исключение: закрыто 31.12 14:00 – 01.01.2027 06:00, открыто 06.01.2027 08:00 – 06.01.2027 12:00
+bg: отворено до 22:00 (Пн–Пт 06:00–22:00); изключение: затворено 31.12 14:00 – 01.01.2027 г. 06:00, отворено 06.01.2027 г. 08:00 – 06.01.2027 г. 12:00
+uk: відчинено до 22:00 (Пн–Пт 06:00–22:00); виняток: зачинено 31.12 14:00 – 01.01.2027 06:00, відчинено 06.01.2027 08:00 – 06.01.2027 12:00
+ro: deschis până la 22:00 (Lu–Vi 06:00–22:00); excepție: închis 31.12 14:00 – 01.01.2027 06:00, deschis 06.01.2027 08:00 – 06.01.2027 12:00
+tr: 22:00 saatine kadar açık (Pzt–Cum 06:00–22:00); istisna: kapalı 31/12 14:00 – 01.01.2027 06:00, açık 06.01.2027 08:00 – 06.01.2027 12:00

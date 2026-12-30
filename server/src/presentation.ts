@@ -155,6 +155,27 @@ export function checkedStamp(meta: DataMeta, families: ReadonlySet<string>, chan
   return { asOf: checked, asOfLabel: `${head}, ${pick(language, { de: "unverändert seit", en: "unchanged since", ru: "без изменений с", bg: "без промяна от", uk: "без змін з", ro: "neschimbat din", tr: "son değişiklik" })} ${standTime(changedAt, language, now)}` };
 }
 
+/** The provider's text, one line, cut at a word near `max` characters. */
+export const excerpt = (t: string, max = 160): string => {
+  const one = t.replace(/\s+/gu, " ").trim();
+  if (one.length <= max) return one;
+  const cut = one.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20))}…`;
+};
+
+export type PostalAddress = { readonly street: string | null; readonly number: string | null; readonly postcode: string | null; readonly place: string | null };
+
+/** An address on one line, "Bahnhofstraße 5, 10117 Berlin"; a house number "0" is a mapper's placeholder. Null for none. */
+export function addressLine(a: PostalAddress | null | undefined): string | null {
+  if (a === null || a === undefined) return null;
+  const line = (...parts: (string | null)[]): string => parts.map((x) => x?.trim() ?? "").filter((x) => x !== "").join(" ");
+  const number = a.number?.trim() === "0" ? null : a.number;
+  // A number without a street is an address where the place itself is numbered (a Hallig, a hamlet), so only beside a town.
+  const street = line(a.street) === "" && line(a.place) === "" ? "" : line(a.street, number);
+  const out = [street, line(a.postcode, a.place)].filter((x) => x !== "").join(", ");
+  return out === "" ? null : out;
+}
+
 /** Same Berlin calendar day (today's sameBerlinDay). */
 export const sameBerlinDay = (a: Date, b: Date): boolean => berlinDay(a) === berlinDay(b);
 

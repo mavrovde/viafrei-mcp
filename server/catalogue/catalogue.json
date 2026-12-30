@@ -332,7 +332,7 @@
     },
     {
       "name": "find_parking",
-      "description": "Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with spaces, amenities (WC), published free spaces and forecast. Use when asked where to park or leave the car for the train (\"Parkhaus in Köln\", \"Rastplatz A3\", \"P+R\"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA apart. No \"free now\" means no published count, not full. No prices: for \"was kostet\" say so, no call. Show each source's attribution.",
+      "description": "Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with who may park, spaces, amenities (WC), published free spaces and forecast, hours and fee where published. Use when asked where to park or leave the car for the train (\"Parkhaus in Köln\", \"Rastplatz A3\", \"P+R\"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA apart. No \"free now\" means no published count, not full. Show each source's attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -375,7 +375,7 @@
           },
           "kind": {
             "default": "any",
-            "description": "Which kind of parking: \"car_park\" = public car park (Parkhaus/Parkplatz), \"park_and_ride\" = P+R beside a station, \"truck\" = lorry parking, \"any\" = all of them. Default \"any\". \"disabled_badge\" = on-street bays reserved for a disabled parking permit (Behindertenparkplatz, Schwerbehindertenparkplatz), where a municipality publishes them, with a sensor's free/occupied where one is fitted — pass it only when such a bay was asked for; it is never part of \"any\" and takes place or lat+lon, not road. Rest areas are NOT a kind we can filter: no source we hold classifies them, so for \"Rastanlage\"/\"Raststätte\"/\"rest area\" leave kind out (\"truck\" when lorry spaces were asked for); \"rest_area\" is still accepted and answered as \"any\", with a sentence saying why. Pass a kind only when the person named one — a lorry driver asking for a break wants \"truck\", someone leaving the car for the train wants \"park_and_ride\". \"motorhome\" = motorhome places (Wohnmobilstellplatz) and \"bicycle\" = bicycle parking, both from lists some cities publish, with place or lat+lon, not road; these are searched only within a short distance (usually 500 m), which radius_km does not widen, so pass a place near the target. A caravan or a coach is none of these: leave the argument out rather than filtering a tourist into lorry bays.",
+            "description": "Which kind of parking: \"car_park\" = car park (Parkhaus/Parkplatz), \"park_and_ride\" = P+R beside a station, \"truck\" = lorry parking, \"any\" = all of them. Default \"any\". \"disabled_badge\" = on-street bays reserved for a disabled parking permit (Behindertenparkplatz, Schwerbehindertenparkplatz), where a municipality publishes them, with a sensor's free/occupied where one is fitted — pass it only when such a bay was asked for; it is never part of \"any\" and takes place or lat+lon, not road. Rest areas are NOT a kind we can filter: no source we hold classifies them, so for \"Rastanlage\"/\"Raststätte\"/\"rest area\" leave kind out (\"truck\" when lorry spaces were asked for); \"rest_area\" is still accepted and answered as \"any\", with a sentence saying why. Pass a kind only when the person named one — a lorry driver asking for a break wants \"truck\", someone leaving the car for the train wants \"park_and_ride\". \"motorhome\" = motorhome places (Wohnmobilstellplatz) and \"bicycle\" = bicycle parking, both from lists some cities publish, with place or lat+lon, not road; these are searched only within a short distance (usually 500 m), which radius_km does not widen, so pass a place near the target. A caravan or a coach is none of these: leave the argument out rather than filtering a tourist into lorry bays.",
             "type": "string",
             "enum": [
               "any",
@@ -442,6 +442,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 10
+          },
+          "cursor": {
+            "description": "The next page of OpenStreetMap's car parks: _meta.nextCursor of the previous result, with the same place and filters. Omit for the first page.",
+            "type": "string",
+            "pattern": "^[0-9]{1,4}$"
           }
         }
       },
@@ -1748,7 +1753,7 @@
     },
     {
       "name": "describe_station",
-      "description": "One German railway station as its viafrei.de page shows it: address, step-free platforms now, lifts and escalators (out of service first), platforms, the next departures with live delays, service alerts, parking and charging. Use when asked about a station as a whole: \"Was gibt es am Bahnhof Köln Hbf?\", \"tell me about Leipzig Hbf\", \"is Hannover Hbf step-free today?\". Do NOT use for one lift (check_station_facilities), one train's delay or platform (get_train_departures) or a bus stop (get_departures). Show the attribution line.",
+      "description": "One German railway station as its viafrei.de page shows it: address, step-free platforms now, lifts and escalators (out of service first), platforms, the next departures with live delays, service alerts, parking and charging, facilities, service desks. Use when asked about a station as a whole: \"Was gibt es am Bahnhof Köln Hbf?\", \"tell me about Leipzig Hbf\", \"is Hannover Hbf step-free today?\". Do NOT use for one lift (check_station_facilities), one train's delay or platform (get_train_departures) or a bus stop (get_departures). Show the attribution line.",
       "inputSchema": {
         "type": "object",
         "properties": {

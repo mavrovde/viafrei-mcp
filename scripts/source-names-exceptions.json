@@ -51,9 +51,10 @@
       "name": "Deutsche Bahn",
       "files": [
         "server/src/tools/facility-cover.ts",
+        "server/src/tools/station-services.ts",
         "server/src/content/home-page.ts"
       ],
-      "reason": "Our lift sentences are written about DB's stations; whose a unit is, the API states only in its credit line (missing: StationFacility.operator)."
+      "reason": "Our sentences on lifts and on a station's facilities are written about DB's stations; whose they are, the API states only in its credit line (missing: StationFacility.operator, and who states PageFacilities)."
     },
     {
       "name": "Toll Collect",

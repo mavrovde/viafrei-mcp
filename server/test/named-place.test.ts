@@ -14,6 +14,7 @@ import { countryIn, stationNamed } from "../src/tools/named-place.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { gazetteer, row } from "./gazetteer.js";
 import { connect, textOf } from "./harness.js";
+import { pinned } from "./pinned.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -277,7 +278,7 @@ describe("a town named as a station", () => {
     const from = apiConfigFromEnv({ VIAFREI_API_URL: "http://alpha.example", VIAFREI_API_KEY: "k", VIAFREI_TOWN_REACH_M: "1000" });
     const api = { config: from, get: async (op: string, q: Record<string, unknown>) => {
       if (op === "resolvePlace") return { data: { ...(q["q"] === "Berlin" ? BERLIN : HBF), label: q["q"] }, meta: {} };
-      return { data: q["q"] === "Berlin" ? [] : THERE.slice(0, 1), meta: {} };
+      return { data: q["q"] === "Berlin" ? [] : THERE.slice(-1), meta: {} };
     } };
     const asked = await stationNamed("Berlin", { api, language: "en" } as never, true);
     expect(asked.station).toBeUndefined();
@@ -504,5 +505,118 @@ describe("the country a text names", () => {
     expect(said[LANGUAGES.indexOf("en")]).toBe('ViaFrei covers Germany only. "Boston, USA" names another country, and I hold no data for it. Of a similar name in Germany: Boston (Beispiel). Is that the one meant?');
     expect(new Set(said).size).toBe(LANGUAGES.length);
     for (const s of said) expect(s).toContain("Boston (Beispiel)");
+  });
+});
+
+describe("a town that is a Kreis too (\"Fulda, Rathaus\" was answered at Bad Salzschlirf's, 2026-12-30)", () => {
+  const TOWN = row("Fulda", "municipality", 50.5558, 9.6808, { districtCode: "06631009" }), HALL = row("Fulda, Rathaus", "landmark", 50.54262, 9.70855);
+  const away = station("Bad Salzschlirf Rathaus", 50.6243, 9.5076, null), inTown = station("Altes Rathaus", 50.551, 9.675, null), far = station("Ulm Rathaus", 48.4, 9.99, null);
+  const placed = (code: string, kreis: string | null) => ({ gemeinde: { code, name: "G" }, municipality: null, district: kreis === null ? null : { code: code.slice(0, 5), name: kreis } });
+  const WHERE: Record<string, object> = { "50.6243": placed("06631001", "Fulda"), "50.551": placed("06631009", "Fulda"), "48.4": placed("08421000", "Ulm") };
+  const asked = async (stations: readonly T.Station[], language: Language = "en", where: Record<string, object | undefined> = WHERE, places = [TOWN, HALL]): Promise<CallToolResult> => {
+    world([], places, stations);
+    mockServer.use(handlerFor("describeLocation", (url) => {
+      const there = where[url.searchParams.get("at")!.split(",")[0]!];
+      return there === undefined ? problem(503, "unavailable") : HttpResponse.json({ ...exampleOf<object>("describeLocation"), data: { ...exampleOf<{ data: object }>("describeLocation").data, ...there } });
+    }));
+    calls.length = 0;
+    return call("get_departures", { stop: "Fulda, Rathaus", language });
+  };
+  const boards = (): string[] => calls.map((c) => c.operationId).filter((op) => /departures|board/iu.test(op));
+  const names = (r: CallToolResult): string[] => ((r.structuredContent?.["candidates"] ?? []) as { name: string }[]).map((c) => c.name);
+
+  it("the town has no such stop: that is said, and the Kreis's one is offered, never answered, in the seven languages", async () => {
+    const said: string[] = [];
+    for (const language of LANGUAGES) {
+      const r = await asked([away], language);
+      expect(boards(), language).toEqual([]);
+      expect(names(r), language).toEqual(["Bad Salzschlirf Rathaus"]);
+      said.push(textOf(r).split("\n").slice(0, 2).join("\n"));
+    }
+    await pinned("next", said.join("\n"));
+  });
+  it("a stop of the town goes before those of its Kreis", async () => {
+    const r = await asked([away, inTown]);
+    expect(boards()).toEqual([]);
+    expect(names(r)).toEqual(["Altes Rathaus"]);
+    expect(textOf(r)).not.toContain("outside the town");
+  });
+  const kreisStops = (n: number, from = 0): T.Station[] => Array.from({ length: n }, (_, i) => station(`Hofdorf ${String.fromCharCode(65 + from + i)} Rathaus`, 50.7 + (from + i) / 100, 9.7, null));
+  const kreisPlaces = (n: number): Record<string, object> => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(Number((50.7 + i / 100).toFixed(5))), placed("06631001", "Fulda")]));
+  const CLAIM = "I find no stop";
+  it("the town's own stop is found though the search lists six of its Kreis before it", async () => {
+    const own = station("Zum Rathaus", 50.551, 9.675, null);
+    const r = await asked([...kreisStops(6), own], "en", { ...WHERE, ...kreisPlaces(6) });
+    expect(names(r)).toEqual(["Zum Rathaus"]);
+    expect(textOf(r)).not.toContain(CLAIM);
+  });
+  it("that the town has none is said only where every stop found was located", async () => {
+    const all = await asked(kreisStops(8), "en", { ...WHERE, ...kreisPlaces(8) });
+    expect(textOf(all)).toContain(CLAIM);
+    expect(textOf(all)).toContain("… and 5 more.");
+    // One read fails: that stop may be the town's, so it is offered among them.
+    const { "50.7": _, ...rest } = kreisPlaces(3);
+    const failed = await asked(kreisStops(3), "en", { ...WHERE, ...rest });
+    expect(textOf(failed)).not.toContain(CLAIM);
+    expect(failed.structuredContent).toMatchObject({ ambiguous: true });
+    expect(names(failed)).toHaveLength(3);
+    const alone = await asked([away], "en", {});
+    expect(textOf(alone)).not.toContain(CLAIM);
+    expect(names(alone)).toEqual(["Bad Salzschlirf Rathaus"]);
+    // More were found than one answer locates, and more than one search reads.
+    for (const n of [9, 25]) {
+      const many = await asked(kreisStops(n), "en", { ...WHERE, ...kreisPlaces(n) });
+      expect(textOf(many), String(n)).not.toContain(CLAIM);
+      expect(calls.filter((c) => c.operationId === "describeLocation"), String(n)).toHaveLength(8);
+      expect(boards()).toEqual([]);
+    }
+  });
+  it("the search is asked once more around the town's centre, with what the text says beside the town", async () => {
+    await asked([away]);
+    const search = calls.filter((c) => c.operationId === "listStations").at(-1)!.url.searchParams;
+    expect([search.get("q"), search.get("at"), search.get("radius_m"), search.get("limit")]).toEqual(["Rathaus", "50.5558,9.6808", "15000", "20"]);
+  });
+  it("asked which is meant, in the seven languages", async () => {
+    const said: string[] = [];
+    for (const language of LANGUAGES) said.push(textOf(await asked([away, inTown], language)).split("\n")[0]!);
+    await pinned("next", said.join("\n"));
+  });
+  it("one of neither is not offered", async () => {
+    for (const r of [await asked([far]), await asked([away], "en", { "50.6243": placed("06631001", null) })]) {
+      expect(names(r)).toEqual([]);
+      expect(boards()).toEqual([]);
+    }
+    expect(names(await asked([far, away]))).toEqual(["Bad Salzschlirf Rathaus"]);
+  });
+  it("no town in the text: nothing is said of one", async () => {
+    expect(names(await asked([away], "en", WHERE, [HALL]))).toEqual([]);
+  });
+});
+
+describe("find_place names what stands outside Germany as such", () => {
+  const abroad = async (p: T.PlaceItem, mayLieOutsideGermany: boolean | undefined, language: Language = "en"): Promise<string> => {
+    world([], [p]);
+    mockServer.use(handlerFor("describeLocation", () => mayLieOutsideGermany === undefined ? problem(503, "unavailable") : HttpResponse.json({ ...exampleOf<object>("describeLocation"), data: { ...exampleOf<{ data: object }>("describeLocation").data, mayLieOutsideGermany } })));
+    calls.length = 0;
+    return textOf(await call("find_place", { query: p.name, language })).split("\n").find((l) => l.startsWith("1. ")) ?? "";
+  };
+  const PARIS = row("Paris (Bercy Seine)", "station_area", 48.83532, 2.38052);
+  it("in the seven languages", async () => {
+    const said: string[] = [];
+    for (const l of LANGUAGES) said.push(await abroad(PARIS, true, l));
+    await pinned("next", said.join("\n"));
+    expect(await abroad({ ...PARIS, kind: "stop" }, true)).toContain("probably not in Germany");
+  });
+  it("not where the API does not say it, and it is asked only of a stop held without a Land", async () => {
+    const reads = () => calls.filter((c) => c.operationId === "describeLocation").length;
+    for (const said of [false, undefined]) {
+      expect(await abroad(PARIS, said)).toMatch(/^1\. Paris/u);
+      expect(await abroad(PARIS, said)).not.toContain("not in Germany");
+      expect(reads()).toBe(1);
+    }
+    for (const p of [{ ...PARIS, districtCode: "05315" }, { ...PARIS, kreis: "Köln" }, { ...PARIS, kind: "municipality" }]) {
+      expect(await abroad(p, true)).not.toContain("not in Germany");
+      expect(reads()).toBe(0);
+    }
   });
 });

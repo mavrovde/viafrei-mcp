@@ -11,7 +11,7 @@ import { log } from "../log.js";
 import { SID_REGISTER_ID } from "../source-exceptions.js";
 import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
-import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, placeCreditsOf, standTime, roDe, toolError, toolResult, type Language, type Words, pick, TOOL_RESULT_CHARS } from "../presentation.js";
+import { addressLine, apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, excerpt, km, localDay, placeCreditsOf, standTime, roDe, toolError, toolResult, type Language, type Words, pick, TOOL_RESULT_CHARS } from "../presentation.js";
 import { afterYes, conditionNoteOf, isSidOffer, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../sid-consent.js";
 import { atParam, bool, isResult, looksLikeHouseNumber, num, OPTIONAL_READ_MS, optionalRead, placeMissing, position, radiusM, str, strs, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
@@ -28,7 +28,7 @@ import { findHydrogenStation } from "./hydrogen.js";
 import { cityTrafficStructured, cityTrafficText, jamMeasured, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
 import { stationPageText } from "./station-page.js";
-import { liftsData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
+import { stationData, pageFromApi, shareAlikeSubjectOf, stationPageSectionsText } from "./station-sections.js";
 import { byMachine, machineNote, translated, translatedQuote } from "./translations.js";
 import { forVehicle, limitsUnsaid, nearestM, sectionsData, sectionsText, worksNow, workFactsData, workFactsMachine, workFactsText } from "./work-facts.js";
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
@@ -38,7 +38,7 @@ import { aroundText, asSummary, byLevel, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, 
 import { findSpeedCameras } from "./speed-cameras.js";
 import { getTrainDepartures } from "./trains.js";
 import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
-import { abroadAnswer, lookUp, stationNamed, type NamedStation } from "./named-place.js";
+import { abroadAnswer, lookUp, stationNamed, townIn, type NamedStation } from "./named-place.js";
 import { landOf, regionOf, type Region } from "./region.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
@@ -49,6 +49,7 @@ import { findDisabledBays } from "./parking-bays.js";
 import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking-gaps.js";
 import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
+import { factsNotKnown, ruleData, rulesNote, siteFactsData, withRule } from "./car-park-words.js";
 import { addressAnswer, normalizeName } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
@@ -249,8 +250,8 @@ export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "
   if (d.lamp === "green") {
     return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD ничего не сообщено — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD нищо не е съобщено — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD нічого не повідомлено — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD hiçbir şey bildirmedi — yolun açık olduğunun garantisi değil` });
   }
-  // Only green says that nothing is reported: a lamp not known here is said to be not known, a colour without its reason alone.
-  if (d.lampReason === null || wordOf(lampWords(language), d.lamp) === undefined) return light;
+  // Only green says that nothing is reported: a lamp not known here is said to be not known, beside it only a reason that is known.
+  if (d.lampReason === null || (wordOf(lampWords(language), d.lamp) === undefined && wordOf(REASON()[language], d.lampReason) === undefined)) return light;
   // Today's ampel adds "(und N weitere Gründe)" over its folded reasons. The API's lampReasons count every
   // situation unfolded, so the count is the proposed lampReasonsTotal, said only where the API sends it.
   const more = (d.lampReasonsTotal ?? 1) - 1;
@@ -705,14 +706,6 @@ export function roadEvents(situations: readonly T.RoadSituation[]): T.RoadSituat
   const closed = (s: T.RoadSituation): number => (isClosure(s) ? 0 : 1);
   return out.map((s, i) => ({ s, i })).sort((a, b) => closed(a.s) - closed(b.s) || a.i - b.i).map((x) => x.s);
 }
-
-/** The provider's text, one line, cut at a word near `max` characters. */
-export const excerpt = (t: string, max = 160): string => {
-  const one = t.replace(/\s+/gu, " ").trim();
-  if (one.length <= max) return one;
-  const cut = one.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20))}…`;
-};
 
 /** A police message up to this many characters stands whole in an entry; a longer one is said in our own words. */
 export const POLICE_MESSAGE_CHARS = 400;
@@ -2326,11 +2319,28 @@ export function parkingEmpty(language: Language, where: ParkingWhere, kind: stri
   });
 }
 
+/** The answer to a cursor no page can be read with. */
+function noNextPage(language: Language): CallToolResult {
+  return toolError(pick(language, {
+    de: "Weitere Seiten kann ich zu dieser Suche derzeit nicht abrufen. Bitte ohne cursor fragen, bei Bedarf mit einem Ort näher am Ziel.",
+    en: "I cannot read further pages for this search at present. Please ask without cursor, if need be with a place nearer to the destination.",
+    ru: "Следующие страницы для этого поиска сейчас недоступны. Спросите без cursor, при необходимости указав место ближе к цели.",
+    bg: "Следващите страници за това търсене в момента не са достъпни. Попитайте без cursor, при нужда с място по-близо до целта.",
+    uk: "Наступні сторінки для цього пошуку зараз недоступні. Запитайте без cursor, за потреби вказавши місце ближче до мети.",
+    ro: "Paginile următoare ale acestei căutări nu sunt disponibile în prezent. Întrebați fără cursor, la nevoie cu un loc mai aproape de destinație.",
+    tr: "Bu aramanın sonraki sayfalarına şu anda ulaşılamıyor. Lütfen cursor olmadan, gerekirse hedefe daha yakın bir yerle sorun.",
+  }), "unavailable");
+}
+
 const findParking: Handler = async (args, ctx) => {
   const { language } = ctx;
   const kindArg = str(args["kind"]);
   // Today's server asks for the place before it looks at the kind.
   if (str(args["road"]) === undefined && str(args["place"]) === undefined && (num(args["lat"]) === undefined || num(args["lon"]) === undefined)) return placeMissing(ctx);
+  // A next page is one of OpenStreetMap's car parks around a point, from an API that takes the cursor; never the first page again.
+  const cursor = str(args["cursor"]);
+  const paged = str(args["road"]) === undefined && !["disabled_badge", "motorhome", "bicycle"].includes(kindArg ?? "");
+  if (cursor !== undefined && !(paged && await ctx.api.takes("listParkingOptions", "osm_cursor"))) return noNextPage(language);
   if (kindArg === "disabled_badge") return findDisabledBays(args, ctx);
   if (kindArg === "motorhome" || kindArg === "bicycle") return findCityParking(kindArg, args, ctx);
   const lorryOccupancy = bool(args["lorry_occupancy"]) === true;
@@ -2363,7 +2373,7 @@ const findParking: Handler = async (args, ctx) => {
   }
   // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
   const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
-  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}) }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE)]);
+  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}), osm_cursor: cursor }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE)]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
   const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
@@ -2384,12 +2394,19 @@ const findParking: Handler = async (args, ctx) => {
   const gap = parkingGapOf(town, kind, sources);
   const gapLine = gap === undefined ? [] : [parkingGapLine(gap, sources, language)];
   const gapStructured = gap === undefined ? {} : { noLiveOccupancySource: gap.name };
-  const osmText = (held: boolean): string => osmCarParkBlock(language, osm, osmAsOf, parkingWhereText(language, where), held, notJudged);
+  const osmText = (held: boolean): string => osmCarParkBlock(language, osm, osmAsOf, parkingWhereText(language, where), held, notJudged, around?.osmPage, Number(cursor ?? 0));
+  const nextCursor = around?.osmPage?.nextCursor ?? null;
+  const unknownFacts = factsNotKnown(r.data, osm, language);
+  const factLines = unknownFacts === undefined ? [] : [unknownFacts];
   const osmLicence = (r.meta.attribution ?? []).find((a) => a.text.includes("OpenStreetMap"))?.licence ?? null;
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
+  if (cursor !== undefined) {
+    if (osm.length === 0) return toolResult(pick(language, { de: "Keine weiteren Parkplätze.", en: "No further car parks.", ru: "Больше парковок нет.", bg: "Няма повече паркинги.", uk: "Більше парковок немає.", ro: "Nu mai sunt alte parcări.", tr: "Başka otopark yok." }), [r.meta], language, { nextCursor: null });
+    return toolResult(osmText(true), [r.meta], language, { nextCursor, structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", ...osmStructured } });
+  }
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
-    return toolResult([...gapLine, osmText(false), ...withheld, ...bayLines].join("\n"), metas, language, { ...dated, structured: { ...withheldStructured, place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
+    return toolResult([...gapLine, osmText(false), ...factLines, ...withheld, ...bayLines].join("\n"), metas, language, { ...dated, nextCursor, structured: { ...withheldStructured, place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
   }
   if (r.data.length === 0 && bays.length > 0) {
     const noSite = noneText(language, pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined);
@@ -2414,9 +2431,9 @@ const findParking: Handler = async (args, ctx) => {
     return gapFirst(none(language, [r.meta], pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), undefined, "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined), gap, language);
   }
   const now = new Date();
-  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...bayLines];
+  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now)), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...factLines, ...bayLines];
   return toolResult(lines.join("\n"), metas, language, {
-    ...dated,
+    ...dated, nextCursor,
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
@@ -2448,7 +2465,7 @@ function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean,
         id: p.id, name: p.name ?? p.operator, operator: p.operator, kind: p.kind, lat: p.location.lat, lon: p.location.lon,
         distanceM: p.distanceM ?? null, distanceKm: p.distanceM === null || p.distanceM === undefined ? null : Math.round(p.distanceM / 100) / 10,
         spacesFree: o?.free ?? null, spacesTotal: o?.total ?? null, occupancyPercent: o?.percent ?? null, occupancyState: o?.state ?? null, occupancyObservedAt: o?.observedAt ?? null,
-        occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired,
+        occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired, ...siteFactsData(p),
         ...(p.forecast === null || p.forecast === undefined || forecastStretches(p.forecast, now).length === 0 ? {} : { publisherForecast: { hours: forecastStretches(p.forecast, now), editionValidFrom: p.forecast.validFrom, source: p.forecast.sourceFamily } }),
       };
     }),
@@ -2506,10 +2523,9 @@ const POI_WORDS = {
  */
 export function poiLine(p: T.Poi, i: number, from: string | null, language: Language): string {
   const what = poiCategoryWord(p.category, p.kind ?? "", language);
-  const addressOf = (a: Pick<T.Poi, "street" | "number" | "postcode" | "place">): string => [[a.street, a.number].filter((x) => x !== null && x !== "").join(" "), [a.postcode, a.place].filter((x) => x !== null && x !== "").join(" ")].filter((x) => x !== "").join(", ");
-  const own = addressOf(p);
+  const own = addressLine(p) ?? "";
   const near = p.nearestAddress ?? null;
-  const address = own !== "" || near === null ? own : POI_WORDS[language].nearest(addressOf(near), Math.round(near.distanceM));
+  const address = own !== "" || near === null ? own : POI_WORDS[language].nearest(addressLine(near) ?? "", Math.round(near.distanceM));
   const land = p.landCode === undefined || p.landCode === null ? null : LAENDER()[p.landCode]?.[language] ?? null;
   const landShown = land !== null && address.endsWith(` ${land}`) ? null : land;
   const kmShown = p.distanceM === null ? null : kmText(p.distanceM, language);
@@ -2517,7 +2533,7 @@ export function poiLine(p: T.Poi, i: number, from: string | null, language: Lang
   const brand = p.brand === null || p.brand === undefined || p.brand === p.name ? "" : ` (${p.brand})`;
   const point = `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`;
   // A nameless object is headed by what it is, which is then not said twice.
-  return `${i + 1}. ${p.name ?? what}${brand} — ${[p.name === null ? null : what, address === "" ? null : address, landShown, distance, point].filter((x): x is string => x !== null).join(", ")}`;
+  return `${i + 1}. ${withRule(`${p.name ?? what}${brand}`, p, language)} — ${[p.name === null ? null : what, address === "" ? null : address, landShown, distance, point].filter((x): x is string => x !== null).join(", ")}`;
 }
 
 /**
@@ -2569,15 +2585,17 @@ const findPoi: Handler = async (args, ctx) => {
   // that begins with it, then the rest) and is said nearest first within each rank (#294); a distance order
   // across pages is an API need.
   const rows = at === undefined ? r.data : poiOrder(r.data, str(args["name"]) ?? "");
+  const unstated = rulesNote(rows.filter((p) => p.kind === "parking"), language);
   const lines = [
     w.head(str(args["name"]) ?? "", where),
     ...rows.map((p, i) => poiLine(p, i, from, language)),
+    ...(unstated === undefined ? [] : [unstated]),
     ...(pageLine === null ? [] : ["", pageLine]),
     ...(days[0] === undefined ? [] : ["", w.stand(days[0])]),
   ];
   // The whole count where the API gives it; else the page, a floor when more pages follow.
   const counted = total === undefined ? (next === null ? { total: rows.length } : { totalAtLeast: rows.length }) : { total };
-  const results = rows.map((p) => ({ name: p.name, category: p.category, kind: p.kind, street: p.street, houseNumber: p.number, postcode: p.postcode, place: p.place, distanceM: p.distanceM, lat: p.location.lat, lon: p.location.lon }));
+  const results = rows.map((p) => ({ name: p.name, category: p.category, kind: p.kind, street: p.street, houseNumber: p.number, postcode: p.postcode, place: p.place, distanceM: p.distanceM, lat: p.location.lat, lon: p.location.lon, ...(p.kind === "parking" ? ruleData(p) : {}) }));
   return toolResult(lines.join("\n"), [r.meta], language, { nextCursor: next, structured: { ...query, found: rows.length, ...counted, results } });
 };
 
@@ -2709,22 +2727,6 @@ const STOP_IN_TOWN: Record<Language, (q: string, town: string) => string> = {
   de: (q, town) => `In ${town} finde ich keine Haltestelle "${q}". Bitte den Namen so nennen, wie er am Schild steht — eine gleichnamige Haltestelle in einem anderen Ort nenne ich nicht.`,
   en: (q, town) => `I do not know a stop called "${q}" in ${town}. Please give the name as it appears on the sign — I will not answer with a stop of that name in another town.`, ru: (q, town) => `В ${town} я не знаю остановки "${q}". Назовите имя так, как оно написано на табличке — остановку с таким же названием в другом месте я не назову.`, bg: (q, town) => `В ${town} не познавам спирка "${q}". Посочете името така, както е изписано на табелата — спирка със същото име в друго място няма да посоча.`, uk: (q, town) => `У ${town} я не знаю зупинки "${q}". Назвіть ім'я так, як воно написане на табличці — зупинку з такою самою назвою в іншому місці я не назву.`, ro: (q, town) => `Nu cunosc o stație numită "${q}" în ${town}. Dați numele așa cum apare pe indicator — nu răspund cu o stație cu același nume din altă localitate.`, tr: (q, town) => `${town} içinde "${q}" adlı bir durak bilmiyorum. Lütfen adı tabelada yazdığı gibi verin — başka bir yerdeki aynı adlı durakla yanıt vermem.`,
 };
-
-/**
- * The town a stop's name carries ("München, Marienplatz", "Hauptbahnhof München", "Köln Nippes"), as today's server
- * reads it (main get_departures.ts, the town out of the question): a part before or after a comma, else a word, that
- * the place resolver says is a town's name. undefined when none is one.
- */
-async function townIn(q: string, ctx: ToolContext): Promise<string | undefined> {
-  const comma = q.split(",").map((p) => p.trim()).filter((p) => p !== "");
-  const words = q.split(/[\s,]+/u).filter((w) => w.length >= 3 && !/\d/u.test(w));
-  // At most four reads, on the not-found path only.
-  for (const candidate of [...new Set([...(comma.length > 1 ? comma : []), ...words])].slice(0, 4)) {
-    const { place } = await lookUp(candidate, ctx);
-    if (place?.kind === "municipality") return place.name;
-  }
-  return undefined;
-}
 
 /** How far, how many stops and how many departures each the answer around a place gives, as today's. */
 export const NEAR_RADIUS_M = 5000;
@@ -2862,7 +2864,7 @@ const getDepartures: Handler = async (args, ctx) => {
     const asked = str(args["stop"]) ?? str(args["stop_id"]);
     if (asked === undefined) return none(language, [read], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }));
     // Today's server reads a town out of the stop's name and says the stop is not in THAT town.
-    const town = str(args["stop"]) === undefined ? undefined : await townIn(asked, ctx);
+    const town = str(args["stop"]) === undefined ? undefined : (await townIn(asked, ctx))?.name;
     return town === undefined ? NOT_KNOWN.stop(asked, language) : toolError(STOP_IN_TOWN[language](asked, town), "not_found");
   }
   const beside = coachesNear(station.location, ctx, args);
@@ -2994,7 +2996,7 @@ const describeStation: Handler = async (args, ctx) => {
   const page = read === undefined || n > 0 ? read : { ...read, data: { ...read.data, sections: read.data.sections.filter((s) => s.id !== "departures") } };
   if (page !== undefined) {
     const subject = shareAlikeSubjectOf(page.data, language, page.meta.attribution ?? []);
-    return toolResult(stationPageSectionsText(page.data, language, new Date()), [page.meta], language, { ...liftsData(page.data, language), ...(subject === undefined ? {} : { shareAlikeSubject: subject }) });
+    return toolResult(stationPageSectionsText(page.data, language, new Date()), [page.meta], language, { ...stationData(page.data, language), ...(subject === undefined ? {} : { shareAlikeSubject: subject }) });
   }
   const [fac, board] = await Promise.all([
     ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: station.id }),
@@ -3077,7 +3079,7 @@ function notOpenedLines(): Record<Language, string> {
 
 async function stopNotFound(key: string, ctx: ToolContext): Promise<CallToolResult> {
   const town = await townIn(key, ctx);
-  return toolError(`${town === undefined ? stopUnknown(key, ctx.language) : STOP_IN_TOWN[ctx.language](key, town)} ${notOpenedLines()[ctx.language]}`, "not_found");
+  return toolError(`${town === undefined ? stopUnknown(key, ctx.language) : STOP_IN_TOWN[ctx.language](key, town.name)} ${notOpenedLines()[ctx.language]}`, "not_found");
 }
 
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */

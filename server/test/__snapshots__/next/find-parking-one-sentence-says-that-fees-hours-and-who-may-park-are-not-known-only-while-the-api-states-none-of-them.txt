@@ -1,0 +1,7 @@
+de: Gebühren, Öffnungszeiten und wer dort parken darf, sind hier nicht bekannt.
+en: Fees, opening hours and who may park there are not known here.
+ru: Стоимость, часы работы и то, кому можно там парковаться, здесь неизвестны.
+bg: Таксите, работното време и кой може да паркира там, не са известни тук.
+uk: Вартість, години роботи та те, кому можна там паркуватися, тут невідомі.
+ro: Taxele, programul și cine poate parca acolo nu sunt cunoscute aici.
+tr: Ücretler, çalışma saatleri ve orada kimin park edebileceği burada bilinmiyor.

@@ -10,7 +10,8 @@
  * is left out, never invented.
  */
 import type * as T from "../api/types.js";
-import { berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
+import { addressLine, berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
+import { ruleData, rulesNote, siteFacts, withRule } from "./car-park-words.js";
 import { kmText } from "./nearby.js";
 import { fill } from "./road-context.js";
 import { NOT_KNOWN, wordOf } from "./closed-list.js";
@@ -180,14 +181,14 @@ export function forecastLine(f: T.ParkingForecast | null | undefined, language: 
   return fill(w.line, { band: `${here.from}–${here.to}`, cls: `${cls(here.class)!}${later}`, stand: localDay(`${f!.validFrom}T12:00:00Z`, language, true) });
 }
 
-/** One site: "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
+/** One site, and on lines of their own what its publisher states of it and forecasts: "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
 export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date()): string {
   const de = language === "de";
   const name = p.name ?? p.operator ?? null;
   const kind = parkingKindText(p.kind, language);
   // A German name that already says its kind ("Parkhaus Gänsemarkt") is not told it again.
   const kindShown = name !== null && de && name.toLowerCase().includes(kind.toLowerCase()) ? null : kind;
-  const total = p.occupancy?.total ?? null;
+  const total = p.occupancy?.total ?? p.capacityTotal ?? null;
   const free = p.occupancy?.free ?? null;
   // A total smaller than the free count beside it is never printed: a line may not contradict itself.
   const spaces = total === null || (free !== null && total < free) ? null : pick(language, { de: `${total} Plätze`, en: `${total} spaces`, ru: `мест: ${total}`, bg: `${total} места`, uk: `місць: ${total}`, ro: `${total} locuri`, tr: `${total} yer` });
@@ -197,8 +198,8 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
     spaces,
     p.termsRequired && p.occupancy === null ? occupancyHeldBack(language) : parkingOccupancyText(p.occupancy, language, now),
   ].filter((x): x is string => x !== null);
-  const forecast = forecastLine(p.forecast, language, now);
-  return `${i + 1}. ${name ?? kind} — ${parts.join(", ")}${forecast === null ? "" : `\n   ${forecast}`}`;
+  const more = [siteFacts(p, language, now), forecastLine(p.forecast, language, now)].filter((x) => x !== null);
+  return [`${i + 1}. ${name ?? kind} — ${parts.join(", ")}`, ...more].join("\n   ");
 }
 
 /** The list's head line, as today's: a place is nearest first, a road list is in its own order. */
@@ -237,39 +238,50 @@ function OSM_PARK() {
 } as const;
 }
 
-/** "Bahnhofstraße 5, 10117 Berlin": as much of the address as OpenStreetMap maps; a house number "0" is its placeholder, never said. */
-export function osmCarParkAddress(c: T.OsmCarPark): string | null {
-  const no = c.houseNo === null || c.houseNo.trim() === "" || c.houseNo.trim() === "0" ? null : c.houseNo.trim();
-  const street = [c.street?.trim() || null, c.street?.trim() ? no : null].filter((x) => x !== null).join(" ");
-  const town = [c.zip?.trim() || null, c.town?.trim() || null].filter((x) => x !== null).join(" ");
-  const out = [street, town].filter((x) => x !== "").join(", ");
-  return out === "" ? null : out;
-}
+/** A mapped car park's name, or the word for one without. */
+export const osmParkName = (name: string | null, language: Language): string => name?.trim() || OSM_PARK()[language].unnamed;
+
+/** As much of a mapped car park's address as OpenStreetMap maps. */
+const osmCarParkAddress = (c: T.OsmCarPark): string | null => addressLine({ street: c.street, number: c.houseNo, postcode: c.zip, place: c.town });
+
+/** There are more than the page lists; the total counts them before same-named ones are listed as one. */
+const osmMore = (total: number, cursor: string, language: Language): string => pick(language, {
+  de: `OpenStreetMap verzeichnet dort insgesamt ${total}; die nächsten mit cursor "${cursor}".`,
+  en: `OpenStreetMap maps ${total} there in all; the next ones with cursor "${cursor}".`,
+  ru: `Всего в OpenStreetMap там отмечено ${total}; следующие — с cursor "${cursor}".`,
+  bg: `OpenStreetMap отбелязва там общо ${total}; следващите — с cursor "${cursor}".`,
+  uk: `Усього в OpenStreetMap там позначено ${total}; наступні — з cursor "${cursor}".`,
+  ro: `OpenStreetMap indică acolo în total ${total}; următoarele cu cursor "${cursor}".`,
+  tr: `OpenStreetMap orada toplam ${total} otopark gösteriyor; sonrakiler için cursor "${cursor}".`,
+});
 
 /**
  * The OpenStreetMap car parks the API lists beside the publishers' sites (ParkingMeta.around.osmCarParks), in the
  * API's order and cap: their own heading and numbering, name (operator), distance and address, and the extract's
- * day. `where` is "around X (within N km)"; `held` says the publishers' list is above, so the block is "also".
+ * day; who may park there stands beside the name (car-park-words.ts). `where` is "around X (within N km)"; `before`: how many the pages before listed, for the numbers to go on; `held` says the publishers' list is above, so the block is "also".
  * "" when the API lists none.
  */
-export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged): string {
+export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged, page?: NonNullable<T.ParkingAround>["osmPage"], before = 0): string {
   if (parks.length === 0) return "";
   const w = OSM_PARK()[language];
   const lead = notJudged !== null ? `${w[notJudged]} ${held ? w.also : w.alone}` : held ? w.also : `${w.notHeld(`${where.charAt(0).toUpperCase()}${where.slice(1)}`)} ${w.alone}`;
   const lines = parks.map((c, i) => {
-    const name = c.name?.trim() || w.unnamed;
+    const name = osmParkName(c.name, language);
     const op = c.operator?.trim() ?? "";
     const operator = op !== "" && op !== name ? ` (${op})` : "";
+    const called = withRule(`${name}${operator}`, c, language);
     const address = osmCarParkAddress(c);
-    return `${i + 1}. ${name}${operator} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`;
+    return `${before + i + 1}. ${called} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`;
   });
-  return [lead, ...lines, ...(asOf === null ? [] : [w.stand(asOf)])].join("\n");
+  const note = rulesNote(parks, language);
+  const next = page?.nextCursor ?? null;
+  return [lead, ...lines, ...(note === undefined ? [] : [note]), ...(next === null ? [] : [osmMore(page!.total, next, language)]), ...(asOf === null ? [] : [w.stand(asOf)])].join("\n");
 }
 
 /** One OpenStreetMap car park as structured JSON: capacity and free spaces null, never read as zero or full. */
 export function osmCarParkFacility(c: T.OsmCarPark, asOf: string | null, licence: string | null): Record<string, unknown> {
   return {
     id: c.id, name: c.name, operator: c.operator, address: osmCarParkAddress(c), lat: c.location.lat, lon: c.location.lon,
-    distanceM: Math.round(c.distanceM), distanceKm: Math.round(c.distanceM / 100) / 10, capacityTotal: null, spacesFree: null, extractDate: asOf, license: licence,
+    distanceM: Math.round(c.distanceM), distanceKm: Math.round(c.distanceM / 100) / 10, capacityTotal: null, spacesFree: null, ...ruleData(c), extractDate: asOf, license: licence,
   };
 }

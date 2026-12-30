@@ -1,0 +1,98 @@
+two groups
+de: nur für Kunden und Beschäftigte
+en: only for customers and staff
+ru: только для клиентов и сотрудников
+bg: само за клиенти и служители
+uk: лише для клієнтів і працівників
+ro: numai pentru clienți și angajați
+tr: yalnızca müşteriler ve çalışanlar için
+
+a group on private ground
+de: nur für Besucher, auf Privatgrund
+en: only for visitors, on private ground
+ru: только для посетителей, на частной территории
+bg: само за посетители, на частен терен
+uk: лише для відвідувачів, на приватній території
+ro: numai pentru vizitatori, pe teren privat
+tr: yalnızca ziyaretçiler için, özel arazide
+
+public and a group
+de: öffentlich, auch für Besucher
+en: public, also for visitors
+ru: для всех, также для посетителей
+bg: за всички, също за посетители
+uk: для всіх, також для відвідувачів
+ro: pentru toți, și pentru vizitatori
+tr: herkese açık, ziyaretçiler için de
+
+group and vehicle
+de: nur für Kunden, nur für Fahrräder
+en: only for customers, only for bicycles
+ru: только для клиентов, только для велосипедов
+bg: само за клиенти, само за велосипеди
+uk: лише для клієнтів, лише для велосипедів
+ro: numai pentru clienți, numai pentru biciclete
+tr: yalnızca müşteriler için, yalnızca bisikletler için
+
+two vehicles
+de: nur für Lkw und Reisebusse
+en: only for lorries and coaches
+ru: только для грузовиков и туристических автобусов
+bg: само за камиони и туристически автобуси
+uk: лише для вантажівок і туристичних автобусів
+ro: numai pentru camioane și autocare
+tr: yalnızca kamyonlar ve tur otobüsleri için
+
+not known
+de: mit einer Regel, die wir nicht kennen
+en: has a rule we do not know
+ru: есть правило, которое нам неизвестно
+bg: има правило, което не познаваме
+uk: є правило, яке нам невідоме
+ro: are o regulă pe care nu o cunoaștem
+tr: bilmediğimiz bir kuralı var
+
+public and not known
+de: mit einer Regel, die wir nicht kennen
+en: has a rule we do not know
+ru: есть правило, которое нам неизвестно
+bg: има правило, което не познаваме
+uk: є правило, яке нам невідоме
+ro: are o regulă pe care nu o cunoaștem
+tr: bilmediğimiz bir kuralı var
+
+a group and not known
+de: nur für Anwohner, mit einer Regel, die wir nicht kennen
+en: only for residents, has a rule we do not know
+ru: только для местных жителей, есть правило, которое нам неизвестно
+bg: само за местни жители, има правило, което не познаваме
+uk: лише для місцевих мешканців, є правило, яке нам невідоме
+ro: numai pentru riverani, are o regulă pe care nu o cunoaștem
+tr: yalnızca bölge sakinleri için, bilmediğimiz bir kuralı var
+
+a vehicle not known
+de: für eine Fahrzeugart, die wir nicht kennen
+en: for a kind of vehicle we do not know
+ru: для вида транспорта, который нам неизвестен
+bg: за вид превозно средство, който не познаваме
+uk: для виду транспорту, який нам невідомий
+ro: pentru un tip de vehicul pe care nu îl cunoaștem
+tr: bilmediğimiz bir araç türü için
+
+a vehicle and one not known
+de: nur für Taxis, für eine Fahrzeugart, die wir nicht kennen
+en: only for taxis, for a kind of vehicle we do not know
+ru: только для такси, для вида транспорта, который нам неизвестен
+bg: само за таксита, за вид превозно средство, който не познаваме
+uk: лише для таксі, для виду транспорту, який нам невідомий
+ro: numai pentru taxiuri, pentru un tip de vehicul pe care nu îl cunoaștem
+tr: yalnızca taksiler için, bilmediğimiz bir araç türü için
+
+by its name
+de: nur für Beschäftigte, dem Namen nach
+en: only for staff, by its name
+ru: только для сотрудников, судя по названию
+bg: само за служители, според името
+uk: лише для працівників, судячи з назви
+ro: numai pentru angajați, după nume
+tr: yalnızca çalışanlar için, adına göre

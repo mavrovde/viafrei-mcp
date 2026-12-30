@@ -2,10 +2,10 @@
  * Fuel words of today's server: the openness sentence with its hours stamp (opennessText)
  * and the unpriced OpenStreetMap stations block (osmFuelLines).
  */
-import type { Language } from "../presentation.js";
-import { standTime, pick, roDe } from "../presentation.js";
+import { addressLine, standTime, pick, roDe, type Language } from "../presentation.js";
 import type * as T from "../api/types.js";
 import { kmText } from "./nearby.js";
+import { openAllDay, openingNow } from "./opening-words.js";
 
 /** Today's berlinTime(when, now): the clock alone today, the date beside it on another day. */
 const stampTime = (iso: string, now: Date, language: Language): string => standTime(iso, language, now);
@@ -22,9 +22,8 @@ export function hoursOpenness(d: T.FuelStationData | null, language: Language, n
     : d.hoursFreshness === "stale"
       ? pick(language, { de: `Öffnungszeiten zuletzt am ${stampTime(when, now, language)} geprüft`, en: `opening hours last checked ${stampTime(when, now, language)}`, ru: `часы работы последний раз проверены ${stampTime(when, now, language)}`, bg: `работното време е проверено последно на ${stampTime(when, now, language)}`, uk: `години роботи востаннє перевірено ${stampTime(when, now, language)}`, ro: `program verificat ultima dată la ${stampTime(when, now, language)}`, tr: `çalışma saatleri en son ${stampTime(when, now, language)} tarihinde kontrol edildi` })
       : pick(language, { de: `Öffnungszeiten vom ${stampTime(when, now, language)}`, en: `opening hours from ${stampTime(when, now, language)}`, ru: `часы работы от ${stampTime(when, now, language)}`, bg: `работно време от ${stampTime(when, now, language)}`, uk: `години роботи від ${stampTime(when, now, language)}`, ro: `program din ${stampTime(when, now, language)}`, tr: `${stampTime(when, now, language)} tarihli çalışma saatleri` });
-  if (d.aroundTheClock && when !== null) return `${pick(language, { de: "durchgehend offen", en: "open 24 h", ru: `круглосуточно`, bg: `денонощно`, uk: `цілодобово`, ro: `deschis non-stop`, tr: `24 saat açık` })} (${stamp})`;
-  if (d.openingState === "open") return `${pick(language, { de: "offen", en: "open", ru: `открыто`, bg: `отворено`, uk: `відчинено`, ro: `deschis`, tr: `açık` })} (${stamp})`;
-  if (d.openingState === "closed") return `${pick(language, { de: "geschlossen", en: "closed", ru: `закрыто`, bg: `затворено`, uk: `зачинено`, ro: `închis`, tr: `kapalı` })} (${stamp})`;
+  const state = d.aroundTheClock && d.openingState === "open" && (d.openUntil ?? null) === null && when !== null ? openAllDay(language) : openingNow(d, language, now);
+  if (state !== undefined) return `${state} (${stamp})`;
   return pick(language, { de: `Öffnung unbekannt (${stamp})`, en: `opening state unknown (${stamp})`, ru: `режим работы неизвестен (${stamp})`, bg: `дали е отворено, е неизвестно (${stamp})`, uk: `режим роботи невідомий (${stamp})`, ro: `stare de deschidere necunoscută (${stamp})`, tr: `açık olup olmadığı bilinmiyor (${stamp})` });
 }
 
@@ -37,11 +36,8 @@ export const OSM_FUEL_HEADING: Readonly<Record<Language, string>> = {
 /** One station's label (today's osmLabel): name, the brand when the name does not say it, the address. */
 function osmLabel(s: T.OsmFuelStation): string {
   const brand = s.brand !== null && !s.name.toLowerCase().includes(s.brand.toLowerCase()) ? ` (${s.brand})` : "";
-  const a = s.address;
-  const street = a === null || a.street === null ? null : [a.street, a.number].filter((x) => x !== null && x !== "").join(" ");
-  const town = a === null ? null : [a.postcode, a.place].filter((x) => x !== null && x !== "").join(" ") || null;
-  const address = [street, town].filter((x) => x !== null).join(", ");
-  return `${s.name}${brand}${address === "" ? "" : `, ${address}`}`;
+  const address = addressLine(s.address);
+  return `${s.name}${brand}${address === null ? "" : `, ${address}`}`;
 }
 
 /** Today's block of stations OpenStreetMap maps and the price feed does not hold; nothing when none. */
@@ -61,7 +57,7 @@ export function osmFuelInline(language: Language, stations: readonly T.OsmFuelSt
  * from …)", the schedule's date beside it. Undefined otherwise, or while the API does not say when hours were read.
  */
 export function wholeDayOpen(d: T.FuelStationData | null, s: T.FuelStation, language: Language, now: Date = new Date()): string | undefined {
-  if (d === null || !d.aroundTheClock || s.openingState !== "open" || d.hoursRefreshedAt === null || d.hoursRefreshedAt === undefined) return undefined;
+  if (d === null || !d.aroundTheClock || s.openingState !== "open" || (s.openUntil ?? null) !== null || d.hoursRefreshedAt === null || d.hoursRefreshedAt === undefined) return undefined;
   return pick(language, { de: `durchgehend offen (Öffnungszeiten vom ${stampTime(d.hoursRefreshedAt, now, language)})`, en: `open 24 h (opening hours from ${stampTime(d.hoursRefreshedAt, now, language)})`, ru: `круглосуточно (часы работы от ${stampTime(d.hoursRefreshedAt, now, language)})`, bg: `денонощно (работно време от ${stampTime(d.hoursRefreshedAt, now, language)})`, uk: `цілодобово (години роботи від ${stampTime(d.hoursRefreshedAt, now, language)})`, ro: `deschis non-stop (program din ${stampTime(d.hoursRefreshedAt, now, language)})`, tr: `24 saat açık (${stampTime(d.hoursRefreshedAt, now, language)} tarihli çalışma saatleri)` });
 }
 

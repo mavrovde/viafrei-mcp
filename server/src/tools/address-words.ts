@@ -8,6 +8,7 @@
  */
 import type * as T from "../api/types.js";
 import type { Language } from "../presentation.js";
+import { whoNotKnown } from "./car-park-words.js";
 import { landOf } from "./region.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { wordOf } from "./closed-list.js";
@@ -138,7 +139,7 @@ export function objectsLines(objects: readonly T.AddressObject[] | undefined, la
   const c = AT_ADDRESS[language];
   if (objects.length === 0) return [c.none];
   const lines = objects.slice(0, AT_ADDRESS_SHOWN).map((o) => {
-    const extra = [o.ownAddress ? null : c.loose(o.distanceM), o.alsoNamed.length === 0 ? null : c.also(o.alsoNamed.map((n) => `"${n}"`).join(", "))].filter((x): x is string => x !== null);
+    const extra = [o.ownAddress ? null : c.loose(o.distanceM), o.alsoNamed.length === 0 ? null : c.also(o.alsoNamed.map((n) => `"${n}"`).join(", ")), o.kinds.some((k) => k.category === "amenity" && k.categoryValue === "parking") ? whoNotKnown(language) : null].filter((x): x is string => x !== null);
     const kinds = [...new Set(o.kinds.map((k) => poiCategoryWord(k.category, k.categoryValue, language)))].join(" / ");
     return `- ${o.name} — ${kinds}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
   });

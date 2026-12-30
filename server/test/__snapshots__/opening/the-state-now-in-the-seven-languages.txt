@@ -1,0 +1,62 @@
+open until
+de: offen bis 22:00
+en: open until 22:00
+ru: открыто до 22:00
+bg: отворено до 22:00
+uk: відчинено до 22:00
+ro: deschis până la 22:00
+tr: 22:00 saatine kadar açık
+
+open until another day
+de: offen bis 31.12. 06:00
+en: open until 2026-12-31 06:00
+ru: открыто до 31.12 06:00
+bg: отворено до 31.12 06:00
+uk: відчинено до 31.12 06:00
+ro: deschis până la 31.12 06:00
+tr: 31/12 06:00 saatine kadar açık
+
+open
+de: offen
+en: open
+ru: открыто
+bg: отворено
+uk: відчинено
+ro: deschis
+tr: açık
+
+open 24 h
+de: durchgehend offen
+en: open 24 h
+ru: круглосуточно
+bg: денонощно
+uk: цілодобово
+ro: deschis non-stop
+tr: 24 saat açık
+
+opens today
+de: geschlossen, öffnet um 22:00
+en: closed, opens at 22:00
+ru: закрыто, откроется в 22:00
+bg: затворено, отваря в 22:00
+uk: зачинено, відчиниться о 22:00
+ro: închis, se deschide la 22:00
+tr: kapalı, açılış 22:00
+
+opens tomorrow
+de: geschlossen, öffnet am 31.12. 06:00
+en: closed, opens 2026-12-31 06:00
+ru: закрыто, откроется 31.12 06:00
+bg: затворено, отваря на 31.12 06:00
+uk: зачинено, відчиниться 31.12 06:00
+ro: închis, se deschide pe 31.12 06:00
+tr: kapalı, açılış 31/12 06:00
+
+closed
+de: geschlossen
+en: closed
+ru: закрыто
+bg: затворено
+uk: зачинено
+ro: închis
+tr: kapalı

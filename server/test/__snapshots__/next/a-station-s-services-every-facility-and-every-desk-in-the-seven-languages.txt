@@ -1,0 +1,69 @@
+laut DB: Parkplatz, Fahrradstellplätze, Bus oder Straßenbahn am Bahnhof, Toiletten, Schließfächer, Taxistand, Laden für Reisebedarf, WLAN, DB Reisezentrum, Bahnhofsmission, DB Lounge, Fundbüro, Mietwagen
+laut DB nicht vorhanden: Parkplatz, Fahrradstellplätze, Bus oder Straßenbahn am Bahnhof, Toiletten, Schließfächer, Taxistand, Laden für Reisebedarf, WLAN, DB Reisezentrum, Bahnhofsmission, DB Lounge, Fundbüro, Mietwagen
+Servicetelefon: 030/5550100
+Hilfe beim Ein- und Aussteigen: Nur nach Voranmeldung
+DB Information: offen bis 22:00
+Servicepersonal am Bahnhof: offen bis 22:00
+Hilfe beim Ein- und Aussteigen: offen bis 22:00
+DB Information: offen bis 22:00; Personal am Bahnhof; Treffpunkt: Bahnsteig 1
+DB Information: Personal kommt zum Bahnhof
+
+according to Deutsche Bahn: car park, bicycle parking, buses or trams at the station, toilets, luggage lockers, taxi rank, shop for the journey, Wi-Fi, DB travel centre, railway mission (help for travellers), DB lounge, lost property office, car rental
+not available, according to Deutsche Bahn: car park, bicycle parking, buses or trams at the station, toilets, luggage lockers, taxi rank, shop for the journey, Wi-Fi, DB travel centre, railway mission (help for travellers), DB lounge, lost property office, car rental
+service telephone: 030/5550100
+help with getting on and off: "Nur nach Voranmeldung"
+DB information desk: open until 22:00
+station service staff: open until 22:00
+help with getting on and off: open until 22:00
+DB information desk: open until 22:00; staff at the station; meeting point: "Bahnsteig 1"
+DB information desk: staff come to the station
+
+по данным DB: парковка, велопарковка, автобус или трамвай у вокзала, туалеты, камеры хранения, стоянка такси, магазин товаров в дорогу, Wi-Fi, билетный центр DB, помощь пассажирам (Bahnhofsmission), зал ожидания DB Lounge, бюро находок, прокат автомобилей
+по данным DB нет: парковка, велопарковка, автобус или трамвай у вокзала, туалеты, камеры хранения, стоянка такси, магазин товаров в дорогу, Wi-Fi, билетный центр DB, помощь пассажирам (Bahnhofsmission), зал ожидания DB Lounge, бюро находок, прокат автомобилей
+телефон сервисной службы: 030/5550100
+помощь при посадке и высадке: "Nur nach Voranmeldung"
+справочное бюро DB: открыто до 22:00
+персонал вокзала: открыто до 22:00
+помощь при посадке и высадке: открыто до 22:00
+справочное бюро DB: открыто до 22:00; персонал на вокзале; место встречи: "Bahnsteig 1"
+справочное бюро DB: персонал приезжает на вокзал
+
+според DB: паркинг, велопаркинг, автобус или трамвай при гарата, тоалетни, шкафчета за багаж, стоянка за таксита, магазин за пътуването, Wi-Fi, пътнически център на DB, помощ за пътници (Bahnhofsmission), салон DB Lounge, бюро за изгубени вещи, автомобили под наем
+според DB няма: паркинг, велопаркинг, автобус или трамвай при гарата, тоалетни, шкафчета за багаж, стоянка за таксита, магазин за пътуването, Wi-Fi, пътнически център на DB, помощ за пътници (Bahnhofsmission), салон DB Lounge, бюро за изгубени вещи, автомобили под наем
+телефон за обслужване: 030/5550100
+помощ при качване и слизане: "Nur nach Voranmeldung"
+информация на DB: отворено до 22:00
+персонал на гарата: отворено до 22:00
+помощ при качване и слизане: отворено до 22:00
+информация на DB: отворено до 22:00; персонал на гарата; място на среща: "Bahnsteig 1"
+информация на DB: персоналът идва на гарата
+
+за даними DB: парковка, велопарковка, автобус або трамвай біля вокзалу, туалети, камери схову, стоянка таксі, магазин товарів у дорогу, Wi-Fi, квитковий центр DB, допомога пасажирам (Bahnhofsmission), зал очікування DB Lounge, бюро знахідок, прокат автомобілів
+за даними DB немає: парковка, велопарковка, автобус або трамвай біля вокзалу, туалети, камери схову, стоянка таксі, магазин товарів у дорогу, Wi-Fi, квитковий центр DB, допомога пасажирам (Bahnhofsmission), зал очікування DB Lounge, бюро знахідок, прокат автомобілів
+телефон сервісної служби: 030/5550100
+допомога при посадці та висадці: "Nur nach Voranmeldung"
+довідкове бюро DB: відчинено до 22:00
+персонал вокзалу: відчинено до 22:00
+допомога при посадці та висадці: відчинено до 22:00
+довідкове бюро DB: відчинено до 22:00; персонал на вокзалі; місце зустрічі: "Bahnsteig 1"
+довідкове бюро DB: персонал приїздить на вокзал
+
+conform DB: parcare, parcare pentru biciclete, autobuz sau tramvai la gară, toalete, dulapuri pentru bagaje, stație de taxi, magazin pentru călătorie, Wi-Fi, centru de călătorii DB, ajutor pentru călători (Bahnhofsmission), salonul DB Lounge, birou de obiecte pierdute, închirieri auto
+conform DB lipsesc: parcare, parcare pentru biciclete, autobuz sau tramvai la gară, toalete, dulapuri pentru bagaje, stație de taxi, magazin pentru călătorie, Wi-Fi, centru de călătorii DB, ajutor pentru călători (Bahnhofsmission), salonul DB Lounge, birou de obiecte pierdute, închirieri auto
+telefon de serviciu: 030/5550100
+ajutor la urcare și coborâre: "Nur nach Voranmeldung"
+biroul de informații DB: deschis până la 22:00
+personalul gării: deschis până la 22:00
+ajutor la urcare și coborâre: deschis până la 22:00
+biroul de informații DB: deschis până la 22:00; personal în gară; punct de întâlnire: "Bahnsteig 1"
+biroul de informații DB: personalul vine la gară
+
+DB'ye göre: otopark, bisiklet parkı, istasyonda otobüs veya tramvay, tuvaletler, bagaj dolapları, taksi durağı, yolculuk ihtiyaçları için dükkân, Wi-Fi, DB seyahat merkezi, yolculara yardım (Bahnhofsmission), DB Lounge salonu, kayıp eşya bürosu, araç kiralama
+DB'ye göre yok: otopark, bisiklet parkı, istasyonda otobüs veya tramvay, tuvaletler, bagaj dolapları, taksi durağı, yolculuk ihtiyaçları için dükkân, Wi-Fi, DB seyahat merkezi, yolculara yardım (Bahnhofsmission), DB Lounge salonu, kayıp eşya bürosu, araç kiralama
+hizmet telefonu: 030/5550100
+biniş ve iniş yardımı: "Nur nach Voranmeldung"
+DB danışma: 22:00 saatine kadar açık
+istasyon personeli: 22:00 saatine kadar açık
+biniş ve iniş yardımı: 22:00 saatine kadar açık
+DB danışma: 22:00 saatine kadar açık; personel istasyonda; buluşma noktası: "Bahnsteig 1"
+DB danışma: personel istasyona gelir

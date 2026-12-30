@@ -150,7 +150,9 @@ describe("a value not known here is never said as a known one", () => {
     const lamp = (o: object, l: Language) => lampText({ lamp: "red", lampReason: "jam", ...o } as never, l);
     for (const l of LANGUAGES) {
       // Not known, and nothing else: that nothing is reported is known of green alone.
-      for (const o of [{}, { lampReason: null }]) expect(lamp({ lamp: NEW, ...o }, l), l).toMatch(new RegExp(`^\\p{L}+(?: \\p{L}+)? ${NOT_KNOWN[l]}$`, "u"));
+      for (const lampReason of [null, NEW]) expect(lamp({ lamp: NEW, lampReason }, l), l).toMatch(new RegExp(`^\\p{L}+(?: \\p{L}+)? ${NOT_KNOWN[l]}$`, "u"));
+      // Its reason is said beside it where that is known.
+      expect(lamp({ lamp: NEW }, l), l).toBe(`${lamp({ lamp: NEW, lampReason: null }, l)}:${lamp({}, l).split(":")[1]}`);
       expect(lamp({ lampReason: null }, l), l).toBe(lamp({}, l).split(":")[0]);
       for (const o of [{ lamp: NEW }, { lampReason: NEW }]) expect(lamp(o, l), l).not.toContain(NEW);
       expect(headlineWords({ kind: NEW, headline: "" } as T.RoadSituation, l), l).toBe(KIND()[l].other);
