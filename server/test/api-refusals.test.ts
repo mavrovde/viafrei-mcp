@@ -88,6 +88,21 @@ describe("an API that cannot answer is never read as a thing that is not known",
   });
 });
 
+describe("each failure of the API carries its own reason code", () => {
+  it.each([
+    ["the key's rate", () => problem(429, "rate-limited"), "limit_reached"], ["a refused value", () => problem(400, "invalid-parameter", "x", ["query.limit"]), "invalid_input"],
+    ["a fault", () => problem(503, "upstream-unavailable"), "unavailable"], ["a refused key", () => problem(403, "source-not-permitted"), "unavailable"],
+    ["an operation switched off", () => problem(404, "feature-disabled"), "unavailable"], ["a thing that is not there", () => problem(404, "not-found", "No such thing."), "not_found"],
+  ] as const)("%s", async (_way, answer, code) => {
+    mockServer.use(handlerFor("listFuelOptions", answer));
+    await withClient(async (call) => {
+      const r = await call({ tool: "find_cheapest_fuel", args: { place: "Köln", fuel: "e10" } });
+      expect(r.isError, textOf(r)).toBe(true);
+      expect(r._meta).toMatchObject({ errorCode: code });
+    });
+  });
+});
+
 describe("a thing the API says is not there is not known", () => {
   const gone = () => problem(404, "not-found", "No such thing.");
   it.each([

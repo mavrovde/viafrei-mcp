@@ -17,7 +17,7 @@ import {
   type ReadResourceResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { ApiClient, DataMeta } from "./api/client.js";
-import { ApiError, type ApiFailure } from "./api/client.js";
+import { ApiError } from "./api/client.js";
 import { toolErrorCodeOf, type ToolErrorCode } from "./usage-names.js";
 import type * as T from "./api/types.js";
 import type { Catalogue } from "./catalogue.js";
@@ -70,17 +70,6 @@ export function withErrorCode(result: CallToolResult, code: ToolErrorCode): Call
   return { ...result, _meta: { ...result._meta, errorCode: code } };
 }
 
-/** Each API failure's reason code. */
-export const API_FAILURE_CODE: Readonly<Record<ApiFailure, ToolErrorCode>> = {
-  not_found: "not_found",
-  not_offered: "unavailable",
-  invalid: "invalid_input",
-  rate_limited: "limit_reached",
-  not_configured: "unavailable",
-  refused: "unavailable",
-  unavailable: "unavailable",
-};
-
 export function createServer(deps: ServerDeps): McpServer {
   const { catalogue } = deps;
   const server = new McpServer(
@@ -124,7 +113,7 @@ export function createServer(deps: ServerDeps): McpServer {
       return result;
     } catch (err) {
       log.warn({ tool: name, ms: Date.now() - started, error: err instanceof Error ? err.name : "error", kind: err instanceof ApiError ? err.kind : null, ...crashOf(err) }, "tool call failed");
-      if (err instanceof ApiError) return withErrorCode(apiFailure(err, language), API_FAILURE_CODE[err.kind]);
+      if (err instanceof ApiError) return apiFailure(err, language);
       return withErrorCode(toolError(pick(language, { de: "Bei dieser Anfrage ist ein Fehler aufgetreten.", en: "Something went wrong with this request.", ru: `При обработке этого запроса произошла ошибка.`, bg: `При обработката на това запитване възникна грешка.`, uk: `Під час обробки цього запиту сталася помилка.`, ro: `A apărut o eroare la această cerere.`, tr: `Bu istekte bir hata oluştu.` }), "internal"), "internal");
     }
   });
