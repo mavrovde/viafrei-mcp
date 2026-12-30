@@ -3,7 +3,6 @@
  * expression written into a template without its `${}` is text, and the compiler has nothing against it. Every text of
  * the source is searched, so a word no fixture reaches is found too, and then every tool's answer.
  */
-import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HttpResponse } from "msw";
@@ -12,6 +11,7 @@ import { exampleOf, handlerFor, mockServer, speaking } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { TOOL_CASES } from "./tool-cases.js";
 import { LANGUAGES } from "../src/presentation.js";
+import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
 
 /** A choice between two texts, a comparison, an arrow, a call of a text's or a list's method, or our own `pick`. */
 const CODE = /\? *["'`(][^?]*["'`)] *:|[=!]==|=>|\.(?:map|join|filter|slice|replace|toFixed|toString)\(|\bpick\(/u;
@@ -40,11 +40,10 @@ describe("no answer says code", () => {
     expect(found('// (rails ? "a" : "b")\nconst a = `${rails ? "путь" : "площадка"} – Wohin? "Köln"`;')).toBe(false);
   });
 
-  it("no text of the source holds an expression", () => {
-    const root = new URL("../src/", import.meta.url);
-    const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && f !== "content/home-page.ts");
+  itReadsSources("no text of the source holds an expression", () => {
+    const files = sourceFiles().filter((f) => f !== "src/content/home-page.ts");
     expect(files.length).toBeGreaterThan(50);
-    expect(files.flatMap((f) => texts(f, readFileSync(new URL(f, root), "utf8")).filter((t) => CODE.test(t.text)).map((t) => `${f}:${t.line} ${t.text.slice(0, 120)}`))).toEqual([]);
+    expect(files.flatMap((f) => texts(f, sourceText(f)).filter((t) => CODE.test(t.text)).map((t) => `${f}:${t.line} ${t.text.slice(0, 120)}`))).toEqual([]);
   });
 
   it.each(LANGUAGES)("nor does the answer of any tool (%s)", async (language) => {

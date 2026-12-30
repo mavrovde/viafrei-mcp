@@ -135,7 +135,7 @@ async function ofKind(id: string, url: URL, answer: Response): Promise<Response>
   return HttpResponse.json({ data: { ...data, situations: kept, ...(counts === undefined ? {} : { counts }) }, meta: { ...meta, page } });
 }
 
-export const handlerFor = (id: string, respond?: (url: URL) => Response | Promise<Response>): RequestHandler => rawHandlerFor(id, respond, ofKind);
+export const handlerFor = (id: string, respond?: (url: URL, request: Request) => Response | Promise<Response>): RequestHandler => rawHandlerFor(id, respond, ofKind);
 
 /** The first station of the station search's last answer, for the resolver to agree with. */
 let stationsAnswered: { name: string; location: unknown } | undefined;
@@ -144,8 +144,16 @@ async function noted(id: string, answer: Response): Promise<Response> {
   return answer;
 }
 
+/** Notes what the contract refuses in a request; the test under way fails on it when it ends. */
+async function judged(id: string, url: URL, request: Request, params: Readonly<Record<string, unknown>> = {}): Promise<void> {
+  const decoded = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, decodeURIComponent(String(v))]));
+  const faults = CONTRACT.request(id, url.searchParams, decoded, opById(id).method === "post" ? await request.clone().json() : undefined);
+  // A cursor is the API's own word handed back: a test names its pages as it likes.
+  refusedRequests.push(...faults.filter((f) => f.parameter !== "query.cursor").map((f) => `${id} ${f.parameter}: ${f.detail} (${url.pathname}${url.search})`));
+}
+
 /** handlerFor without the kinds' filter, for a case that serves each read its own rows. */
-export function rawHandlerFor(id: string, respond?: (url: URL) => Response | Promise<Response>, filter: typeof ofKind = async (_id, _url, answer) => answer): RequestHandler {
+export function rawHandlerFor(id: string, respond?: (url: URL, request: Request) => Response | Promise<Response>, filter: typeof ofKind = async (_id, _url, answer) => answer): RequestHandler {
   const op = opById(id);
   const method = op.method as "get" | "post";
   return http[method](mswPath(op.path), async ({ request, params }) => {
@@ -155,11 +163,8 @@ export function rawHandlerFor(id: string, respond?: (url: URL) => Response | Pro
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const empty = [...new Set(url.searchParams.keys())].filter((k) => url.searchParams.getAll(k).some((v) => v === ""));
     if (empty.length > 0) return unknownParameters(url.pathname, empty, "empty value");
-    const decoded = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, decodeURIComponent(String(v))]));
-    const faults = CONTRACT.request(id, url.searchParams, decoded, method === "post" ? await request.clone().json() : undefined);
-    // A cursor is the API's own word handed back: a test names its pages as it likes.
-    refusedRequests.push(...faults.filter((f) => f.parameter !== "query.cursor").map((f) => `${id} ${f.parameter}: ${f.detail} (${url.pathname}${url.search})`));
-    if (respond !== undefined) return noted(id, await filter(id, url, await respond(url)));
+    await judged(id, url, request, params);
+    if (respond !== undefined) return noted(id, await filter(id, url, await respond(url, request.clone())));
     // A proposed operation is answered as today's API answers it: not offered (404); its document does not list it.
     if (op.proposed) return notOffered(op.path);
     if (op.example === undefined) return HttpResponse.json({ status: 500, title: "no example" }, { status: 500 });
@@ -207,6 +212,7 @@ const resolveWorld = http.get(mswPath("/v1/places/resolve"), async ({ request })
     calls.push({ operationId: "resolvePlace", url, headers: request.headers });
     const unknown = [...new Set(url.searchParams.keys())].filter((k) => !opById("resolvePlace").query.includes(k));
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
+    await judged("resolvePlace", url, request);
     const n = calls.length;
     const q = url.searchParams.get("q") ?? "";
     const before = calls.at(-2);

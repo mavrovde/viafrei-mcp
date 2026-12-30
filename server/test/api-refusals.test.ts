@@ -4,7 +4,6 @@
  * that. The cases are a call of every tool of the catalogue (TOOL_CASES) and the calls that name a road, a station, a
  * stop, a number, a region or an address in words; every read each call makes is refused in every way in turn.
  */
-import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -13,6 +12,7 @@ import type { OperationId } from "../src/api/operations.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { TOOL_CASES } from "./tool-cases.js";
+import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -129,13 +129,12 @@ describe("one place decides", () => {
     for (const e of [of("invalid"), of("invalid", "q"), of("invalid", [{}]), of("not_found", [{ parameter: "q" }])]) expect(refusesValue(e, "q")).toBe(false);
   });
 
-  it("no tool reads a status or a kind of its own to say so: a new one goes through the client's functions", () => {
-    const src = new URL("../src/", import.meta.url);
-    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && f !== "api/client.ts");
-    const own = files.flatMap((f) => readFileSync(new URL(f, src), "utf8").split("\n")
+  itReadsSources("no tool reads a status or a kind of its own to say so: a new one goes through the client's functions", () => {
+    const files = sourceFiles().filter((f) => f !== "src/api/client.ts");
+    const own = files.flatMap((f) => sourceText(f).split("\n")
       .filter((l) => /\bkind\s*[!=]==?\s*"(?:not_found|not_offered|invalid)"|\bstatus\s*[!=]==?\s*4(?:00|04|10|22)\b|"(?:feature-disabled|not-found)"/u.test(l)).map((l) => `${f}: ${l.trim()}`));
     // Said of no thing: a parking read with accepted terms the API refuses, answered by the read without them.
-    expect(own).toEqual([expect.stringMatching(/^tools\/handlers\.ts: const refused = .*err\.status === 400 \|\| err\.status === 403/u)]);
+    expect(own).toEqual([expect.stringMatching(/^src\/tools\/handlers\.ts: const refused = .*err\.status === 400 \|\| err\.status === 403/u)]);
     expect(files.length).toBeGreaterThan(50);
   });
 });

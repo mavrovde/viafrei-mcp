@@ -1,16 +1,13 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
 
 /**
  * No word or pattern table at module level. Stryker treats a mutant that runs while a module loads as static,
  * and each static mutant runs the whole suite. osm-words.ts's table (~1,000 mutants) held shard 6 of the 2.7.4
  * and 2.7.5 publishes past its 20-minute limit. A cancelled shard leaves no report, so the gather's STATIC_MAX
  * never sees that case; this test refuses the table first, in the server suite (server.yml, every pull
- * request). It is NOT in Stryker's runs: vitest.stryker.config.ts leaves it out, because Stryker mutates the
- * sources in place and this test would then read the instrumented code (and Stryker's `related` selection does
- * not pick it either: it imports no source).
+ * request). The cases that read the sources are not in Stryker's runs (source-text.ts).
  * The rule: each top-level statement evaluates at most TABLE_MAX literals when the module loads (strings,
  * numbers, templates, regexes) — a const's initializer whatever builds it (a literal, a call, a
  * `new Map(Object.entries(…))`), a class's static fields and blocks, an expression statement or an
@@ -24,8 +21,6 @@ const ALLOWED: Readonly<Record<string, number>> = {
   "src/env.ts:mcpEnvSchema": 34,
   "src/prompts/types.ts:PRICE_AGGREGATE": 30,
 };
-
-const ROOT = join(import.meta.dirname, "..");
 
 /**
  * The literals a module evaluates when it loads: none inside a function, a type or an instance field. A function
@@ -82,25 +77,18 @@ function overBound(tables: ReadonlyMap<string, number>): string[] {
   return [...tables].filter(([k, n]) => n > (ALLOWED[k] ?? TABLE_MAX)).map(([k, n]) => `${k} ${n} > ${ALLOWED[k] ?? TABLE_MAX}`);
 }
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) return sources(p);
-    return name.endsWith(".ts") && !name.endsWith(".test.ts") ? [relative(ROOT, p).split("\\").join("/")] : [];
-  });
-}
-
 const many = (n: number, f: (i: number) => string): string => Array.from({ length: n }, (_, i) => f(i)).join(", ");
 
 describe("no word or pattern table at module level (Stryker would mutate it statically)", () => {
   // The scope mutation.mjs mutates: every source but the generated operation table.
-  const all = new Map(sources(join(ROOT, "src")).filter((f) => f !== "src/api/operations.ts" && f !== "src/content/home-page.ts").flatMap((f) => [...tablesOf(f, readFileSync(join(ROOT, f), "utf8"))]));
+  const all = () => new Map(sourceFiles().filter((f) => f !== "src/api/operations.ts" && f !== "src/content/home-page.ts").flatMap((f) => [...tablesOf(f, sourceText(f))]));
 
-  it(`every module-level table holds at most ${TABLE_MAX} literals, or its allowed size`, () => {
-    expect(overBound(all)).toEqual([]);
+  itReadsSources(`every module-level table holds at most ${TABLE_MAX} literals, or its allowed size`, () => {
+    expect(overBound(all())).toEqual([]);
   });
-  it("every allowed table still exists at exactly its allowed size (a ratchet: lower it when it shrinks)", () => {
-    expect(Object.entries(ALLOWED).filter(([k, n]) => all.get(k) !== n).map(([k, n]) => `${k} allowed ${n}, is ${String(all.get(k))}`)).toEqual([]);
+  itReadsSources("every allowed table still exists at exactly its allowed size (a ratchet: lower it when it shrinks)", () => {
+    const found = all();
+    expect(Object.entries(ALLOWED).filter(([k, n]) => found.get(k) !== n).map(([k, n]) => `${k} allowed ${n}, is ${String(found.get(k))}`)).toEqual([]);
   });
   it("a planted table one literal over the bound is refused; at the bound, or built in a function, it is not", () => {
     const over = many(TABLE_MAX + 1, (i) => `k${i}: "w${i}"`);

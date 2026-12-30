@@ -25,7 +25,7 @@ const dep = (plannedAt: string, number: string) => ({
 /** A board of trains at 02:05 and 02:12 Berlin; `capped` as the API states what its limit cut. */
 async function ask(args: Record<string, unknown>, capped: unknown, board: (eva: string) => Record<string, unknown> = () => ({})): Promise<CallToolResult> {
   mockServer.use(
-    http.post(`${API_BASE}/v1/refreshes`, () => { const r = exampleOf<Body>("getRefresh"); return HttpResponse.json({ ...r, data: { ...r.data, source: "train-board-de" } }, { status: 201 }); }),
+    handlerFor("createRefresh", () => { const r = exampleOf<Body>("getRefresh"); return HttpResponse.json({ ...r, data: { ...r.data, source: "train-board-de" } }, { status: 201 }); }),
     handlerFor("getTrainBoard", (url) => { const b = exampleOf<Body>("getTrainBoard"); return HttpResponse.json({ ...b, data: { ...b.data, capped, departures: [dep("2026-03-30T00:05:00Z", "1"), dep("2026-03-30T00:12:00Z", "2")], ...board(url.pathname.split("/").at(-1)!) } }); }),
   );
   const { client, close } = await connect();

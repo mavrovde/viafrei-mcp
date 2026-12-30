@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
 import { defineConfig } from "vitest/config";
 import { inScope } from "./scripts/mutation-files.mjs";
@@ -16,6 +16,11 @@ const input = inScope(root).map((name: string) => ({ name, mutate: true, content
 const { files, mutants } = await new Instrumenter(quiet as never).instrument(input, { plugins: null, excludedMutations: [], ignorers: [] });
 const instrumented = new Map(files.map((f) => [join(root, f.name), f.content]));
 mkdirSync(dir, { recursive: true });
+// The same code as files: static-suite-setup.ts hands them to a test that reads a source, as the disk does in Stryker's run.
+for (const f of files) {
+  mkdirSync(dirname(join(dir, "sources", f.name)), { recursive: true });
+  writeFileSync(join(dir, "sources", f.name), f.content);
+}
 writeFileSync(join(dir, "mutants.json"), JSON.stringify(mutants.map((m) => ({ id: m.id, file: m.fileName, line: m.location.start.line, mutator: m.mutatorName }))));
 
 export default defineConfig({
