@@ -225,7 +225,7 @@ The server's own instructions to a connecting client, verbatim:
 | parameter | type | required | default | constraints |
 | --- | --- | --- | --- | --- |
 | `accept_terms` | string | no | — | min length 1; max length 200 |
-| `cursor` | string | no | — | max length 256 |
+| `cursor` | string | no | — | pattern `^[0-9]{1,4}$` |
 | `facilities` | array of string | no | — | min 1 item(s); max 5 item(s); each item: one of `"toilet"`, `"accessible_toilet"`, `"shower"`, `"restaurant"`, `"snack"`, `"cafe"`, `"shop"`, `"fuel"`, `"charging"`, `"drinking_water"`, `"picnic"`, `"playground"`, `"wifi"`, `"security"` |
 | `kind` | string | no | `"any"` | one of `"any"`, `"rest_area"`, `"car_park"`, `"park_and_ride"`, `"truck"`, `"disabled_badge"`, `"motorhome"`, `"bicycle"` |
 | `language` | string | no | `"de"` | one of `"de"`, `"en"`, `"ru"`, `"bg"`, `"uk"`, `"ro"`, `"tr"` |

@@ -1,0 +1,7 @@
+de: - Rewe Parkplatz — Parkplatz (wer dort parken darf, ist hier nicht bekannt)
+en: - Rewe Parkplatz — car park (who may park there is not known here)
+ru: - Rewe Parkplatz — учреждение (Parkplatz) (кому можно там парковаться, здесь неизвестно)
+bg: - Rewe Parkplatz — обект (Parkplatz) (кой може да паркира там, не е известно тук)
+uk: - Rewe Parkplatz — заклад (Parkplatz) (кому можна там паркуватися, тут невідомо)
+ro: - Rewe Parkplatz — facilitate (Parkplatz) (cine poate parca acolo nu este cunoscut aici)
+tr: - Rewe Parkplatz — tesis (Parkplatz) (orada kimin park edebileceği burada bilinmiyor)

@@ -8,8 +8,8 @@ Hilfe beim Ein- und Aussteigen: offen bis 22:00
 DB Information: offen bis 22:00; Personal am Bahnhof; Treffpunkt: Bahnsteig 1
 DB Information: Personal kommt zum Bahnhof
 
-per DB: car park, bicycle parking, buses or trams at the station, toilets, luggage lockers, taxi rank, shop for the journey, Wi-Fi, DB travel centre, railway mission (help for travellers), DB lounge, lost property office, car rental
-not there, per DB: car park, bicycle parking, buses or trams at the station, toilets, luggage lockers, taxi rank, shop for the journey, Wi-Fi, DB travel centre, railway mission (help for travellers), DB lounge, lost property office, car rental
+according to Deutsche Bahn: car park, bicycle parking, buses or trams at the station, toilets, luggage lockers, taxi rank, shop for the journey, Wi-Fi, DB travel centre, railway mission (help for travellers), DB lounge, lost property office, car rental
+not available, according to Deutsche Bahn: car park, bicycle parking, buses or trams at the station, toilets, luggage lockers, taxi rank, shop for the journey, Wi-Fi, DB travel centre, railway mission (help for travellers), DB lounge, lost property office, car rental
 service telephone: 030/5550100
 help with getting on and off: "Nur nach Voranmeldung"
 DB information desk: open until 22:00

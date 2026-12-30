@@ -238,6 +238,9 @@ function OSM_PARK() {
 } as const;
 }
 
+/** A mapped car park's name, or the word for one without. */
+export const osmParkName = (name: string | null, language: Language): string => name?.trim() || OSM_PARK()[language].unnamed;
+
 /** As much of a mapped car park's address as OpenStreetMap maps. */
 const osmCarParkAddress = (c: T.OsmCarPark): string | null => addressLine({ street: c.street, number: c.houseNo, postcode: c.zip, place: c.town });
 
@@ -255,20 +258,20 @@ const osmMore = (total: number, cursor: string, language: Language): string => p
 /**
  * The OpenStreetMap car parks the API lists beside the publishers' sites (ParkingMeta.around.osmCarParks), in the
  * API's order and cap: their own heading and numbering, name (operator), distance and address, and the extract's
- * day; who may park there stands beside the name (car-park-words.ts). `where` is "around X (within N km)"; `held` says the publishers' list is above, so the block is "also".
+ * day; who may park there stands beside the name (car-park-words.ts). `where` is "around X (within N km)"; `before`: how many the pages before listed, for the numbers to go on; `held` says the publishers' list is above, so the block is "also".
  * "" when the API lists none.
  */
-export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged, page?: NonNullable<T.ParkingAround>["osmPage"]): string {
+export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged, page?: NonNullable<T.ParkingAround>["osmPage"], before = 0): string {
   if (parks.length === 0) return "";
   const w = OSM_PARK()[language];
   const lead = notJudged !== null ? `${w[notJudged]} ${held ? w.also : w.alone}` : held ? w.also : `${w.notHeld(`${where.charAt(0).toUpperCase()}${where.slice(1)}`)} ${w.alone}`;
   const lines = parks.map((c, i) => {
-    const name = c.name?.trim() || w.unnamed;
+    const name = osmParkName(c.name, language);
     const op = c.operator?.trim() ?? "";
     const operator = op !== "" && op !== name ? ` (${op})` : "";
     const called = withRule(`${name}${operator}`, c, language);
     const address = osmCarParkAddress(c);
-    return `${i + 1}. ${called} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`;
+    return `${before + i + 1}. ${called} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`;
   });
   const note = rulesNote(parks, language);
   const next = page?.nextCursor ?? null;

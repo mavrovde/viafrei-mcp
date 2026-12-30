@@ -15,6 +15,7 @@ import { fuelAreaText, fuelCoverage, olderPricesNote, readOnlyAreaWording } from
 import { osmFuelInline } from "./fuel-words.js";
 import { openingNow } from "./opening-words.js";
 import { poiCategoryWord } from "./osm-words.js";
+import { osmParkName } from "./parking-words.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 
@@ -211,7 +212,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       const osm = d.osmParking ?? [];
       if (rows.length > 0 || osm.length === 0) lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` }))} (${[openingNow(s, language, now), kmText(s.distanceM ?? 0, language)].filter((x) => x !== undefined).join(", ")})`)}`);
       // In the API's order: those a visitor may use first, each named with who may park there.
-      if (osm.length > 0) lines.push(`- ${OSM_PARKING[language][rows.length > 0 ? "also" : "alone"]}${ofTotal(osm.length, d.osmParkingTotal, language)}: ${osm.map((s) => `${s.name.trim()} (${[ruleText(s, language), kmText(s.distanceM, language)].filter((x) => x !== null).join(", ")})`).join("; ")}`);
+      if (osm.length > 0) lines.push(`- ${OSM_PARKING[language][rows.length > 0 ? "also" : "alone"]}${ofTotal(osm.length, d.osmParkingTotal, language)}: ${osm.map((s) => `${osmParkName(s.name, language)} (${[ruleText(s, language), kmText(s.distanceM, language)].filter((x) => x !== null).join(", ")})`).join("; ")}`);
       const unstated = rulesNote(osm, language);
       if (unstated !== undefined) lines.push(`  ${unstated}`);
     } else if (cat === "station") {

@@ -55,8 +55,8 @@ export function serviceLines(flags: readonly string[], services: T.StationServic
   const help = publisherWords(services.mobilityService, language);
   const phone = services.servicePhone?.trim() ?? "";
   return [
-    ...(names(true) === "" ? [] : [`${pick(language, { de: "laut DB", en: "per DB", ru: "по данным DB", bg: "според DB", uk: "за даними DB", ro: "conform DB", tr: "DB'ye göre" })}: ${names(true)}`]),
-    ...(names(false) === "" ? [] : [`${pick(language, { de: "laut DB nicht vorhanden", en: "not there, per DB", ru: "по данным DB нет", bg: "според DB няма", uk: "за даними DB немає", ro: "conform DB lipsesc", tr: "DB'ye göre yok" })}: ${names(false)}`]),
+    ...(names(true) === "" ? [] : [`${pick(language, { de: "laut DB", en: "according to Deutsche Bahn", ru: "по данным DB", bg: "според DB", uk: "за даними DB", ro: "conform DB", tr: "DB'ye göre" })}: ${names(true)}`]),
+    ...(names(false) === "" ? [] : [`${pick(language, { de: "laut DB nicht vorhanden", en: "not available, according to Deutsche Bahn", ru: "по данным DB нет", bg: "според DB няма", uk: "за даними DB немає", ro: "conform DB lipsesc", tr: "DB'ye göre yok" })}: ${names(false)}`]),
     ...(phone === "" ? [] : [`${pick(language, { de: "Servicetelefon", en: "service telephone", ru: "телефон сервисной службы", bg: "телефон за обслужване", uk: "телефон сервісної служби", ro: "telefon de serviciu", tr: "hizmet telefonu" })}: ${phone}`]),
     ...(help === undefined ? [] : [`${DESKS().mobility_service[language]}: ${help}`]),
     ...(services.staff ?? []).flatMap((s) => deskLine(s, language, now)),

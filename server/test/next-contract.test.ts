@@ -31,9 +31,9 @@ describe("the values of the coming contract", () => {
     const desks = { information_desk: true, local_service: true, mobility_service: true } satisfies All<T.StationService>;
     expect(listOf("StationStaff", "service").sort()).toEqual(Object.keys(desks).sort());
   });
-  it("are of a release later than the one the server's lists are of: once these are, scripts/next-contract.mjs and this fixture have done their work", () => {
-    const lists = JSON.parse(readFileSync(new URL("./fixtures/api-closed-lists.json", import.meta.url), "utf8")) as { "x-source": { release: string } };
-    expect(lists["x-source"].release.localeCompare(NEXT["x-source"].release, "en", { numeric: true })).toBeLessThan(0);
+  it("are not in the server's lists yet: once these hold them, scripts/next-contract.mjs and this fixture have done their work", () => {
+    const lists = JSON.parse(readFileSync(new URL("./fixtures/api-closed-lists.json", import.meta.url), "utf8")) as { lists: Record<string, string[]> };
+    expect(Object.keys(lists.lists)).not.toContain("OSMCarPark.whoMayPark");
   });
 });
 
@@ -64,7 +64,7 @@ describe("find_parking", () => {
     ]);
     expect(r._meta?.["nextCursor"] ?? null).toBeNull();
     expect((r.structuredContent?.["osmFacilities"] as object[])[1]).toMatchObject({ name: "Rewe", whoMayPark: ["customers"], forVehicles: null, ruleStatedBy: ["name"] });
-    expect((await run(PARKS, null, {}, "de")).lines[2]).toBe("2. Rewe, nur für Kunden, laut Name — 0,2 km, Marktweg 1");
+    expect((await run(PARKS, null, {}, "de")).lines[2]).toBe("2. Rewe, nur für Kunden, dem Namen nach — 0,2 km, Marktweg 1");
   });
   it("gives the first page and the way to the next one, and answers that one with the car parks alone", async () => {
     const first = await run(PARKS.slice(0, 2), { total: 57, nextCursor: "25", hasMore: true });
@@ -73,7 +73,7 @@ describe("find_parking", () => {
     expect(first.asked.find((a) => a.op === "listParkingOptions")!.params["osm_cursor"]).toBeUndefined();
     const next = await run(PARKS.slice(2), { total: 57, nextCursor: null, hasMore: false }, { cursor: "25" });
     expect(next.asked.find((a) => a.op === "listParkingOptions")!.params["osm_cursor"]).toBe("25");
-    expect(next.text).toContain("1. Radhaus, only for bicycles");
+    expect(next.text).toContain("26. Radhaus, only for bicycles");
     expect(next.text).not.toContain("cursor");
     expect(next.r.structuredContent).toMatchObject({ osmFacilities: [{ name: "Radhaus" }, { name: "Hof" }] });
     expect(next.r.structuredContent?.["facilities"]).toBeUndefined();
@@ -88,10 +88,36 @@ describe("find_parking", () => {
     for (const l of LANGUAGES) said.push(`${l}: ${(await run([], { total: 57, nextCursor: null, hasMore: false }, { cursor: "75" }, l)).lines[0]!}`);
     await pinned("next", said.join("\n"));
   });
-  it("sends no cursor to an API that does not take it: the first page is answered", async () => {
-    const { asked, text } = await run(PARKS, null, { cursor: "25" }, "en", []);
-    expect(asked.find((a) => a.op === "listParkingOptions")!.params["osm_cursor"]).toBeUndefined();
-    expect(text).toContain("1. Alexa");
+  it("says that no further page can be read where the API takes no cursor or the search has none, never the first page again", async () => {
+    const said: string[] = [];
+    for (const l of LANGUAGES) {
+      const { asked, text, r } = await run(PARKS, null, { cursor: "25" }, l, []);
+      expect(asked).toEqual([]);
+      expect(r).toMatchObject({ isError: true, _meta: { errorCode: "unavailable" } });
+      said.push(`${l}: ${text}`);
+    }
+    await pinned("next", said.join("\n"));
+    for (const args of [{ road: "A7" }, { kind: "disabled_badge" }, { kind: "motorhome" }, { kind: "bicycle" }]) expect((await run(PARKS, null, { cursor: "25", ...args })).r.isError, JSON.stringify(args)).toBe(true);
+    expect((await run(PARKS, null, { cursor: "25", kind: "car_park" })).r.isError).not.toBe(true);
+  });
+  it("one sentence says that fees, hours and who may park are not known, only while the API states none of them", async () => {
+    const old = structuredClone(answer(PARKS, null, "sites"));
+    const strip = (o: Record<string, unknown>, keys: string[]) => { for (const k of keys) delete o[k]; };
+    const facts = ["openingState", "openUntil", "opensAt", "openingHours", "fee", "maxStay", "note", "address", "addressText", "capacityTotal", "capacityDisabled", "factsUpdatedAt", "factsReadAt"], rule = ["whoMayPark", "forVehicles", "ruleStatedBy"];
+    for (const p of old.data as Record<string, unknown>[]) strip(p, facts);
+    const sitesOnly = structuredClone(old);
+    for (const p of old.meta.around.osmCarParks as Record<string, unknown>[]) strip(p, rule);
+    const said: string[] = [];
+    for (const l of LANGUAGES) {
+      const { lines } = await ask("find_parking", AT, { listParkingOptions: old }, l);
+      said.push(`${l}: ${lines[lines.findLastIndex((x) => x.includes("OpenStreetMap")) + 1]!}`);
+    }
+    await pinned("next", said.join("\n"));
+    const SAID = "Fees, opening hours and who may park there are not known here.";
+    const on = async (a: Answer) => (await ask("find_parking", AT, { listParkingOptions: a })).text.split(SAID).length - 1;
+    const mappedOnly = structuredClone(old);
+    mappedOnly.data = [];
+    expect([await on(old), await on(mappedOnly), await on(sitesOnly), await on(answer(PARKS, null, "sites")), await on(answer([], null, "sites")), await on(answer(PARKS, null))]).toEqual([1, 1, 0, 0, 0, 0]);
   });
 });
 
@@ -104,7 +130,12 @@ describe("find_nearby", () => {
     const { text, r } = await run((d) => { Object.assign(d, { osmParking: [PARKS[1], PARKS[0], PARKS[3]], osmParkingTotal: 57 }); });
     expect(text).toContain(", 3 of 57: Rewe (only for customers, by its name, 0.2 km); Alexa (public, 0.1 km); Hof (0.4 km)\n  Where it is not said beside a name who may park there, it is not stated.");
     expect(r.structuredContent).toMatchObject({ osmParkingTotal: 57, osmParking: [{ name: "Rewe", distanceKm: 0.2, whoMayPark: ["customers"] }, { name: "Alexa" }, { name: "Hof", whoMayPark: null }] });
-    expect((await run((d) => { Object.assign(d, { osmParking: [PARKS[1]], osmParkingTotal: 1 }); }, "de")).text).toContain(": Rewe (nur für Kunden, laut Name, 0,2 km)");
+    expect((await run((d) => { Object.assign(d, { osmParking: [PARKS[1]], osmParkingTotal: 1 }); }, "de")).text).toContain(": Rewe (nur für Kunden, dem Namen nach, 0,2 km)");
+  });
+  it("names one without a name by the word find_parking has for it", async () => {
+    const { text, r } = await run((d) => { Object.assign(d, { osmParking: [{ ...PARKS[1], name: null }], osmParkingTotal: 1 }); });
+    expect(text).toContain(": Car park (only for customers, by its name, 0.2 km)");
+    expect(r.structuredContent).toMatchObject({ osmParking: [{ name: null, distanceKm: 0.2 }] });
   });
   it("says of a publisher's car park whether it is open now, where that is known", async () => {
     const at = (o: object) => run((d) => { Object.assign(d, { parking: [{ ...site, name: "Dom", distanceM: 300, ...o }] }); });
@@ -162,11 +193,11 @@ describe("a station's services", () => {
     for (const text of said) for (const code of [...facilities.filter((f) => f !== "parking" && f !== "wifi"), ...desks]) expect(text).not.toContain(code);
   });
   it("from the flags alone, as an API before states them", () => {
-    expect(en(["taxiRank", "wifi"], {})).toEqual(["per DB: taxi rank, Wi-Fi"]);
+    expect(en(["taxiRank", "wifi"], {})).toEqual(["according to Deutsche Bahn: taxi rank, Wi-Fi"]);
     expect(en([], {})).toEqual([]);
   });
   it("what is there, what is not, and nothing of what is not known here", () => {
-    expect(en(["parking"], { facilities: [{ facility: "wifi", present: true }, { facility: "carRental", present: false }, { facility: NEW, present: true }, { facility: NEW, present: false }] })).toEqual(["per DB: Wi-Fi", "not there, per DB: car rental"]);
+    expect(en(["parking"], { facilities: [{ facility: "wifi", present: true }, { facility: "carRental", present: false }, { facility: NEW, present: true }, { facility: NEW, present: false }] })).toEqual(["according to Deutsche Bahn: Wi-Fi", "not available, according to Deutsche Bahn: car rental"]);
     expect(en([], { facilities: [], servicePhone: " ", mobilityService: null, staff: [staff({ service: NEW })] })).toEqual([]);
   });
   it("a desk: its hours, where its staff are, and its name alone where nothing is stated", () => {
@@ -182,7 +213,7 @@ describe("a station's services", () => {
     for (const language of ["de", "en"] as const) {
       const text = stationPageSectionsText(read, language, NOW);
       expect(text).toContain(language === "de" ? "Servicetelefon: 030/5550100" : "service telephone: 030/5550100");
-      expect(text).toContain(language === "de" ? "laut DB: Parkplatz, WLAN" : "per DB: car park, Wi-Fi");
+      expect(text).toContain(language === "de" ? "laut DB: Parkplatz, WLAN" : "according to Deutsche Bahn: car park, Wi-Fi");
     }
     expect(JSON.stringify(stationData(read, "en"))).toContain('"servicePhone":"030/5550100"');
   });

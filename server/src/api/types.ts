@@ -216,7 +216,7 @@ export type NearbyData = {
   /** Proposed (today's): the charging point register's release where a register row is among the charging rows shown. */
   chargingRegister?: { releasedOn: string | null } | null;
   /** Proposed (today's PARKING_OSM_NEAR): car parks OpenStreetMap maps near the point (ODbL, no capacity or occupancy). */
-  osmParking?: ({ id: string; name: string; distanceM: number } & CarParkRule)[];
+  osmParking?: ({ id: string; name: string | null; distanceM: number } & CarParkRule)[];
   /** API 2.39: how many car parks OpenStreetMap maps in the radius. */
   osmParkingTotal?: number;
   /** total: API 2.1.1, the need's places within radiusM in all, of which places lists the nearest. */

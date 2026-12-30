@@ -446,7 +446,7 @@
           "cursor": {
             "description": "The next page of OpenStreetMap's car parks: _meta.nextCursor of the previous result, with the same place and filters. Omit for the first page.",
             "type": "string",
-            "maxLength": 256
+            "pattern": "^[0-9]{1,4}$"
           }
         }
       },

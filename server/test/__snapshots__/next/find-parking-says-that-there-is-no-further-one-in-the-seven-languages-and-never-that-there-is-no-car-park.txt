@@ -1,7 +1,7 @@
-de: Keine weiteren Parkplätze gefunden.
-en: No further car parks found.
-ru: Не найдено: другие парковки.
-bg: Не са намерени: други паркинги.
-uk: Не знайдено: інші парковки.
-ro: Nu s-au găsit: alte parcări.
-tr: Bulunamadı: başka otopark.
+de: Keine weiteren Parkplätze.
+en: No further car parks.
+ru: Больше парковок нет.
+bg: Няма повече паркинги.
+uk: Більше парковок немає.
+ro: Nu mai sunt alte parcări.
+tr: Başka otopark yok.

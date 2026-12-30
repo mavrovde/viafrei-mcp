@@ -78,7 +78,9 @@ export function ruleText(r: T.CarParkRule, language: Language): string | null {
   const parts = [
     ...(everybody ? [RULES().public[language]] : []),
     ...(groups.length === 0 ? [] : [everybody ? alsoFor(groups, language) : onlyFor(groups, language)]),
-    ...saidOf(who.filter((v) => v !== "public"), RULES(), language),
+    ...saidOf(who.filter((v) => v !== "public" && !(v === "private" && groups.length > 0)), RULES(), language),
+    // Beside a group "only with the owner's permission" would contradict it.
+    ...(who.includes("private") && groups.length > 0 ? [pick(language, { de: "auf Privatgrund", en: "on private ground", ru: "на частной территории", bg: "на частен терен", uk: "на приватній території", ro: "pe teren privat", tr: "özel arazide" })] : []),
     ...(unknown ? [pick(language, { de: "mit einer Regel, die wir nicht kennen", en: "has a rule we do not know", ru: "есть правило, которое нам неизвестно", bg: "има правило, което не познаваме", uk: "є правило, яке нам невідоме", ro: "are o regulă pe care nu o cunoaștem", tr: "bilmediğimiz bir kuralı var" })] : []),
     ...(kinds.length === 0 ? [] : [onlyFor(kinds, language)]),
     ...(kinds.length === vehicles.length ? [] : [pick(language, { de: "für eine Fahrzeugart, die wir nicht kennen", en: "for a kind of vehicle we do not know", ru: "для вида транспорта, который нам неизвестен", bg: "за вид превозно средство, който не познаваме", uk: "для виду транспорту, який нам невідомий", ro: "pentru un tip de vehicul pe care nu îl cunoaștem", tr: "bilmediğimiz bir araç türü için" })]),
@@ -86,7 +88,7 @@ export function ruleText(r: T.CarParkRule, language: Language): string | null {
   if (parts.length === 0) return null;
   const by = r.ruleStatedBy ?? [];
   const fromName = by.length > 0 && by.every((v) => v === "name");
-  return [...parts, ...(fromName ? [pick(language, { de: "laut Name", en: "by its name", ru: "судя по названию", bg: "според името", uk: "судячи з назви", ro: "după nume", tr: "adına göre" })] : [])].join(", ");
+  return [...parts, ...(fromName ? [pick(language, { de: "dem Namen nach", en: "by its name", ru: "судя по названию", bg: "според името", uk: "судячи з назви", ro: "după nume", tr: "adına göre" })] : [])].join(", ");
 }
 
 /** A car park's name with its rule beside it: "Rewe, only for customers"; the name alone where nothing is stated. */
@@ -108,6 +110,29 @@ export function rulesNote(parks: readonly T.CarParkRule[], language: Language): 
     tr: "Adın yanında kimin park edebileceği yazmıyorsa, bu belirtilmemiştir.",
   });
 }
+
+/**
+ * One sentence under a list of an API that states none of these facts of any car park (before 2.39 the members are
+ * missing, not null); undefined once it states them, and where no car park is listed.
+ */
+export function factsNotKnown(sites: readonly T.ParkingFacts[], mapped: readonly T.CarParkRule[], language: Language): string | undefined {
+  if (sites.length + mapped.length === 0 || sites.some((p) => p.openingState !== undefined || p.fee !== undefined) || mapped.some((p) => p.whoMayPark !== undefined)) return undefined;
+  return pick(language, {
+    de: "Gebühren, Öffnungszeiten und wer dort parken darf, sind hier nicht bekannt.",
+    en: "Fees, opening hours and who may park there are not known here.",
+    ru: "Стоимость, часы работы и то, кому можно там парковаться, здесь неизвестны.",
+    bg: "Таксите, работното време и кой може да паркира там, не са известни тук.",
+    uk: "Вартість, години роботи та те, кому можна там паркуватися, тут невідомі.",
+    ro: "Taxele, programul și cine poate parca acolo nu sunt cunoscute aici.",
+    tr: "Ücretler, çalışma saatleri ve orada kimin park edebileceği burada bilinmiyor.",
+  });
+}
+
+/** Beside a car park the API names without any rule (an address's objects). */
+export const whoNotKnown = (language: Language): string => pick(language, {
+  de: "wer dort parken darf, ist hier nicht bekannt", en: "who may park there is not known here", ru: "кому можно там парковаться, здесь неизвестно", bg: "кой може да паркира там, не е известно тук",
+  uk: "кому можна там паркуватися, тут невідомо", ro: "cine poate parca acolo nu este cunoscut aici", tr: "orada kimin park edebileceği burada bilinmiyor",
+});
 
 /** The rule as data, as the API states it; no key before the release that states it. */
 export const ruleData = (r: T.CarParkRule): Record<string, unknown> =>

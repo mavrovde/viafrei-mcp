@@ -541,8 +541,48 @@ describe("a town that is a Kreis too (\"Fulda, Rathaus\" was answered at Bad Sal
     expect(names(r)).toEqual(["Altes Rathaus"]);
     expect(textOf(r)).not.toContain("outside the town");
   });
-  it("one of neither is not offered, nor one whose place is not read", async () => {
-    for (const r of [await asked([far]), await asked([away], "en", {}), await asked([away], "en", { "50.6243": placed("06631001", null) })]) {
+  const kreisStops = (n: number, from = 0): T.Station[] => Array.from({ length: n }, (_, i) => station(`Hofdorf ${String.fromCharCode(65 + from + i)} Rathaus`, 50.7 + (from + i) / 100, 9.7, null));
+  const kreisPlaces = (n: number): Record<string, object> => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(Number((50.7 + i / 100).toFixed(5))), placed("06631001", "Fulda")]));
+  const CLAIM = "I find no stop";
+  it("the town's own stop is found though the search lists six of its Kreis before it", async () => {
+    const own = station("Zum Rathaus", 50.551, 9.675, null);
+    const r = await asked([...kreisStops(6), own], "en", { ...WHERE, ...kreisPlaces(6) });
+    expect(names(r)).toEqual(["Zum Rathaus"]);
+    expect(textOf(r)).not.toContain(CLAIM);
+  });
+  it("that the town has none is said only where every stop found was located", async () => {
+    const all = await asked(kreisStops(8), "en", { ...WHERE, ...kreisPlaces(8) });
+    expect(textOf(all)).toContain(CLAIM);
+    expect(textOf(all)).toContain("… and 5 more.");
+    // One read fails: that stop may be the town's, so it is offered among them.
+    const { "50.7": _, ...rest } = kreisPlaces(3);
+    const failed = await asked(kreisStops(3), "en", { ...WHERE, ...rest });
+    expect(textOf(failed)).not.toContain(CLAIM);
+    expect(failed.structuredContent).toMatchObject({ ambiguous: true });
+    expect(names(failed)).toHaveLength(3);
+    const alone = await asked([away], "en", {});
+    expect(textOf(alone)).not.toContain(CLAIM);
+    expect(names(alone)).toEqual(["Bad Salzschlirf Rathaus"]);
+    // More were found than one answer locates, and more than one search reads.
+    for (const n of [9, 25]) {
+      const many = await asked(kreisStops(n), "en", { ...WHERE, ...kreisPlaces(n) });
+      expect(textOf(many), String(n)).not.toContain(CLAIM);
+      expect(calls.filter((c) => c.operationId === "describeLocation"), String(n)).toHaveLength(8);
+      expect(boards()).toEqual([]);
+    }
+  });
+  it("the search is asked once more around the town's centre, with what the text says beside the town", async () => {
+    await asked([away]);
+    const search = calls.filter((c) => c.operationId === "listStations").at(-1)!.url.searchParams;
+    expect([search.get("q"), search.get("at"), search.get("radius_m"), search.get("limit")]).toEqual(["Rathaus", "50.5558,9.6808", "15000", "20"]);
+  });
+  it("asked which is meant, in the seven languages", async () => {
+    const said: string[] = [];
+    for (const language of LANGUAGES) said.push(textOf(await asked([away, inTown], language)).split("\n")[0]!);
+    await pinned("next", said.join("\n"));
+  });
+  it("one of neither is not offered", async () => {
+    for (const r of [await asked([far]), await asked([away], "en", { "50.6243": placed("06631001", null) })]) {
       expect(names(r)).toEqual([]);
       expect(boards()).toEqual([]);
     }

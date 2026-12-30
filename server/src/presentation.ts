@@ -170,7 +170,8 @@ export function addressLine(a: PostalAddress | null | undefined): string | null 
   if (a === null || a === undefined) return null;
   const line = (...parts: (string | null)[]): string => parts.map((x) => x?.trim() ?? "").filter((x) => x !== "").join(" ");
   const number = a.number?.trim() === "0" ? null : a.number;
-  const street = line(a.street) === "" ? "" : line(a.street, number);
+  // A number without a street is an address where the place itself is numbered (a Hallig, a hamlet), so only beside a town.
+  const street = line(a.street) === "" && line(a.place) === "" ? "" : line(a.street, number);
   const out = [street, line(a.postcode, a.place)].filter((x) => x !== "").join(", ");
   return out === "" ? null : out;
 }

@@ -10,7 +10,7 @@ import type { OperationId } from "../api/operations.js";
 import type * as T from "../api/types.js";
 import { creditPlace, pick, toolError, toolResult, type Language } from "../presentation.js";
 import { normalizeName } from "./address-words.js";
-import type { Position, ToolContext } from "./context.js";
+import { optionalRead, type Position, type ToolContext } from "./context.js";
 import { KIND_WORD, kreisWord, LAENDER } from "./find-place.js";
 import { haversineM } from "./location.js";
 
@@ -114,8 +114,8 @@ function abroad(q: string, suggestions: readonly T.SuggestedPlace[], language: L
   return toolError(`${said} ${offer}`, "not_found");
 }
 
-/** Why the names are offered: several places bear the asked name, or several stops do; the text names several places; none bears it and these are near it; a place is named and these are its stations; or the town named has none and these stand outside it. */
-export type Offer = "alike" | "stops" | "several" | "similar" | "stations" | { readonly outside: string };
+/** Why the names are offered: several places bear the asked name, or several stops do; the text names several places; none bears it and these are near it; a place is named and these are its stations; the town named has none and these stand outside it; or whether it has one is not known. */
+export type Offer = "alike" | "stops" | "several" | "similar" | "stations" | "unsure" | { readonly outside: string };
 
 /** A name offered: a place, or a station with the ids a tool takes it by (stop_id, eva_no); its Kreis where a read said it. */
 export type Offered = T.SuggestedPlace & { readonly kreis?: string | null; readonly stopId?: string | null; readonly evaNo?: string | null };
@@ -131,7 +131,7 @@ export function whichOne(q: string, places: readonly Offered[], metas: readonly 
   return toolResult([question(q, language, why), ...shown.map((p, i) => `${i + 1}. ${offerLine(p, language)}`), ...rest].join("\n"), metas, language, {
     asOf: null,
     structured: {
-      ...(why === "alike" || why === "stops" || why === "several" ? { ambiguous: true } : { found: 0 }), query: q,
+      ...(why === "alike" || why === "stops" || why === "several" || why === "unsure" ? { ambiguous: true } : { found: 0 }), query: q,
       candidates: shown.map((p) => ({
         name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, land: landOf(p, language), lat: p.location.lat, lon: p.location.lon,
         ...(p.stopId == null ? {} : { stopId: p.stopId }), ...(p.evaNo == null ? {} : { evaNo: p.evaNo }),
@@ -173,6 +173,17 @@ function question(q: string, language: Language, why: Offer): string {
       uk: `У «${q}» названо кілька місць, я не вгадую. Яке мається на увазі? Запитайте ще раз, вказавши одне місце та його землю (Land) або lat і lon:`,
       ro: `„${q}” numește mai multe locuri, așa că nu ghicesc. Care este cel dorit? Întrebați din nou doar cu acel loc și landul (Land) său sau cu lat și lon:`,
       tr: `"${q}" birden fazla yer adı içeriyor, tahmin etmiyorum. Hangisi kastediliyor? Lütfen yalnızca o yer ve eyaleti (Land) ile ya da lat ve lon ile yeniden sorun:`,
+    });
+  }
+  if (why === "unsure") {
+    return pick(language, {
+      de: `Welche Haltestelle mit „${q}“ gemeint ist, ist nicht eindeutig, ich rate nicht. Infrage kommen die folgenden. Bitte mit dem genauen Namen erneut fragen:`,
+      en: `It is not clear which stop is meant by "${q}", so I do not guess. It may be one of these. Please ask again with its exact name:`,
+      ru: `Неясно, какая остановка имеется в виду под «${q}», я не угадываю. Возможно, одна из следующих. Спросите снова, указав точное название:`,
+      bg: `Не е ясно коя спирка се има предвид с „${q}“, затова не гадая. Възможно е да е една от следните. Попитайте отново с точното име:`,
+      uk: `Незрозуміло, яка зупинка мається на увазі під «${q}», я не вгадую. Можливо, одна з наступних. Запитайте знову, вказавши точну назву:`,
+      ro: `Nu este clar ce stație se înțelege prin „${q}”, așa că nu ghicesc. Poate fi una dintre următoarele. Întrebați din nou cu numele exact:`,
+      tr: `"${q}" ile hangi durağın kastedildiği belli değil, tahmin etmiyorum. Aşağıdakilerden biri olabilir. Lütfen tam adıyla yeniden sorun:`,
     });
   }
   if (typeof why === "object") {
@@ -262,15 +273,15 @@ export function countryIn(q: string, language: Language): string | undefined {
 /**
  * The town a stop's name carries ("München, Marienplatz", "Hauptbahnhof München", "Köln Nippes"), as today's server
  * reads it (main get_departures.ts, the town out of the question): a part before or after a comma, else a word, that
- * the place resolver says is a town's name. undefined when none is one.
+ * the place resolver says is a town's name, with what the text says beside it. undefined when none is one.
  */
-export async function townIn(q: string, ctx: ToolContext): Promise<{ name: string; code: string | null } | undefined> {
+export async function townIn(q: string, ctx: ToolContext): Promise<{ name: string; code: string | null; at: LatLon; beside: string } | undefined> {
   const comma = q.split(",").map((p) => p.trim()).filter((p) => p !== "");
   const words = q.split(/[\s,]+/u).filter((w) => w.length >= 3 && !/\d/u.test(w));
   // At most four reads, on the not-found path only.
   for (const candidate of [...new Set([...(comma.length > 1 ? comma : []), ...words])].slice(0, 4)) {
     const { place } = await lookUp(candidate, ctx);
-    if (place?.kind === "municipality") return { name: place.name ?? candidate, code: place.code ?? null };
+    if (place?.kind === "municipality") return { name: place.name ?? candidate, code: place.code ?? null, at: place.at, beside: q.replace(candidate, " ").replaceAll(/[\s,]+/gu, " ").trim() };
   }
   return undefined;
 }
@@ -288,7 +299,7 @@ const offered = (s: T.Station): Offered => ({ name: s.name, kind: "stop", locati
 
 /** A station with the Kreis it stands in, which tells it from another of its name; without it where that read fails. */
 async function inItsKreis(s: T.Station, ctx: ToolContext): Promise<{ row: Offered; meta: DataMeta; town: string | undefined }> {
-  const there = await ctx.api.get<T.LocationData>("describeLocation", { at: atParam(s.location) }).catch((err: unknown) => { if (err instanceof ApiError) return undefined; throw err; });
+  const there = await optionalRead<T.LocationData>(ctx, "describeLocation", { at: atParam(s.location) });
   const district = there?.data.district;
   return { row: { ...offered(s), kreis: district?.name ?? null, districtCode: s.districtCode ?? district?.code ?? null }, meta: there?.meta ?? NO_META, town: there?.data.gemeinde?.code };
 }
@@ -297,6 +308,11 @@ async function inItsKreis(s: T.Station, ctx: ToolContext): Promise<{ row: Offere
 const holdsStations = (kind: string | undefined): boolean => ["municipality", "district", "locality", "state", "region", "island"].includes(kind ?? "");
 
 const metres = (a: LatLon, b: LatLon): number => haversineM(a.lat, a.lon, b.lat, b.lon);
+
+/** How many stations a search by name reads. */
+const STATIONS_READ = 20;
+/** How far from its centre a town may reach, where it is not set. */
+const TOWN_REACH_M = 15_000;
 
 /** The metres a station's halls and forecourts reach. */
 const atStationM = (): number => 1_000;
@@ -315,7 +331,7 @@ async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContex
  * town, so the reach is a distance from its centre (VIAFREI_TOWN_REACH_M); all it does is keep a namesake's station out.
  */
 async function mainStation(town: string, centre: LatLon, only: Params, ctx: ToolContext): Promise<NamedStation | undefined> {
-  const townReachM = ctx.api.config.townReachM ?? 15_000;
+  const townReachM = ctx.api.config.townReachM ?? TOWN_REACH_M;
   const { place } = await lookUp(`${town} Hbf`, ctx);
   if (place === undefined || !["station_area", "stop"].includes(place.kind ?? "") || metres(place.at, centre) > townReachM) return undefined;
   const found = await stationAt(place.name ?? `${town} Hbf`, place.at, only, ctx);
@@ -342,9 +358,8 @@ async function whichStation(q: string, centre: LatLon, only: Params, ctx: ToolCo
  * main station where it has one, else asked about.
  */
 export async function stationNamed(q: string, ctx: ToolContext, railway: boolean): Promise<NamedStation> {
-  const read = 20;
   const only: Params = railway ? { railway: "true" } : {};
-  const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: read, ...only });
+  const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
   const bearers = data.filter((s) => stationFold(s.name) === stationFold(q));
   // One a place: the stops of one station bear its name side by side. The railway's stations first, as whichStation says them.
   const ranked = [...bearers.filter((s) => s.eva !== null), ...bearers.filter((s) => s.eva === null)];
@@ -352,7 +367,7 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   if (places.length > 1) {
     const shown = await Promise.all(places.slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
     const rows = [...shown.map((s) => s.row), ...places.slice(OFFERED).map(offered)];
-    return { station: undefined, meta, settled: true, refusal: whichOne(q, rows, [meta, ...shown.map((s) => s.meta)], ctx.language, "stops", bearers.length === read) };
+    return { station: undefined, meta, settled: true, refusal: whichOne(q, rows, [meta, ...shown.map((s) => s.meta)], ctx.language, "stops", bearers.length === STATIONS_READ) };
   }
   if (bearers[0] !== undefined) return { station: bearers[0], meta };
   const found = await lookUp(q, ctx);
@@ -371,15 +386,24 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
 /**
  * No stop stands where the text's place is, but the search holds some of the name. A town that is a Kreis too ("Fulda",
  * 226 names in production on 2026-12-30) is searched as the whole Kreis. The town comes first: what stands in it is
- * offered alone, else it is said that the town has none, and the Kreis's ones are offered, never taken. Undefined
- * where the stops found are of neither: a namesake elsewhere is not offered.
+ * offered alone. That the town has none is said only where every stop found was located, in the search and in one more
+ * around the town's centre; the Kreis's ones are then offered, never taken. Else it is asked which is meant, without
+ * that claim. Undefined where the stops found are of neither: a namesake elsewhere is not offered.
  */
 async function inKreisOnly(q: string, data: readonly T.Station[], meta: DataMeta, ctx: ToolContext): Promise<NamedStation | undefined> {
   const town = await townIn(q, ctx);
   if (town === undefined) return undefined;
-  const rows = await Promise.all(data.slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
+  const near = town.beside === "" ? undefined : await optionalRead<T.Station[]>(ctx, "listStations", { q: town.beside, at: atParam(town.at), radius_m: ctx.api.config.townReachM ?? TOWN_REACH_M, limit: STATIONS_READ });
+  // The nearest to the town's centre first: those are the ones located, as many as one answer may read.
+  const found = [...new Map([...data, ...(near?.data ?? [])].map((s) => [s.id, s])).values()].sort((a, b) => metres(a.location, town.at) - metres(b.location, town.at));
+  const located = 8;
+  const rows = await Promise.all(found.slice(0, located).map((s) => inItsKreis(s, ctx)));
+  const whole = near !== undefined && near.data.length < STATIONS_READ && data.length < STATIONS_READ && found.length <= located && rows.every((r) => r.town !== undefined);
   const inTown = rows.filter((r) => r.town !== undefined && r.town === town.code);
-  const shown = inTown.length > 0 ? inTown : rows.filter((r) => r.town !== undefined && normalizeName(r.row.kreis ?? "") === normalizeName(town.name));
+  // Not located is not "elsewhere": it may be the one meant.
+  const others = rows.filter((r) => r.town === undefined || normalizeName(r.row.kreis ?? "") === normalizeName(town.name));
+  const shown = inTown.length > 0 ? inTown : others;
   if (shown.length === 0) return undefined;
-  return { station: undefined, meta, refusal: whichOne(q, shown.map((r) => r.row), [meta, ...shown.map((r) => r.meta)], ctx.language, inTown.length > 0 ? "similar" : { outside: town.name }) };
+  const metas = [meta, ...(near === undefined ? [] : [near.meta]), ...shown.map((r) => r.meta)];
+  return { station: undefined, meta, refusal: whichOne(q, shown.map((r) => r.row), metas, ctx.language, whole && inTown.length === 0 ? { outside: town.name } : "unsure") };
 }

@@ -8,13 +8,13 @@ ro: numai pentru clienți și angajați
 tr: yalnızca müşteriler ve çalışanlar için
 
 a group on private ground
-de: nur für Besucher, privat, nur mit Erlaubnis des Eigentümers
-en: only for visitors, private, only with the owner's permission
-ru: только для посетителей, частная территория, только с разрешения владельца
-bg: само за посетители, частен имот, само с разрешение на собственика
-uk: лише для відвідувачів, приватна територія, лише з дозволу власника
-ro: numai pentru vizitatori, privat, numai cu acordul proprietarului
-tr: yalnızca ziyaretçiler için, özel, yalnızca sahibinin izniyle
+de: nur für Besucher, auf Privatgrund
+en: only for visitors, on private ground
+ru: только для посетителей, на частной территории
+bg: само за посетители, на частен терен
+uk: лише для відвідувачів, на приватній території
+ro: numai pentru vizitatori, pe teren privat
+tr: yalnızca ziyaretçiler için, özel arazide
 
 public and a group
 de: öffentlich, auch für Besucher
@@ -89,7 +89,7 @@ ro: numai pentru taxiuri, pentru un tip de vehicul pe care nu îl cunoaștem
 tr: yalnızca taksiler için, bilmediğimiz bir araç türü için
 
 by its name
-de: nur für Beschäftigte, laut Name
+de: nur für Beschäftigte, dem Namen nach
 en: only for staff, by its name
 ru: только для сотрудников, судя по названию
 bg: само за служители, според името
