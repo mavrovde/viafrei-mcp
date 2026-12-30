@@ -500,8 +500,10 @@ describe("what road authorities publish around a place, in check_road_status", (
     expect(await said("cycle_detour", "standby")).toEqual([0, 1]);
     expect(await said("cycle_detour", "dated", "standby")).toEqual([1, 1]);
     const before = onSite;
-    expect(await said("cycle_detour", "a_state_added_later")).toEqual([0, 0]);
-    expect(onSite).toBe(before + 1);
+    for (const k of ["cycle_detour", "detour", "motorway_detour"]) {
+      expect(await said(k, "a_state_added_later"), k).toEqual([0, 0]);
+      expect(onSite, k).toBe(before + 1);
+    }
     expect(await said("cycle_detour", null)).toEqual([0, 0]);
     expect(await said("detour", null)).toEqual([1, 0]);
     expect(await said("motorway_detour", null)).toEqual([0, 1]);

@@ -1,7 +1,9 @@
 /**
  * The API's closed lists in words (src/tools/closed-list.ts). A value this server does not know is said as not known or
  * left out, never as one of the known ones: until 2.24.1 a price whose source says nothing of the tax would have been
- * said to include it. And the known values are the contract's: a value a later contract adds turns this file red.
+ * said to include it. The lists in KNOWN are held to the contract: a value a later contract adds to one of them turns this
+ * file red. The other lists of the fixture are deliberately not held: their values are passed on as data, looked up in a map
+ * that says or leaves out what it does not hold, or compared with the one value a statement is about.
  */
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -14,7 +16,7 @@ import { pricesText, taxNotStated } from "../src/tools/charging-fees.js";
 import { NOT_KNOWN, wordOf } from "../src/tools/closed-list.js";
 import { placeZoneVerdict } from "../src/tools/driving-rules.js";
 import { platformLine } from "../src/tools/facilities.js";
-import { headlineWords, jamWords, KIND, lampText } from "../src/tools/handlers.js";
+import { closureScopeOf, headlineWords, jamWords, KIND, lampNow, lampText, withClosures } from "../src/tools/handlers.js";
 import { zoneHead } from "../src/tools/location.js";
 import { isNamed } from "../src/tools/named-place.js";
 import { parkingOccupancyText } from "../src/tools/parking-words.js";
@@ -46,6 +48,7 @@ const KNOWN = {
     road_closed: true, ramp_closed: true, safety: true, bridge_closed: true, long_jam: true, jam: true, weather_warning: true, slippery: true, warning: true, narrowing: true, limited_sight: true,
   } satisfies All<T.LampReasonCode>,
   "RoadSituation.kind": { closure: true, roadworks: true, jam: true, accident: true, hazard: true, restriction: true, weather: true, recommendation: true, other: true } satisfies All<T.RoadKind>,
+  "RoadSituation.closureScope": { ramp: true, carriageway: true } satisfies All<NonNullable<T.RoadSituation["closureScope"]>>,
   "RoadSituation.headlineBy": { publisher: true, viafrei: true } satisfies All<T.HeadlineBy>,
   "RoadContextItem.detourState": { standby: true, dated: true } satisfies All<T.DetourState>,
   "NearbyPartStatus.status": { ok: true, timeout: true, not_permitted: true, unavailable: true, not_requested: true } satisfies All<T.PartStatus>,
@@ -146,11 +149,26 @@ describe("a value not known here is never said as a known one", () => {
   it("a road's lamp and its reason, and the kind of a report", () => {
     const lamp = (o: object, l: Language) => lampText({ lamp: "red", lampReason: "jam", ...o } as never, l);
     for (const l of LANGUAGES) {
-      expect(lamp({ lamp: NEW }, l), l).toContain(NOT_KNOWN[l]);
+      // Not known, and nothing else: that nothing is reported is known of green alone.
+      for (const o of [{}, { lampReason: null }]) expect(lamp({ lamp: NEW, ...o }, l), l).toMatch(new RegExp(`^\\p{L}+(?: \\p{L}+)? ${NOT_KNOWN[l]}$`, "u"));
+      expect(lamp({ lampReason: null }, l), l).toBe(lamp({}, l).split(":")[0]);
       for (const o of [{ lamp: NEW }, { lampReason: NEW }]) expect(lamp(o, l), l).not.toContain(NEW);
       expect(headlineWords({ kind: NEW, headline: "" } as T.RoadSituation, l), l).toBe(KIND()[l].other);
     }
     expect(lamp({ lampReason: NEW }, "en")).toBe("traffic light red: another reason");
+  });
+  it("a lamp not known here is not hidden by a green one, nor does it hide a graver one", () => {
+    const road = (lamp: string) => ({ data: { lamp, lampReason: null, situations: [{ id: lamp }] }, meta: {} }) as never;
+    const both = (works: string, closures: string) => withClosures(road(works), road(closures)).data.lamp;
+    expect([both("green", NEW), both(NEW, "green"), both(NEW, "amber"), both("red", NEW), both("green", "amber"), both("red", "amber")]).toEqual([NEW, NEW, "amber", "red", "amber", "red"]);
+    // The planned closure's red falls away; the next reason's lamp stands.
+    const later = { id: "p", kind: "closure", severity: "road_closed", closureScope: "carriageway", headline: "", validity: { from: "2027-01-05T00:00:00Z", until: null } };
+    const now = (...lamps: string[]) => lampNow({ lamp: "red", lampReason: "road_closed", situations: [later], lampReasons: [{ reason: "road_closed", lamp: "red", count: 1 }, ...lamps.map((l, i) => ({ reason: `r${i}`, lamp: l, count: 1 }))] } as never, NOW).lamp;
+    expect([now(), now("green", NEW), now(NEW, "amber"), now("green", "amber", "red"), now("green")]).toEqual(["green", NEW, "amber", "red", "green"]);
+  });
+  it("a closure whose scope is not known here is read as one without a scope", () => {
+    const closure = (closureScope: unknown, severity: string) => closureScopeOf({ kind: "closure", severity, closureScope, headline: "A8", subtitle: null, validity: { from: null, until: null } } as never);
+    expect([closure(NEW, "road_closed"), closure(null, "road_closed"), closure("ramp", "minor"), closure("carriageway", "minor")]).toEqual([null, null, "ramp", "carriageway"]);
   });
   it("a headline worded by someone not known here is not the publisher's", () => {
     const words = (headlineBy: unknown) => headlineWords({ kind: "jam", headline: "A3: Stau", headlineBy } as T.RoadSituation, "de");
@@ -176,12 +194,16 @@ describe("a value not known here is never said as a known one", () => {
     const way = (lift: string) => page([{ id: "step_free_now", asOf: at, sources: [], platforms: [{ tracks: ["1"], name: null, lift }], blocked: [], steplessAccess: null }]);
     expect(way("ok")).not.toBe(way("unknown"));
     expect(way(NEW)).toBe(way("unknown"));
+    const access = (steplessAccess: string) => page([{ id: "step_free_now", asOf: null, sources: [], platforms: [], blocked: [], steplessAccess }]);
+    expect(access(NEW)).toBe(access("unknown"));
+    expect(access("yes")).toContain("Step-free access per DB: yes");
   });
   it("a low-emission zone's verdict: neither in nor out, nor that no boundary is held", () => {
     const head = (verdict: string, l: Language) => zoneHead({ verdict, zone: "Umweltzone Köln", distanceM: 900 } as T.LowEmissionZone, l, "Köln");
     for (const l of LANGUAGES) expect(new Set(["inside", "transfer", "outside", "unknown", NEW].map((v) => head(v, l))).size, l).toBe(5);
     expect(head(NEW, "en")).toBe("I cannot say whether Köln lies in a low-emission zone (Umweltzone); the signs on site decide (sign 270.1).");
-    expect(placeZoneVerdict({ kind: later(), distanceM: null }, [], "Köln", "en")).toBeNull();
+    for (const l of LANGUAGES) expect(placeZoneVerdict({ kind: later(), distanceM: null }, [], "Köln", l), l).toBe(head(NEW, l));
+    expect(placeZoneVerdict({ kind: "unknown", distanceM: null }, [], "Köln", "en")).toBeNull();
   });
   it("a row of the place search is one the text names only where the API says so, or says nothing", () => {
     expect([{}, { match: "exact" }, { match: "similar" }, { match: NEW }].map((p) => isNamed(p as T.PlaceItem))).toEqual([true, true, false, false]);
@@ -192,7 +214,8 @@ describe("a name the API cannot search with", () => {
   beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
   afterEach(() => mockServer.resetHandlers());
   afterAll(() => mockServer.close());
-  it.each([["get_train_departures", { station: "K" }, "listStations"], ["check_station_facilities", { station: "K" }, "listStations"], ["find_address", { query: "Abc" }, "listAddresses"], ["check_weather_warnings", { place: "K" }, "resolvePlace"]] as const)("%s: a sentence to act on, in every language", async (tool, args, op) => {
+  const LONG = "Köln Hauptbahnhof am Dom, Gleis 1 bis 11, bitte die nächsten Züge nach Bonn und Koblenz und weiter";
+  it.each([["get_train_departures", { station: LONG }, "listStations"], ["check_weather_warnings", { place: LONG }, "resolvePlace"], ["find_cheapest_fuel", { place: LONG, fuel: "e10" }, "resolvePlace"], ["find_cheapest_fuel", { place: "K", fuel: "e10" }, "resolvePlace"], ["get_train_departures", { station: "K" }, "listStations"], ["check_station_facilities", { station: "K" }, "listStations"], ["find_address", { query: "Abc" }, "listAddresses"], ["check_weather_warnings", { place: "K" }, "resolvePlace"]] as const)("%s: a sentence to act on, in every language", async (tool, args, op) => {
     mockServer.use(handlerFor(op, () => problem(400, "invalid-parameter", "One or more parameters are invalid.", ["query.q"])));
     const { client, close } = await connect();
     try {
@@ -201,6 +224,8 @@ describe("a name the API cannot search with", () => {
         const r = (await client.callTool({ name: tool, arguments: { ...args, language } })) as Parameters<typeof textOf>[0];
         expect(textOf(r)).toContain("Köln Hbf");
         expect(textOf(r)).not.toContain("parameters are invalid");
+        // Which it is the API does not say, so each is named.
+        if (language === "en") expect(textOf(r)).toContain("too short, too long or not complete");
         said.add(textOf(r));
       }
       expect(said.size).toBe(LANGUAGES.length);

@@ -16,10 +16,10 @@ import { holidayName, landByCode, landBySlug, lorryBanOutlook, type BanDay, type
  * The zone verdict of an asked place, in describe_location's words with the place's name (round Q56: the rules
  * were listed with no inside or outside, though the API sent the verdict). The zone is named by its published
  * row (the verdict carries its key), else by the word alone. Null where no boundary is held near it: that case
- * has its own caveat (lezNoBoundaryCaveat), which never says "outside".
+ * has its own caveat (lezNoBoundaryCaveat), which never says "outside". A verdict not known here is said as one we cannot give.
  */
 export function placeZoneVerdict(v: T.ZoneVerdict | undefined, zones: readonly T.RulesZone[] | undefined, place: string, language: Language): string | null {
-  if (v === undefined || !["inside", "transfer", "outside"].includes(v.kind)) return null;
+  if (v === undefined || v.kind === "unknown") return null;
   const row = zones?.find((z) => z.key === v.zone) ?? (v.kind === "outside" ? undefined : zones?.find((z) => z.inside));
   const name = row === undefined ? null : row.name.trim() !== "" ? row.name : row.city.trim() === "" ? null : pick(language, { de: `Umweltzone ${row.city}`, en: `low-emission zone ${row.city}`, ru: `экологическая зона ${row.city}`, bg: `екологична зона ${row.city}`, uk: `екологічна зона ${row.city}`, ro: `zonă cu emisii reduse ${row.city}`, tr: `düşük emisyon bölgesi ${row.city}` });
   return zoneHead({ verdict: v.kind, zone: name, distanceM: v.distanceM, liftedOn: v.liftedOn ?? null }, language, place);

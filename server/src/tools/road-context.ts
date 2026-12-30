@@ -129,7 +129,7 @@ function cautions({ kind, items }: ListedKind, w: RoadContextWords, language: La
   if (kind === "motorhome_parking") return [w.noOccupancy, w.onSite];
   if (kind === "bike_parking") return [w.noOccupancy];
   if (kind === "parking_zone" || kind === "parking_ticket") return [w.onSite];
-  const said = items.slice(0, SHOWN).map((x) => (x.detourState == null ? byKind : wordOf({ standby: w.standby, dated: w.planned } satisfies Record<T.DetourState, string>, x.detourState) ?? byKind ?? w.onSite));
+  const said = items.slice(0, SHOWN).map((x) => (x.detourState == null ? byKind : wordOf({ standby: w.standby, dated: w.planned } satisfies Record<T.DetourState, string>, x.detourState) ?? w.onSite));
   return [...new Set(said)].filter((s) => s !== null);
 }
 

@@ -234,21 +234,29 @@ function REASON(): Record<Language, Record<T.LampReasonCode, string>> {
 };
 }
 
+/** How grave a lamp is. One not known here, or not given, stands above green: it may be any, so green never hides it. */
+function lampRank(lamp: string | null | undefined): number {
+  return wordOf({ green: 0, amber: 2, red: 3 } satisfies Record<T.Lamp, number>, lamp) ?? 1;
+}
+
 export function lampText(d: Pick<T.RoadConditionsData, "lamp" | "lampReason" | "lampReasonsTotal">, language: Language, listed = false): string {
   const lamp = wordOf(lampWords(language), d.lamp) ?? notKnown(language);
+  const light = pick(language, { de: `Ampel ${lamp}`, en: `traffic light ${lamp}`, ru: `светофор ${lamp}`, bg: `светофар ${lamp}`, uk: `світлофор ${lamp}`, ro: `semafor ${lamp}`, tr: `trafik ışığı ${lamp}` });
   // `listed`: closures stand in the list and none is in force, so the sentence says "in force", never that nothing is reported.
   if (listed && d.lamp === "green") {
     return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts in Kraft gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing in force reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD нет сообщений о действующих событиях — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD не е съобщено нищо в сила — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD немає повідомлень про чинні події — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic în vigoare raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD yürürlükte bir şey bildirmedi — yolun açık olduğunun garantisi değil` });
   }
-  if (d.lampReason === null || d.lamp === "green") {
+  if (d.lamp === "green") {
     return pick(language, { de: `Ampel ${lamp}: von Autobahn GmbH, Polizei/Ländern und DWD nichts gemeldet — keine Garantie für freie Fahrt`, en: `traffic light ${lamp}: nothing reported by the Autobahn GmbH, the police/Länder or the DWD — no guarantee the road is clear`, ru: `светофор ${lamp}: от Autobahn GmbH, полиции/земель и DWD ничего не сообщено — это не гарантия свободной дороги`, bg: `светофар ${lamp}: от Autobahn GmbH, полицията/провинциите и DWD нищо не е съобщено — без гаранция за свободен път`, uk: `світлофор ${lamp}: від Autobahn GmbH, поліції/земель і DWD нічого не повідомлено — це не гарантія вільної дороги`, ro: `semafor ${lamp}: nimic raportat de Autobahn GmbH, poliție/landuri sau DWD — nicio garanție că drumul e liber`, tr: `trafik ışığı ${lamp}: Autobahn GmbH, polis/eyaletler veya DWD hiçbir şey bildirmedi — yolun açık olduğunun garantisi değil` });
   }
+  // Only green says that nothing is reported: a lamp not known here is said to be not known, a colour without its reason alone.
+  if (d.lampReason === null || wordOf(lampWords(language), d.lamp) === undefined) return light;
   // Today's ampel adds "(und N weitere Gründe)" over its folded reasons. The API's lampReasons count every
   // situation unfolded, so the count is the proposed lampReasonsTotal, said only where the API sends it.
   const more = (d.lampReasonsTotal ?? 1) - 1;
   const tail = more <= 0 ? "" : pick(language, { de: ` (und ${more} ${more === 1 ? "weiterer Grund" : "weitere Gründe"})`, en: ` (and ${more} more ${more === 1 ? "reason" : "reasons"})`, ru: ` (и ещё причин: ${more})`, bg: ` (и още ${more} ${more === 1 ? "причина" : "причини"})`, uk: ` (і ще причин: ${more})`, ro: ` (și încă ${more} ${more === 1 ? "motiv" : "motive"})`, tr: ` (ve ${more} neden daha)` });
   const why = wordOf(REASON()[language], d.lampReason) ?? otherReason(language);
-  return pick(language, { de: `Ampel ${lamp}: ${why}${tail}`, en: `traffic light ${lamp}: ${why}${tail}`, ru: `светофор ${lamp}: ${why}${tail}`, bg: `светофар ${lamp}: ${why}${tail}`, uk: `світлофор ${lamp}: ${why}${tail}`, ro: `semafor ${lamp}: ${why}${tail}`, tr: `trafik ışığı ${lamp}: ${why}${tail}` });
+  return `${light}: ${why}${tail}`;
 }
 
 /** A situation in force at `now`: begun (a start exactly now is begun) and not ended (an end exactly now is ended); one whose words are of a phase not in force is not. */
@@ -325,9 +333,11 @@ export function lampNow(d: LampOf, now: Date): Pick<T.RoadConditionsData, "lamp"
   if (live.some(closesCarriageway) || live.length > ramps + textRamps) return d;
   const starts = closures.filter((s) => !inForce(s, now) && closureScopeOf(s) !== "ramp").map(wordsStart).filter((f): f is string => f !== null && Date.parse(f) > now.getTime()).sort();
   const rest = reasons.filter((r) => r.reason !== "road_closed");
-  const next = rest.find((r) => r.lamp === "red" && r.reason !== "ramp_closed") ?? rest[0];
+  // The gravest reason left, a ramp's yellow at most; one of a lamp not known here is never passed over for a green one.
+  const rank = (r: T.LampReason): number => lampRank(r.reason === "ramp_closed" ? "amber" : r.lamp);
+  const next = rest.reduce<T.LampReason | undefined>((a, r) => (a === undefined || rank(r) > rank(a) ? r : a), undefined);
   // A ramp closed in force is yellow at least, the API's count of it or not.
-  const rampNow = textRamps > 0 && (next === undefined || next.lamp === "green");
+  const rampNow = textRamps > 0 && (next === undefined || rank(next) < lampRank("amber"));
   const lamp = rampNow ? "amber" : next === undefined ? "green" : next.reason === "ramp_closed" ? "amber" : next.lamp;
   const total = d.lampReasonsTotal === undefined ? {} : { lampReasonsTotal: Math.max(1, d.lampReasonsTotal - 1) };
   return { lamp, lampReason: rampNow ? "ramp_closed" : next?.reason ?? null, ...total, ...(starts[0] === undefined ? {} : { plannedFrom: starts[0] }) };
@@ -649,7 +659,8 @@ const isClosure = (s: T.RoadSituation): boolean => !isRecommendation(s) && (s.ki
  * (the subtitle "AS X (aus Richtung Y)", "Auffahrt auf …") and name no carriageway section; else the API's scope.
  */
 export function closureScopeOf(s: T.RoadSituation): "ramp" | "carriageway" | null {
-  const scope = s.closureScope ?? null;
+  // A scope not known here says nothing: the words and the severity decide, as where none is given.
+  const scope = wordOf({ ramp: "ramp", carriageway: "carriageway" } as const, s.closureScope) ?? null;
   if (scope === "ramp" || !isClosure(s)) return scope;
   // The patterns built per call: a module-level pattern's mutants are static, each a whole-suite run (STATIC_MAX).
   // A location statement: a ramp's ("Von Auffahrt auf die A8:", "Anschlussstelle gesperrt") or the carriageway's ("Von A9:").
@@ -674,8 +685,7 @@ const closesCarriageway = (s: T.RoadSituation): boolean => {
   return scope === "carriageway" || (scope === null && s.severity === "road_closed");
 };
 
-/** The lamp reasons as counted nouns ("13× junction ramp closed"): no article, unlike the lamp's sentence. */
-/** The reasons counted: the DWD's and a source's limited sight are no road event. */
+/** The lamp reasons as counted nouns ("13× junction ramp closed"): no article, unlike the lamp's sentence. The DWD's and a source's limited sight are no road event and not counted. */
 function COUNT_WORDS(): Record<Language, Record<Exclude<T.LampReasonCode, "weather_warning" | "slippery" | "limited_sight">, string>> {
   return {
   de: { road_closed: "Vollsperrung", ramp_closed: "Anschlussstelle gesperrt", safety: "Gefahr auf der Fahrbahn", bridge_closed: "Brücke gesperrt", long_jam: "langer Stau", jam: "Stau", warning: "Verkehrsmeldung", narrowing: "Baustelle oder Einschränkung" },
@@ -1983,7 +1993,7 @@ function filteredTotal(r: RoadAnswer): number | undefined {
 }
 
 /** The two reads as one: the rows in turns, the closures first, the counts of both, and the graver of the two lamps. */
-function withClosures(works: RoadAnswer, closures: RoadAnswer): { data: T.RoadConditionsData; page: DataMeta["page"] } {
+export function withClosures(works: RoadAnswer, closures: RoadAnswer): { data: T.RoadConditionsData; page: DataMeta["page"] } {
   if (closures.data.situations.length === 0) return { data: works.data, page: works.meta.page };
   const { counts: _, ...data } = works.data;
   const [a, b] = [filteredTotal(works), filteredTotal(closures)];
@@ -1991,8 +2001,7 @@ function withClosures(works: RoadAnswer, closures: RoadAnswer): { data: T.RoadCo
   // A page's total is a ceiling while there are more (sitesCount); the counts of the filtered set are exact.
   const ceiling = works.meta.page?.total !== undefined || closures.meta.page?.total !== undefined;
   const total = a === undefined || b === undefined ? undefined : a + b;
-  const grave = (d: T.RoadConditionsData): number => ["green", "amber", "red"].indexOf(d.lamp ?? "");
-  const { lamp, lampReason, lampReasons, lampReasonsTotal } = grave(closures.data) > grave(works.data) ? closures.data : works.data;
+  const { lamp, lampReason, lampReasons, lampReasonsTotal } = lampRank(closures.data.lamp) > lampRank(works.data.lamp) ? closures.data : works.data;
   return {
     data: {
       ...data, lamp, lampReason, ...(lampReasons === undefined ? {} : { lampReasons }), ...(lampReasonsTotal === undefined ? {} : { lampReasonsTotal }),

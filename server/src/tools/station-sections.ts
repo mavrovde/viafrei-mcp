@@ -271,7 +271,7 @@ export function stationPageSectionsText(page: NonNullable<T.StationPage>, langua
       case "step_free_now": {
         const ok = s.platforms ?? [];
         const blocked = s.blocked ?? [];
-        if (s.asOf === null && ok.length === 0 && blocked.length === 0 && (s.steplessAccess ?? "unknown") === "unknown") break;
+        if (s.asOf === null && ok.length === 0 && blocked.length === 0 && wordOf<string>(w.stepless, s.steplessAccess) === undefined) break;
         // "out" stands among the blocked ones; any other word than these does not confirm the lift
         const works = (p: T.StationPagePlatform): boolean => p.lift === undefined || p.lift === "ok" || p.lift === "none";
         const confirmed = ok.filter(works);

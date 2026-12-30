@@ -98,8 +98,8 @@ export function zoneHead(z: T.LowEmissionZone, language: Language, place?: strin
       return pick(language, {
         de: `Ob ${where} in einer Umweltzone liegt, kann ich nicht sagen; maßgeblich ist die Beschilderung (Zeichen 270.1).`, en: `I cannot say whether ${where} lies in a low-emission zone (Umweltzone); the signs on site decide (sign 270.1).`,
         ru: `Не могу сказать, находится ли ${where} в экологической зоне (Umweltzone); решают знаки на месте (знак 270.1).`, bg: `Не мога да кажа дали ${where} е в екологична зона (Umweltzone); меродавни са знаците на място (знак 270.1).`,
-        uk: `Не можу сказати, чи ${where} в екологічній зоні (Umweltzone); вирішують знаки на місці (знак 270.1).`, ro: `Nu pot spune dacă ${where} se află într-o zonă ecologică (Umweltzone); decid indicatoarele de la fața locului (semnul 270.1).`,
-        tr: `${where} bir çevre bölgesinde (Umweltzone) mi, söyleyemem; yerindeki levhalar belirleyicidir (270.1 levhası).`,
+        uk: `Не можу сказати, чи ${where} в екологічній зоні (Umweltzone); вирішують знаки на місці (знак 270.1).`, ro: `Nu pot spune dacă ${where} se află într-o zonă cu emisii reduse (Umweltzone); decid indicatoarele de la fața locului (indicatorul 270.1).`,
+        tr: `${where} bir düşük emisyon bölgesinde (Umweltzone) mi, söyleyemem; yerindeki işaretler belirleyicidir (270.1 işareti).`,
       });
   }
 }
