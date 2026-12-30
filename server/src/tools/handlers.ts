@@ -2320,15 +2320,17 @@ export function parkingEmpty(language: Language, where: ParkingWhere, kind: stri
 }
 
 /** The answer to a cursor no page can be read with. */
-const noNextPage = (language: Language): CallToolResult => toolError(pick(language, {
-  de: "Weitere Seiten kann ich zu dieser Suche derzeit nicht abrufen. Bitte ohne cursor fragen, bei Bedarf mit einem Ort näher am Ziel.",
-  en: "I cannot read further pages for this search at present. Please ask without cursor, if need be with a place nearer to the destination.",
-  ru: "Следующие страницы для этого поиска сейчас недоступны. Спросите без cursor, при необходимости указав место ближе к цели.",
-  bg: "Следващите страници за това търсене в момента не са достъпни. Попитайте без cursor, при нужда с място по-близо до целта.",
-  uk: "Наступні сторінки для цього пошуку зараз недоступні. Запитайте без cursor, за потреби вказавши місце ближче до мети.",
-  ro: "Paginile următoare ale acestei căutări nu sunt disponibile în prezent. Întrebați fără cursor, la nevoie cu un loc mai aproape de destinație.",
-  tr: "Bu aramanın sonraki sayfalarına şu anda ulaşılamıyor. Lütfen cursor olmadan, gerekirse hedefe daha yakın bir yerle sorun.",
-}), "unavailable");
+function noNextPage(language: Language): CallToolResult {
+  return toolError(pick(language, {
+    de: "Weitere Seiten kann ich zu dieser Suche derzeit nicht abrufen. Bitte ohne cursor fragen, bei Bedarf mit einem Ort näher am Ziel.",
+    en: "I cannot read further pages for this search at present. Please ask without cursor, if need be with a place nearer to the destination.",
+    ru: "Следующие страницы для этого поиска сейчас недоступны. Спросите без cursor, при необходимости указав место ближе к цели.",
+    bg: "Следващите страници за това търсене в момента не са достъпни. Попитайте без cursor, при нужда с място по-близо до целта.",
+    uk: "Наступні сторінки для цього пошуку зараз недоступні. Запитайте без cursor, за потреби вказавши місце ближче до мети.",
+    ro: "Paginile următoare ale acestei căutări nu sunt disponibile în prezent. Întrebați fără cursor, la nevoie cu un loc mai aproape de destinație.",
+    tr: "Bu aramanın sonraki sayfalarına şu anda ulaşılamıyor. Lütfen cursor olmadan, gerekirse hedefe daha yakın bir yerle sorun.",
+  }), "unavailable");
+}
 
 const findParking: Handler = async (args, ctx) => {
   const { language } = ctx;
