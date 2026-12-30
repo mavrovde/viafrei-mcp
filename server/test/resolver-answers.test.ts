@@ -52,14 +52,11 @@ describe("resolvePlace", () => {
     expect(textOf(r)).toContain("near Sylt (town), also: Sylt (island) (within");
     expect(textOf(r)).toContain("Ortsdaten: X (https://alpha.example/x; Lizenz: CC BY 4.0");
   });
-  it("names no place (null) or answers 404: the place search is read as before", async () => {
+  it("names no place (null): said so, and no search of our own takes a similar name", async () => {
     resolved(null);
-    await call("find_hydrogen_station", { place: "Köln", language: "en" });
-    expect(ops()).toEqual(["resolvePlace", "listPlaces", "listHydrogenOptions"]);
-    calls.length = 0;
-    mockServer.use(handlerFor("resolvePlace", () => problem(404, "not_found")));
-    await call("find_hydrogen_station", { place: "Köln", language: "en" });
-    expect(ops()).toEqual(["resolvePlace", "listPlaces", "listHydrogenOptions"]);
+    const r = await call("find_hydrogen_station", { place: "Köln", language: "en" });
+    expect(r._meta).toMatchObject({ errorCode: "not_found" });
+    expect(ops()).toEqual(["resolvePlace"]);
   });
   it("any other failure is the API's failure, not a quiet fallback", async () => {
     mockServer.use(handlerFor("resolvePlace", () => problem(503, "unavailable")));
@@ -157,7 +154,7 @@ describe("listStopBoards: the stops around a place in one read", () => {
     koeln();
     boards({ location, window: { from: soon, until: soon }, stops: [{ id: "1:de:1:2", name: "Köln Hbf", stopId: "000009", distanceM: 552, departures: [dep({ plannedAt: soon, line: "RB30", destination: "Remagen" })] }, { id: "1:de:3", name: "Köln Rathaus", stopId: "de:3_G", distanceM: 200, departures: [] }] });
     const r = await call("get_departures", { place: "Köln", language: "en" });
-    expect(ops()).toEqual(["listPlaces", "listStopBoards"]);
+    expect(ops()).toEqual(["resolvePlace", "listStopBoards"]);
     expect(Object.fromEntries(calls[1]!.url.searchParams)).toEqual({ at: "50.9,6.9", radius_m: "5000", limit: "8", per_stop: "4", duration_min: "60", lang: "en" });
     const t = textOf(r);
     expect(t).toMatch(/^The nearest stops around Köln \(within 5 km\)/u);
@@ -198,15 +195,15 @@ describe("listStopBoards: the stops around a place in one read", () => {
   it("not offered (404) or no boards for the point (null): the stops are read one by one as before; another failure is the API's", async () => {
     mockServer.use(handlerFor("listStopBoards", () => problem(404, "not_found")));
     await call("get_departures", { place: "Köln", language: "en" });
-    expect(ops().slice(0, 3)).toEqual(["listPlaces", "listStopBoards", "listStations"]);
+    expect(ops().slice(0, 3)).toEqual(["resolvePlace", "listStopBoards", "listStations"]);
     calls.length = 0;
     boards(null);
     await call("get_departures", { place: "Köln", language: "en" });
-    expect(ops().slice(0, 3)).toEqual(["listPlaces", "listStopBoards", "listStations"]);
+    expect(ops().slice(0, 3)).toEqual(["resolvePlace", "listStopBoards", "listStations"]);
     calls.length = 0;
     mockServer.use(handlerFor("listStopBoards", () => problem(503, "unavailable")));
     const r = await call("get_departures", { place: "Köln", language: "en" });
     expect(r.isError).toBe(true);
-    expect(ops()).toEqual(["listPlaces", "listStopBoards"]);
+    expect(ops()).toEqual(["resolvePlace", "listStopBoards"]);
   });
 });

@@ -30,6 +30,7 @@ import { SessionWatches, type ToolContext } from "./tools/context.js";
 import { HANDLERS } from "./tools/handlers.js";
 import { asSummary } from "./tools/weather-words.js";
 import { inputCheck } from "./validate.js";
+import { byName, lookUp, OFFERED } from "./tools/named-place.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
 export type ServerDeps = { readonly api: ApiClient; readonly catalogue: Catalogue; readonly refreshWait?: RefreshWait; readonly fuelAsks?: RefreshBudget;
@@ -72,6 +73,7 @@ export function withErrorCode(result: CallToolResult, code: ToolErrorCode): Call
 /** Each API failure's reason code. */
 export const API_FAILURE_CODE: Readonly<Record<ApiFailure, ToolErrorCode>> = {
   not_found: "not_found",
+  not_offered: "unavailable",
   invalid: "invalid_input",
   rate_limited: "limit_reached",
   not_configured: "unavailable",
@@ -150,6 +152,20 @@ function watchCredits(meta: DataMeta): Record<string, unknown> {
   };
 }
 
+/**
+ * A place by its name, by the rule of the tools: the places the text names, else what the resolver knows by it, else an
+ * honest no with the names to choose between, marked `outsideGermany` where the text names another country.
+ */
+async function placeRead(query: string, api: ApiClient): Promise<unknown> {
+  const { data } = await byName<T.PlaceItem[]>(api, "listPlaces", { q: query, limit: 5 });
+  const named = data.filter((p) => p.match !== "similar");
+  if (named.length > 0) return named;
+  const found = await lookUp(query, { api });
+  if (found.place !== undefined) return [{ name: found.place.label ?? query, kind: found.place.kind, location: found.place.at, districtCode: found.place.code ?? null }];
+  const candidates = (found.suggestions.length > 0 ? found.suggestions : data).slice(0, OFFERED).map((p) => ({ name: p.name, kind: p.kind, location: p.location, districtCode: p.districtCode ?? null }));
+  return { found: 0, query, ...(found.why === "ambiguous" ? { ambiguous: true } : {}), ...(found.why === "outside_germany" ? { outsideGermany: true } : {}), candidates };
+}
+
 export async function readResource(uri: string, api: ApiClient, watches: SessionWatches): Promise<ReadResourceResult> {
   if (uri === "viafrei://attribution") {
     const r = await api.get<T.SourceRow[]>("listSources", {});
@@ -180,6 +196,6 @@ export async function readResource(uri: string, api: ApiClient, watches: Session
     return json(uri, { ...r.data, ...watchCredits(r.meta) });
   }
   const place = /^viafrei:\/\/place\/(.+)$/.exec(uri);
-  if (place !== null) return json(uri, (await api.get<T.PlaceItem[]>("listPlaces", { q: decodeURIComponent(place[1]!), limit: 5 })).data);
+  if (place !== null) return json(uri, await placeRead(decodeURIComponent(place[1]!), api));
   throw new Error(`unknown resource ${uri}`);
 }

@@ -3,9 +3,10 @@ import type { RefreshBudget } from "../refresh-budget.js";
 import type { ApiClient, Attribution, DataMeta, Envelope, LatLon, Params, TermsOffer } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
 import type { OperationId } from "../api/operations.js";
-import type { LocationData, PlaceItem, PlacesCoverageData, ResolvedPlace } from "../api/types.js";
-import { creditPlace, toolError, type Language } from "../presentation.js";
-import { dominantTown, inQualifier, LAENDER, landCodeOf, NAMESAKES_SHOWN, namesakeAnswer, namesakes, qualifiedName, townsCalled } from "./find-place.js";
+import type { PlaceItem, PlacesCoverageData, SuggestedPlace } from "../api/types.js";
+import { toolError, type Language } from "../presentation.js";
+import { LAENDER, onePerPlace } from "./find-place.js";
+import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne, type Named, type Offered } from "./named-place.js";
 import { placeWordsOf } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -113,47 +114,12 @@ export function looksLikeHouseNumber(query: string): boolean {
   return /[a-zäöüß.]\s*\d{1,4}\s*[a-z]?\s*(,|$)/iu.test(query.trim()) && !/^\s*[ab]\s*\d{1,3}\s*$/iu.test(query.trim());
 }
 
-/** How many candidates a name is asked with: enough to hold the official Gemeinde beside its GeoNames namesake. */
-export const PLACE_CANDIDATES = 10;
-
 const fold = (x: string): string => x.normalize("NFC").toLocaleLowerCase("de");
 
 /**
- * The place a name resolves to, as today's resolver (a Gemeinde of its official key first): of the
- * search's candidates the municipality of exactly that name that has an official key of its own, else the search's first. Its
- * credit is that row's source only; where the answer's credits name no source of that row's family, every credit
- * of the answer is kept (a credit is never dropped because the families disagree).
- */
-export function pickPlace(q: string, found: { data: readonly PlaceItem[]; meta: { attribution?: readonly Attribution[] } }): PlaceItem | undefined {
-  const official = found.data.find((p) => p.kind === "municipality" && /^\d{8}$/u.test(p.ags ?? "") && fold(p.name) === fold(q.trim()));
-  const pick = official ?? found.data[0];
-  if (pick !== undefined) {
-    const all = found.meta.attribution ?? [];
-    const own = all.filter((a) => a.family === pick.sourceFamily);
-    creditPlace(own.length > 0 ? own : all);
-  }
-  return pick;
-}
-
-/**
- * resolvePlace: the API says which one place the text names and how the answer calls it (today's resolver, which
- * is the API's job, not the MCP's). Undefined, and the place search read as before, when the API answers 404 or
- * names no place for the text, or one `accepts` turns down.
- */
-export async function resolvePlace(q: string, ctx: ToolContext, accepts: (kind: string, code: string | null | undefined) => boolean = () => true): Promise<Position | undefined> {
-  try {
-    const r = await ctx.api.get<ResolvedPlace>("resolvePlace", { q });
-    if (r.data === null || !accepts(r.data.kind, r.data.districtCode)) return undefined;
-    creditPlace(r.meta.attribution ?? []);
-    return { at: r.data.location, label: r.data.label, name: r.data.name, code: r.data.districtCode, kind: r.data.kind };
-  } catch (err) {
-    if (err instanceof ApiError && err.kind === "not_found") return undefined;
-    throw err;
-  }
-}
-
-/**
- * The position a tool asks about: lat/lon as given, else the place name resolved through the API's place search.
+ * The position a tool asks about: lat/lon as given, else the place the text names, as the API says (named-place.ts). A
+ * text that names none is answered so: another country, a question between the names offered, or, where the API has
+ * nothing to offer, the centre of a town the text names beside what was not found, else that the place is not known.
  * A tool listed with ignorePlace answers a place given alone as no place; `beside` reads it all the same, where the
  * place stands beside the tool's own argument (check_autobahn_traffic's roads, #289 AC 7).
  */
@@ -168,83 +134,9 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   if (looksLikeHouseNumber(q) && (await ctx.api.get<PlacesCoverageData>("getPlacesCoverage", {})).data.addresses.length === 0) {
     return toolError(HOUSE_NUMBER_COPY[ctx.language], "invalid_input");
   }
-  const resolved = await resolvePlace(q, ctx);
-  if (resolved !== undefined) return resolved;
-  // A shared name asked with its Land or Kreis ("Neustadt, Thüringen"): the namesakes there; one is answered at once.
-  const qualified = qualifiedName(q);
-  if (qualified !== null) {
-    // A Land asked is the API's state filter (2.1.1): its namesakes are read there, not cut by the limit elsewhere.
-    const base = await ctx.api.get<PlaceItem[]>("listPlaces", { q: qualified.base, limit: PLACE_CANDIDATES, state: landCodeOf(qualified.qualifier) });
-    const there = inQualifier(namesakes(qualified.base, base.data), qualified.qualifier);
-    if (there.length > 1) return namesakeAnswer(q, await keyed(there, ctx), base.meta, ctx.language);
-    if (there.length === 1) {
-      pickPlace(qualified.base, { data: there, meta: base.meta });
-      return { at: there[0]!.location, label: there[0]!.name, name: there[0]!.name, code: there[0]!.ags ?? there[0]!.districtCode, kind: there[0]!.kind };
-    }
-  }
-  const found = await ctx.api.get<PlaceItem[]>("listPlaces", { q, limit: PLACE_CANDIDATES });
-  // The resolver named no one place: where several towns carry exactly this name, the question must say which.
-  const towns = namesakes(q, found.data);
-  if (towns.length > 1) return await townOf(q, towns, found.meta, ctx);
-  // A bare word the search's first rows hold one town of (Q50 "Neustadt" beside its stations): the towns of that
-  // name and those going on from it ("Neustadt an der Weinstraße") are read too, and asked about where several are alike.
-  // Read only where the first rows were a full page: a shorter one already holds every match.
-  if (qualified === null && /^[^\s\d,]+$/u.test(q.trim())) {
-    const first = townsCalled(q, found.data);
-    if (first.length > 1) return await townOf(q, first, found.meta, ctx);
-    if (found.data.length >= PLACE_CANDIDATES) {
-      const more = await ctx.api.get<PlaceItem[]>("listPlaces", { q, kind: "municipality", limit: PLACE_CANDIDATES });
-      const called = townsCalled(q, [...towns, ...more.data]);
-      if (called.length > 1) return await townOf(q, called, more.meta, ctx);
-    }
-  }
-  const first = pickPlace(q, found);
-  if (first === undefined) return (await townCentre(q, ctx)) ?? (unknown === undefined ? placeUnknown(ctx, q) : unknown(q));
-  return { at: first.location, label: first.name, name: first.name, code: first.ags ?? first.districtCode, kind: first.kind };
-}
-
-/** Several towns of a name: the one far larger is meant (dominantTown), else the person is asked which (namesakeAnswer). */
-async function townOf(q: string, towns: readonly PlaceItem[], meta: DataMeta, ctx: ToolContext): Promise<Position | CallToolResult> {
-  const big = dominantTown(towns);
-  if (big === undefined) return namesakeAnswer(q, await keyed(towns, ctx), meta, ctx.language);
-  pickPlace(q, { data: [big], meta });
-  return { at: big.location, label: big.name, name: big.name, code: big.ags ?? big.districtCode, kind: big.kind };
-}
-
-/**
- * The namesakes to be listed, each with its Kreis and its official key (so its Land): a row the search holds without
- * a key (a GeoNames point, round Q50 "Neustadt": 47.912, 8.214 listed with no Kreis and no Land, #291 AC 1) takes
- * the district the API's location read places its point in. A Kreis named for its own kind ("Region Hannover",
- * "Rhein-Sieg-Kreis") is kept as named, another is "Kreis <name>", as the search names a Landkreis; a district
- * that is the point's municipality itself is a kreisfreie Stadt.
- */
-async function keyed(towns: readonly PlaceItem[], ctx: ToolContext): Promise<PlaceItem[]> {
-  return Promise.all(towns.map(async (p, i) => {
-    if (i >= NAMESAKES_SHOWN || (p.districtCode ?? null) !== null) return p;
-    // One lookup that fails leaves its candidate as the search gave it; the others and the question still stand.
-    let d: LocationData;
-    try {
-      d = (await ctx.api.get<LocationData>("describeLocation", { at: atParam(p.location) })).data;
-    } catch (e) {
-      if (e instanceof ApiError) return p;
-      throw e;
-    }
-    const district = d.district;
-    const code = district?.code ?? null;
-    if (district === null || code === null) return p;
-    return { ...p, districtCode: code, kreis: kreisNamed(district.name, code, d.municipality?.code ?? null) };
-  }));
-}
-
-/**
- * How a namesake's Kreis is said: a kreisfreie Stadt where the town's official key is its Kreis's key and "000"
- * (München 09162000 in 09162), by the key, not the name, since a Landkreis seat shares its Kreis's name (Stade,
- * Fulda, Gießen); a name that says Kreis or Region already (Rhein-Sieg-Kreis, Region Hannover) as named; else
- * "Kreis" and the name.
- */
-export function kreisNamed(name: string, districtCode: string, municipalityCode: string | null): string {
-  if (municipalityCode !== null && municipalityCode === `${districtCode}000`) return "kreisfreie Stadt";
-  return /kreis|region/iu.test(name) ? name : `Kreis ${name}`;
+  const found = await lookUp(q, ctx);
+  if (found.place !== undefined) return taken(found);
+  return unnamedAnswer(q, found, ctx.language) ?? (await townCentre(q, ctx)) ?? (unknown === undefined ? placeUnknown(ctx, q) : unknown(q));
 }
 
 /** Verbatim from today's server (place.ts CENTRE_NOTE): what was measured from, and what was not found. */
@@ -294,72 +186,74 @@ export function namedTowns(q: string): { towns: { town: string; thing: string }[
 /** A word that makes a part of a text a street or a square, never a town. */
 const isStreet = (part: string): boolean => /(?:stra(?:ß|ss)e|str\.?|weg|platz|allee|gasse|ring|damm|ufer|chaussee)$/iu.test(part);
 
-/** The towns of a name in a search's rows: those of exactly it, else those whose name goes on from it ("Halle (Saale)"). */
-function townsOf(town: string, rows: readonly PlaceItem[]): PlaceItem[] {
-  const exact = namesakes(town, rows);
-  return exact.length > 0 ? exact : townsCalled(town, rows);
-}
+/** The towns a name is: the one it names, or those it names alike; none is said by no row. */
+type Towns = { readonly one?: Named; readonly rows: readonly Offered[]; readonly metas: readonly DataMeta[] };
 
 /**
- * The centre of the town a text names beside a street or a thing that was not found there, its label saying so. The
- * town asked for wins over a place elsewhere that is called like the street (2026-12-25: "Leipziger Straße 1,
- * St. Wendel" was answered at a bus stop "Leipziger Straße" in Hameln). A name several towns share is asked about, and
- * so is a text of two towns and no street ("Köln, Burg"), unless one of them is far larger.
+ * The towns of a part of a text, by its very name. The resolver says it, but for two things it is not asked: the towns
+ * of one Land, and the town of a name it gives to something else ("Brandenburg", the Land; a stop). There the place
+ * search is read, and only its places the API marks as named by the text count.
  */
-async function namedTownCentre(q: string, ctx: ToolContext): Promise<Position | CallToolResult | undefined> {
-  const { towns: named, land } = namedTowns(q);
-  const search = (town: string) => ctx.api.get<PlaceItem[]>("listPlaces", { q: town, kind: "municipality", limit: PLACE_CANDIDATES, ...(land === undefined ? {} : { state: land }) });
-  if (named.length > 1 && !/\d/u.test(q) && !named.some((r) => isStreet(r.town))) {
-    const read = await Promise.all(named.map(async (r) => ({ ...r, found: await search(r.town) })));
-    const held = read.map((r) => ({ ...r, rows: townsOf(r.town, r.found.data) })).filter((r) => r.rows.length > 0);
-    if (held.length > 1) {
-      const rows = held.flatMap((r) => r.rows);
-      const big = dominantTown(rows);
-      const meta = { ...held[0]!.found.meta, attribution: held.flatMap((r) => r.found.meta.attribution ?? []) };
-      if (big === undefined) return namesakeAnswer(q, await keyed(rows, ctx), meta, ctx.language, true);
-      pickPlace(big.name, { data: [big], meta });
-      return atCentre(positionOf(big), big.name, held.find((r) => r.rows.includes(big))!.thing, ctx);
-    }
+async function townsNamed(town: string, land: string | undefined, ctx: ToolContext): Promise<Towns> {
+  // The API reads no name of one letter.
+  if (town.length < 2) return { rows: [], metas: [] };
+  const found = await lookUp(town, ctx);
+  if (found.place !== undefined) {
+    const { at, kind, code, name } = found.place;
+    if (isTown(kind ?? "") && (land === undefined || (code ?? "").startsWith(land))) return { one: found, rows: [{ name: name ?? town, kind: kind ?? "", location: at, districtCode: code ?? null }], metas: [{ ...NO_META, attribution: found.credits }] };
+  } else if (land === undefined) {
+    return found.why === "ambiguous" ? { rows: found.suggestions, metas: [found.meta] } : { rows: [], metas: [] };
   }
-  for (const { town, thing } of named) {
-    const one = await resolvePlace(town, ctx, (kind, code) => isTown(kind) && (land === undefined || (code ?? "").startsWith(land)));
-    if (one !== undefined) return atCentre(one, one.name ?? town, thing, ctx);
-    const found = await search(town);
-    const towns = townsOf(town, found.data);
-    if (towns.length === 0) continue;
-    const pos = towns.length > 1 ? await townOf(town, towns, found.meta, ctx) : positionOf(pickPlace(town, { data: towns, meta: found.meta })!);
-    return isResult(pos) ? pos : atCentre(pos, pos.name ?? town, thing, ctx);
-  }
-  return undefined;
+  const { data, meta } = await byName<PlaceItem[]>(ctx.api, "listPlaces", { q: town, kind: "municipality", limit: 10, ...(land === undefined ? {} : { state: land }) });
+  const rows = onePerPlace(data.filter((p) => p.match === "exact"));
+  const only = rows.length === 1 ? rows[0]! : undefined;
+  return {
+    ...(only === undefined ? {} : { one: { place: { at: only.location, label: only.name, name: only.name, code: only.ags ?? only.districtCode, kind: only.kind }, credits: creditsOf(only, meta.attribution ?? []) } }),
+    rows: rows.map((p) => ({ name: p.kreis === undefined ? p.name : `${p.name} (${p.kreis})`, kind: p.kind, location: p.location, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null })), metas: [meta],
+  };
 }
 
-const positionOf = (p: PlaceItem): Position => ({ at: p.location, label: p.name, name: p.name, code: p.ags ?? p.districtCode, kind: p.kind });
+/** A row's own credit; every credit of the read where none names its source (a credit is never dropped because the families disagree). */
+function creditsOf(p: PlaceItem, all: readonly Attribution[]): readonly Attribution[] {
+  const own = all.filter((a) => a.family === p.sourceFamily);
+  return own.length > 0 ? own : all;
+}
 
 /** A town's own point, its label saying it is the centre and what was not found there; a word for the centre itself missed nothing. */
-const atCentre = (p: Position, name: string, thing: string, ctx: ToolContext): Position => ({ ...p, label: thing === "" || isCentre(thing) ? name : `${name}${CENTRE_NOTE[ctx.language](thing)}` });
+function atCentre(town: Named, thing: string, ctx: ToolContext): Position {
+  const p = taken(town);
+  return { ...p, label: thing === "" || isCentre(thing) ? p.name ?? p.label : `${p.name}${CENTRE_NOTE[ctx.language](thing)}` };
+}
 
-/**
- * "<town> <thing>" that the place search does not hold as a whole ("Köln Hbf" where no such stop is loaded):
- * the town's own point, the longest leading words first, its label saying it is the centre and what was not
- * found — as today's server answers it (#674). A town the text names after a comma or a house number comes first
- * (namedTownCentre); of an address the leading words are a town's only when they are its very name. Undefined when
- * no part is a town.
- */
 const TOWN_READINGS = 3;
 
+/**
+ * The centre of the town a text names beside a street or a thing that was not found there, its label saying so
+ * ("Köln Hbf" where no such stop is loaded, #674). The town said after a comma or a house number comes first, then the
+ * text's leading words, the longest first; each counts only as a town's very name. A name several towns share is asked
+ * about, and so is a text of two towns and no street ("Köln, Burg"). Undefined when no part is a town.
+ */
 export async function townCentre(q: string, ctx: ToolContext): Promise<Position | CallToolResult | undefined> {
-  const named = await namedTownCentre(q, ctx);
-  if (named !== undefined) return named;
-  const address = q.includes(",") || looksLikeHouseNumber(q);
+  const { towns: said, land } = namedTowns(q);
+  const which = (asked: string, t: Towns): CallToolResult => whichOne(asked, t.rows, t.metas, ctx.language, "alike");
+  if (said.length > 1 && !/\d/u.test(q) && !said.some((r) => isStreet(r.town))) {
+    const held = (await Promise.all(said.map(async (r) => ({ ...r, ...(await townsNamed(r.town, land, ctx)) })))).filter((r) => r.rows.length > 0);
+    if (held.length > 1) return whichOne(q, held.flatMap((r) => r.rows), held.flatMap((r) => r.metas), ctx.language, "several");
+    if (held[0] !== undefined) return held[0].one === undefined ? which(held[0].town, held[0]) : atCentre(held[0].one, held[0].thing, ctx);
+  } else {
+    for (const { town, thing } of said) {
+      const t = await townsNamed(town, land, ctx);
+      if (t.one !== undefined) return atCentre(t.one, thing, ctx);
+      if (t.rows.length > 0) return which(town, t);
+    }
+  }
   const words = q.split(/\s+/u);
-  // At most TOWN_READINGS searches: a town is its first few words, never a long sentence's.
+  // At most TOWN_READINGS readings: a town is its first few words, never a long sentence's.
   for (let n = Math.min(words.length - 1, TOWN_READINGS); n >= 1; n--) {
-    const town = words.slice(0, n).join(" ");
-    const thing = words.slice(n).join(" ");
-    const found = await ctx.api.get<PlaceItem[]>("listPlaces", { q: town, limit: PLACE_CANDIDATES });
-    const first = pickPlace(town, { data: address ? townsCalled(town, found.data) : found.data.filter((p) => isTown(p.kind)), meta: found.meta });
-    if (first === undefined) continue;
-    return atCentre(positionOf(first), first.name, thing, ctx);
+    const town = words.slice(0, n).join(" ").replace(/,$/u, "");
+    const t = await townsNamed(town, undefined, ctx);
+    if (t.one !== undefined) return atCentre(t.one, words.slice(n).join(" "), ctx);
+    if (t.rows.length > 0) return which(town, t);
   }
   return undefined;
 }

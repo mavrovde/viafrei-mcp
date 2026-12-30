@@ -51,6 +51,8 @@ function withFixture(args: Record<string, unknown>, f: Fixture): Record<string, 
 const root = new URL("../../", import.meta.url).pathname;
 const catalogue = JSON.parse(readFileSync(new URL("../../catalogue/catalogue.json", import.meta.url), "utf8"));
 const children: ChildProcess[] = [];
+/** The station the cases name (tool-cases.ts). */
+const MOCKED_STATION = TOOL_CASES.find((c) => c.tool === "describe_station")!.args["station"] as string;
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -109,9 +111,15 @@ async function rpc(method: string, params: unknown, notify = false): Promise<{ r
   return { raw: data, body: JSON.parse(data) };
 }
 
-/** The contract Prism mocks: the API's document, with the /v1/openapi.json the API itself serves declared, its example the operation ids. */
+/**
+ * The contract Prism mocks: the API's document, with the /v1/openapi.json the API itself serves declared, its example the
+ * operation ids; and its station search answering the station the cases name, a DB station. Prism gives one example
+ * whatever is asked, and a station of another name is asked about, never answered for.
+ */
 function mockedContract(): string {
   const spec = JSON.parse(readFileSync(`${root}test/fixtures/api-openapi.json`, "utf8")) as { openapi: string; paths: Record<string, Record<string, unknown>> };
+  const stations = (spec.paths["/v1/stations"]!["get"] as { responses: Record<string, { content: Record<string, { example?: { data: Station[] }; examples?: Record<string, { value: { data: Station[] } }> }> }> }).responses["200"]!.content["application/json"]!;
+  for (const example of stations.example === undefined ? Object.values(stations.examples!).map((e) => e.value) : [stations.example]) Object.assign(example.data[0]!, { name: MOCKED_STATION, eva: "8001001", evaNumbers: ["8001001"] });
   const ids = Object.fromEntries(Object.entries(spec.paths).map(([path, item]) => [path, Object.fromEntries(Object.entries(item)
     .filter(([, op]) => typeof op === "object" && op !== null && "operationId" in op).map(([m, op]) => [m, { operationId: (op as { operationId: string }).operationId }]))]));
   const document = { description: "The API's own OpenAPI document.", content: { "application/json": { example: { openapi: spec.openapi, paths: ids } } } };
@@ -172,9 +180,11 @@ describe("MCP over Streamable HTTP against the API", () => {
   for (const c of TOOL_CASES) {
     it(`tools/call ${c.tool}`, async () => {
       const r = await rpc("tools/call", { name: c.tool, arguments: fixture === undefined ? c.args : withFixture(c.args, fixture) });
-      const result = r.body.result as { isError?: boolean; content: { text: string }[]; _meta?: { attribution?: string } };
+      const result = r.body.result as { isError?: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown>; _meta?: { attribution?: string } };
       expect(result.isError, result.content[0]?.text).not.toBe(true);
       expect(typeof result._meta?.attribution).toBe("string");
+      // The mock's station is answered for, not asked about.
+      if (fixture === undefined && ("station" in c.args || "stop" in c.args)) expect(result.structuredContent ?? {}).not.toHaveProperty("candidates");
     });
   }
 

@@ -8,11 +8,11 @@
  * does not carry is not said: a place's population, the merge of one place's rows from several publishers.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, radiusM, str, type Handler } from "./context.js";
 import { haversineM } from "./location.js";
+import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
 import { searchedLine } from "./reach.js";
 import { aroundText } from "./weather-words.js";
 
@@ -117,112 +117,6 @@ export function onePerPlace(rows: readonly T.PlaceItem[]): T.PlaceItem[] {
   return out;
 }
 
-/** The answer's lines for an ambiguous name: at most this many candidates. */
-export const NAMESAKES_SHOWN = 5;
-
-/**
- * The towns (municipality, locality) of exactly the asked name, a place held twice said once (onePerPlace). Two or more: the name names no
- * one place, and the question must say which.
- */
-export function namesakes(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[] {
-  const asked = foldName(q);
-  return onePerPlace(rows.filter((p) => (p.kind === "municipality" || p.kind === "locality") && namesOf(p).includes(asked)));
-}
-
-/**
- * The towns a bare name may mean (#291 A1, prod 2026-11-30 Q50 "Neustadt": the search's first ten held one town of
- * exactly that name beside stations, and that one was taken): those of exactly the name, and those whose name goes
- * on with what tells one of them from another ("Neustadt an der Weinstraße", "Neustadt (Aisch)", "Neustadt/Harz",
- * "Neustadt-Glewe", "Halle (Saale)"). A name that merely begins so ("Neustadtl", "Hallerndorf") is no namesake.
- * A locality counts only beside such a town, and only with its population: a locality was answered before this
- * widening (namesakes), and one of no known size would block the far larger town (dominantTown) and ask anew.
- */
-export function townsCalled(q: string, rows: readonly T.PlaceItem[]): T.PlaceItem[] {
-  const asked = foldName(q);
-  const goesOn = (n: string): boolean => n === asked || (n.startsWith(asked) && /^[\s(/,-]/u.test(n.slice(asked.length)));
-  const called = rows.filter((p) => (p.kind === "municipality" || p.kind === "locality") && namesOf(p).some(goesOn));
-  if (!called.some((p) => p.kind === "municipality")) return [];
-  return onePerPlace(called.filter((p) => p.kind === "municipality" || p.population !== undefined));
-}
-
-/** How many times larger the largest namesake must be than the next for the name to mean it (#291 A3: one far larger). */
-export const DOMINANT_RATIO = 10;
-
-/**
- * The namesake a name means without asking: the largest, where both it and the next carry a population and it is at
- * least DOMINANT_RATIO times the next. Undefined where they are of similar rank or a population is not known.
- */
-export function dominantTown(towns: readonly T.PlaceItem[]): T.PlaceItem | undefined {
-  const [a, b] = [...towns].sort((x, y) => (y.population ?? -1) - (x.population ?? -1));
-  if (a?.population === undefined || b?.population === undefined) return undefined;
-  return a.population >= DOMINANT_RATIO * b.population ? a : undefined;
-}
-
-/** The official key of the Land a qualifier names, by its German or English name ("thüringen", "thuringia": "16"); undefined for a Kreis or anything else. */
-export function landCodeOf(qualifier: string): string | undefined {
-  const asked = foldName(qualifier);
-  return Object.entries(LAENDER()).find(([, l]) => foldName(l.de) === asked || foldName(l.en) === asked)?.[0];
-}
-
-/**
- * A name asked with its Land or Kreis after a comma ("Neustadt, Thüringen", "Neustadt, Kreis Eichsfeld"; #291 A3):
- * the base name and the qualifier, or null where the part after the comma names no Land and no Kreis (an address
- * keeps its comma and is searched whole).
- */
-export function qualifiedName(q: string): { base: string; qualifier: string } | null {
-  const m = /^(.+?),\s*(.+)$/u.exec(q.trim());
-  if (m === null) return null;
-  const qualifier = foldName(m[2]!);
-  const land = Object.values(LAENDER()).some((l) => foldName(l.de) === qualifier || foldName(l.en) === qualifier);
-  return land || (/kreis/u.test(qualifier) && kreisCore(qualifier) !== "") ? { base: m[1]!.trim(), qualifier } : null;
-}
-
-/** A folded Kreis name without its "Kreis", "Landkreis" or "kreisfreie Stadt" prefix ("" when nothing else is left). */
-function kreisCore(kreis: string): string {
-  return kreis.replace(/^(?:kreisfreie stadt|(?:land)?kreis)(?:\s+|$)/u, "").trim();
-}
-
-/** The namesakes of a qualified name that lie in the asked Land or Kreis. */
-export function inQualifier(towns: readonly T.PlaceItem[], qualifier: string): T.PlaceItem[] {
-  return towns.filter((p) => {
-    const code = p.districtCode ?? "";
-    const land = /^\d{2}/u.test(code) ? LAENDER()[code.slice(0, 2)] : undefined;
-    const kreis = kreisCore(foldName(p.kreis ?? ""));
-    const want = kreisCore(qualifier);
-    return (land !== undefined && (foldName(land.de) === qualifier || foldName(land.en) === qualifier))
-      || (kreis !== "" && want !== "" && (kreis === want || kreis.includes(want)));
-  });
-}
-
-/** The question back for a text that names several towns, none of them far larger ("Neustadt, Burg"). */
-function severalTowns(q: string, language: Language): string {
-  return pick(language, {
-    de: `„${q}“ nennt mehrere Orte, ich rate nicht. Welcher ist gemeint? Bitte mit diesem einen Ort und seinem Land erneut fragen oder mit lat und lon:`,
-    en: `"${q}" names several places, so I do not guess. Which one is meant? Please ask again with that one place and its Land, or with its lat and lon:`,
-    ru: `В «${q}» названо несколько мест, я не угадываю. Какое имеется в виду? Спросите снова, указав одно место и его землю (Land) или lat и lon:`,
-    bg: `В „${q}“ са посочени няколко места, затова не гадая. Кое се има предвид? Попитайте отново само с него и неговата провинция (Land) или с lat и lon:`,
-    uk: `У «${q}» названо кілька місць, я не вгадую. Яке мається на увазі? Запитайте ще раз, вказавши одне місце та його землю (Land) або lat і lon:`,
-    ro: `„${q}” numește mai multe locuri, așa că nu ghicesc. Care este cel dorit? Întrebați din nou doar cu acel loc și landul (Land) său sau cu lat și lon:`,
-    tr: `"${q}" birden fazla yer adı içeriyor, tahmin etmiyorum. Hangisi kastediliyor? Lütfen yalnızca o yer ve eyaleti (Land) ile ya da lat ve lon ile yeniden sorun:`,
-  });
-}
-
-/**
- * The candidates answer for a name several towns share (round Q50 "Neustadt": the API's resolver names no one
- * place, and the tool took the search's first, a Hamburg district, without asking). The towns are listed with
- * Land, Kreis and coordinate, credited by the place search, and the assistant is told how to ask again. `several`:
- * the text names several towns, each by its own name.
- */
-export function namesakeAnswer(q: string, towns: readonly T.PlaceItem[], meta: DataMeta, language: Language, several = false): CallToolResult {
-  const shown = towns.slice(0, NAMESAKES_SHOWN);
-  const head = several ? severalTowns(q, language) : pick(language, { de: `„${q}“ heißen ${towns.length} Orte, ich rate nicht. Welcher ist gemeint? Bitte erneut fragen, mit dem Ort und seinem Kreis oder Land (z. B. „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}“) oder mit lat und lon des gemeinten Orts:`, en: `${towns.length} places are called "${q}", so I do not guess. Which one is meant? Please ask again with the place and its Kreis or Land (for example "${q}, ${landOf(shown[0]!, language) ?? "district"}") or with the lat and lon of the one meant:`, ru: `Мест с названием «${q}»: ${towns.length}, я не угадываю. Какое имеется в виду? Спросите снова, указав место и его район (Kreis) или землю (Land) (например, «${q}, ${landOf(shown[0]!, language) ?? "Kreis"}»), или lat и lon нужного места:`, bg: `Места с името „${q}“: ${towns.length}, затова не гадая. Кое се има предвид? Попитайте отново с мястото и неговия окръг (Kreis) или провинция (Land) (например „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}“) или с lat и lon на търсеното място:`, uk: `Місць із назвою «${q}»: ${towns.length}, я не вгадую. Яке мається на увазі? Запитайте знову, вказавши місце і його район (Kreis) або землю (Land) (наприклад, «${q}, ${landOf(shown[0]!, language) ?? "Kreis"}»), або lat і lon потрібного місця:`, ro: `${towns.length} locuri se numesc „${q}”, deci nu ghicesc. Care dintre ele? Vă rugăm să întrebați din nou cu locul și districtul (Kreis) sau landul lui (Land) (de exemplu „${q}, ${landOf(shown[0]!, language) ?? "Kreis"}”) sau cu lat și lon ale locului dorit:`, tr: `"${q}" adını taşıyan ${towns.length} yer var, bu yüzden tahmin etmiyorum. Hangisi kastediliyor? Lütfen yeri ve ilçesini (Kreis) veya eyaletini (Land) ekleyerek (örneğin "${q}, ${landOf(shown[0]!, language) ?? "Kreis"}") ya da kastedilen yerin lat ve lon değerleriyle yeniden sorun:` });
-  const more = towns.length > shown.length ? [pick(language, { de: `… und ${towns.length - shown.length} weitere (find_place listet sie).`, en: `… and ${towns.length - shown.length} more (find_place lists them).`, ru: `… и ещё ${towns.length - shown.length} (их перечисляет find_place).`, bg: `… и още ${towns.length - shown.length} (find_place ги изброява).`, uk: `… і ще ${towns.length - shown.length} (їх перелічує find_place).`, ro: `… și încă ${towns.length - shown.length} (find_place le enumeră).`, tr: `… ve ${towns.length - shown.length} yer daha (find_place hepsini listeler).` })] : [];
-  return toolResult([head, ...shown.map((p, i) => `${i + 1}. ${line(p, language, false)}`), ...more].join("\n"), [meta], language, {
-    asOf: null,
-    structured: { ambiguous: true, query: q, candidates: shown.map((p) => ({ name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, land: landOf(p, language), lat: p.location.lat, lon: p.location.lon })) },
-  });
-}
-
 /** A row's Land, from the first two digits of its official key; null where the row has none. */
 function landOf(p: T.PlaceItem, language: Language): string | null {
   const code = p.districtCode ?? null;
@@ -241,7 +135,7 @@ function line(p: T.PlaceItem, language: Language, near: boolean): string {
   ];
   // An English answer gives the English name beside the German one, which signs and local apps use.
   const name = language === "en" && p.nameEn !== undefined && p.nameEn.trim() !== "" && p.nameEn !== p.name ? `${p.name} (${p.nameEn.trim()})` : p.name;
-  return `${name} — ${parts.filter((x): x is string => x !== null).join(", ")}`;
+  return `${name} — ${parts.filter((x) => x !== null && x !== "").join(", ")}`;
 }
 
 export const findPlace: Handler = async (args, ctx) => {
@@ -250,25 +144,41 @@ export const findPlace: Handler = async (args, ctx) => {
   const query = str(args["query"]) ?? "";
   const kindArg = str(args["kind"]);
   let at: string | undefined;
+  let from: T.PlaceItem["location"] | undefined;
   let around = "";
   if (str(args["near"]) !== undefined || num(args["lat"]) !== undefined) {
     const pos = await position(args, ctx, "near");
     if (isResult(pos)) return pos;
-    at = atParam(pos.at);
+    from = pos.at;
+    at = atParam(from);
     around = aroundText(pos.label, pos.at);
   }
   const radiusKm = num(args["radius_km"]);
-  const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
-  if (r.data.length === 0) {
+  const r = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
+  // The places the text names, as the API marks them. One of a merely similar name is none of them: with nothing else
+  // held, what the resolver knows by that text (a landmark, an address, another country) is said, else which is meant.
+  const named = r.data.filter((p) => p.match !== "similar");
+  if (named.length === 0) {
+    const found = await lookUp(query, ctx);
+    const distanceM = found.place === undefined || from === undefined ? undefined : haversineM(from.lat, from.lon, found.place.at.lat, found.place.at.lon);
+    // A place known, but farther from `near` than asked, is not found there; nor is one of a similar name what was asked.
+    const outside = distanceM !== undefined && radiusKm !== undefined && distanceM > radiusKm * 1000;
+    if (found.place !== undefined && kindArg === undefined && !outside) {
+      const { at: point, label, name, kind, code } = taken(found);
+      return toolResult([c.one(query), `1. ${line({ id: "", name: label ?? name ?? query, kind: KIND_WORD()[kind ?? ""] === undefined ? "" : kind!, location: point, districtCode: code ?? null, sourceFamily: "", ...(distanceM === undefined ? {} : { distanceM }) }, language, true)}`].join("\n"), [NO_META], language, { asOf: null });
+    }
+    if (found.place === undefined && found.why === "outside_germany") return unnamedAnswer(query, found, language)!;
+    if (r.data.length > 0 && !outside) return whichOne(query, onePerPlace(r.data), [r.meta], language, "similar");
     // Today's server tells "this name is not in the index" from "no index is loaded" (placeGazetteerLoaded).
     const cov = await ctx.api.get<T.PlacesCoverageData>("getPlacesCoverage", {});
     return toolResult(cov.data.kinds.length === 0 ? c.empty : `${c.none(query)}${at === undefined || radiusKm === undefined ? "" : ` ${searchedLine(radiusKm, around, language)}`}`, [r.meta], language, { structured: { found: 0, query } });
   }
   // A place held twice is said once; with near, nearest first (round Q61 listed 1, 234, 49, 96, 105 km).
-  const once = onePerPlace(r.data);
+  const once = onePerPlace(named);
   const rows = at === undefined ? once : once.map((p, i) => ({ p, i })).sort((a, b) => (a.p.distanceM ?? Infinity) - (b.p.distanceM ?? Infinity) || a.i - b.i).map((x) => x.p);
   const n = rows.length;
-  const head = r.meta.page?.hasMore === true ? c.more(query, n, MAX_RESULTS) : n === 1 ? c.one(query) : c.head(query, n);
+  // The API lists the places of the name first: with a similar one on the page, no further one of the name follows.
+  const head = r.meta.page?.hasMore === true && named.length === r.data.length ? c.more(query, n, MAX_RESULTS) : n === 1 ? c.one(query) : c.head(query, n);
   // The place index is reference data: its day, never the clock time of its load or of this read; no day known,
   // none said or sent (no _meta.asOf, asOfLocal or structured asOf, rather than the time of this read).
   const asOf = typeof r.meta.asOf === "string" ? r.meta.asOf : undefined;

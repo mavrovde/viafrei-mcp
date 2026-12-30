@@ -760,6 +760,11 @@ The server's own instructions to a connecting client, verbatim:
 - **`viafrei://watch/{id}`** — One watch of this conversation: what is being watched, what it has reported, and the attribution of the data behind each report. Subscribe to be told when it reports something new.
 - **`viafrei://place/{query}`** — One place, poi or address resolved the same way every tool resolves `place` — a point, a short list of candidates, or an honest no — so a name can be pinned once and reused as lat/lon.
 
+`viafrei://place/{query}` holds a list of the places the text names. Where it
+names none, it holds an object: `found` (0), `query` and `candidates`, up to
+three places to choose between (none when nothing is near the name), with
+`ambiguous` or `outsideGermany` set to `true` where that is the reason.
+
 ## Prompts
 
 Prompts are ready-made requests a client can offer as a menu entry. Each one

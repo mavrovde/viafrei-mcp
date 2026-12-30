@@ -529,6 +529,7 @@ export function apiFailure(err: unknown, language: Language): CallToolResult {
       }), "limit_reached");
     }
     case "not_configured":
+    case "not_offered":
     case "refused":
       return notAvailable(language);
     default:

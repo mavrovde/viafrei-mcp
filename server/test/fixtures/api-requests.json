@@ -1,0 +1,3556 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "The requests of the ViaFrei API",
+  "version": "1.0.0-draft"
+ },
+ "x-source": {
+  "comment": "The request side alone (parameters and bodies, no text and no example) of the operations the server asks, from the viafrei-api repository, api/openapi.json at the release tag v2.37.0, the release server/api.pin names."
+ },
+ "paths": {
+  "/healthz": {
+   "get": {
+    "operationId": "getHealth",
+    "parameters": []
+   }
+  },
+  "/readyz": {
+   "get": {
+    "operationId": "getReadiness",
+    "parameters": []
+   }
+  },
+  "/v1/addresses": {
+   "get": {
+    "operationId": "listAddresses",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "q",
+      "required": true,
+      "schema": {
+       "maxLength": 120,
+       "minLength": 5,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 5,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/affected-stations": {
+   "get": {
+    "operationId": "listAffectedStations",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 50,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/charging-options": {
+   "get": {
+    "operationId": "listChargingOptions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_kw",
+      "schema": {
+       "format": "double",
+       "maximum": 1000,
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "max_kw",
+      "schema": {
+       "format": "double",
+       "maximum": 1000,
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "connector",
+      "schema": {
+       "enum": [
+        "ccs2",
+        "type2",
+        "chademo",
+        "mcs"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "operator",
+      "schema": {
+       "maxLength": 80,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "conditions",
+      "schema": {
+       "items": {
+        "enum": [
+         "open247",
+         "card",
+         "free",
+         "public"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "only_available",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "access",
+      "schema": {
+       "default": "public",
+       "enum": [
+        "public",
+        "restricted",
+        "all"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "group",
+      "schema": {
+       "enum": [
+        "place"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/charging-options/{chargingId}": {
+   "get": {
+    "operationId": "getChargingSite",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "chargingId",
+      "required": true,
+      "schema": {
+       "maxLength": 200,
+       "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/city-traffic": {
+   "get": {
+    "operationId": "listCityTraffic",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 3000,
+       "minimum": 100,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 50,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/coach-departures": {
+   "get": {
+    "operationId": "listCoachDepartures",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 20000,
+       "minimum": 100,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/driving-rules": {
+   "get": {
+    "operationId": "getDrivingRules",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "topic",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "pattern": "^[a-z][a-z0-9_]*$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "city",
+      "schema": {
+       "maxLength": 60,
+       "minLength": 2,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "ags",
+      "schema": {
+       "pattern": "^[0-9]{8}$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/fuel-options": {
+   "get": {
+    "operationId": "listFuelOptions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 25000,
+       "minimum": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "fuel",
+      "schema": {
+       "enum": [
+        "e5",
+        "e10",
+        "diesel"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "brand",
+      "schema": {
+       "maxLength": 60,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "name",
+      "schema": {
+       "maxLength": 60,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "open_now",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "open_at",
+      "schema": {
+       "maxLength": 16,
+       "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2}[T ])?[0-9]{1,2}:[0-9]{2}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "whole_day",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "sort",
+      "schema": {
+       "enum": [
+        "distance",
+        "price",
+        "name"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 25,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/fuel-options/{fuelId}": {
+   "get": {
+    "operationId": "getFuelStation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "fuelId",
+      "required": true,
+      "schema": {
+       "maxLength": 120,
+       "pattern": "^[A-Za-z0-9:._-]+$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/germany": {
+   "get": {
+    "operationId": "getNationalSummary",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/hydrogen-options": {
+   "get": {
+    "operationId": "listHydrogenOptions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 150000,
+       "minimum": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "vehicle",
+      "schema": {
+       "enum": [
+        "car",
+        "truck"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 10,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/key": {
+   "get": {
+    "operationId": "getKey",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/location": {
+   "get": {
+    "operationId": "describeLocation",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "include",
+      "schema": {
+       "items": {
+        "enum": [
+         "border_crossings"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/lorry-rules": {
+   "get": {
+    "operationId": "listLorryRules",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "vehicle",
+      "required": true,
+      "schema": {
+       "enum": [
+        "lorry",
+        "long_lorry"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "road",
+      "schema": {
+       "maxLength": 6,
+       "pattern": "^[AaBb] ?[0-9]{1,4}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 100,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/meta": {
+   "get": {
+    "operationId": "getMeta",
+    "parameters": []
+   }
+  },
+  "/v1/motorways": {
+   "get": {
+    "operationId": "listMotorways",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "road",
+      "schema": {
+       "maxLength": 6,
+       "pattern": "^[Aa] ?[0-9]{1,3}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 200,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "with_exits",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "schema": {
+       "pattern": "^(ags:[0-9]{8}|-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?)$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 100000,
+       "minimum": 1000,
+       "multipleOf": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/motorways/{road}/conditions": {
+   "get": {
+    "operationId": "getMotorwayConditions",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "road",
+      "required": true,
+      "schema": {
+       "maxLength": 6,
+       "pattern": "^[AaBbLlSs] ?[0-9]{1,4}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "direction",
+      "schema": {
+       "default": "both",
+       "enum": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "both"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "from_exit",
+      "schema": {
+       "pattern": "^58:1:[0-9]{1,6}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "to_exit",
+      "schema": {
+       "pattern": "^58:1:[0-9]{1,6}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kinds",
+      "schema": {
+       "items": {
+        "enum": [
+         "closure",
+         "roadworks",
+         "jam",
+         "accident",
+         "hazard",
+         "restriction",
+         "weather",
+         "recommendation",
+         "other"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_severity",
+      "schema": {
+       "default": "info",
+       "enum": [
+        "info",
+        "minor",
+        "lane_closed",
+        "major",
+        "road_closed"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "horizon_days",
+      "schema": {
+       "format": "int64",
+       "maximum": 14,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,4}$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/motorways/{road}/parking-options": {
+   "get": {
+    "operationId": "listMotorwayParking",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "road",
+      "required": true,
+      "schema": {
+       "maxLength": 5,
+       "pattern": "^[Aa] ?[0-9]{1,3}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "accept_terms",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "free_min",
+      "schema": {
+       "format": "int64",
+       "maximum": 10000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "enum": [
+        "car_park",
+        "park_and_ride",
+        "truck",
+        "rest_area"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "facilities",
+      "schema": {
+       "items": {
+        "enum": [
+         "toilet",
+         "accessible_toilet",
+         "shower",
+         "restaurant",
+         "snack",
+         "cafe",
+         "shop",
+         "fuel",
+         "charging",
+         "drinking_water",
+         "picnic",
+         "playground",
+         "wifi",
+         "security"
+        ],
+        "type": "string"
+       },
+       "maxItems": 5,
+       "type": "array",
+       "uniqueItems": true
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/nearby": {
+   "get": {
+    "operationId": "listNearby",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 15000,
+       "minimum": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "categories",
+      "schema": {
+       "items": {
+        "enum": [
+         "fuel",
+         "charging",
+         "parking",
+         "station",
+         "junction",
+         "motorways",
+         "groceries",
+         "health",
+         "money",
+         "food",
+         "lodging",
+         "garage",
+         "police",
+         "toilets",
+         "pharmacy",
+         "cash_machine",
+         "safety",
+         "taxi",
+         "mobility_station",
+         "bike_parking",
+         "bike_service"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "charging_group",
+      "schema": {
+       "enum": [
+        "place"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/parking-bays": {
+   "get": {
+    "operationId": "listParkingBays",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "enum": [
+        "disabled",
+        "ev_charging"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 25000,
+       "minimum": 100,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "only_free",
+      "schema": {
+       "enum": [
+        "true",
+        "false"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/parking-options": {
+   "get": {
+    "operationId": "listParkingOptions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "accept_terms",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "free_min",
+      "schema": {
+       "format": "int64",
+       "maximum": 10000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "enum": [
+        "car_park",
+        "park_and_ride",
+        "truck",
+        "rest_area"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "facilities",
+      "schema": {
+       "items": {
+        "enum": [
+         "toilet",
+         "accessible_toilet",
+         "shower",
+         "restaurant",
+         "snack",
+         "cafe",
+         "shop",
+         "fuel",
+         "charging",
+         "drinking_water",
+         "picnic",
+         "playground",
+         "wifi",
+         "security"
+        ],
+        "type": "string"
+       },
+       "maxItems": 5,
+       "type": "array",
+       "uniqueItems": true
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "include",
+      "schema": {
+       "items": {
+        "enum": [
+         "disabled_bays",
+         "nearest_charging",
+         "forecast"
+        ],
+        "type": "string"
+       },
+       "type": "array",
+       "uniqueItems": true
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "share_alike",
+      "schema": {
+       "enum": [
+        "listed",
+        "apart"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/places": {
+   "get": {
+    "operationId": "listPlaces",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "maxLength": 80,
+       "minLength": 2,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "enum": [
+        "municipality",
+        "district",
+        "locality",
+        "region",
+        "state",
+        "station_area",
+        "motorway",
+        "junction",
+        "postcode"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 200000,
+       "minimum": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 10,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kreis",
+      "schema": {
+       "pattern": "^[0-9]{5}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "geoname_id",
+      "schema": {
+       "format": "int64",
+       "maximum": 999999999,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/places/coverage": {
+   "get": {
+    "operationId": "getPlacesCoverage",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/places/resolve": {
+   "get": {
+    "operationId": "resolvePlace",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "q",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 2,
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/places/{placeId}/overview": {
+   "get": {
+    "operationId": "getPlaceOverview",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "accept_terms",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "placeId",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "pattern": "^[A-Za-z0-9_.-]+$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "needs",
+      "schema": {
+       "items": {
+        "enum": [
+         "charging",
+         "parking"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "per_part_limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/pois": {
+   "get": {
+    "operationId": "listPois",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 2,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "in",
+      "schema": {
+       "maxLength": 80,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "category",
+      "schema": {
+       "enum": [
+        "office",
+        "amenity",
+        "shop",
+        "tourism",
+        "healthcare",
+        "leisure",
+        "industrial",
+        "historic",
+        "natural",
+        "building"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 25,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,2}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "sort",
+      "schema": {
+       "enum": [
+        "distance"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/pressure": {
+   "get": {
+    "operationId": "getPressure",
+    "parameters": []
+   }
+  },
+  "/v1/refreshes": {
+   "post": {
+    "operationId": "createRefresh",
+    "parameters": [],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshIn"
+       }
+      }
+     },
+     "required": true
+    }
+   }
+  },
+  "/v1/refreshes/{id}": {
+   "get": {
+    "operationId": "getRefresh",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "maxLength": 18,
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/road-conditions": {
+   "get": {
+    "operationId": "listRoadConditions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kinds",
+      "schema": {
+       "items": {
+        "enum": [
+         "closure",
+         "roadworks",
+         "jam",
+         "accident",
+         "hazard",
+         "restriction",
+         "weather",
+         "recommendation",
+         "other"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_severity",
+      "schema": {
+       "default": "info",
+       "enum": [
+        "info",
+        "minor",
+        "lane_closed",
+        "major",
+        "road_closed"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "horizon_days",
+      "schema": {
+       "format": "int64",
+       "maximum": 14,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "road_class",
+      "schema": {
+       "items": {
+        "enum": [
+         "motorway",
+         "federal",
+         "state",
+         "urban",
+         "other"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,4}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "place",
+      "schema": {
+       "maxLength": 80,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "include",
+      "schema": {
+       "items": {
+        "enum": [
+         "lorry",
+         "permits"
+        ],
+        "type": "string"
+       },
+       "type": "array",
+       "uniqueItems": true
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/road-context": {
+   "get": {
+    "operationId": "listRoadContext",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kinds",
+      "schema": {
+       "items": {
+        "maxLength": 63,
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array",
+       "uniqueItems": true
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "street",
+      "schema": {
+       "maxLength": 100,
+       "minLength": 2,
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/road-situations/{situationId}": {
+   "get": {
+    "operationId": "getRoadSituation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "situationId",
+      "required": true,
+      "schema": {
+       "maxLength": 256,
+       "pattern": "^[^\\x00-\\x1F\\x7F]+$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/sharing-options": {
+   "get": {
+    "operationId": "listSharingOptions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 5000,
+       "minimum": 100,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "only_available",
+      "schema": {
+       "enum": [
+        "true",
+        "false"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/sources": {
+   "get": {
+    "operationId": "listSources",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "domain",
+      "schema": {
+       "maxLength": 32,
+       "pattern": "^[a-z_]+$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/speed-cameras": {
+   "get": {
+    "operationId": "listSpeedCameras",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 25000,
+       "minimum": 1000,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 200,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,5}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "ags",
+      "schema": {
+       "pattern": "^[0-9]{8}$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/states/{state}/road-conditions": {
+   "get": {
+    "operationId": "listStateRoadConditions",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "state",
+      "required": true,
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6]|de)$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kinds",
+      "schema": {
+       "items": {
+        "enum": [
+         "closure",
+         "roadworks",
+         "jam",
+         "accident",
+         "hazard",
+         "restriction",
+         "weather",
+         "recommendation",
+         "other"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_severity",
+      "schema": {
+       "default": "info",
+       "enum": [
+        "info",
+        "minor",
+        "lane_closed",
+        "major",
+        "road_closed"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "horizon_days",
+      "schema": {
+       "format": "int64",
+       "maximum": 14,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "road_class",
+      "schema": {
+       "items": {
+        "enum": [
+         "motorway",
+         "federal",
+         "state",
+         "urban",
+         "other"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,4}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_duration_h",
+      "schema": {
+       "format": "int64",
+       "maximum": 8760,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_age_h",
+      "schema": {
+       "format": "int64",
+       "maximum": 8760,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "starting",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/states/{state}/service-alerts": {
+   "get": {
+    "operationId": "listStateServiceAlerts",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "state",
+      "required": true,
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/states/{state}/weather": {
+   "get": {
+    "operationId": "listStateWeatherWarnings",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "state",
+      "required": true,
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/stations": {
+   "get": {
+    "operationId": "listStations",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "maxLength": 60,
+       "minLength": 2,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "code",
+      "schema": {
+       "maxLength": 40,
+       "minLength": 3,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 50000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 60,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "area",
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])([0-9]{3})?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "railway",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/stations/{stationId}/departures": {
+   "get": {
+    "operationId": "listStationDepartures",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "stationId",
+      "required": true,
+      "schema": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "duration_min",
+      "schema": {
+       "format": "int64",
+       "maximum": 1440,
+       "minimum": 5,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "modes",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 7,
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "categories",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 40,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "direction",
+      "schema": {
+       "default": "departures",
+       "enum": [
+        "departures",
+        "arrivals"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "travel",
+      "schema": {
+       "enum": [
+        "long",
+        "regional",
+        "sbahn",
+        "subway",
+        "tram",
+        "bus",
+        "sev"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "platform",
+      "schema": {
+       "pattern": "^[sb]?[0-9]{1,3}[a-z]?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "maxLength": 40,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "line",
+      "schema": {
+       "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} ./+-]{0,15}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "issues",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "choices",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "step_free",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/stations/{stationId}/facilities": {
+   "get": {
+    "operationId": "listStationFacilities",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "stationId",
+      "required": true,
+      "schema": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "enum": [
+        "elevator",
+        "escalator"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 50,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/stations/{stationId}/page": {
+   "get": {
+    "operationId": "getStationPage",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "stationId",
+      "required": true,
+      "schema": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "departures",
+      "schema": {
+       "format": "int64",
+       "maximum": 50,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/stop-boards": {
+   "get": {
+    "operationId": "listStopBoards",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "radius_m",
+      "schema": {
+       "format": "int64",
+       "maximum": 5000,
+       "minimum": 100,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "stop_key",
+      "schema": {
+       "pattern": "^[a-z]{2}-[0-9]{5}-[A-Za-z0-9_.-]{1,60}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "per_stop",
+      "schema": {
+       "format": "int64",
+       "maximum": 15,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "duration_min",
+      "schema": {
+       "format": "int64",
+       "maximum": 1440,
+       "minimum": 5,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "modes",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 7,
+       "type": "array"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "include",
+      "schema": {
+       "items": {
+        "enum": [
+         "facilities",
+         "sharing",
+         "survey"
+        ],
+        "type": "string"
+       },
+       "type": "array",
+       "uniqueItems": true
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/train-boards/{eva}": {
+   "get": {
+    "operationId": "getTrainBoard",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "eva",
+      "required": true,
+      "schema": {
+       "pattern": "^[0-9]{7}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "default": 5,
+       "format": "int64",
+       "maximum": 50,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "duration_min",
+      "schema": {
+       "default": 60,
+       "format": "int64",
+       "maximum": 120,
+       "minimum": 5,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "categories",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/transit-disruptions": {
+   "get": {
+    "operationId": "listTransitDisruptions",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "area",
+      "schema": {
+       "pattern": "^(0[1-9]|1[0-6])[0-9]{0,10}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "line",
+      "schema": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "window_min",
+      "schema": {
+       "format": "int64",
+       "maximum": 120,
+       "minimum": 5,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "format": "int64",
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/watch": {
+   "get": {
+    "operationId": "getWatch",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "watch_id",
+      "schema": {
+       "maxLength": 512,
+       "pattern": "^[A-Za-z0-9_-]+$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "enum": [
+        "road",
+        "place",
+        "station",
+        "region",
+        "weather",
+        "charger"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "target",
+      "schema": {
+       "maxLength": 120,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "request",
+      "schema": {
+       "maxLength": 500,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "hours",
+      "schema": {
+       "format": "double",
+       "maximum": 24,
+       "minimum": 0.25,
+       "type": "number"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "until",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "condition",
+      "schema": {
+       "maxLength": 500,
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "since",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/weather-risk": {
+   "get": {
+    "operationId": "getWeatherRisk",
+    "parameters": [
+     {
+      "explode": false,
+      "in": "query",
+      "name": "at",
+      "required": true,
+      "schema": {
+       "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "min_level",
+      "schema": {
+       "default": 0,
+       "format": "int64",
+       "maximum": 4,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "hazards",
+      "schema": {
+       "items": {
+        "enum": [
+         "thunderstorm",
+         "wind",
+         "rain",
+         "snow",
+         "ice",
+         "fog",
+         "heat",
+         "frost",
+         "uv",
+         "flood",
+         "other"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ],
+       "type": "string"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "RefreshIn": {
+    "additionalProperties": false,
+    "properties": {
+     "source": {
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+     },
+     "subject": {
+      "additionalProperties": {},
+      "type": "object"
+     }
+    },
+    "required": [
+     "source",
+     "subject"
+    ],
+    "type": "object"
+   }
+  }
+ }
+}

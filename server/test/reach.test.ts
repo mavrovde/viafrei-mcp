@@ -34,7 +34,7 @@ async function run(tool: string, args: Q, language: Lang = "en", config: Q = {})
   const meta = { requestId: "r", generatedAt: "2026-12-23T12:13:00Z", language, asOf: "2026-12-23T12:00:00Z", freshness: [], attribution: [], notes: { condition: [], purpose: [] }, warnings: [] };
   const get = async (op: string, q: Q) => {
     asked.push({ op, q });
-    if (op === "resolvePlace") { const p = PLACES[String(q["q"])]!; return { data: { ...p, label: p.name, alternatives: [] }, meta }; }
+    if (op === "resolvePlace") { const p = PLACES[String(q["q"])]; return p === undefined ? { data: null, meta: { ...meta, unresolved: "not_found", suggestions: [] } } : { data: { ...p, label: p.name, alternatives: [] }, meta }; }
     if (op === "listRoadConditions") {
       const situations = (WORKS[String(q["at"])] ?? []).filter((s) => s.distanceM <= Number(q["radius_m"] ?? 2_000));
       return { data: { lamp: "amber", lampReason: null, situations }, meta: { ...meta, page: q["at"] === "50,8" ? { limit: 100, hasMore: true, nextCursor: `c${asked.length}` } : { limit: 20, hasMore: false } } };
@@ -43,7 +43,7 @@ async function run(tool: string, args: Q, language: Lang = "en", config: Q = {})
     if (op === "getPlacesCoverage") return { data: { kinds: [{ kind: "municipality" }], addresses: [{ land: "08" }] }, meta };
     if (op === "listStopBoards") return { data: { location: { lat: 0, lon: 0 }, window: { from: "", until: "" }, stops: [] }, meta };
     if (["listLorryRules", "listPois", "listPlaces", "listParkingOptions"].includes(op)) return { data: [], meta };
-    if (op === "listCoachDepartures" || op === "listRoadContext" || op === "listCityTraffic") throw new ApiError("not_found", "not offered", 404);
+    if (op === "listCoachDepartures" || op === "listRoadContext" || op === "listCityTraffic") throw new ApiError("not_offered", "not offered", 404);
     throw new Error(op);
   };
   const r = await HANDLERS[tool]!({ ...args, language }, { tool, language, api: { get, config, within: () => ({ get }) } } as never);
@@ -140,6 +140,12 @@ describe("the reach fits the place", () => {
     expect([lorryReachKm("lorry"), lorryReachKm("long_lorry")]).toEqual([5, 25]);
   });
 
+  it("VIAFREI_TOWN_REACH_M is a whole number of metres from 1000 to 50000, else refused at boot; unset, the default stands", () => {
+    for (const m of [1_000, 50_000]) expect(apiConfigFromEnv({ VIAFREI_TOWN_REACH_M: ` ${m} ` }).townReachM).toBe(m);
+    expect(apiConfigFromEnv({ VIAFREI_TOWN_REACH_M: " " })).not.toHaveProperty("townReachM");
+    for (const bad of ["999", "50667", "15 km", "1500.5", "-15000", "0x3a98"]) expect(() => apiConfigFromEnv({ VIAFREI_TOWN_REACH_M: bad }), bad).toThrow(/VIAFREI_TOWN_REACH_M/u);
+  });
+
   it("VIAFREI_ROAD_REACH_KM is refused at boot when it is not what it says", () => {
     expect(apiConfigFromEnv({ VIAFREI_ROAD_REACH_KM: "town=6, city=50,point=1" }).roadReachKm).toEqual({ town: 6, city: 50, point: 1 });
     expect(apiConfigFromEnv({ VIAFREI_ROAD_REACH_KM: " " })).not.toHaveProperty("roadReachKm");
@@ -161,7 +167,7 @@ async function cut(tool: string, args: Q, all: Entry[], language: Lang = "en", f
   const get = async (op: string, q: Q) => {
     if (op === "resolvePlace") { const p = PLACES[String(q["q"])]!; return { data: { ...p, label: p.name, alternatives: [] }, meta: meta("places") }; }
     if (op === "getPlacesCoverage") return { data: { kinds: [{ kind: "municipality" }], addresses: [] }, meta: meta("places") };
-    if (op === "listRoadContext" || op === "listCityTraffic") throw new ApiError("not_found", "not offered", 404);
+    if (op === "listRoadContext" || op === "listCityTraffic") throw new ApiError("not_offered", "not offered", 404);
     if (op !== "listRoadConditions") throw new Error(op);
     pages.push(q);
     if (pages.length >= failFrom) throw new Error("a later page fails");

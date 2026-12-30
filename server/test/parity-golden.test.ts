@@ -107,7 +107,7 @@ const STATE: Record<string, () => void> = {
     serve("listStations", []);
     mockServer.use(handlerFor("listPlaces", (url) => {
       const ex = exampleOf<{ data: Record<string, unknown>[]; meta: Record<string, unknown> }>("listPlaces");
-      return HttpResponse.json({ ...ex, data: url.searchParams.get("q") === "Berlin" ? [{ ...ex.data[0], name: "Berlin" }] : [] });
+      return HttpResponse.json({ ...ex, data: url.searchParams.get("q") === "Berlin" ? [{ ...ex.data[0], name: "Berlin", kind: "municipality" }] : [] });
     }));
   },
   // The harness's bike-sharing data: one virtual Donkey Republic station within 1 km of each asked Kiel point (the

@@ -25,6 +25,8 @@ export type ApiConfig = {
   readonly optionalReadMs?: number;
   /** How far a road question about a place looks, where it is not the default (tools/reach.ts). */
   readonly roadReachKm?: Partial<RoadReach>;
+  /** How far from a town's centre its main station may stand, in metres (tools/named-place.ts). */
+  readonly townReachM?: number;
   /** How long the API's list of sources is used before it is read again, in seconds (sources.ts). */
   readonly sourcesRefreshS?: number;
 };
@@ -54,6 +56,8 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
   const refresh = env["VIAFREI_SOURCES_REFRESH_S"]?.trim() ?? "";
   if (refresh !== "" && !(/^\d+$/u.test(refresh) && Number(refresh) >= 10 && Number(refresh) <= 86_400)) throw new Error("VIAFREI_SOURCES_REFRESH_S must be a whole number of seconds, from 10 to 86400");
   const reach = env["VIAFREI_ROAD_REACH_KM"]?.trim() ?? "";
+  const town = env["VIAFREI_TOWN_REACH_M"]?.trim() ?? "";
+  if (town !== "" && !(/^\d+$/u.test(town) && Number(town) >= 1_000 && Number(town) <= 50_000)) throw new Error("VIAFREI_TOWN_REACH_M must be a whole number of metres, from 1000 to 50000");
   return {
     baseUrl: (env["VIAFREI_API_URL"]?.trim() || DEFAULT_API_URL).replace(/\/+$/, ""),
     key: key === "" ? null : key,
@@ -61,6 +65,7 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
     ...(paged === "" ? {} : { pagedReadMs: Number(paged) }),
     ...(optional === "" ? {} : { optionalReadMs: Number(optional) }),
     ...(reach === "" ? {} : { roadReachKm: roadReachFromEnv(reach) }),
+    ...(town === "" ? {} : { townReachM: Number(town) }),
     ...(refresh === "" ? {} : { sourcesRefreshS: Number(refresh) }),
   };
 }
@@ -132,7 +137,13 @@ export type Problem = {
   readonly [k: string]: unknown;
 };
 
-export type ApiFailure = "not_configured" | "not_found" | "invalid" | "refused" | "rate_limited" | "unavailable";
+/**
+ * Why the API gave no answer. `not_found` alone says something of the thing asked: the API looked, and it is not there.
+ * `not_offered` is the API's own state: the operation, or the live source behind it, is switched off, not registered or
+ * not known to this release. Which of them an answer is, failureOf decides, and nothing else reads a status or a kind
+ * to say that a thing is not known (saysUnknown, orUnknown, refusesValue).
+ */
+export type ApiFailure = "not_configured" | "not_found" | "not_offered" | "invalid" | "refused" | "rate_limited" | "unavailable";
 
 export class ApiError extends Error {
   constructor(readonly kind: ApiFailure, message: string, readonly status: number | null = null, readonly problem: Problem | null = null) {
@@ -140,6 +151,31 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
+
+/** Whether the API answered that the thing asked is not there. The only ground for a sentence that it is not known. */
+export const saysUnknown = (err: unknown): err is ApiError => err instanceof ApiError && err.kind === "not_found";
+
+/** For a read's catch: null where the API says the thing is not there; every other failure is thrown on. */
+export function orUnknown(err: unknown): null {
+  if (saysUnknown(err)) return null;
+  throw err;
+}
+
+/** For the catch of a read another one can stand in for: undefined where the API does not offer it or holds nothing there. */
+export function orInstead(err: unknown): undefined {
+  if (saysUnknown(err) || (err instanceof ApiError && err.kind === "not_offered")) return undefined;
+  throw err;
+}
+
+/** The parameters a 400 names, by their own names: "eva" of "body.subject.eva". */
+function refusedParameters(problem: Problem | null): string[] {
+  const errors: unknown = problem?.["errors"];
+  return (Array.isArray(errors) ? (errors as readonly { parameter?: unknown }[]) : []).map((e) => (typeof e.parameter === "string" ? e.parameter.split(".").pop()! : ""));
+}
+
+/** Whether the API refuses the value given for one of these parameters; a refusal of anything else says nothing of it. */
+export const refusesValue = (err: unknown, ...parameters: readonly string[]): err is ApiError =>
+  err instanceof ApiError && err.kind === "invalid" && refusedParameters(err.problem).some((p) => parameters.includes(p));
 
 export type ParamValue = string | number | boolean | readonly string[] | undefined | null;
 export type Params = Readonly<Record<string, ParamValue>>;
@@ -166,7 +202,7 @@ export function forgetDiscovery(): void {
 const discoveryFailure = (err: unknown): ApiError => {
   const e = err instanceof ApiError ? err : new ApiError("unavailable", "the ViaFrei API did not answer its OpenAPI document");
   const message = `the ViaFrei API's list of operations (${OPENAPI_PATH}) could not be read: ${e.message}`;
-  return new ApiError(e.kind === "not_found" ? "unavailable" : e.kind, message, e.status, e.problem);
+  return new ApiError(e.kind === "not_found" || e.kind === "not_offered" ? "unavailable" : e.kind, message, e.status, e.problem);
 };
 
 /** `lat,lon` as the contract's `at` parameter spells it. */
@@ -301,9 +337,9 @@ export class ApiClient {
     }
     const url = this.url(op, params);
     // A proposed operation the API's document does not list, or while the document cannot be read (that failure is
-    // logged where it is read): answered as the API would (not offered), unsent, so the released path answers.
+    // logged where it is read): not offered, unsent, so the released path answers.
     const started = performance.now();
-    if (!(await this.inTime(this.offers(op).catch(() => false), op))) throw new ApiError("not_found", `${op} is not offered by this API (not in ${OPENAPI_PATH}); no request was made`);
+    if (!(await this.inTime(this.offers(op).catch(() => false), op))) throw new ApiError("not_offered", `${op} is not offered by this API (not in ${OPENAPI_PATH}); no request was made`);
     const res = await this.fetchJson(url, OPERATIONS[op].method, body, op, this.limitMs === undefined ? this.timeoutMs : Math.max(1, Math.floor(this.limitMs - (performance.now() - started))));
     const json = res.json;
     if (res.ok) {
@@ -359,13 +395,18 @@ export function problemCode(problem: Problem | null): string {
   return type === "" || type === "about:blank" ? "" : (type.split("/").pop() ?? "");
 }
 
+/** The API's sentence for a path it has no operation at, of the same type as a thing that is not there. */
+const NO_SUCH_PATH = "Nothing exists at this path.";
+
 /**
  * The API's failure as its kind: the status read, the problem body's detail said. A refusal under load
  * (`overloaded`, a 429 or a 503) is the API being unavailable for a moment, not the key's budget: it is told by
  * the problem type only (API 2.0.4 sends it RateLimit-Policy but no RateLimit field; a header is never read).
  * A 429 of any other type, also on a path the API answers 404 or 405 for (API 2.0.4 counts those against the
  * key), is the key's rate or quota (rate_limited).
- * A 410 (a station or charging site closed for good) is not found, as before the API told it from a 404.
+ * A 410 (a station or charging site closed for good) is not found, as before the API told it from a 404. Only a 404 or
+ * 410 of the API's own type for it is: feature-disabled, a path this release does not know, and a 404 with no type of
+ * the API's (a proxy's page) say nothing of the thing asked. Nor does a 400 that refuses the live source we name.
  */
 function failureOf(what: string, status: number, json: unknown, ok: boolean): ApiError {
   if (ok) return new ApiError("unavailable", `${what} answered ${status} without a body`, status);
@@ -375,8 +416,8 @@ function failureOf(what: string, status: number, json: unknown, ok: boolean): Ap
     problemCode(problem) === "overloaded" ? "unavailable"
     : status === 401 ? "not_configured"
     : status === 403 ? "refused"
-    : status === 404 || status === 410 ? "not_found"
-    : status === 400 || status === 422 ? "invalid"
+    : status === 404 || status === 410 ? (["not-found", "gone"].includes(problemCode(problem)) && detail !== NO_SUCH_PATH ? "not_found" : "not_offered")
+    : status === 400 || status === 422 ? (refusedParameters(problem).includes("source") ? "not_offered" : "invalid")
     : status === 429 ? "rate_limited"
     : "unavailable";
   return new ApiError(kind, `${what}: ${detail}`, status, problem);

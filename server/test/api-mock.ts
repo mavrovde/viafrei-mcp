@@ -6,6 +6,8 @@
  * that asks an operation the contract lacks shows up at once. A query parameter the operation does not declare
  * is refused with 400, as the API's own parameter check answers it ("unknown parameter"), before any handler runs.
  */
+import { afterEach, expect } from "vitest";
+import { judge, type Contract } from "./contract.js";
 import { readFileSync } from "node:fs";
 import { http, HttpResponse, type RequestHandler } from "msw";
 import { setupServer } from "msw/node";
@@ -26,6 +28,14 @@ const API_SPEC = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", 
 const PROPOSED = JSON.parse(readFileSync(new URL("./fixtures/api-proposed.json", import.meta.url), "utf8")) as Pick<Spec, "paths"> & { parameters: Record<string, Param[]> };
 /** The contract the mock answers: the API's document with the proposed operations merged in, as gen-operations.mjs merges them. */
 export const SPEC: Spec = { ...API_SPEC, paths: { ...API_SPEC.paths, ...PROPOSED.paths } };
+
+/** The contract's word on a request: of the API release api.pin names, which the hosted server asks. The answers' fixture is older. */
+const CONTRACT = judge(JSON.parse(readFileSync(new URL("./fixtures/api-requests.json", import.meta.url), "utf8")) as Contract);
+/** The requests of the test under way that the contract refuses: none may be left when it ends, whatever the test looks at. */
+const refusedRequests: string[] = [];
+/** Those requests, for a test that asks wrongly on purpose. */
+export const takeRefused = (): string[] => refusedRequests.splice(0);
+afterEach(() => expect(takeRefused(), "the server asked the API what its contract does not allow").toEqual([]));
 
 const resolve = (p: Param): Param => (p.$ref === undefined ? p : (SPEC.components?.parameters?.[p.$ref.split("/").pop() ?? ""] ?? p));
 const queryOf = (...lists: (Param[] | undefined)[]): string[] => lists.flatMap((l) => l ?? []).map(resolve).filter((p) => p.in === "query").map((p) => p.name ?? "");
@@ -127,18 +137,29 @@ async function ofKind(id: string, url: URL, answer: Response): Promise<Response>
 
 export const handlerFor = (id: string, respond?: (url: URL) => Response | Promise<Response>): RequestHandler => rawHandlerFor(id, respond, ofKind);
 
+/** The first station of the station search's last answer, for the resolver to agree with. */
+let stationsAnswered: { name: string; location: unknown } | undefined;
+async function noted(id: string, answer: Response): Promise<Response> {
+  if (id === "listStations") stationsAnswered = answer.ok ? ((await answer.clone().json()) as { data: { name: string; location: unknown }[] }).data[0] : undefined;
+  return answer;
+}
+
 /** handlerFor without the kinds' filter, for a case that serves each read its own rows. */
 export function rawHandlerFor(id: string, respond?: (url: URL) => Response | Promise<Response>, filter: typeof ofKind = async (_id, _url, answer) => answer): RequestHandler {
   const op = opById(id);
   const method = op.method as "get" | "post";
-  return http[method](mswPath(op.path), async ({ request }) => {
+  return http[method](mswPath(op.path), async ({ request, params }) => {
     const url = new URL(request.url);
     calls.push({ operationId: id, url, headers: request.headers });
     const unknown = [...new Set(url.searchParams.keys())].filter((k) => !op.query.includes(k));
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const empty = [...new Set(url.searchParams.keys())].filter((k) => url.searchParams.getAll(k).some((v) => v === ""));
     if (empty.length > 0) return unknownParameters(url.pathname, empty, "empty value");
-    if (respond !== undefined) return filter(id, url, await respond(url));
+    const decoded = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, decodeURIComponent(String(v))]));
+    const faults = CONTRACT.request(id, url.searchParams, decoded, method === "post" ? await request.clone().json() : undefined);
+    // A cursor is the API's own word handed back: a test names its pages as it likes.
+    refusedRequests.push(...faults.filter((f) => f.parameter !== "query.cursor").map((f) => `${id} ${f.parameter}: ${f.detail} (${url.pathname}${url.search})`));
+    if (respond !== undefined) return noted(id, await filter(id, url, await respond(url)));
     // A proposed operation is answered as today's API answers it: not offered (404); its document does not list it.
     if (op.proposed) return notOffered(op.path);
     if (op.example === undefined) return HttpResponse.json({ status: 500, title: "no example" }, { status: 500 });
@@ -156,8 +177,9 @@ export const unknownParameters = (instance: string, names: readonly string[], de
     { status: 400, headers: { "content-type": "application/problem+json" } },
   );
 
-export const problem = (status: number, code: string, detail = code): Response =>
-  HttpResponse.json({ type: `https://api.viafrei.de/problems/${code}`, title: code, status, detail, code, retryable: status === 429 || status >= 500 }, { status, headers: { "content-type": "application/problem+json" } });
+/** `refused`: the parameters a 400 names. */
+export const problem = (status: number, code: string, detail = code, refused?: readonly string[]): Response =>
+  HttpResponse.json({ type: `https://api.viafrei.de/problems/${code}`, title: code, status, detail, code, retryable: status === 429 || status >= 500, ...(refused === undefined ? {} : { errors: refused.map((parameter) => ({ parameter, code: "invalid", detail })) }) }, { status, headers: { "content-type": "application/problem+json" } });
 
 /**
  * The contract's listStations example (API 1.1.x) holds two bus stops and no DB station. The test world (the default
@@ -172,11 +194,13 @@ const stationsWorld = handlerFor("listStations", () => HttpResponse.json(example
 
 
 /**
- * resolvePlace answers as the API resolves a name: over the place search's rows for it (listPlaces, the handler a
- * test set or the contract's example), the official Gemeinde of exactly that name first, else the first row, its
- * label the row's name, its districtCode the Gemeinde's own key where the row has one, credited by that row's source (every credit where none names its family); null where the
- * search holds none. So a test states its place once, in the place search, and both reads agree. The inner read
- * is not counted in `calls`.
+ * resolvePlace answers as the API resolves a name (2.37.0): over the place search's rows for it (listPlaces, the handler
+ * a test set or the contract's example), the official Gemeinde of exactly that name first, else the first row the search
+ * does not mark as only similar, its label the row's name, its districtCode the Gemeinde's own key where the row has
+ * one, credited by that row's source (every credit where none names its family). Where the search holds none, data is
+ * null, meta.unresolved says not_found and the similar rows are meta.suggestions. So a test states its place once, in
+ * the place search, and both reads agree. A text the station search was asked for just before is a station's name: its
+ * place is where that station stands, and none where the search held none. The inner read is not counted in `calls`.
  */
 const resolveWorld = http.get(mswPath("/v1/places/resolve"), async ({ request }) => {
     const url = new URL(request.url);
@@ -185,15 +209,23 @@ const resolveWorld = http.get(mswPath("/v1/places/resolve"), async ({ request })
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const n = calls.length;
     const q = url.searchParams.get("q") ?? "";
+    const before = calls.at(-2);
+    if (before?.operationId === "listStations" && before.url.searchParams.get("q") === q) {
+      const station = stationsAnswered;
+      if (station === undefined) return HttpResponse.json({ data: null, meta: { ...exampleOf("resolvePlace").meta, attribution: [], unresolved: "not_found", suggestions: [] } });
+      return HttpResponse.json({ data: { name: station.name, label: station.name, kind: "station_area", location: station.location, districtCode: null, state: null, kreis: null, alternatives: [] }, meta: { ...exampleOf("resolvePlace").meta, attribution: [] } });
+    }
     const res = await getResponse(mockServer.listHandlers() as RequestHandler[], new Request(`${API_BASE}/v1/places?q=${encodeURIComponent(q)}&limit=10${url.searchParams.has("lang") ? `&lang=${url.searchParams.get("lang")}` : ""}`));
     calls.splice(n);
     if (res === undefined || !res.ok) return res ?? notOffered("/v1/places/resolve");
-    const body = (await res.json()) as { data: { name: string; kind: string; sourceFamily: string; location: unknown; districtCode?: string | null; ags?: string | null }[]; meta: { attribution?: { family: string }[] } };
+    const body = (await res.json()) as { data: { name: string; kind: string; sourceFamily: string; location: unknown; districtCode?: string | null; ags?: string | null; match?: string }[]; meta: { attribution?: { family: string }[] } };
     const fold = (x: string) => x.normalize("NFC").toLocaleLowerCase("de");
-    const pick = body.data.find((p) => p.kind === "municipality" && p.sourceFamily === "bkg_gvisys" && fold(p.name) === fold(q.trim())) ?? body.data[0];
+    const similar = (p: { match?: string }): boolean => p.match === "similar";
+    const pick = body.data.find((p) => p.kind === "municipality" && p.sourceFamily === "bkg_gvisys" && fold(p.name) === fold(q.trim())) ?? body.data.find((p) => !similar(p));
     const all = body.meta.attribution ?? [];
+    const none = { unresolved: "not_found", suggestions: body.data.filter(similar).map((p) => ({ name: p.name, kind: p.kind, location: p.location, districtCode: p.ags ?? p.districtCode ?? null })) };
     const own = pick === undefined ? [] : all.filter((a) => a.family === pick.sourceFamily);
-    return HttpResponse.json({ data: pick === undefined ? null : { name: pick.name, label: pick.name, kind: pick.kind, location: pick.location, districtCode: pick.ags ?? pick.districtCode ?? null, alternatives: [] }, meta: { ...body.meta, attribution: own.length > 0 ? own : all } });
+    return HttpResponse.json({ data: pick === undefined ? null : { name: pick.name, label: pick.name, kind: pick.kind, location: pick.location, districtCode: pick.ags ?? pick.districtCode ?? null, alternatives: [] }, meta: { ...body.meta, ...(pick === undefined ? none : { unresolved: null, suggestions: [] }), attribution: own.length > 0 ? own : all } });
   });
 
 export const mockServer = setupServer(offering(), ...OPS.map((o) => (o.operationId === "listStations" ? stationsWorld : o.operationId === "resolvePlace" ? resolveWorld : handlerFor(o.operationId))));

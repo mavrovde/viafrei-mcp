@@ -2,15 +2,17 @@
  * A region asked in words, as the old platform resolved it: a Land by its name first (LANDS), else a Kreis by its
  * name (listPlaces, kind district; its keyed row, the Kreis words "Landkreis", "Kreis", "LK" or "Stadt" read off when
  * the name as typed is none, and a kreisfreie Stadt told from the Landkreis of its name by them), else the Kreis a
- * town lies in (listPlaces, its districtCode; the answer says which town). A point is placed in the
+ * town lies in (resolvePlace, by the town's own name only; the answer says which town). A point is placed in the
  * Kreis describeLocation names. Every rule is national: no name is special-cased.
  */
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { pick, type Language, type Words } from "../presentation.js";
+import { pick, toolError, type Language, type Words } from "../presentation.js";
 import { atParam, num, str, type Args, type ToolContext } from "./context.js";
 import { kreisWord } from "./find-place.js";
 import { haversineM } from "./location.js";
+import { byName, lookUp, NO_META, unnamedAnswer } from "./named-place.js";
 
 export type Region = {
   /** The official key: two digits a Land, five a Kreis; undefined when nothing was found. */
@@ -23,6 +25,8 @@ export type Region = {
   readonly fromPoint: boolean;
   /** From a point: metres from it to the region's own point (today's "Mittelpunkt … entfernt"). */
   readonly distanceM?: number;
+  /** The answer to a text that names no region but another country, or places to choose between. */
+  readonly refusal?: CallToolResult;
   /** The reads whose credit the answer carries (the place search, the point's location). */
   readonly metas: DataMeta[];
 };
@@ -88,7 +92,7 @@ async function kreisOf(region: string, ctx: ToolContext): Promise<Region | undef
  * (prod 2026-11-30, viafrei-mcp 2.10.4).
  */
 async function kreiseNamed(name: string, ctx: ToolContext): Promise<{ rows: T.PlaceItem[]; meta: DataMeta }> {
-  const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: name, kind: "district", limit: 10 });
+  const r = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: name, kind: "district", limit: 10 });
   const byCode = new Map<string, T.PlaceItem>();
   for (const p of r.data) if (p.districtCode != null && fold(p.name) === fold(name) && !byCode.has(p.districtCode)) byCode.set(p.districtCode, p);
   return { rows: [...byCode.values()], meta: r.meta };
@@ -100,7 +104,7 @@ async function kreiseNamed(name: string, ctx: ToolContext): Promise<{ rows: T.Pl
  * Stadt of; with none to tell, the first Kreis as the search ranks it. The label says which of the two it is.
  */
 async function cityOrLandkreis(base: string, rows: readonly T.PlaceItem[], want: "landkreis" | "stadt", meta: DataMeta, ctx: ToolContext): Promise<Region> {
-  const towns = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: base, kind: "municipality", limit: 10 });
+  const towns = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: base, kind: "municipality", limit: 10 });
   const cities = new Set(towns.data.filter((p) => p.kreis?.trim() === "kreisfreie Stadt" && p.districtCode != null && fold(p.name) === fold(base)).map((p) => p.districtCode!.slice(0, 5)));
   const city = rows.find((p) => cities.has(p.districtCode!));
   const landkreis = rows.find((p) => !cities.has(p.districtCode!));
@@ -113,6 +117,19 @@ async function cityOrLandkreis(base: string, rows: readonly T.PlaceItem[], want:
   return { code: k.districtCode!, label: `${k.name} (${word})`, fromPoint: false, metas };
 }
 
+/** The answer for a place that is known, while no official region key is held for it. */
+function keyless(region: string, language: Language): CallToolResult {
+  return toolError(pick(language, {
+    de: `„${region}“ kenne ich, aber dazu ist kein amtlicher Regionalschlüssel hinterlegt, und die Daten sind nach diesem Schlüssel erfasst. Bitte den Kreis oder das Bundesland nennen.`,
+    en: `I know "${region}", but I hold no official region key for it, and the data is filed by that key. Please name the Kreis or the Land.`,
+    ru: `«${region}» мне известно, но официального ключа региона для него нет, а данные ведутся по этому ключу. Назовите, пожалуйста, район (Kreis) или землю (Land).`,
+    bg: `Познавам „${region}“, но нямам официален регионален ключ за него, а данните се водят по този ключ. Моля, посочете окръга (Kreis) или провинцията (Land).`,
+    uk: `«${region}» мені відоме, але офіційного ключа регіону для нього немає, а дані ведуться за цим ключем. Назвіть, будь ласка, район (Kreis) або землю (Land).`,
+    ro: `Cunosc „${region}”, dar nu am o cheie regională oficială pentru el, iar datele sunt înregistrate după această cheie. Vă rugăm să numiți districtul (Kreis) sau landul (Land).`,
+    tr: `"${region}" yerini biliyorum, ancak onun için resmî bir bölge anahtarı yok ve veriler bu anahtara göre tutuluyor. Lütfen ilçeyi (Kreis) ya da eyaleti (Land) belirtin.`,
+  }), "not_found", "region");
+}
+
 export async function regionOf(args: Args, ctx: ToolContext): Promise<Region> {
   const region = str(args["region"]);
   if (region !== undefined && /^[0-9]{2,12}$/u.test(region)) return { code: region, label: region, fromPoint: false, metas: [] };
@@ -121,18 +138,32 @@ export async function regionOf(args: Args, ctx: ToolContext): Promise<Region> {
     if (land !== undefined) return { code: land.code, label: land.name, fromPoint: false, metas: [] };
     const kreis = await kreisOf(region, ctx);
     if (kreis !== undefined) return kreis;
-    const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: region, limit: 10 });
-    // The first place the gazetteer can place in a Kreis: a row held with no key (a GeoNames copy) places nothing,
-    // and its keyed twin is taken only under the same name, the top row's or the one asked, never another town.
-    const top = r.data[0];
-    const names = new Set([fold(region), ...(top === undefined ? [] : [fold(top.name)])]);
-    const first = r.data.find((p) => p.districtCode != null && names.has(fold(p.name)));
-    const code = first?.districtCode ?? undefined;
-    if (first === undefined || code === undefined) return { code: undefined, label: undefined, fromPoint: false, metas: [r.meta] };
-    // The town's Kreis by its own name, when the gazetteer holds it; the town's name otherwise.
-    const named = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: first.name, kind: "district", limit: 5 });
-    const own = named.data.find((p) => p.districtCode === code.slice(0, 5));
-    return { code, label: own?.name ?? first.name, town: first.name, fromPoint: false, metas: [r.meta] };
+    // The town (or station, or landmark) the text names, as the API says; its Kreis by the town's key, else by its point.
+    const found = await lookUp(region, ctx);
+    if (found.place === undefined) {
+      const refusal = unnamedAnswer(region, found, ctx.language);
+      return { code: undefined, label: undefined, fromPoint: false, metas: [found.meta], ...(refusal === undefined ? {} : { refusal }) };
+    }
+    const { at, kind } = found.place;
+    // A place that is known, but whose region carries no official key in the data: said so, never "I do not know it".
+    const keyed = (r: Region): Region => (r.code === undefined ? { ...r, refusal: keyless(region, ctx.language) } : r);
+    const name = found.place.name ?? region;
+    const credits = { ...NO_META, attribution: found.credits };
+    const own = found.place.code ?? undefined;
+    if (own !== undefined) {
+      // The town's Kreis by its own name, when the gazetteer holds it; the town's name otherwise.
+      const kreise = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: name, kind: "district", limit: 5 });
+      return { code: own, label: kreise.data.find((p) => p.districtCode === own.slice(0, 5))?.name ?? name, town: name, fromPoint: false, metas: [credits] };
+    }
+    if (kind === "region") {
+      // An administrative region is no point in one Kreis: its own key, which the resolver does not give, by its very name.
+      const regions = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: region, kind: "region", limit: 5 });
+      const row = regions.data.find((p) => p.match === "exact" && p.districtCode != null);
+      return keyed({ code: row?.districtCode ?? undefined, label: row?.name, fromPoint: false, metas: [regions.meta] });
+    }
+    const there = await ctx.api.get<T.LocationData>("describeLocation", { at: atParam(at) });
+    if (kind === "state") return keyed({ code: there.data.state?.code ?? undefined, label: there.data.state?.name, fromPoint: false, metas: [credits, there.meta] });
+    return keyed({ code: there.data.district?.code ?? undefined, label: there.data.district?.name, town: name, fromPoint: false, metas: [credits, there.meta] });
   }
   const lat = num(args["lat"]);
   const lon = num(args["lon"]);

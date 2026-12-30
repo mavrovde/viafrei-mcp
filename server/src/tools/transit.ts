@@ -35,6 +35,7 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
   const line = str(args["line"]);
   if (line === undefined && str(args["region"]) === undefined && (num(args["lat"]) === undefined || num(args["lon"]) === undefined)) return placeMissing(ctx);
   const where = await regionOf(args, ctx);
+  if (where.refusal !== undefined) return where.refusal;
   if (where.code === undefined && line === undefined) {
     const region = str(args["region"]);
     return region === undefined ? toolResult(pick(language, { de: "Diese Region kenne ich nicht.", en: "I do not know this region.", ru: `Этот регион мне не известен.`, bg: `Не познавам този регион.`, uk: `Цей регіон мені не відомий.`, ro: `Nu cunosc această regiune.`, tr: `Bu bölgeyi bilmiyorum.` }), where.metas, language) : toolError(TRANSIT_WORDS.unknownRegion(language, region), "not_found", "region");

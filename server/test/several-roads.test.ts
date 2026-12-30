@@ -34,7 +34,7 @@ const some = (road: string, n: number, text = LONG): Read => ({ situations: Arra
 function serve(roads: Record<string, Read>): void {
   mockServer.use(handlerFor("getMotorwayConditions", (url) => {
     const read = roads[url.pathname.split("/").at(-2)!];
-    if (read === undefined) return problem(404, "not_found");
+    if (read === undefined) return problem(404, "not-found");
     const ex = example();
     return HttpResponse.json({ ...ex, data: { ...ex.data, lamp: "amber", lampReason: "narrowing", lampReasons: [], counts: [], ...read.data, situations: read.situations }, meta: { ...ex.meta, page: { limit: 20, hasMore: read.hasMore === true, nextCursor: null } } });
   }));
