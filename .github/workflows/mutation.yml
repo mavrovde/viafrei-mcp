@@ -3,11 +3,10 @@
 #   - mutation-release.yml calls it on release-please's pull request, before the
 #     tag, so a red one costs no version;
 #   - publish.yml calls it on a release's tag, before anything is published
-#     (with `judged` when the proposal's green run was on exactly that tree). Both
-#     judge the
-#     mutants the change since the last PUBLISHED release can have moved
-#     (server/scripts/mutation-scope.mjs), so every changed line has its mutants
-#     judged;
+#     (with `judged` when the proposal's green run was on exactly that tree).
+#     Both judge the mutants the change since the last PUBLISHED release can have
+#     moved (server/scripts/mutation-scope.mjs), so every changed line has its
+#     mutants judged;
 #   - mutation-nightly.yml calls it once a night on main, without a commit: every
 #     mutant. A red night opens an issue, and the test is repaired on main. No
 #     release starts that run or waits for it.
