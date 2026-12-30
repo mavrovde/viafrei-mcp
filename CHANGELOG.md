@@ -7,6 +7,28 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.25.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.2...v2.25.0) (2026-12-30)
+
+
+### Added
+
+* **server:** who may park, opening hours, fees and station services are said ([99d8f4f](https://github.com/mavrovde/viafrei-mcp/commit/99d8f4fe024af1da8a8aa79f53b3b84b55c9930b))
+* whom a car park is for, hours, fees and station services in every answer ([836cbb6](https://github.com/mavrovde/viafrei-mcp/commit/836cbb60493ddd5f4927d2eb27a41a1d0e81c1f6))
+
+
+### Fixed
+
+* **server:** no answer is lost by one missing field, and none claims more than was read ([325aaeb](https://github.com/mavrovde/viafrei-mcp/commit/325aaeb674c1874fcad97c40eda92f4606ec87b6))
+
+
+### Build and CI
+
+* **mutation:** a shard is as long as its plan says ([7e64c6f](https://github.com/mavrovde/viafrei-mcp/commit/7e64c6f1a60211d09470c995ccfb8d5bea35e37e))
+* **mutation:** the judged plan by its name, and measured costs for the shards ([f9b4f10](https://github.com/mavrovde/viafrei-mcp/commit/f9b4f1029e3a674375fba8542217605a4003cf56))
+* **mutation:** the lines of the planned mutants are counted from 1 ([2d79af5](https://github.com/mavrovde/viafrei-mcp/commit/2d79af530e7a1d44f917a9027fbf684f63dfe973))
+* **mutation:** what a cut-off shard did not report never costs nothing ([4f3907b](https://github.com/mavrovde/viafrei-mcp/commit/4f3907b7fe8ca6a41df2e53ecf6c8c742f39324e))
+* **release:** a plan judged before the tag is found also when it is the only artifact ([fdaa933](https://github.com/mavrovde/viafrei-mcp/commit/fdaa933f1508d423f79187e61444aea34cb62c95))
+
 ## [2.24.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.1...v2.24.2) (2026-12-30)
 
 
