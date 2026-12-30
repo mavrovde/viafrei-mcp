@@ -7,6 +7,19 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.24.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.0...v2.24.1) (2026-12-30)
+
+
+### Fixed
+
+* **tests:** a mutation run leaves out the cases that read the sources, which had stopped 2.24.0 ([ff804cb](https://github.com/mavrovde/viafrei-mcp/commit/ff804cba57476f795cc54c7450888470103c825b))
+* **tests:** a test that reads the sources is left out of a mutation run ([e481d51](https://github.com/mavrovde/viafrei-mcp/commit/e481d511f3bac5c2efe6d0814ce19397c0eec052))
+
+
+### Documentation
+
+* **release:** 2.24.1 is the first published release of 2.24, so the notes of 2.24.0 are its notes too ([e77162c](https://github.com/mavrovde/viafrei-mcp/commit/e77162c03fefabb8d8f44166454abe31bcabad7b))
+
 ## [2.24.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.23.0...v2.24.0) (2026-12-30)
 
 Tagged, never published: no image and no npm package carry this version. 2.24.1 is the first published release of 2.24, and everything below is in it.
