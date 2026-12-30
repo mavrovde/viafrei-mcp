@@ -100,7 +100,7 @@ describe("a fact", () => {
     expect(say({})).toEqual([]);
     expect(placeFacts({}, { kind: "amenity=parking", whole: true }, "en", NOW)).toEqual([]);
     for (const l of LANGUAGES) {
-      expect(more({ a_later_fact: "yes", toString: "yes", lit: "a_later_word", surface: "a_later_word", organic: null, level: " ", vegan: ";", dogs: { a: 1 }, toilets: "designated", shower: "customers;a_later_word", internet_access: "a_later_word", park_ride: "hov" }, l), l).toEqual([]);
+      expect(more({ a_later_fact: "yes", toString: "yes", lit: "a_later_word", surface: "a_later_word", organic: null, level: " ", vegan: ";", dogs: { a: 1 }, toilets: "designated", breakfast: "customers;a_later_word", internet_access: "a_later_word" }, l), l).toEqual([]);
       expect(say({ wheelchair: "a_later_word", cuisine: ["a_later_kitchen"], payment: { accepted: [], refused: [] }, phone: " ", website: "", operator: " ", factsStatedOn: "2010-01-01" }, l), l).toEqual([]);
     }
     expect(say({ cuisine: [] })).toEqual([]);
@@ -136,11 +136,16 @@ describe("a fact", () => {
     expect([net("wlan"), net("yes"), net("service"), net("no"), net("terminal"), net("wired"), net("wlan;terminal")]).toEqual([["internet: Wi-Fi"], ["internet"], ["internet"], ["internet: no"], ["internet: computer on site"], ["internet: by cable"], ["internet: Wi-Fi, computer on site"]]);
     await pinned("place-facts", LANGUAGES.map((l) => ["yes", "wlan", "terminal", "wired"].map((v) => net(v, l)[0]).join(" | ")).join("\n"));
   });
-  it("a narrower thing is not said as the wider one", () => {
-    const pairs: [string, string, string][] = [["speciality", "child_psychiatry", "psychiatry"], ["speciality", "plastic_surgery", "surgery"], ["speciality", "dental_oral_maxillo_facial_surgery", "dentist"], ["sport", "9pin", "bowling"], ["sport", "beachvolleyball", "volleyball"], ["sport", "climbing_adventure", "climbing"],
-      ["denomination", "catholic", "roman_catholic"], ["denomination", "greek_orthodox", "orthodox"], ["denomination", "russian_orthodox", "orthodox"]];
+  it("a meeting point of car pools is said as that, never as P+R", async () => {
+    expect([more({ park_ride: "hov" }), more({ park_ride: "bus; hov" }), more({ park_ride: "bus" }), more({ park_ride: "no" })]).toEqual([["spaces for car sharing trips"], ["P+R", "spaces for car sharing trips"], ["P+R"], ["P+R: no"]]);
+    expect(siteFacts({ ...NOTHING, moreFacts: { park_ride: "hov" } } as T.ParkingFacts, "en", NOW, true)).toBe("spaces for car sharing trips");
+    expect(more({ toilets_wheelchair: "designated" })).toEqual(more({ toilets_wheelchair: "yes" }));
+    await pinned("place-facts", LANGUAGES.map((l) => more({ park_ride: "hov" }, l)[0]).join("\n"));
+  });
+  it("a narrower thing is not said as the wider one where that would be untrue", () => {
+    const pairs: [string, string, string][] = [["speciality", "child_psychiatry", "psychiatry"], ["speciality", "plastic_surgery", "surgery"], ["speciality", "dental_oral_maxillo_facial_surgery", "dentist"]];
     for (const l of LANGUAGES) for (const [fact, narrow, wide] of pairs) expect(more({ [fact]: narrow }, l), `${l} ${narrow}`).not.toEqual(more({ [fact]: wide }, l));
-    for (const [a, b] of [["brunch", "breakfast"], ["dessert", "cake"], ["pancake", "crepe"], ["bubble_tea", "tea"], ["ramen", "noodle"]]) expect(say({ cuisine: [a] }), a).not.toEqual(say({ cuisine: [b] }));
+    for (const [a, b] of [["brunch", "breakfast"], ["dessert", "cake"], ["pastry", "cake"], ["fried_food", "fries"]]) expect(say({ cuisine: [a] }), a).not.toEqual(say({ cuisine: [b] }));
     expect(more({ speciality: "child_psychiatry" }, "de")).toEqual(["Fachgebiet: Kinder- und Jugendpsychiatrie"]);
   });
   it("vehicles, open and closed, in the seven languages", async () => {

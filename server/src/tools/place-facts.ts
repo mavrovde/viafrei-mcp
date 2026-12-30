@@ -284,8 +284,15 @@ export type Telling = {
   readonly said?: readonly string[];
 };
 
+/** The meeting point of car pools ("park_ride: hov") is no place to change to a train: a fact of its own. */
+function withCarpool<P extends T.PlaceFacts>(p: P): P {
+  const rides = String(p.moreFacts?.["park_ride"] ?? "").split(";").map((w) => w.trim());
+  return rides.includes("hov") ? { ...p, moreFacts: { ...p.moreFacts, park_ride: rides.filter((w) => w !== "hov").join(";"), carpool: "yes" } } : p;
+}
+
 /** What the place states, a piece each, in the order one asks: may I and can I go now, what helps to choose, then the rest. */
-export function placeFacts(p: T.PlaceFacts, how: Telling, language: Language, now: Date): string[] {
+export function placeFacts(stated: T.PlaceFacts, how: Telling, language: Language, now: Date): string[] {
+  const p = withCarpool(stated);
   const { now: first, choose } = DATA.groups[groupOf(how.kind, how.category ?? null)]!;
   const skip = new Set(how.said ?? []);
   const lead = [...new Set([...first, ...choose, ...(how.whole ? REST : [])])].filter((fact) => !skip.has(fact));
@@ -300,7 +307,8 @@ export function placeFacts(p: T.PlaceFacts, how: Telling, language: Language, no
 export const withFacts = (said: string, facts: readonly string[]): string => [said, ...facts].join("; ");
 
 /** What the publisher of a car park states of it, in one line, with its address and note. Null where nothing. */
-export function siteFacts(p: T.ParkingFacts, language: Language, now: Date, whole = false): string | null {
+export function siteFacts(stated: T.ParkingFacts, language: Language, now: Date, whole = false): string | null {
+  const p = withCarpool(stated);
   const note = publisherWords(p.note, language);
   const lead = ["fee", "maxStay", "maxHeight", "bays", "wheelchair"];
   const facts = [

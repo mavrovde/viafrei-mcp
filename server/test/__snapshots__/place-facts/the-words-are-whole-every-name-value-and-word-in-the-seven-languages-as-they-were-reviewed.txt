@@ -71,7 +71,8 @@
   "hgv": {"de": "Lkw", "en": "lorries", "ru": "грузовики", "bg": "камиони", "uk": "вантажівки", "ro": "camioane", "tr": "kamyonlar"},
   "bus": {"de": "Reisebusse", "en": "coaches", "ru": "туристические автобусы", "bg": "туристически автобуси", "uk": "туристичні автобуси", "ro": "autocare", "tr": "tur otobüsleri"},
   "motorcar": {"de": "Pkw", "en": "cars", "ru": "легковые автомобили", "bg": "леки автомобили", "uk": "легкові автомобілі", "ro": "autoturisme", "tr": "otomobiller"},
-  "motorhome": {"de": "Wohnmobile", "en": "motorhomes", "ru": "автодома", "bg": "кемпери", "uk": "автодоми", "ro": "autorulote", "tr": "motokaravanlar"}
+  "motorhome": {"de": "Wohnmobile", "en": "motorhomes", "ru": "автодома", "bg": "кемпери", "uk": "автодоми", "ro": "autorulote", "tr": "motokaravanlar"},
+  "carpool": {"de": "Plätze für Fahrgemeinschaften", "en": "spaces for car sharing trips", "ru": "места для совместных поездок", "bg": "места за споделено пътуване", "uk": "місця для спільних поїздок", "ro": "locuri pentru călătorii împreună", "tr": "ortak yolculuk yerleri"}
  },
  "values": {
   "yes": {"de": "ja", "en": "yes", "ru": "да", "bg": "да", "uk": "так", "ro": "da", "tr": "evet"},
@@ -131,6 +132,7 @@
    "fish": {"de": "Fisch", "en": "fish", "ru": "рыба", "bg": "риба", "uk": "риба", "ro": "pește", "tr": "balık"},
    "seafood": {"de": "Meeresfrüchte", "en": "seafood", "ru": "морепродукты", "bg": "морски дарове", "uk": "морепродукти", "ro": "fructe de mare", "tr": "deniz ürünleri"},
    "cake": {"de": "Kuchen", "en": "cakes", "ru": "торты", "bg": "торти", "uk": "торти", "ro": "prăjituri", "tr": "pasta ve kek"},
+   "dessert": {"de": "Desserts", "en": "desserts", "ru": "десерты", "bg": "десерти", "uk": "десерти", "ro": "deserturi", "tr": "tatlılar"},
    "sandwich": {"de": "belegte Brote", "en": "sandwiches", "ru": "бутерброды", "bg": "сандвичи", "uk": "бутерброди", "ro": "sandvișuri", "tr": "sandviç"},
    "international": {"de": "international", "en": "international", "ru": "интернациональная", "bg": "интернационална", "uk": "інтернаціональна", "ro": "internațională", "tr": "uluslararası"},
    "steak": {"de": "Steaks", "en": "steaks", "ru": "стейки", "bg": "стекове", "uk": "стейки", "ro": "fripturi", "tr": "biftek"},
@@ -152,15 +154,9 @@
    "falafel": {"de": "Falafel", "en": "falafel", "ru": "фалафель", "bg": "фалафел", "uk": "фалафель", "ro": "falafel", "tr": "falafel"},
    "tapas": {"de": "Tapas", "en": "tapas", "ru": "тапас", "bg": "тапас", "uk": "тапас", "ro": "tapas", "tr": "tapas"},
    "sushi": {"de": "Sushi", "en": "sushi", "ru": "суши", "bg": "суши", "uk": "суші", "ro": "sushi", "tr": "suşi"},
-   "fish_and_chips": {"de": "Fish and Chips", "en": "fish and chips", "ru": "рыба с картофелем фри", "bg": "риба с картофки", "uk": "риба з картоплею фрі", "ro": "pește cu cartofi prăjiți", "tr": "balık ve patates kızartması"},
-   "pastry": {"de": "Gebäck", "en": "pastries", "ru": "выпечка", "bg": "сладкиши", "uk": "випічка", "ro": "patiserie", "tr": "hamur işleri"},
-   "dessert": {"de": "Desserts", "en": "desserts", "ru": "десерты", "bg": "десерти", "uk": "десерти", "ro": "deserturi", "tr": "tatlılar"},
-   "wings": {"de": "Chicken Wings", "en": "chicken wings", "ru": "куриные крылышки", "bg": "пилешки крилца", "uk": "курячі крильця", "ro": "aripioare de pui", "tr": "tavuk kanadı"},
    "brunch": {"de": "Brunch", "en": "brunch", "ru": "бранч", "bg": "брънч", "uk": "бранч", "ro": "brunch", "tr": "brunch"},
-   "ramen": {"de": "Ramen", "en": "ramen", "ru": "рамен", "bg": "рамен", "uk": "рамен", "ro": "ramen", "tr": "ramen"},
-   "hot_dog": {"de": "Hotdogs", "en": "hot dogs", "ru": "хот-доги", "bg": "хотдог", "uk": "хот-доги", "ro": "hot dog", "tr": "sosisli sandviç"},
-   "pancake": {"de": "Pfannkuchen", "en": "pancakes", "ru": "блины", "bg": "палачинки", "uk": "млинці", "ro": "clătite", "tr": "pankek"},
-   "bubble_tea": {"de": "Bubble Tea", "en": "bubble tea", "ru": "бабл-ти", "bg": "бабъл чай", "uk": "бабл-ті", "ro": "bubble tea", "tr": "bubble tea"}
+   "fried_food": {"de": "Frittiertes", "en": "fried food", "ru": "жареные блюда", "bg": "пържени ястия", "uk": "смажені страви", "ro": "mâncăruri prăjite", "tr": "kızartmalar"},
+   "pastry": {"de": "Gebäck", "en": "pastries", "ru": "выпечка", "bg": "сладкиши", "uk": "випічка", "ro": "patiserie", "tr": "hamur işleri"}
   },
   "speciality": {
    "general": {"de": "Allgemeinmedizin", "en": "general medicine", "ru": "общая медицина", "bg": "обща медицина", "uk": "загальна медицина", "ro": "medicină generală", "tr": "genel tıp"},
@@ -191,9 +187,9 @@
    "homeopathy": {"de": "Homöopathie", "en": "homeopathy", "ru": "гомеопатия", "bg": "хомеопатия", "uk": "гомеопатія", "ro": "homeopatie", "tr": "homeopati"},
    "nephrology": {"de": "Nierenheilkunde", "en": "nephrology", "ru": "нефрология", "bg": "нефрология", "uk": "нефрологія", "ro": "nefrologie", "tr": "nefroloji"},
    "psychotherapy": {"de": "Psychotherapie", "en": "psychotherapy", "ru": "психотерапия", "bg": "психотерапия", "uk": "психотерапія", "ro": "psihoterapie", "tr": "psikoterapi"},
-   "dental_oral_maxillo_facial_surgery": {"de": "Mund-, Kiefer- und Gesichtschirurgie", "en": "oral and facial surgery", "ru": "челюстно-лицевая хирургия", "bg": "лицево-челюстна хирургия", "uk": "щелепно-лицева хірургія", "ro": "chirurgie orală și maxilo-facială", "tr": "ağız, çene ve yüz cerrahisi"},
-   "plastic_surgery": {"de": "plastische Chirurgie", "en": "plastic surgery", "ru": "пластическая хирургия", "bg": "пластична хирургия", "uk": "пластична хірургія", "ro": "chirurgie plastică", "tr": "plastik cerrahi"},
-   "child_psychiatry": {"de": "Kinder- und Jugendpsychiatrie", "en": "child psychiatry", "ru": "детская психиатрия", "bg": "детска психиатрия", "uk": "дитяча психіатрія", "ro": "psihiatrie infantilă", "tr": "çocuk psikiyatrisi"}
+   "child_psychiatry": {"de": "Kinder- und Jugendpsychiatrie", "en": "child psychiatry", "ru": "детская психиатрия", "bg": "детска психиатрия", "uk": "дитяча психіатрія", "ro": "psihiatrie pediatrică", "tr": "çocuk psikiyatrisi"},
+   "oral_surgery": {"de": "Mund-, Kiefer- und Gesichtschirurgie", "en": "oral and jaw surgery", "ru": "челюстно-лицевая хирургия", "bg": "устна и лицево-челюстна хирургия", "uk": "щелепно-лицева хірургія", "ro": "chirurgie orală și maxilo-facială", "tr": "ağız ve çene cerrahisi"},
+   "plastic_surgery": {"de": "Plastische Chirurgie", "en": "plastic surgery", "ru": "пластическая хирургия", "bg": "пластична хирургия", "uk": "пластична хірургія", "ro": "chirurgie plastică", "tr": "plastik cerrahi"}
   },
   "sport": {
    "multi": {"de": "mehrere Sportarten", "en": "several sports", "ru": "несколько видов спорта", "bg": "няколко вида спорт", "uk": "кілька видів спорту", "ro": "mai multe sporturi", "tr": "birden çok spor"},
@@ -225,10 +221,7 @@
    "billiards": {"de": "Billard", "en": "billiards", "ru": "бильярд", "bg": "билярд", "uk": "більярд", "ro": "biliard", "tr": "bilardo"},
    "volleyball": {"de": "Volleyball", "en": "volleyball", "ru": "волейбол", "bg": "волейбол", "uk": "волейбол", "ro": "volei", "tr": "voleybol"},
    "running": {"de": "Laufen", "en": "running", "ru": "бег", "bg": "бягане", "uk": "біг", "ro": "alergare", "tr": "koşu"},
-   "minigolf": {"de": "Minigolf", "en": "minigolf", "ru": "мини-гольф", "bg": "миниголф", "uk": "мінігольф", "ro": "minigolf", "tr": "minigolf"},
-   "9pin": {"de": "Kegeln", "en": "ninepin bowling", "ru": "кегли", "bg": "кегли", "uk": "кеглі", "ro": "popice", "tr": "dokuz kuka"},
-   "beachvolleyball": {"de": "Beachvolleyball", "en": "beach volleyball", "ru": "пляжный волейбол", "bg": "плажен волейбол", "uk": "пляжний волейбол", "ro": "volei pe plajă", "tr": "plaj voleybolu"},
-   "climbing_adventure": {"de": "Kletterpark", "en": "high ropes course", "ru": "верёвочный парк", "bg": "въжен парк", "uk": "мотузковий парк", "ro": "parc de aventură", "tr": "macera parkı"}
+   "minigolf": {"de": "Minigolf", "en": "minigolf", "ru": "мини-гольф", "bg": "миниголф", "uk": "мінігольф", "ro": "minigolf", "tr": "minigolf"}
   },
   "religion": {
    "christian": {"de": "christlich", "en": "Christian", "ru": "христианство", "bg": "християнство", "uk": "християнство", "ro": "creștinism", "tr": "Hristiyanlık"},
@@ -256,10 +249,7 @@
    "sunni": {"de": "sunnitisch", "en": "Sunni", "ru": "суннизм", "bg": "сунизъм", "uk": "сунізм", "ro": "sunnit", "tr": "Sünni"},
    "shia": {"de": "schiitisch", "en": "Shia", "ru": "шиизм", "bg": "шиизъм", "uk": "шиїзм", "ro": "șiit", "tr": "Şii"},
    "alevi": {"de": "alevitisch", "en": "Alevi", "ru": "алевизм", "bg": "алевизъм", "uk": "алевізм", "ro": "alevit", "tr": "Alevi"},
-   "old_catholic": {"de": "altkatholisch", "en": "Old Catholic", "ru": "старокатолическая церковь", "bg": "старокатолическа църква", "uk": "старокатолицька церква", "ro": "vechi-catolic", "tr": "Eski Katolik"},
-   "catholic": {"de": "katholisch", "en": "Catholic", "ru": "католическая", "bg": "католическа", "uk": "католицька", "ro": "catolic", "tr": "Katolik"},
-   "russian_orthodox": {"de": "russisch-orthodox", "en": "Russian Orthodox", "ru": "русская православная", "bg": "руска православна", "uk": "російська православна", "ro": "ortodox rus", "tr": "Rus Ortodoks"},
-   "greek_orthodox": {"de": "griechisch-orthodox", "en": "Greek Orthodox", "ru": "греческая православная", "bg": "гръцка православна", "uk": "грецька православна", "ro": "ortodox grec", "tr": "Rum Ortodoks"}
+   "old_catholic": {"de": "altkatholisch", "en": "Old Catholic", "ru": "старокатолическая церковь", "bg": "старокатолическа църква", "uk": "старокатолицька церква", "ro": "vechi-catolic", "tr": "Eski Katolik"}
   },
   "social_facility": {
    "group_home": {"de": "Wohngruppe", "en": "group home", "ru": "группа совместного проживания", "bg": "група за съвместно живеене", "uk": "група спільного проживання", "ro": "locuință de grup", "tr": "grup evi"},
@@ -311,13 +301,14 @@
  "same": {
   "parking": {"street_side": "roadside", "lane": "roadside", "half_on_kerb": "roadside", "on_kerb": "roadside", "shoulder": "roadside", "sheds": "garages", "garage_boxes": "garages"},
   "surface": {"concrete:plates": "concrete", "paving_stones": "paving", "sett": "paving", "cobblestone": "paving", "grass_paver": "paving", "fine_gravel": "gravel", "pebblestone": "gravel", "compacted": "unpaved", "ground": "unpaved", "dirt": "unpaved", "sand": "unpaved", "clay": "unpaved"},
-  "cuisine": {"coffee_shop": "coffee", "local": "regional", "steak_house": "steak", "friture": "fries", "fried_food": "fries", "arab": "oriental", "middle_eastern": "oriental", "grill": "barbecue", "doner": "kebab"},
-  "speciality": {"stomatology": "dentist"},
-  "sport": {"10pin": "bowling"},
-  "denomination": {"evangelical_lutheran": "lutheran"},
+  "cuisine": {"coffee_shop": "coffee", "italian_pizza": "pizza", "local": "regional", "fish_and_chips": "fish", "steak_house": "steak", "wings": "chicken", "ramen": "noodle", "friture": "fries", "hot_dog": "sausage", "pancake": "crepe", "arab": "oriental", "middle_eastern": "oriental", "grill": "barbecue", "bubble_tea": "tea", "doner": "kebab"},
+  "speciality": {"dental_oral_maxillo_facial_surgery": "oral_surgery", "stomatology": "dentist"},
+  "sport": {"10pin": "bowling", "9pin": "bowling", "beachvolleyball": "volleyball", "climbing_adventure": "climbing"},
+  "denomination": {"evangelical_lutheran": "lutheran", "catholic": "roman_catholic", "russian_orthodox": "orthodox", "greek_orthodox": "orthodox"},
   "social_facility_for": {"refugee": "migrant", "refugees": "migrant", "children": "child", "youth": "juvenile"},
   "internet_access": {"service": "yes"},
   "park_ride": {"bus": "yes", "train": "yes", "tram": "yes", "subway": "yes"},
+  "toilets_wheelchair": {"designated": "yes"},
   "smoking": {"isolated": "separated"}
  },
  "countries": {"italian": "IT", "german": "DE", "greek": "GR", "turkish": "TR", "chinese": "CN", "indian": "IN", "vietnamese": "VN", "american": "US", "thai": "TH", "spanish": "ES", "japanese": "JP", "french": "FR", "mexican": "MX", "korean": "KR", "croatian": "HR", "portuguese": "PT", "syrian": "SY", "afghan": "AF", "persian": "IR", "iranian": "IR", "georgian": "GE", "polish": "PL", "brazilian": "BR", "lebanese": "LB", "sri_lankan": "LK", "ethiopian": "ET", "eritrean": "ER", "indonesian": "ID", "moroccan": "MA", "argentinian": "AR", "austrian": "AT", "swiss": "CH", "danish": "DK", "russian": "RU", "ukrainian": "UA", "serbian": "RS", "bosnian": "BA", "hungarian": "HU", "romanian": "RO", "bulgarian": "BG", "pakistani": "PK", "peruvian": "PE", "cuban": "CU", "british": "GB", "irish": "IE", "tunisian": "TN", "nepalese": "NP", "egyptian": "EG", "albanian": "AL"},
