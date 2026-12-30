@@ -272,7 +272,7 @@ Restart the client and ask one of the questions above.
 | [`check_autobahn_traffic`](API.md#check_autobahn_traffic--autobahn-traffic) — Autobahn traffic | Per motorway (≤ 5), or one Bundesland's motorways with land: the jams first (count, place, delay), then an Ampel, closures, roadworks in force, with place/speed/map. |
 | [`check_road_status`](API.md#check_road_status--road-status-and-closures) — Road status and closures | If a motorway/B/Land road (NI, NW, HE, BW, MV, SN, TH; B also SH, BY, BE; Land/town as place) is open/closed/restricted now/soon; by place, jams, city/Land messages, measured city traffic and counts where published, detours, cameras, one-way streets; lorry limits, Lang-Lkw (vehicle). |
 | [`find_roadworks_ahead`](API.md#find_roadworks_ahead--planned-roadworks) — Planned roadworks | Returns roadworks PLANNED on one motorway, one Bundes-/Landesstraße in NI, NW, HE, BW, MV, SN or TH (BY: B only), or city streets by place, in a date window: where, impact, dates, map links. |
-| [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with who may park, spaces, amenities (WC), published free spaces and forecast, hours and fee where published. |
+| [`find_parking`](API.md#find_parking--parking-nearby) — Parking nearby | Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with who may park, spaces, published free spaces and forecast, hours, fee, stay and height limit where stated. |
 | [`find_speed_cameras`](API.md#find_speed_cameras--speed-enforcement-locations-planning) — Speed enforcement locations (planning) | A town's published speed-enforcement locations (fixed, red-light, section control, announced mobile checks, measuring sites) by kind and street plus OpenStreetMap's fixed cameras. |
 
 #### 🚆 Public transport
@@ -289,7 +289,7 @@ Restart the client and ask one of the questions above.
 
 | tool | what it answers |
 |---|---|
-| [`find_charging_station`](API.md#find_charging_station--ev-charging-nearby) — EV charging nearby | Returns EV charging sites near a place or coordinate: operator, plugs, max power, price per kWh where published, and points free now where live status is published. |
+| [`find_charging_station`](API.md#find_charging_station--ev-charging-nearby) — EV charging nearby | Returns EV charging sites near a place or coordinate: operator, plugs, max power, opening hours, payment, price per kWh and points free now where published. |
 | [`find_cheapest_fuel`](API.md#find_cheapest_fuel--cheapest-fuel-nearby) — Cheapest fuel nearby | Returns the cheapest stations for one fuel grade near a place or coordinate: price per litre, brand, address, distance, open state. |
 | [`find_fuel_station`](API.md#find_fuel_station--find-a-filling-station) — Find a filling station | Finds filling stations around a place or coordinate under any combination of filters — grade, brand, name, open now, open at a time you name, open 24 h — sorted by distance, price or name. |
 | [`find_hydrogen_station`](API.md#find_hydrogen_station--hydrogen-stations-nearby) — Hydrogen stations nearby | Returns hydrogen (H2) filling stations near a place or coordinate, nearest first, with operator, address, pumps (700 bar car, 350 bar truck/bus), opening hours where published and the age of the record. |
@@ -299,8 +299,8 @@ Restart the client and ask one of the questions above.
 | tool | what it answers |
 |---|---|
 | [`find_place`](API.md#find_place--look-up-a-place) — Look up a place | Looks up a place name and returns every match, each with its kind, population, English name and coordinate; the official key (AGS/RS) only in the structured result. |
-| [`find_poi`](API.md#find_poi--find-a-named-place) — Find a named place | Finds a business or landmark by name or kind — company, shop, clinic, hotel, hostel — with address, category and coordinate. |
-| [`find_address`](API.md#find_address--look-up-a-street-address) — Look up a street address | Looks up a street address: its coordinate, and the named OpenStreetMap objects at it (company, shop, office) or that none are. |
+| [`find_poi`](API.md#find_poi--find-a-named-place) — Find a named place | Finds a business or landmark by name or kind (company, shop, clinic, hotel) with address, coordinate and what is stated of it: hours, phone, website, payment, wheelchair access. |
+| [`find_address`](API.md#find_address--look-up-a-street-address) — Look up a street address | Looks up a street address: its coordinate, and the named OpenStreetMap objects at it (shop, office) with hours and phone, or that none are. |
 | [`describe_location`](API.md#describe_location--describe-a-coordinate) — Describe a coordinate | Turns a coordinate into words: the nearest address, settlement and motorway junction with their distances, and the Gemeinde, Kreis and Land the point lies in; also any low-emission zone or one-way street. |
 | [`find_nearby`](API.md#find_nearby--what-is-nearby) — What is nearby | What is around a place or coordinate: fuel, EV charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. |
 

@@ -2609,6 +2609,17 @@
         }
       },
       {
+        "description": "The meta.page.nextCursor of the answer before: the next sites of the list, the question otherwise the same.",
+        "explode": false,
+        "in": "query",
+        "name": "cursor",
+        "schema": {
+          "description": "The meta.page.nextCursor of the answer before: the next sites of the list, the question otherwise the same.",
+          "pattern": "^[0-9]{1,3}$",
+          "type": "string"
+        }
+      },
+      {
         "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
         "explode": false,
         "in": "query",

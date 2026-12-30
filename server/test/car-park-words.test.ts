@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { addressLine, LANGUAGES, type Language } from "../src/presentation.js";
 import { objectsLines } from "../src/tools/address-words.js";
-import { ruleData, rulesNote, ruleText, siteFacts, siteFactsData, withRule } from "../src/tools/car-park-words.js";
+import { ruleData, rulesNote, ruleText, withRule } from "../src/tools/car-park-words.js";
+import { factsData, siteFacts } from "../src/tools/place-facts.js";
 import { listOf } from "./next-contract.js";
 import { pinned } from "./pinned.js";
 
@@ -118,13 +119,13 @@ describe("what a car park's publisher states of it", () => {
       .toEqual([null, null, null, "10001", "5, 10001 Hooge", "Hooge", "Weg", "Weg 5a, Ulm", "10001"]);
   });
   it("as data: every fact as the API states it, and none before it states them", () => {
-    expect(siteFactsData({})).toEqual({});
-    expect(siteFactsData(FULL)).toEqual(FULL);
+    expect(factsData({})).toEqual({});
+    expect(factsData(FULL)).toEqual(FULL);
   });
 });
 
 describe("a car park at an address, which the API names without any rule", () => {
-  const object = (categoryValue: string, category = "amenity"): T.AddressObject => ({ name: "Rewe Parkplatz", alsoNamed: [], kinds: [{ category, categoryValue }], distanceM: 0, ownAddress: true });
+  const object = (categoryValue: string, category = "amenity"): T.AddressObject => ({ name: "Rewe Parkplatz", alsoNamed: [], kinds: [`${category}=${categoryValue}`], distanceM: 0, ownAddress: true });
   it("says beside it that who may park there is not known, in the seven languages", async () => {
     await pinned("car-parks", inEach((l) => objectsLines([object("parking")], l)[1]));
     expect(objectsLines([{ ...object("parking"), ownAddress: false, distanceM: 12 }], "en")[1]).toMatch(/\(no address of its own, .*12 m.*; who may park there is not known here\)$/u);

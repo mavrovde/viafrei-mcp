@@ -1,0 +1,27 @@
+de
+in a list: Küche: Italien, Pizza; offen bis 20:00; Plätze im Freien; vegetarisch: eingeschränkt; rollstuhlgerecht: eingeschränkt
+alone: Küche: Italien, Pizza; offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); Plätze im Freien; vegetarisch: eingeschränkt; rollstuhlgerecht: eingeschränkt; Küchenzeiten: Mo-Sa 12:00-19:00; Rauchen: im Freien; nein: zum Mitnehmen
+
+en
+in a list: Cuisine: Italy, pizza; open until 20:00; outdoor seating; vegetarian: limited; wheelchair access: limited
+alone: Cuisine: Italy, pizza; open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); outdoor seating; vegetarian: limited; wheelchair access: limited; Kitchen hours: "Mo-Sa 12:00-19:00"; smoking: outdoors; no: takeaway
+
+ru
+in a list: Кухня: Италия, пицца; открыто до 20:00; места на улице; вегетарианское: ограниченно; доступно для кресла-коляски: ограниченно
+alone: Кухня: Италия, пицца; открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); места на улице; вегетарианское: ограниченно; доступно для кресла-коляски: ограниченно; Часы работы кухни: "Mo-Sa 12:00-19:00"; курение: на улице; нет: навынос
+
+bg
+in a list: Кухня: Италия, пица; отворено до 20:00; места на открито; вегетарианско: ограничено; достъпно с инвалидна количка: ограничено
+alone: Кухня: Италия, пица; отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); места на открито; вегетарианско: ограничено; достъпно с инвалидна количка: ограничено; Часове на кухнята: "Mo-Sa 12:00-19:00"; пушене: на открито; не: за вкъщи
+
+uk
+in a list: Кухня: Італія, піца; відчинено до 20:00; місця надворі; вегетаріанське: обмежено; доступно для крісла колісного: обмежено
+alone: Кухня: Італія, піца; відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); місця надворі; вегетаріанське: обмежено; доступно для крісла колісного: обмежено; Години роботи кухні: "Mo-Sa 12:00-19:00"; куріння: надворі; ні: їжа з собою
+
+ro
+in a list: Bucătărie: Italia, pizza; deschis până la 20:00; locuri în aer liber; vegetarian: limitat; accesibil cu scaunul rulant: limitat
+alone: Bucătărie: Italia, pizza; deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); locuri în aer liber; vegetarian: limitat; accesibil cu scaunul rulant: limitat; Programul bucătăriei: "Mo-Sa 12:00-19:00"; fumat: în aer liber; nu: la pachet
+
+tr
+in a list: Mutfak: İtalya, pizza; 20:00 saatine kadar açık; dışarıda oturma; vejetaryen: sınırlı; tekerlekli sandalyeye uygun: sınırlı
+alone: Mutfak: İtalya, pizza; 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); dışarıda oturma; vejetaryen: sınırlı; tekerlekli sandalyeye uygun: sınırlı; Mutfak saatleri: "Mo-Sa 12:00-19:00"; sigara: açık havada; hayır: paket servis

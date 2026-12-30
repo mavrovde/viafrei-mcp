@@ -15,7 +15,8 @@ import { fuelAreaText, fuelCoverage, olderPricesNote, readOnlyAreaWording } from
 import { osmFuelInline } from "./fuel-words.js";
 import { openingNow } from "./opening-words.js";
 import { poiCategoryWord } from "./osm-words.js";
-import { osmParkName } from "./parking-words.js";
+import { osmParkName, withCapacity } from "./parking-words.js";
+import { factsData, placeFacts, withFacts } from "./place-facts.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 
@@ -111,12 +112,14 @@ export function nearestFirst<X extends { distanceM?: number | null }>(rows: read
  * beside doctors, "money" cash machines beside banks): "Rathaus-Apotheke (0,2 km)", "Dr. Mustermann (Arztpraxis, 0,4 km)".
  * Its kind is left out where its name already says it, and in a group of one kind only (`mixed` false).
  */
-export function needPlaceText(p: T.NeedPlace, language: Language, mixed = true): string {
-  if (!mixed) return `${p.name} (${kmText(p.distanceM, language)})`;
+export function needPlaceText(p: T.NeedPlace, language: Language, mixed = true, whole = false, now: Date = new Date()): string {
+  const facts = placeFacts(p, { kind: p.kind, whole, said: [p.brand, p.operator].flatMap((x, i) => (x === p.name ? [["brand", "operator"][i]!] : [])) }, language, now);
+  const beside = withFacts(kmText(p.distanceM, language), facts);
+  if (!mixed) return `${p.name} (${beside})`;
   const [category = "", value = ""] = p.kind.split("=");
   const word = value === "" ? null : poiCategoryWord(category, value, language);
   const said = word === null || p.name.toLocaleLowerCase("de").includes(word.toLocaleLowerCase("de").split(" (")[0]!);
-  return `${p.name} (${said ? "" : `${word}, `}${kmText(p.distanceM, language)})`;
+  return `${p.name} (${said ? "" : `${word}, `}${beside})`;
 }
 
 /**
@@ -146,7 +149,7 @@ export function needsStructured(answered: readonly T.NearbyNeed[], km1: (m: numb
   return {
     needs: Object.fromEntries(answered.map((n) => [n.need, {
       radiusKm: n.radiusM / 1000, widened: n.widened, total: n.total ?? n.places.length, license: "ODbL 1.0",
-      places: nearestFirst(n.places).map((p) => ({ name: p.name, kind: p.kind, distanceKm: km1(p.distanceM), street: p.street, houseNumber: p.houseNo })),
+      places: nearestFirst(n.places).map((p) => ({ name: p.name, kind: p.kind, distanceKm: km1(p.distanceM), street: p.street, houseNumber: p.houseNo, ...factsData(p) })),
     }])),
   };
 }
@@ -176,6 +179,8 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
   const wanted = asked ?? [...VEHICLE_ORDER];
   const needs = new Map((d.needs ?? []).map((n) => [n.need, n]));
   const order = [...VEHICLE_ORDER.filter((x) => wanted.includes(x)), ...wanted.filter((x) => !(VEHICLE_ORDER as readonly string[]).includes(x))];
+  // Asked for one kind alone, the only place of it says all it states.
+  const alone = order.length === 1;
   const lines: string[] = [c.head(around, radiusKm)];
   // Nearest first in every line, equal distances in the API's order (#294, round Q68: 0.1, 1.0, … 1.5, 0.2 km).
   const list = <X extends { distanceM?: number | null }>(rows: readonly X[], one: (x: X) => string): string => nearestFirst(rows).map(one).join("; ");
@@ -191,11 +196,11 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
         // The area's state, in the sentence find_cheapest_fuel uses (#517, fuel-area.ts), for the E5 line.
         const area = readOnlyAreaWording(await fuelCoverage(ctx, pos.at, Math.round(radiusKm * 1000), "e5"), radiusKm);
         lines.push(`- ${label}: ${area === undefined ? c.noPrice : `${c.noPrice} — ${fuelAreaText(language, area)}`}`);
-        const osmAlone = osmFuelInline(language, d.osmFuel ?? []);
+        const osmAlone = osmFuelInline(language, d.osmFuel ?? [], now);
         if (osmAlone !== null) lines.push(`- ${osmAlone}`);
         continue;
       }
-      const osmLine = osmFuelInline(language, d.osmFuel ?? []);
+      const osmLine = osmFuelInline(language, d.osmFuel ?? [], now);
       lines.push(`- ${label}, Super E5: ${list(rows, (s) => {
         const p = s.prices[0];
         return `${s.brand?.trim() || s.name?.trim() || "Tankstelle"}${p === undefined ? "" : `, ${priceText(p.priceEur, language)}`} (${kmText(s.distanceM, language)})${p === undefined ? "" : `, ${refreshedText(p.reportedAt, language, now)}`}`;
@@ -204,7 +209,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       if (osmLine !== null) lines.push(`- ${osmLine}`);
     } else if (cat === "charging") {
       const rows = d.charging ?? [];
-      lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name ?? s.operator ?? "Ladestation"} (${kmText(s.distanceM ?? 0, language)})`)}`);
+      lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name ?? s.operator ?? "Ladestation"} (${withFacts(kmText(s.distanceM ?? 0, language), placeFacts(s, { kind: "amenity=charging_station", whole: false }, language, now))})`)}`);
       const register = d.chargingRegister ?? null;
       if (rows.length > 0 && register !== null) lines.push(`  ${registerCaveat(language, register.releasedOn)}`);
     } else if (cat === "parking") {
@@ -212,7 +217,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       const osm = d.osmParking ?? [];
       if (rows.length > 0 || osm.length === 0) lines.push(`- ${label}: ${rows.length === 0 ? c.none : list(rows, (s) => `${s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` }))} (${[openingNow(s, language, now), kmText(s.distanceM ?? 0, language)].filter((x) => x !== undefined).join(", ")})`)}`);
       // In the API's order: those a visitor may use first, each named with who may park there.
-      if (osm.length > 0) lines.push(`- ${OSM_PARKING[language][rows.length > 0 ? "also" : "alone"]}${ofTotal(osm.length, d.osmParkingTotal, language)}: ${osm.map((s) => `${osmParkName(s.name, language)} (${[ruleText(s, language), kmText(s.distanceM, language)].filter((x) => x !== null).join(", ")})`).join("; ")}`);
+      if (osm.length > 0) lines.push(`- ${withCapacity(OSM_PARKING[language][rows.length > 0 ? "also" : "alone"], osm, language)}${ofTotal(osm.length, d.osmParkingTotal, language)}: ${osm.map((s) => `${osmParkName(s, language)} (${withFacts([ruleText(s, language), kmText(s.distanceM, language)].filter((x) => x !== null).join(", "), placeFacts(s, { kind: "amenity=parking", whole: alone && osm.length === 1 && rows.length === 0 }, language, now))})`).join("; ")}`);
       const unstated = rulesNote(osm, language);
       if (unstated !== undefined) lines.push(`  ${unstated}`);
     } else if (cat === "station") {
@@ -230,7 +235,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       if (n.places.length === 0) { lines.push(`- ${label}: ${c.needNone(kmText(n.radiusM, language))}`); continue; }
       // A kind of its own (#294 B3, round Q81: "Apotheke und Geldautomat") is one kind, however OpenStreetMap tags it.
       const mixed = cat !== "pharmacy" && cat !== "cash_machine" && new Set(n.places.map((p) => p.kind)).size > 1;
-      lines.push(`- ${label} (${needHead(n, language)}): ${list(n.places, (p) => needPlaceText(p, language, mixed))}`);
+      lines.push(`- ${label} (${needHead(n, language)}): ${list(n.places, (p) => needPlaceText(p, language, mixed, alone && n.places.length === 1, now))}`);
     }
   }
   // A category that did not answer is said, never dropped (meta.parts).
@@ -258,9 +263,10 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       categories: named ?? wanted,
       ...(cityKinds.length === 0 ? {} : { cityLists: cityListsStructured(cityKinds, read) }),
       fuel: (d.fuel ?? []).map((s) => ({ name: s.brand?.trim() || s.name?.trim() || "Tankstelle", distanceKm: km1(s.distanceM), price: s.prices[0]?.priceEur ?? null, fuel: "e5", observedAt: s.prices[0]?.reportedAt ?? null, priceOlderThan24h: s.prices[0]?.current === false })),
-      charging: (d.charging ?? []).map((s) => ({ name: s.name ?? s.operator ?? "Ladestation", distanceKm: km1(s.distanceM) })),
-      parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM), ...(s.openingState === undefined ? {} : { openingState: s.openingState, openUntil: s.openUntil ?? null, opensAt: s.opensAt ?? null }) })),
-      ...(d.osmParkingTotal === undefined ? {} : { osmParking: (d.osmParking ?? []).map((s) => ({ name: s.name, distanceKm: km1(s.distanceM), ...ruleData(s) })), osmParkingTotal: d.osmParkingTotal }),
+      ...((d.osmFuel ?? []).some((s) => s.openingState !== undefined) ? { osmFuel: d.osmFuel!.map((s) => ({ name: s.name, distanceKm: km1(s.distanceM), ...factsData(s) })) } : {}),
+      charging: (d.charging ?? []).map((s) => ({ name: s.name ?? s.operator ?? "Ladestation", distanceKm: km1(s.distanceM), ...factsData(s) })),
+      parking: (d.parking ?? []).map((s) => ({ name: s.name?.trim() || (pick(language, { de: "Parkplatz", en: "parking", ru: `парковка`, bg: `паркинг`, uk: `парковка`, ro: `parcare`, tr: `otopark` })), kind: s.kind, distanceKm: km1(s.distanceM), ...factsData(s) })),
+      ...(d.osmParkingTotal === undefined ? {} : { osmParking: (d.osmParking ?? []).map((s) => ({ name: s.name, distanceKm: km1(s.distanceM), ...ruleData(s), ...(s.nearStreet == null ? {} : { nearStreet: s.nearStreet }), ...factsData(s) })), osmParkingTotal: d.osmParkingTotal }),
       station: (d.stations ?? []).map((s) => ({ name: s.name, lat: s.location.lat, lon: s.location.lon })),
       junction: (d.junctions ?? []).map((j) => ({ name: j.name, road: j.road, onMotorway: onMotorway(j), lat: j.location.lat, lon: j.location.lon })),
       // The everyday places the text lists, nearest first, under their own licence (#294 AC3, round Q81: the text named

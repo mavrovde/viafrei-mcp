@@ -1,0 +1,27 @@
+de
+in a list: Sterne: 4; Internet (WLAN); Hunde erlaubt: angeleint
+alone: Sterne: 4; Internet (WLAN); Hunde erlaubt: angeleint; Zimmer: 32; Website: https://gamma.example
+
+en
+in a list: Stars: 4; internet (Wi-Fi); dogs allowed: on a lead
+alone: Stars: 4; internet (Wi-Fi); dogs allowed: on a lead; Rooms: 32; Website: https://gamma.example
+
+ru
+in a list: Звёзды: 4; интернет (Wi-Fi); можно с собаками: на поводке
+alone: Звёзды: 4; интернет (Wi-Fi); можно с собаками: на поводке; Номера: 32; Сайт: https://gamma.example
+
+bg
+in a list: Звезди: 4; интернет (Wi-Fi); допускат се кучета: на повод
+alone: Звезди: 4; интернет (Wi-Fi); допускат се кучета: на повод; Стаи: 32; Уебсайт: https://gamma.example
+
+uk
+in a list: Зірки: 4; інтернет (Wi-Fi); можна із собаками: на повідку
+alone: Зірки: 4; інтернет (Wi-Fi); можна із собаками: на повідку; Номери: 32; Вебсайт: https://gamma.example
+
+ro
+in a list: Stele: 4; internet (Wi-Fi); câini admiși: în lesă
+alone: Stele: 4; internet (Wi-Fi); câini admiși: în lesă; Camere: 32; Site web: https://gamma.example
+
+tr
+in a list: Yıldız: 4; internet (Wi-Fi); köpek kabul edilir: tasmalı
+alone: Yıldız: 4; internet (Wi-Fi); köpek kabul edilir: tasmalı; Oda: 32; Web sitesi: https://gamma.example

@@ -31,7 +31,7 @@ COPY --from=build /src/node_modules ./node_modules
 COPY --from=build /src/dist ./dist
 COPY package.json ./
 # The catalogue the server reads at start (src/catalogue.ts: ../catalogue/catalogue.json).
-COPY catalogue/catalogue.json ./catalogue/catalogue.json
+COPY catalogue/catalogue.json catalogue/fact-words.json ./catalogue/
 ARG VERSION=dev
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="viafrei-mcp" \

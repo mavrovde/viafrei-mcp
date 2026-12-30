@@ -124,6 +124,8 @@ export type DataMeta = {
   readonly [k: string]: unknown;
 };
 export type Envelope<D> = { readonly data: D; readonly meta: DataMeta };
+/** listFuelOptions answers beside its data the stations OpenStreetMap maps without a price. */
+export type FuelEnvelope<D, S> = Envelope<D> & { readonly osmWithoutPrice?: readonly S[] };
 
 export type Problem = {
   readonly type?: string;

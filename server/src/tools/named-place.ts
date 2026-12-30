@@ -13,6 +13,7 @@ import { normalizeName } from "./address-words.js";
 import { optionalRead, type Position, type ToolContext } from "./context.js";
 import { KIND_WORD, kreisWord, LAENDER } from "./find-place.js";
 import { haversineM } from "./location.js";
+import { poiData, poiSaid } from "./place-facts.js";
 
 /** Whether a row of the place search is one the text names: an API before 2.37.0 does not say; a word not known here is no yes. */
 export const isNamed = (p: Pick<T.PlaceItem, "match">): boolean => p.match === undefined || p.match === "exact";
@@ -54,7 +55,7 @@ export function lookUp(q: string, ctx: LookUpContext): Promise<Named | Unnamed> 
 
 async function resolved(q: string, api: ApiClient): Promise<Named | Unnamed> {
   const { data, meta } = await byName<T.ResolvedPlace>(api, "resolvePlace", { q });
-  if (data !== null) return { place: { at: data.location, label: data.label, name: data.name, code: data.districtCode, kind: data.kind }, credits: meta.attribution ?? [] };
+  if (data !== null) return { place: { at: data.location, label: data.label, name: data.name, code: data.districtCode, kind: data.kind, ...(data.poi == null ? {} : { poi: data.poi }) }, credits: meta.attribution ?? [] };
   const why = (meta["unresolved"] as string | null | undefined) ?? "not_found";
   if (why === "gazetteer_empty") throw new ApiError("unavailable", "resolvePlace: the API holds no places to look a name up in (gazetteer_empty)");
   return { place: undefined, why, suggestions: (meta["suggestions"] as T.SuggestedPlace[] | undefined) ?? [], meta };
@@ -115,7 +116,7 @@ function abroad(q: string, suggestions: readonly T.SuggestedPlace[], language: L
 }
 
 /** Why the names are offered: several places bear the asked name, or several stops do; the text names several places; none bears it and these are near it; a place is named and these are its stations; the town named has none and these stand outside it; or whether it has one is not known. */
-export type Offer = "alike" | "stops" | "several" | "similar" | "stations" | "unsure" | { readonly outside: string };
+export type Offer = "alike" | { readonly nearest: string } | "stops" | "several" | "similar" | "stations" | "unsure" | { readonly outside: string };
 
 /** A name offered: a place, or a station with the ids a tool takes it by (stop_id, eva_no); its Kreis where a read said it. */
 export type Offered = T.SuggestedPlace & { readonly kreis?: string | null; readonly stopId?: string | null; readonly evaNo?: string | null };
@@ -134,7 +135,7 @@ export function whichOne(q: string, places: readonly Offered[], metas: readonly 
       ...(why === "alike" || why === "stops" || why === "several" || why === "unsure" ? { ambiguous: true } : { found: 0 }), query: q,
       candidates: shown.map((p) => ({
         name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, land: landOf(p, language), lat: p.location.lat, lon: p.location.lon,
-        ...(p.stopId == null ? {} : { stopId: p.stopId }), ...(p.evaNo == null ? {} : { evaNo: p.evaNo }),
+        ...(p.stopId == null ? {} : { stopId: p.stopId }), ...(p.evaNo == null ? {} : { evaNo: p.evaNo }), ...(p.poi == null ? {} : { category: p.poi.category, osmKind: p.poi.kind, ...poiData(p.poi) }),
       })),
     },
   });
@@ -186,6 +187,17 @@ function question(q: string, language: Language, why: Offer): string {
       tr: `"${q}" ile hangi durağın kastedildiği belli değil, tahmin etmiyorum. Aşağıdakilerden biri olabilir. Lütfen tam adıyla yeniden sorun:`,
     });
   }
+  if (typeof why === "object" && "nearest" in why) {
+    return pick(language, {
+      de: `Eine Haltestelle „${q}“ finde ich nicht. Am nächsten an ${why.nearest} liegen die folgenden, ich rate nicht. Welche ist gemeint? Bitte mit dem genauen Namen erneut fragen:`,
+      en: `I find no stop "${q}". Nearest to ${why.nearest} are the following, and I do not guess. Which one is meant? Please ask again with its exact name:`,
+      ru: `Остановки «${q}» я не нахожу. Ближе всего к ${why.nearest} следующие, я не угадываю. Какая имеется в виду? Спросите снова, указав точное название:`,
+      bg: `Не намирам спирка „${q}“. Най-близо до ${why.nearest} са следните, не гадая. Коя се има предвид? Попитайте отново с точното име:`,
+      uk: `Зупинки «${q}» я не знаходжу. Найближче до ${why.nearest} розташовані наступні, я не вгадую. Яка мається на увазі? Запитайте знову, вказавши точну назву:`,
+      ro: `Nu găsesc stația „${q}”. Cel mai aproape de ${why.nearest} sunt următoarele, nu ghicesc. Care este cea dorită? Întrebați din nou cu numele exact:`,
+      tr: `"${q}" durağını bulamıyorum. ${why.nearest} yerine en yakın olanlar aşağıda, tahmin etmiyorum. Hangisi kastediliyor? Lütfen tam adıyla yeniden sorun:`,
+    });
+  }
   if (typeof why === "object") {
     return pick(language, {
       de: `In ${why.outside} finde ich „${q}“ nicht als Haltestelle. Die folgenden liegen außerhalb der Stadt, ich rate nicht. Ist eine davon gemeint? Dann bitte mit dem genauen Namen erneut fragen:`,
@@ -228,7 +240,7 @@ function landOf(p: T.SuggestedPlace, language: Language): string | null {
 function offerLine(p: Offered, language: Language): string {
   const land = landOf(p, language);
   const kreis = p.kreis == null || p.kreis === land || p.name.includes(p.kreis) ? null : kreisWord(p.kreis, language);
-  const parts = [KIND_WORD()[p.kind]?.[language], land !== null && p.name.includes(land) ? null : land, kreis, `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`];
+  const parts = [KIND_WORD()[p.kind]?.[language], ...(p.poi == null ? [] : poiSaid(p.poi, false, language, new Date())), land !== null && p.name.includes(land) ? null : land, kreis, `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`];
   return `${p.name} — ${parts.filter((x): x is string => typeof x === "string").join(", ")}${p.stopId == null ? "" : ` — stop_id ${p.stopId}`}`;
 }
 
@@ -380,7 +392,7 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   if (holdsStations(kind)) return (kind === "municipality" ? await mainStation(name ?? q, at, only, ctx) : undefined) ?? whichStation(q, at, only, ctx);
   const there = data.find((s) => metres(s.location, at) <= atStationM());
   const beside = there === undefined ? await stationAt(name ?? q, at, only, ctx) : { station: there, meta };
-  return beside.station === undefined && data.length > 0 ? (await inKreisOnly(q, data, meta, ctx)) ?? beside : beside;
+  return beside.station === undefined && data.length > 0 ? (await inKreisOnly(q, data, meta, { at, name: name ?? q }, only, ctx)) ?? beside : beside;
 }
 
 /**
@@ -388,9 +400,10 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
  * 226 names in production on 2026-12-30) is searched as the whole Kreis. The town comes first: what stands in it is
  * offered alone. That the town has none is said only where every stop found was located, in the search and in one more
  * around the town's centre; the Kreis's ones are then offered, never taken. Else it is asked which is meant, without
- * that claim. Undefined where the stops found are of neither: a namesake elsewhere is not offered.
+ * that claim. Where the town has none but the thing named stands in it ("Fulda, Rathaus"), the stops nearest to that
+ * thing are offered: they help, a stop of the name in another town does not. Undefined where the stops found are of neither: a namesake elsewhere is not offered.
  */
-async function inKreisOnly(q: string, data: readonly T.Station[], meta: DataMeta, ctx: ToolContext): Promise<NamedStation | undefined> {
+async function inKreisOnly(q: string, data: readonly T.Station[], meta: DataMeta, thing: { readonly at: LatLon; readonly name: string }, only: Params, ctx: ToolContext): Promise<NamedStation | undefined> {
   const town = await townIn(q, ctx);
   if (town === undefined) return undefined;
   const near = town.beside === "" ? undefined : await optionalRead<T.Station[]>(ctx, "listStations", { q: town.beside, at: atParam(town.at), radius_m: ctx.api.config.townReachM ?? TOWN_REACH_M, limit: STATIONS_READ });
@@ -402,6 +415,10 @@ async function inKreisOnly(q: string, data: readonly T.Station[], meta: DataMeta
   const inTown = rows.filter((r) => r.town !== undefined && r.town === town.code);
   // Not located is not "elsewhere": it may be the one meant.
   const others = rows.filter((r) => r.town === undefined || normalizeName(r.row.kreis ?? "") === normalizeName(town.name));
+  if (whole && inTown.length === 0 && metres(thing.at, town.at) <= (ctx.api.config.townReachM ?? TOWN_REACH_M)) {
+    const around = await optionalRead<T.Station[]>(ctx, "listStations", { at: atParam(thing.at), radius_m: atStationM(), limit: OFFERED, ...only });
+    if (around !== undefined && around.data.length > 0) return { station: undefined, meta, refusal: whichOne(q, around.data.map(offered), [meta, around.meta], ctx.language, { nearest: thing.name }) };
+  }
   const shown = inTown.length > 0 ? inTown : others;
   if (shown.length === 0) return undefined;
   const metas = [meta, ...(near === undefined ? [] : [near.meta]), ...shown.map((r) => r.meta)];

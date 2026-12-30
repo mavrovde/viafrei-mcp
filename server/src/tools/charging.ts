@@ -18,6 +18,7 @@ import { atParam, bool, isResult, num, position, str, strs, type Args, type Hand
 import { clock, kmText, registerCaveat } from "./nearby.js";
 import { aroundText } from "./weather-words.js";
 import { wordOf } from "./closed-list.js";
+import { factsData, placeFacts as statedFacts, withFacts } from "./place-facts.js";
 
 /** Today's default and largest radius. */
 const CHARGING_RADIUS_KM = 10;
@@ -264,14 +265,16 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const facts = s.place === undefined
       ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), ...recordPrices(s, language, now), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
       : placeFacts(s, s.place, language, now);
-    return `${i + 1}. ${label}${operator} — ${[kmText(s.distanceM ?? 0, language), ...facts].join(", ")}`;
+    // The operator stands beside the name.
+    const stated = statedFacts(s, { kind: "amenity=charging_station", whole: rows.length === 1, said: ["operator"] }, language, now);
+    return `${i + 1}. ${label}${operator} — ${withFacts([kmText(s.distanceM ?? 0, language), ...facts].join(", "), stated)}`;
   });
   const notes = chargingNotes(rows, r.meta, bool(args["only_available"]) === true, language);
   return toolResult([head, ...lines, ...notes].join("\n"), [r.meta], language, {
     structured: {
       place: around, radiusKm,
       sites: rows.map(({ s }) => ({
-        name: recordLabel(s, language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw,
+        name: recordLabel(s, language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw, ...factsData(s),
         ...(s.place === undefined
           ? { siteId: s.id, ...feesData(pricesOfPoints(s.chargePoints ?? [])) }
           : { siteId: s.place.siteId, siteIds: s.place.siteIds, address: s.place.address, connectors: s.place.connectors, price: s.place.price, ...(s.place.furtherFee === undefined ? {} : { furtherFee: s.place.furtherFee }), ...feesData((s.place.priceWithFees ?? null) === null ? null : { prices: s.place.priceWithFees!, from: s.place.pricesDiffer === true, feesDiffer: s.place.feesDiffer === true }), status: s.place.status, fromRegister: s.place.fromRegister }),

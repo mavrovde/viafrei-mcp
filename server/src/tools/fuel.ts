@@ -10,9 +10,9 @@
  * station is held near the place (fuelDiscoverable). What the contract does not carry is not said
  * (scratchpad api-gap.md, lane A): the watch state of held stations, when a station's opening hours were read.
  */
-import { hoursOpenness, osmFuelLines, unrankedLine, wholeDayOpen } from "./fuel-words.js";
+import { hoursOpenness, osmFuelData, osmFuelLines, unrankedLine, wholeDayOpen } from "./fuel-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, problemCode, type DataMeta, type Envelope, type LatLon } from "../api/client.js";
+import { ApiError, problemCode, type DataMeta, type Envelope, type FuelEnvelope, type LatLon } from "../api/client.js";
 import { log, redact } from "../log.js";
 import type * as T from "../api/types.js";
 import { addressLine, decimalMark, refreshedText, toolResult, type Language, pick, roDe } from "../presentation.js";
@@ -293,8 +293,8 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
       area = outcome === "not_asked" ? (cover.coverage === "unknown" ? "unconfigured" : undefined) : outcome === "refused" ? "refused" : outcome === "joined" ? "fetching" : "discovering";
     }
     if (r.data.length === 0) {
-      return toolResult(emptyAnswerText(language, around, grade, radiusKm, cover, area), [r.meta], language, {
-        structured: { place: around, fuel, radiusKm, stations: [], stationsInRadius: cover.stationsInRadius, nearestPricedKm: cover.nearestPricedM === null ? null : Math.round(cover.nearestPricedM) / 1000, maxRadiusKm: FUEL_MAX_RADIUS_KM, areaState: area ?? null, areaCoverage: cover.coverage },
+      return toolResult([emptyAnswerText(language, around, grade, radiusKm, cover, area), ...osmFuelLines(language, withoutPrice(r))].join("\n"), [r.meta], language, {
+        structured: { ...osmFuelData(withoutPrice(r)).structured, place: around, fuel, radiusKm, stations: [], stationsInRadius: cover.stationsInRadius, nearestPricedKm: cover.nearestPricedM === null ? null : Math.round(cover.nearestPricedM) / 1000, maxRadiusKm: FUEL_MAX_RADIUS_KM, areaState: area ?? null, areaCoverage: cover.coverage },
       });
     }
   }
@@ -338,18 +338,21 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
     : pick(language, { de: `\nPreise liegen mir nur für ${rows.length === 1 ? "eine Tankstelle" : `${rows.length} Tankstellen`} im Umkreis von ${radiusKm} km vor (${grade}, gewünscht: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — ein größerer Umkreis (bis ${FUEL_MAX_RADIUS_KM} km) findet vielleicht mehr` : ""}.`, en: `\nI hold a ${grade} price for only ${rows.length === 1 ? "one station" : `${rows.length} stations`} within ${radiusKm} km (asked for: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — a wider radius (up to ${FUEL_MAX_RADIUS_KM} km) may find more` : ""}.`, ru: `\nЦены есть у меня только для ${rows.length} АЗС в радиусе ${radiusKm} км (${grade}, запрошено: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — больший радиус (до ${FUEL_MAX_RADIUS_KM} км), возможно, найдёт больше` : ""}.`, bg: `\nИмам цени само за ${rows.length === 1 ? "една бензиностанция" : `${rows.length} бензиностанции`} в радиус от ${radiusKm} км (${grade}, поискани: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — по-голям радиус (до ${FUEL_MAX_RADIUS_KM} км) може да намери повече` : ""}.`, uk: `\nЦіни є в мене лише для ${rows.length} АЗС у радіусі ${radiusKm} км (${grade}, запитано: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — більший радіус (до ${FUEL_MAX_RADIUS_KM} км), можливо, знайде більше` : ""}.`, ro: `\nAm un preț pentru ${grade} doar la ${rows.length === 1 ? "o benzinărie" : `${rows.length} ${roDe(rows.length)}benzinării`} pe o rază de ${radiusKm} km (cerute: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — o rază mai mare (până la ${FUEL_MAX_RADIUS_KM} km) poate găsi mai multe` : ""}.`, tr: `\n${radiusKm} km yarıçapta yalnızca ${rows.length} istasyon için ${grade} fiyatım var (istenen: ${limit})${radiusKm < FUEL_MAX_RADIUS_KM ? ` — daha geniş bir yarıçap (en fazla ${FUEL_MAX_RADIUS_KM} km) daha fazlasını bulabilir` : ""}.` });
   // Today's sentence on the held stations the ranking leaves out for want of a current price; then the
   // unpriced OpenStreetMap stations, when the API lists them.
-  const q = ((r.meta as { query?: Record<string, unknown> }).query ?? {}) as { stationsWithoutCurrentPrice?: number; stationsInRadius?: number; osmUnpriced?: readonly T.OsmFuelStation[] };
+  const q = ((r.meta as { query?: Record<string, unknown> }).query ?? {}) as { stationsWithoutCurrentPrice?: number; stationsInRadius?: number};
   // With no current price at all the head says so; "not in the ranking" would contradict the list below it.
   // The API counts every held station without a current price, the listed ones too: those are shown, marked, so
   // only the rest are "not in the ranking" (#299).
   const uncovered = noneCurrent ? "" : unrankedLine(language, Math.max(0, (q.stationsWithoutCurrentPrice ?? 0) - listedNotCurrent), q.stationsInRadius ?? 0, grade);
-  const osm = osmFuelLines(language, q.osmUnpriced ?? []);
+  const osm = osmFuelLines(language, withoutPrice(r));
   const observed = rows.flatMap((s) => s.prices.filter((p) => p.fuel === fuel).map((p) => p.reportedAt)).sort();
   // Today's stamp: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
   const stamp = observed.length === 0 ? {} : { asOf: observed[0]! };
   const refreshing = refreshingText(refreshed, language).map((x) => `\n${x}`).join("");
-  return toolResult(`${head}\n${lines.join("\n")}${older}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, stamp);
+  return toolResult(`${head}\n${lines.join("\n")}${older}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, { ...stamp, ...osmFuelData(withoutPrice(r)) });
 };
+
+/** The mapped stations the answer names beside its priced ones. */
+const withoutPrice = (r: Envelope<unknown>): readonly T.OsmFuelStation[] => (r as FuelEnvelope<unknown, T.OsmFuelStation>).osmWithoutPrice ?? [];
 
 /** The rows cheapest first by `fuel`: current prices before older ones, unpriced last, equal prices in the API's order (the sort is stable). */
 export function cheapestOrder(rows: readonly T.FuelStation[], fuel: string): T.FuelStation[] {
@@ -440,8 +443,8 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
       empty += pick(language, { de: ` Die nächste Tankstelle mit einem Preis${g} liegt etwa ${kmText(cover.nearestPricedM, language)} entfernt — mit einem Umkreis von ${suggest} km ist sie dabei${filtered ? "; ob sie zu den übrigen Angaben passt, ist damit nicht gesagt" : ""}.`, en: ` The nearest station with a${g} price is about ${kmText(cover.nearestPricedM, language)} away — a radius of ${suggest} km reaches it${filtered ? "; whether it matches the other filters is not said by that" : ""}.`, ru: ` Ближайшая АЗС с ценой${g} находится примерно в ${kmText(cover.nearestPricedM, language)} — радиус ${suggest} км её охватит${filtered ? "; подходит ли она к остальным условиям, этим не сказано" : ""}.`, bg: ` Най-близката бензиностанция с цена${g} е на около ${kmText(cover.nearestPricedM, language)} — радиус от ${suggest} км я обхваща${filtered ? "; дали отговаря на останалите условия, с това не е казано" : ""}.`, uk: ` Найближча АЗС із ціною${g} розташована приблизно за ${kmText(cover.nearestPricedM, language)} — радіус ${suggest} км її охопить${filtered ? "; чи підходить вона до інших умов, цим не сказано" : ""}.`, ro: ` Cea mai apropiată benzinărie cu preț${g} este la circa ${kmText(cover.nearestPricedM, language)} — o rază de ${suggest} km o cuprinde${filtered ? "; dacă îndeplinește celelalte filtre nu rezultă de aici" : ""}.`, tr: ` ${g.trim() === "" ? "Fiyatlı" : `${g.trim()} fiyatlı`} en yakın istasyon yaklaşık ${kmText(cover.nearestPricedM, language)} uzaklıkta — ${suggest} km yarıçap ona ulaşır${filtered ? "; diğer filtrelere uyup uymadığı bundan anlaşılmaz" : ""}.` });
     }
     const advice = area === undefined ? "" : ` ${fuelAreaText(language, area)}`;
-    return toolResult([empty + advice, ...notes].join("\n"), [r.meta], language, {
-      structured: { place: around, stations: [], radiusKm, fuel: fuel ?? null, sort: str(args["sort"]) ?? "distance", areaCoverage: cover.coverage, stationsInRadius: cover.stationsInRadius, areaState: area ?? null },
+    return toolResult([empty + advice, ...notes, ...osmFuelLines(language, withoutPrice(r))].join("\n"), [r.meta], language, {
+      structured: { ...osmFuelData(withoutPrice(r)).structured, place: around, stations: [], radiusKm, fuel: fuel ?? null, sort: str(args["sort"]) ?? "distance", areaCoverage: cover.coverage, stationsInRadius: cover.stationsInRadius, areaState: area ?? null },
     });
   }
   const details = await detailsOf(ctx, r.data);
@@ -452,10 +455,10 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
     return `${i + 1}. ${stationLabel(s, d?.address ?? null)} — ${[pricesText(s, fuel, language, now), kmText(s.distanceM ?? 0, language), hoursOpenness(d, language, now) ?? openness(s, language, now)].join(", ")}`;
   });
   // Today's block of the stations OpenStreetMap maps without a price, when the API lists them.
-  const osm = osmFuelLines(language, (q as { osmUnpriced?: readonly T.OsmFuelStation[] }).osmUnpriced ?? []);
+  const osm = osmFuelLines(language, withoutPrice(r));
   // Today's stamp: the newest price observation among the stations shown, not the feed's last write.
   const newest = r.data.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => p.reportedAt)).sort().at(-1);
   const older = r.data.some((s) => s.prices.some((p) => (fuel === undefined || p.fuel === fuel) && !p.current)) ? [olderPricesNote(language)] : [];
   const refreshing = refreshingText(refreshed, language);
-  return toolResult([head, ...lines, ...older, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, newest === undefined ? {} : { asOf: newest });
+  return toolResult([head, ...lines, ...older, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, { ...(newest === undefined ? {} : { asOf: newest }), ...osmFuelData(withoutPrice(r)) });
 };

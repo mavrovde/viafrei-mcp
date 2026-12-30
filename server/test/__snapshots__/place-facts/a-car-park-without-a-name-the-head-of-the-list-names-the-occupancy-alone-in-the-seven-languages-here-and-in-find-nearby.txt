@@ -1,0 +1,28 @@
+Um 50.000, 10.000 (Umkreis 10 km) führen wir keine Parkhaus- oder P+R-Daten eines Betreibers oder einer Stadt. Laut OpenStreetMap (ODbL, separat geführt) gibt es dort diese Parkplätze und Parkhäuser — ohne Belegung:
+- Parkplätze laut OpenStreetMap (ODbL, ohne Belegung; Parkhaus- oder P+R-Daten eines Betreibers oder einer Stadt führen wir hier nicht
+Außerdem laut OpenStreetMap (ODbL, separat geführt; was oben schon steht, ist ausgelassen) — Parkplätze und Parkhäuser, ohne Belegung:
+- weitere Parkplätze laut OpenStreetMap (ODbL, ohne Belegung
+Around 50.000, 10.000 (within 10 km) we hold no car park or P+R data from an operator or a city. OpenStreetMap (ODbL, held separately) lists these car parks there — with no occupancy:
+- car parks per OpenStreetMap (ODbL, no occupancy; we hold no car park or P+R data from an operator or a city here
+Also, from OpenStreetMap (ODbL, held separately; what is listed above is left out) — car parks, with no occupancy:
+- more car parks per OpenStreetMap (ODbL, no occupancy
+Вокруг 50.000, 10.000 (радиус 10 км): данных о паркингах или P+R от операторов или города у нас нет. По данным OpenStreetMap (ODbL, хранятся отдельно) там есть эти парковки и паркинги — без занятости:
+- парковки по данным OpenStreetMap (ODbL, без занятости; данных о паркингах или P+R от операторов или городов здесь у нас нет
+Кроме того, по данным OpenStreetMap (ODbL, хранятся отдельно; уже перечисленное выше пропущено) — парковки и паркинги, без занятости:
+- другие парковки по данным OpenStreetMap (ODbL, без занятости
+Около 50.000, 10.000 (радиус 10 км): нямаме данни за паркинги или P+R от оператор или град. Според OpenStreetMap (ODbL, води се отделно) там има тези паркинги — без заетост:
+- паркинги според OpenStreetMap (ODbL, без заетост; данни за паркинги или P+R от оператор или град тук не водим
+Освен това според OpenStreetMap (ODbL, води се отделно; изброеното по-горе е пропуснато) — паркинги, без заетост:
+- още паркинги според OpenStreetMap (ODbL, без заетост
+Навколо 50.000, 10.000 (радіус 10 км): даних про паркінги чи P+R від операторів або міста в нас немає. За даними OpenStreetMap (ODbL, зберігаються окремо) там є ці парковки й паркінги — без зайнятості:
+- парковки за даними OpenStreetMap (ODbL, без зайнятості; даних про паркінги чи P+R від операторів або міст тут у нас немає
+Крім того, за даними OpenStreetMap (ODbL, зберігаються окремо; уже перелічене вище пропущено) — парковки й паркінги, без зайнятості:
+- інші парковки за даними OpenStreetMap (ODbL, без зайнятості
+În jurul 50.000, 10.000 (pe o rază de 10 km): nu deținem date de parcare sau P+R de la un operator sau un oraș. Conform OpenStreetMap (ODbL, ținut separat) acolo există aceste parcări — fără grad de ocupare:
+- parcări conform OpenStreetMap (ODbL, fără grad de ocupare; nu deținem aici date de parcare sau P+R de la un operator sau un oraș
+De asemenea, conform OpenStreetMap (ODbL, ținut separat; ce apare mai sus este omis) — parcări, fără grad de ocupare:
+- alte parcări conform OpenStreetMap (ODbL, fără grad de ocupare
+50.000, 10.000 çevresinde (10 km içinde): bir işletmeciden veya şehirden otopark ya da P+R verimiz yok. OpenStreetMap'e göre (ODbL, ayrı tutulur) orada şu otoparklar var — doluluk olmadan:
+- OpenStreetMap'e göre otoparklar (ODbL, doluluk yok; burada bir işletmeciden veya şehirden otopark ya da P+R verimiz yok
+Ayrıca OpenStreetMap'e göre (ODbL, ayrı tutulur; yukarıda olanlar çıkarıldı) — otoparklar, doluluk olmadan:
+- OpenStreetMap'e göre diğer otoparklar (ODbL, doluluk yok

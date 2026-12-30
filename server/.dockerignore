@@ -8,4 +8,5 @@
 !src/
 !src/**
 !catalogue/catalogue.json
+!catalogue/fact-words.json
 src/**/*.test.ts

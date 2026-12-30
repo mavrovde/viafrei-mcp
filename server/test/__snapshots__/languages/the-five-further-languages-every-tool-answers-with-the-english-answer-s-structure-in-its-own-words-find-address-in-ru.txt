@@ -2,6 +2,8 @@
 Marktweg 1, 20000 Kansilkamp
 47.60983, 7.89724
 
+По этому адресу в OpenStreetMap не нанесено ни одного названного объекта — ни один не носит этот адрес, и ни один без собственного адреса не лежит в радиусе 30 м.
+
 Данные OpenStreetMap по состоянию на 2026-02-26
 
 Источник: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · По состоянию на 02:00

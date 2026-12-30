@@ -1,0 +1,27 @@
+de
+in a list: offen bis 20:00; Gebühr: 0,50 EUR; rollstuhlgerecht: eigens für Rollstühle; Wickeltisch
+alone: offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); Gebühr: 0,50 EUR; rollstuhlgerecht: eigens für Rollstühle; Wickeltisch
+
+en
+in a list: open until 20:00; fee: "0,50 EUR"; wheelchair access: made for wheelchairs; baby changing table
+alone: open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); fee: "0,50 EUR"; wheelchair access: made for wheelchairs; baby changing table
+
+ru
+in a list: открыто до 20:00; плата: "0,50 EUR"; доступно для кресла-коляски: специально для кресел-колясок; пеленальный столик
+alone: открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); плата: "0,50 EUR"; доступно для кресла-коляски: специально для кресел-колясок; пеленальный столик
+
+bg
+in a list: отворено до 20:00; такса: "0,50 EUR"; достъпно с инвалидна количка: специално за инвалидни колички; маса за повиване
+alone: отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); такса: "0,50 EUR"; достъпно с инвалидна количка: специално за инвалидни колички; маса за повиване
+
+uk
+in a list: відчинено до 20:00; плата: "0,50 EUR"; доступно для крісла колісного: спеціально для крісел колісних; сповивальний столик
+alone: відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); плата: "0,50 EUR"; доступно для крісла колісного: спеціально для крісел колісних; сповивальний столик
+
+ro
+in a list: deschis până la 20:00; taxă: "0,50 EUR"; accesibil cu scaunul rulant: special pentru scaune rulante; masă de înfășat
+alone: deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); taxă: "0,50 EUR"; accesibil cu scaunul rulant: special pentru scaune rulante; masă de înfășat
+
+tr
+in a list: 20:00 saatine kadar açık; ücret: "0,50 EUR"; tekerlekli sandalyeye uygun: tekerlekli sandalyeler için yapılmış; bebek bakım masası
+alone: 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); ücret: "0,50 EUR"; tekerlekli sandalyeye uygun: tekerlekli sandalyeler için yapılmış; bebek bakım masası

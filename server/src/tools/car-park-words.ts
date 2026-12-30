@@ -59,6 +59,14 @@ function alsoFor(names: readonly string[], language: Language): string {
   return pick(language, { de: `auch für ${list}`, en: `also for ${list}`, ru: `также для ${list}`, bg: `също за ${list}`, uk: `також для ${list}`, ro: `și pentru ${list}`, tr: `${list} için de` });
 }
 
+/** Vehicles a place states itself open or closed to, beside its rule: "also for lorries", "not for coaches". */
+export function vehiclesText(how: "also" | "not", vehicles: readonly string[], language: Language): string {
+  const words = saidOf(vehicles, VEHICLES(), language);
+  if (how === "also") return alsoFor(words, language);
+  const list = namesList(words, language);
+  return pick(language, { de: `nicht für ${list}`, en: `not for ${list}`, ru: `не для ${list}`, bg: `не е за ${list}`, uk: `не для ${list}`, ro: `nu pentru ${list}`, tr: `${list} için değil` });
+}
+
 /** The words a map holds for the values, in the API's order. */
 const saidOf = (values: readonly string[], words: Readonly<Record<string, Words>>, language: Language): string[] =>
   values.flatMap((v) => wordOf(words, v)?.[language] ?? []);
@@ -134,58 +142,13 @@ export const whoNotKnown = (language: Language): string => pick(language, {
   uk: "кому можна там паркуватися, тут невідомо", ro: "cine poate parca acolo nu este cunoscut aici", tr: "orada kimin park edebileceği burada bilinmiyor",
 });
 
+/** Said beside a car park whose name stands for several there, each with a rule of its own. */
+export const severalRules = (language: Language): string => pick(language, {
+  de: "mehrere Parkplätze dieses Namens mit verschiedenen Regeln, die Schilder dort entscheiden", en: "several car parks of this name with different rules, the signs there decide", ru: "несколько парковок с этим названием и разными правилами, решают знаки на месте",
+  bg: "няколко паркинга с това име и различни правила, важат знаците на място", uk: "кілька парковок із цією назвою та різними правилами, вирішують знаки на місці", ro: "mai multe parcări cu acest nume și reguli diferite, sunt valabile indicatoarele de acolo",
+  tr: "bu adda, kuralları farklı birden fazla otopark var, oradaki levhalar geçerlidir",
+});
+
 /** The rule as data, as the API states it; no key before the release that states it. */
 export const ruleData = (r: T.CarParkRule): Record<string, unknown> =>
   (r.whoMayPark === undefined ? {} : { whoMayPark: r.whoMayPark, forVehicles: r.forVehicles ?? null, ruleStatedBy: r.ruleStatedBy ?? null });
-
-/** "13 h", "1 h 30 min", "3 days": whole days from two on. */
-function spanText(minutes: number, language: Language): string {
-  const days = minutes / 1440;
-  if (days >= 2 && Number.isInteger(days)) return pick(language, { de: `${days} Tage`, en: `${days} days`, ru: `${days} дн.`, bg: `${days} дни`, uk: `${days} дн.`, ro: `${days} ${roDe(days)}zile`, tr: `${days} gün` });
-  const h = Math.floor(minutes / 60);
-  const min = minutes % 60;
-  const [hour, minute] = pick(language, { de: ["h", "min"], en: ["h", "min"], ru: ["ч", "мин"], bg: ["ч", "мин"], uk: ["год", "хв"], ro: ["h", "min"], tr: ["sa", "dk"] });
-  return [...(h === 0 ? [] : [`${h} ${hour}`]), ...(min === 0 ? [] : [`${min} ${minute}`])].join(" ");
-}
-
-function feeText(fee: T.ParkingFee, language: Language): string | undefined {
-  if (fee.charged === false) return pick(language, { de: "kostenlos", en: "free of charge", ru: "бесплатно", bg: "безплатно", uk: "безкоштовно", ro: "gratuit", tr: "ücretsiz" });
-  const words = publisherWords(fee.text, language);
-  const hours = publisherWords(fee.hours, language);
-  const due = hours === undefined ? undefined : pick(language, { de: `gebührenpflichtig ${hours}`, en: `a fee is due ${hours}`, ru: `плата взимается ${hours}`, bg: `такса се дължи ${hours}`, uk: `плата стягується ${hours}`, ro: `taxa se plătește ${hours}`, tr: `ücretli saatler ${hours}` });
-  if (words === undefined) return due ?? (fee.charged === true ? pick(language, { de: "gebührenpflichtig", en: "a fee is charged", ru: "платно", bg: "платено", uk: "платно", ro: "cu plată", tr: "ücretli" }) : undefined);
-  const said = pick(language, { de: `Gebühr: ${words}`, en: `fee: ${words}`, ru: `плата: ${words}`, bg: `такса: ${words}`, uk: `плата: ${words}`, ro: `taxă: ${words}`, tr: `ücret: ${words}` });
-  return due === undefined ? said : `${said} (${due})`;
-}
-
-function stayText(stay: T.ParkingStay, language: Language): string | undefined {
-  if (stay.unlimited) return pick(language, { de: "Parkdauer unbegrenzt", en: "no limit on the stay", ru: "время стоянки не ограничено", bg: "без ограничение на престоя", uk: "час стоянки не обмежено", ro: "durată de parcare nelimitată", tr: "park süresi sınırsız" });
-  const most = stay.minutes === null || stay.minutes <= 0 ? publisherWords(stay.text, language) : spanText(stay.minutes, language);
-  return most === undefined ? undefined : pick(language, { de: `Höchstparkdauer ${most}`, en: `longest stay ${most}`, ru: `стоянка не дольше ${most}`, bg: `най-дълъг престой ${most}`, uk: `стоянка не довше ${most}`, ro: `durata maximă ${most}`, tr: `en uzun park süresi ${most}` });
-}
-
-function disabledText(n: number, language: Language): string {
-  if (n === 0) return pick(language, { de: "keine Behindertenstellplätze", en: "no spaces for disabled people", ru: "мест для людей с инвалидностью нет", bg: "няма места за хора с увреждания", uk: "місць для людей з інвалідністю немає", ro: "fără locuri pentru persoane cu dizabilități", tr: "engelliler için yer yok" });
-  return pick(language, { de: `Behindertenstellplätze: ${n}`, en: `spaces for disabled people: ${n}`, ru: `мест для людей с инвалидностью: ${n}`, bg: `места за хора с увреждания: ${n}`, uk: `місць для людей з інвалідністю: ${n}`, ro: `locuri pentru persoane cu dizabilități: ${n}`, tr: `engelliler için yer: ${n}` });
-}
-
-/** What a car park's publisher states of it, in one line: hours, fee, longest stay, spaces for disabled people, address, note. Null where nothing. */
-export function siteFacts(p: T.ParkingFacts, language: Language, now: Date): string | null {
-  const note = publisherWords(p.note, language);
-  const facts = [
-    openingSaid(p, language, now),
-    p.fee == null ? undefined : feeText(p.fee, language),
-    p.maxStay == null ? undefined : stayText(p.maxStay, language),
-    p.capacityDisabled == null ? undefined : disabledText(p.capacityDisabled, language),
-    addressLine(p.address) ?? excerpt(p.addressText ?? ""),
-    note === undefined ? undefined : pick(language, { de: `Hinweis: ${note}`, en: `note: ${note}`, ru: `примечание: ${note}`, bg: `бележка: ${note}`, uk: `примітка: ${note}`, ro: `notă: ${note}`, tr: `not: ${note}` }),
-  ].filter((x) => x !== undefined && x !== "");
-  return facts.length === 0 ? null : facts.join("; ");
-}
-
-/** The same facts as data, as the API states them; no key before the release that states them. */
-export function siteFactsData(p: T.ParkingFacts): Record<string, unknown> {
-  if (p.openingState === undefined) return {};
-  const { openingState, openUntil, opensAt, openingHours, fee, maxStay, note, address, addressText, capacityTotal, capacityDisabled, factsUpdatedAt, factsReadAt } = p;
-  return { openingState, openUntil, opensAt, openingHours, fee, maxStay, note, address, addressText, capacityTotal, capacityDisabled, factsUpdatedAt, factsReadAt };
-}

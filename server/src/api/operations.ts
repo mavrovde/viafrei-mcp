@@ -285,10 +285,12 @@ export const OPERATIONS = {
       "facilities",
       "lang",
       "include",
+      "cursor",
       "osm_cursor"
     ],
     "proposedQuery": [
       "include",
+      "cursor",
       "osm_cursor"
     ],
     "required": [
