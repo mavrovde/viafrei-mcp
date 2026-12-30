@@ -31,6 +31,13 @@ const DETECTED = new Set(["Killed", "Timeout"]);
 const SCORED = new Set(["Killed", "Timeout", "Survived", "NoCoverage"]);
 const round = (x, digits) => Number(x.toFixed(digits));
 
+/** The line of every mutant there is, by file, counted from 1 as the report and the statements count them (the instrumenter counts from 0). */
+export async function plannedLines(files, root = SERVER) {
+  const lines = new Map();
+  for (const m of await mutantsOf(files.map((f) => `${f}:1-1000000`), root)) lines.set(m.file, [...(lines.get(m.file) ?? []), m.line + 1]);
+  return lines;
+}
+
 /**
  * The costs file's content from a report's files and the sources as they were judged. `planned(file)`, where given, holds
  * the line of every mutant there is: a statement the report has only in part (a shard that was cut off) counts for as
@@ -81,8 +88,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { files } = JSON.parse(readFileSync(report, "utf8"));
   const scope = new Set(inScope());
   const known = Object.fromEntries(Object.entries(files).filter(([f]) => scope.has(f)));
-  const lines = new Map();
-  for (const m of await mutantsOf([...scope].map((f) => `${f}:1-1000000`))) lines.set(m.file, [...(lines.get(m.file) ?? []), m.line]);
+  const lines = await plannedLines([...scope]);
   const before = scoresAt(existsSync(join(SERVER, COSTS_FILE)) ? readFileSync(join(SERVER, COSTS_FILE), "utf8") : null);
   const costs = costsOf(known, (f) => readFileSync(join(SERVER, f), "utf8"), `mutation.yml run ${run}`, { planned: (f) => lines.get(f) ?? [], before });
   process.stdout.write(`${JSON.stringify(costs, null, 1)}\n`);
