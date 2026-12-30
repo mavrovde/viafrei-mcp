@@ -14,7 +14,11 @@ export type PlaceItem = { id: string; name: string; kind: string; location: LatL
   population?: number;
   /** The place's own AGS where it has one. */
   ags?: string;
+  /** API 2.37.0: whether the text asked names the place (exact) or its name is only similar. */
+  match?: "exact" | "similar";
 };
+/** SuggestedPlace: a place resolvePlace names beside no answer (meta.suggestions), never the answer itself. */
+export type SuggestedPlace = { name: string; kind: string; location: LatLon; districtCode?: string | null };
 /** resolvePlace: the one place a text names, as today's resolver says it (label), with its alternatives. */
 export type ResolvedPlace = { name: string; label: string; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[] } | null;
 /** StopBoardsData (listStopBoards): the stops around the position asked, chosen as today's server chooses them, each with its next departures. */

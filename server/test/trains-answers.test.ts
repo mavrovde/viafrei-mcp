@@ -283,7 +283,7 @@ describe("which station", () => {
       expect(textOf(r)).toBe(language === "de"
         ? 'Den Bahnhof "Atlantis" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Hamburg Hbf", "Köln Hbf").'
         : 'I do not know a station called "Atlantis". Please give the name as it appears at the station (e.g. "Hamburg Hbf", "Köln Hbf").');
-      expect(ops()).toEqual(["listStations"]);
+      expect(ops()).toEqual(["listStations", "resolvePlace"]);
     });
   }
 

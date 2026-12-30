@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
+import { gazetteer, row } from "./gazetteer.js";
 import { connect, textOf } from "./harness.js";
 import { SPEED_NOTICE_DE, speedNoticeEn } from "../src/tools/speed-cameras.js";
 
@@ -52,10 +53,7 @@ const OUTCOMES: Record<string, (language: Lang) => Record<string, unknown>> = {
     return { place: "Nirgendwo", language };
   },
   candidates: (language) => {
-    mockServer.use(
-      handlerFor("resolvePlace", () => HttpResponse.json({ data: null, meta: exampleOf<{ meta: Record<string, unknown> }>("listPlaces").meta })),
-      handlerFor("listPlaces", () => HttpResponse.json({ data: [place("Neustadt", 50), place("Neustadt", 53)], meta: exampleOf<{ meta: Record<string, unknown> }>("listPlaces").meta })),
-    );
+    gazetteer([row("Neustadt", "municipality", 50, 9), row("Neustadt", "municipality", 53, 9)]);
     return { place: "Neustadt", language };
   },
 };

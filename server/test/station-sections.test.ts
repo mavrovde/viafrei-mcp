@@ -237,6 +237,8 @@ describe("describe_station reads the page first", () => {
       const get = async (op: string, q: Record<string, unknown>) => {
         seen.push([op, q]);
         if (op === "listStations") return { data: q["railway"] === "true" ? railway : stop, meta };
+        // The text names the station whose stop the search holds.
+        if (op === "resolvePlace") return { data: { name: "Leipzig Hbf", label: "Leipzig Hbf", kind: "station_area", location: { lat: 51.345, lon: 12.382 } }, meta };
         return page;
       };
       await HANDLERS["describe_station"]!({ station: "Leipzig Hbf", language: "de" }, { tool: "describe_station", language: "de", api: { get } } as never);
@@ -247,7 +249,7 @@ describe("describe_station reads the page first", () => {
     const a = await ask([db], [tram]);
     expect(a.map(([op, q]) => [op, q["railway"] ?? null, q["stationId"] ?? null])).toEqual([["listStations", "true", null], ["getStationPage", null, db.id]]);
     const b = await ask([], [tram]);
-    expect(b.map(([op, q]) => [op, q["railway"] ?? null, q["stationId"] ?? null])).toEqual([["listStations", "true", null], ["listStations", null, null], ["getStationPage", null, tram.id]]);
+    expect(b.filter(([op, q]) => op !== "resolvePlace" && q["at"] === undefined).map(([op, q]) => [op, q["railway"] ?? null, q["stationId"] ?? null])).toEqual([["listStations", "true", null], ["listStations", null, null], ["getStationPage", null, tram.id]]);
     // By a stop code (eva_no) too: DB's register first, the stop that carries the code when DB has none.
     const seen: [string, Record<string, unknown>][] = [];
     const get = async (op: string, q: Record<string, unknown>) => {

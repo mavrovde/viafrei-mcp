@@ -19,6 +19,7 @@ import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
 import { alsoNamed } from "./departure-words.js";
+import { stationNamed } from "./named-place.js";
 
 /** The live source of the API's refresher that fetches DB Timetables boards. */
 export const TRAIN_BOARD_SOURCE = "train-board-de";
@@ -328,22 +329,25 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
     return toolError(pick(language, { de: `„${name}“ nennt keine Stadt, und fast jede Stadt hat einen. Welcher Bahnhof ist gemeint? Bitte die Person fragen und mit der Stadt erneut aufrufen, zum Beispiel {"station": "Köln Hbf"}.`, en: `"${name}" names no town, and almost every town has one. Which station is meant? Please ask the person and call again with the town, for example {"station": "Köln Hbf"}.`, ru: `«${name}» не называет города, а такой есть почти в каждом. Какой вокзал имеется в виду? Спросите человека и вызовите снова с городом, например {"station": "Köln Hbf"}.`, bg: `„${name}“ не посочва град, а почти всеки град има такава. Коя гара се има предвид? Попитайте човека и извикайте отново с града, например {"station": "Köln Hbf"}.`, uk: `«${name}» не називає міста, а такий є майже в кожному. Який вокзал мається на увазі? Запитайте людину й викличте знову з містом, наприклад {"station": "Köln Hbf"}.`, ro: `„${name}” nu numește un oraș, și aproape fiecare oraș are una. Care gară este? Întrebați persoana și apelați din nou cu orașul, de exemplu {"station": "Köln Hbf"}.`, tr: `"${name}" bir şehir adı içermiyor ve neredeyse her şehirde bir tane var. Hangi istasyon kastediliyor? Kişiye sorun ve şehirle yeniden çağırın, örneğin {"station": "Köln Hbf"}.` }), "invalid_input");
   }
   // Only the DB stations of a name, as today's server resolves a train station (the API's railway).
-  const stations = await ctx.api.get<T.Station[]>("listStations", { code: eva, q: eva === undefined ? name : undefined, limit: 1, railway: "true" });
-  const station = stations.data[0];
-  if (eva !== undefined) return liveBoard([eva], station?.name ?? null, args, ctx, [stations.meta]);
+  if (eva !== undefined) {
+    const known = await ctx.api.get<T.Station[]>("listStations", { code: eva, limit: 1, railway: "true" });
+    return liveBoard([eva], known.data[0]?.name ?? null, args, ctx, [known.meta]);
+  }
+  const { station, meta: found, refusal } = await stationNamed(name!, ctx, true);
+  if (refusal !== undefined) return refusal;
   if (station === undefined) {
     const q = name ?? "";
     return toolError(pick(language, { de: `Den Bahnhof "${q}" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Hamburg Hbf", "Köln Hbf").`, en: `I do not know a station called "${q}". Please give the name as it appears at the station (e.g. "Hamburg Hbf", "Köln Hbf").`, ru: `Вокзал «${q}» мне не известен. Назовите его так, как написано на вокзале (напр. "Hamburg Hbf", "Köln Hbf").`, bg: `Не познавам гара „${q}“. Посочете името така, както е изписано на гарата (напр. "Hamburg Hbf", "Köln Hbf").`, uk: `Вокзал «${q}» мені не відомий. Назвіть його так, як написано на вокзалі (напр. "Hamburg Hbf", "Köln Hbf").`, ro: `Nu cunosc nicio gară numită „${q}”. Vă rugăm să dați numele așa cum apare la gară (de ex. "Hamburg Hbf", "Köln Hbf").`, tr: `"${q}" adlı bir istasyon bilmiyorum. Lütfen adı istasyonda yazdığı gibi verin (örn. "Hamburg Hbf", "Köln Hbf").` }), "not_found");
   }
   const evas = station.evaNumbers.length > 0 ? station.evaNumbers : station.eva === null ? [] : [station.eva];
-  if (evas.length > 0) return liveBoard(evas, station.name, args, ctx, [stations.meta]);
+  if (evas.length > 0) return liveBoard(evas, station.name, args, ctx, [found]);
   const r = await ctx.api.get<T.Board>("listStationDepartures", {
     stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]),
   });
   const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""}${alsoNamed(d, language)} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
   const body = rows.length === 0 ? `${r.data.station.name}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
   const categories = strs(args["categories"]);
-  return toolResult(body, [stations.meta, r.meta], language, {
+  return toolResult(body, [found, r.meta], language, {
     structured: {
       station: r.data.station.name, evaNo: null, evaNos: [], windowMin: num(args["duration_min"]) ?? 60, ...(categories === undefined ? {} : { categories: [...categories] }),
       departures: r.data.departures.map((d) => ({

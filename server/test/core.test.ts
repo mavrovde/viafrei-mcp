@@ -7,10 +7,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { atMoment } from "./moment.js";
 import { HttpResponse } from "msw";
 import { ApiClient, ApiError, apiConfigFromEnv, atParam } from "../src/api/client.js";
-import { apiFailure, berlinDateTime, berlinTime, eur, km, languageOf, notAvailable, toolResult, TOOL_RESULT_CHARS, withPlaceCredits } from "../src/presentation.js";
+import { apiFailure, berlinDateTime, berlinTime, eur, km, languageOf, notAvailable, toolResult, TOOL_RESULT_CHARS } from "../src/presentation.js";
 import type { Language } from "../src/presentation.js";
 import { afterYes, SID_CONDITION_NOTE, SID_TERMS_URL, termsAvailable, termsQuestion, termsUnknown } from "../src/sid-consent.js";
-import { pickPlace, SessionWatches } from "../src/tools/context.js";
+import { SessionWatches } from "../src/tools/context.js";
 import { API_BASE, calls, handlerFor, mockServer } from "./api-mock.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -263,27 +263,5 @@ describe("the credit line in today's shape", () => {
     expect(dated("2026-09-17T21:59:00Z")).toEqual(["17.09. 23:59", "2026-09-17 23:59", "17.09 23:59", "17.09 23:59", "17.09 23:59", "17.09 23:59", "17/09 23:59"]);
     expect(standTime("2025-12-31T23:30:00Z", "de", now)).toBe("01.01. 00:30");
     expect(datedTime("2026-12-31T22:59:00Z", "de", new Date("2026-12-31T23:00:00Z"))).toBe("31.12.2026 23:59");
-  });
-});
-
-describe("the place a name resolves to", () => {
-  const row = (name: string, kind: string, sourceFamily: string, ags?: string) => ({ id: `${sourceFamily}:${name}`, name, kind, sourceFamily, ...(ags === undefined ? {} : { ags }), location: { lat: 52, lon: 9 } }) as never;
-  it("prefers the official BKG Gemeinde of that very name over the search's first row, as today's place resolution does", () => {
-    const found = { data: [row("Hannover", "city", "geonames"), row("Hannoversch Münden", "municipality", "bkg_gvisys", "03159017"), row("Hannover", "municipality", "bkg_gvisys", "03241001")], meta: {} };
-    expect(pickPlace(" hannover ", found)).toBe(found.data[2]);
-  });
-  it("keeps the first row when no Gemeinde has the name, or the one named has no official key", () => {
-    const found = { data: [row("Berlin Alexanderplatz", "locality", "geonames"), row("Berlin", "municipality", "bkg_gvisys", "11000000"), row("Berlin Alexanderplatz", "municipality", "osm")], meta: {} };
-    expect(pickPlace("Berlin Alexanderplatz", found)).toBe(found.data[0]);
-    expect(pickPlace("x", { data: [], meta: {} })).toBeUndefined();
-  });
-  it("credits the row's own source; every credit where none has the row's family, never none", async () => {
-    const credit = (family: string) => ({ family, text: `T ${family}` }) as never;
-    const credited = (attribution: never[]) => withPlaceCredits(async () => {
-      pickPlace("Hannover", { data: [row("Hannover", "municipality", "bkg_gvisys")], meta: { attribution } });
-      return toolResult("x", [], "en")._meta?.["attribution"];
-    });
-    expect(await credited([credit("bkg_gvisys"), credit("geonames")])).toBe("T bkg_gvisys");
-    expect(await credited([credit("osm"), credit("geonames")])).toBe("T osm · T geonames");
   });
 });

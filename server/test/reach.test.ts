@@ -34,7 +34,7 @@ async function run(tool: string, args: Q, language: Lang = "en", config: Q = {})
   const meta = { requestId: "r", generatedAt: "2026-12-23T12:13:00Z", language, asOf: "2026-12-23T12:00:00Z", freshness: [], attribution: [], notes: { condition: [], purpose: [] }, warnings: [] };
   const get = async (op: string, q: Q) => {
     asked.push({ op, q });
-    if (op === "resolvePlace") { const p = PLACES[String(q["q"])]!; return { data: { ...p, label: p.name, alternatives: [] }, meta }; }
+    if (op === "resolvePlace") { const p = PLACES[String(q["q"])]; return p === undefined ? { data: null, meta: { ...meta, unresolved: "not_found", suggestions: [] } } : { data: { ...p, label: p.name, alternatives: [] }, meta }; }
     if (op === "listRoadConditions") {
       const situations = (WORKS[String(q["at"])] ?? []).filter((s) => s.distanceM <= Number(q["radius_m"] ?? 2_000));
       return { data: { lamp: "amber", lampReason: null, situations }, meta: { ...meta, page: q["at"] === "50,8" ? { limit: 100, hasMore: true, nextCursor: `c${asked.length}` } : { limit: 20, hasMore: false } } };

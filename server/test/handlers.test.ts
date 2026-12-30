@@ -6,6 +6,7 @@
  */
 import { LANGUAGES } from "../src/presentation.js";
 import { namedTowns } from "../src/tools/context.js";
+import { gazetteer as placesHeld, gazetteer, row as placeRow } from "./gazetteer.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -1192,7 +1193,7 @@ describe("find_place, find_poi, find_address", () => {
   it("find_poi near an unknown place says so", async () => {
     serve("listPlaces", []);
     expect((await call("find_poi", { name: "Apotheke", near: "Nirgendwo", language: "en" })).isError).toBe(true);
-    expect(ops()).toEqual(["resolvePlace", "listPlaces"]);
+    expect(ops()).toEqual(["resolvePlace"]);
   });
 
   it("find_address: street and number, postcode and town, coordinate", async () => {
@@ -1611,7 +1612,7 @@ describe("get_driving_rules", () => {
         content: [{ type: "text", text: language === "de" ? "„Nirgendwo“ habe ich als Ort nicht gefunden." : 'I could not find "Nirgendwo" as a place.' }],
         isError: true, _meta: { errorCode: "not_found" },
       });
-      expect(ops()).toEqual(["resolvePlace", "listPlaces"]);
+      expect(ops()).toEqual(["resolvePlace"]);
     });
   }
 
@@ -1736,7 +1737,7 @@ describe("check_transit_disruption", () => {
       serve("listPlaces", []);
       const r = await call("check_transit_disruption", { region: "Atlantis", language });
       expect(r).toEqual({ content: [{ type: "text", text: language === "de" ? '"Atlantis" kenne ich als Region nicht. Die Daten sind auf Kreisebene gemeldet — bitte ein Bundesland, eine kreisfreie Stadt oder den Kreis nennen (z. B. "Bayern", "Köln", "Landkreis Fulda").' : 'I do not know "Atlantis" as a region. The data is filed at Kreis level — name a Bundesland, a city or the Kreis (for example "Bayern", "Köln", "Landkreis Fulda").' }], isError: true, _meta: { errorCode: "not_found", errorReason: "region" } });
-      expect(ops()).toEqual(["listPlaces", "listPlaces"]);
+      expect(ops()).toEqual(["listPlaces", "resolvePlace"]);
     });
   }
   it("a region asked by its code is said by the API's name for it; a nameless one keeps the code", async () => {
@@ -1745,9 +1746,9 @@ describe("check_transit_disruption", () => {
     serve("listTransitDisruptions", { ...ex<object>("listTransitDisruptions"), alerts: [], alertsChecked: true, alertsCoverage: null, punctuality: { ...punct, name: null } });
     expect(body(await call("check_transit_disruption", { region: "11", language: "en" })).split("\n")[0]).toMatch(/^11: 23% of observed/u);
   });
-  it("a region name: its district code through the place search", async () => {
+  it("a region name: the key of the place the resolver says it names", async () => {
     await call("check_transit_disruption", { region: "VBB", language: "en" });
-    expect(query("listPlaces")).toEqual([{ q: "VBB", kind: "district", limit: "10", lang: "en" }, { q: "VBB", limit: "10", lang: "en" }, { q: ex<{ name: string }[]>("listPlaces")[0]!.name, kind: "district", limit: "5", lang: "en" }]);
+    expect(query("listPlaces")).toEqual([{ q: "VBB", kind: "district", limit: "10", lang: "en" }, { q: ex<{ name: string }[]>("listPlaces")[0]!.name, kind: "district", limit: "5", lang: "en" }]);
     expect(query("listTransitDisruptions")).toEqual([{ area: "01", lang: "en" }]);
   });
   /**
@@ -1805,20 +1806,29 @@ describe("check_transit_disruption", () => {
       }
     }
   });
-  it("a region name the place search has no code for, with a line: the line alone", async () => {
-    serve("listPlaces", [{ ...ex<object[]>("listPlaces")[0], districtCode: null }]);
+  it("a region name nothing bears, with a line: the line alone", async () => {
+    serve("listPlaces", []);
     await call("check_transit_disruption", { region: "Irgendwo", line: "S1", language: "en" });
     expect(query("listTransitDisruptions")).toEqual([{ line: "S1", lang: "en" }]);
   });
-  it("a keyless top row's keyed twin is taken only under the same name, never another town's key", async () => {
-    const row = ex<object[]>("listPlaces")[0];
-    serve("listPlaces", [{ ...row, name: "Irgendwo", districtCode: null }, { ...row, name: "Anderswo", districtCode: "05315000" }]);
-    await call("check_transit_disruption", { region: "Irgendwo", line: "S1", language: "en" });
-    expect(query("listTransitDisruptions")).toEqual([{ line: "S1", lang: "en" }]);
+  it("a place without a key (a station) is read in the Kreis its point lies in; a Land by its own key, never the Kreis of its middle", async () => {
+    const at = { lat: 50.94, lon: 6.96 };
+    serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Köln", code: "05315", location: at }, state: { name: "Nordrhein-Westfalen", code: "05", location: at } });
+    placesHeld([placeRow("Köln Hbf", "station_area", 50.94, 6.96)]);
     calls.length = 0;
-    serve("listPlaces", [{ ...row, name: "Irgendwo", districtCode: null }, { ...row, name: "Anderswo", districtCode: "05315000" }, { ...row, name: "Irgendwo", districtCode: "05316000" }]);
-    await call("check_transit_disruption", { region: "Irgendwo", line: "S1", language: "en" });
-    expect(query("listTransitDisruptions")).toEqual([{ area: "05316000", line: "S1", lang: "en" }]);
+    expect(body(await call("check_transit_disruption", { region: "Köln Hbf", language: "en" }))).toMatch(/^Köln \(the district Köln Hbf lies in/u);
+    expect(query("listTransitDisruptions")).toEqual([{ area: "05315", lang: "en" }]);
+    calls.length = 0;
+    placesHeld([placeRow("Freistaat Beispiel", "state", 50.94, 6.96)]);
+    expect(body(await call("check_transit_disruption", { region: "Freistaat Beispiel", language: "en" }))).toMatch(/^Nordrhein-Westfalen: /u);
+    expect(query("listTransitDisruptions")).toEqual([{ area: "05", lang: "en" }]);
+    calls.length = 0;
+    // An administrative region is asked by its own key, which only the place search gives; one of a similar name is none.
+    const region = (name: string, code: string) => ({ ...placeRow(name, "region", 48, 12), match: name === "Oberbayern" ? "exact" as const : "similar" as const, districtCode: code });
+    serve("resolvePlace", { name: "Oberbayern", label: "Oberbayern", kind: "region", location: { lat: 48, lon: 12 }, districtCode: null, alternatives: [] });
+    serve("listPlaces", [region("Oberbayerngau", "092"), region("Oberbayern", "091")]);
+    await call("check_transit_disruption", { region: "Oberbayern", language: "en" });
+    expect(query("listTransitDisruptions")).toEqual([{ area: "091", lang: "en" }]);
   });
   it("a position: the district's code, else the Land's", async () => {
     serve("describeLocation", { ...ex<object>("describeLocation"), district: { name: "Köln", code: "05315", location: { lat: 50.94, lon: 6.96 } } });
@@ -1863,16 +1873,13 @@ describe("check_transit_disruption", () => {
 });
 
 describe("a town and a thing the place search does not hold", () => {
-  const placesOnly = (known: string) => mockServer.use(handlerFor("listPlaces", (url) => {
-    const e = ex<Record<string, unknown>[]>("listPlaces");
-    return HttpResponse.json({ ...exampleOf<object>("listPlaces"), data: url.searchParams.get("q") === known ? [{ ...e[0], name: known, kind: "municipality" }] : [] });
-  }));
+  const placesOnly = (known: string) => gazetteer([placeRow(known, "municipality", 50.9, 6.9)]);
   for (const language of LANGS) {
     it(`the town's centre, saying what was not found (${language})`, async () => {
       placesOnly("Köln");
       serve("getWeatherRisk", { warnings: [] });
       const r = await call("check_weather_warnings", { place: "Köln Hbf", language });
-      expect(query("listPlaces").map((q) => q["q"])).toEqual(["Köln Hbf", "Köln"]);
+      expect(query("resolvePlace").map((q) => q["q"])).toEqual(["Köln Hbf", "Köln"]);
       expect(body(r)).toContain(language === "de" ? "Köln (gemessen ab der Ortsmitte — „Hbf“ finde ich dort nicht)" : 'Köln (measured from the town centre — I found no "Hbf" there)');
     });
   }
@@ -1887,22 +1894,23 @@ describe("a town and a thing the place search does not hold", () => {
     placesOnly("Frankfurt am Main");
     serve("getWeatherRisk", { warnings: [] });
     await call("check_weather_warnings", { place: "Frankfurt am Main Hbf", language: "de" });
-    expect(query("listPlaces").map((q) => q["q"])).toEqual(["Frankfurt am Main Hbf", "Frankfurt am Main"]);
+    expect(query("resolvePlace").map((q) => q["q"])).toEqual(["Frankfurt am Main Hbf", "Frankfurt am Main"]);
     calls.length = 0;
-    await call("check_weather_warnings", { place: "a b c d e", language: "de" });
-    expect(query("listPlaces").map((q) => q["q"])).toEqual(["a b c d e", "a b c", "a b", "a"]);
+    // The API reads no name of one letter: "x" is not asked.
+    await call("check_weather_warnings", { place: "x xb xc xd xe", language: "de" });
+    expect(query("resolvePlace").map((q) => q["q"])).toEqual(["x xb xc xd xe", "x xb xc", "x xb"]);
+    expect(query("listPlaces")).toEqual([]);
   });
 
   // Production, 2026-12-25: "Leipziger Straße 1, St. Wendel" was answered at a bus stop "Leipziger Straße" in Hameln.
   describe("the town named beside a street wins over a place called like the street", () => {
     const row = (name: string, kind: string, lat: number) => ({ ...ex<Record<string, unknown>[]>("listPlaces")[0], id: `${name} ${lat}`, name, kind, ags: undefined, nameEn: undefined, districtCode: null, population: undefined, location: { lat, lon: 9.4 } });
-    /** What the search holds: the stop in another town, and the towns given; and what the resolver names. */
+    /** What the place search and the resolver hold; `resolves` is the one place the resolver names instead. */
     const held = (towns: Record<string, unknown>[], resolves: Record<string, unknown> | null = null) => {
       serve("getPlacesCoverage", { kinds: [], lands: [], addresses: [{ land: "Hessen", dataAsOf: "2026-11-01" }] });
       serve("getWeatherRisk", { warnings: [] });
-      const rows = [row("Leipziger Straße", "stop", 52.09), ...towns];
-      mockServer.use(handlerFor("listPlaces", (url) => HttpResponse.json({ ...exampleOf<object>("listPlaces"), data: rows.filter((r) => String(r["name"]).startsWith(url.searchParams.get("q")!)) })));
-      mockServer.use(handlerFor("resolvePlace", (url) => HttpResponse.json({ ...exampleOf<object>("resolvePlace"), data: resolves !== null && resolves["name"] === url.searchParams.get("q") ? resolves : null })));
+      gazetteer(towns as unknown as T.PlaceItem[]);
+      if (resolves !== null) mockServer.use(handlerFor("resolvePlace", (url) => HttpResponse.json({ ...exampleOf<object>("resolvePlace"), data: resolves["name"] === url.searchParams.get("q") ? resolves : null })));
     };
     const at = () => query("getWeatherRisk").map((q) => q["at"]);
     const wendel = { name: "St. Wendel", label: "St. Wendel (town), also: St. Wendel (district)", kind: "municipality", location: { lat: 49.468, lon: 7.173 }, districtCode: "10046117", alternatives: [] };
@@ -1934,10 +1942,10 @@ describe("a town and a thing the place search does not hold", () => {
       expect(at()).toEqual([]);
     });
     it("of an address the leading words are a town's only when they are its name", async () => {
-      held([row("Köln", "municipality", 50.94), row("Kölnischer Hof", "municipality", 51)]);
+      held([row("Köln", "municipality", 50.94), row("Kelnischer Hof", "municipality", 51)]);
       const r = await call("check_weather_warnings", { place: "Köln Leipziger Straße 5", language: "en" });
       expect(body(r)).toContain('Köln (measured from the town centre — I found no "Leipziger Straße 5" there)');
-      expect(body(await call("check_weather_warnings", { place: "Kölnisch Straße 5", language: "en" }))).toContain('I do not know "Kölnisch Straße 5"');
+      expect(body(await call("check_weather_warnings", { place: "Kelnisch Straße 5", language: "en" }))).toContain('I do not know "Kelnisch Straße 5"');
     });
     it("the departures around such a place ask about a shared name too", async () => {
       held([row("Neustadt", "municipality", 50.5), row("Neustadt", "municipality", 53.5)]);
@@ -1957,7 +1965,8 @@ describe("a town and a thing the place search does not hold", () => {
       expect(namedTowns("Hauptstraße 5, Brandenburg")).toEqual({ towns: [{ town: "Brandenburg", thing: "Hauptstraße 5" }], land: "12" });
       expect(namedTowns("Hauptstraße, Brandenburg").towns.at(-1)).toEqual({ town: "Brandenburg", thing: "Hauptstraße" });
       for (const q of ["Hauptstraße 5, 36037, Brandenburg", "A 10, Brandenburg", "B1, Brandenburg"]) expect(namedTowns(q)).toEqual({ towns: [], land: "12" });
-      held([row("Brandenburg an der Havel", "municipality", 52.41)]);
+      // The resolver gives the Land of that name, so the towns of the Land are read.
+      held([{ ...row("Brandenburg an der Havel", "municipality", 52.41), districtCode: "12051000" }, { ...row("Brandenburger Feld", "municipality", 52.5), districtCode: "12051999" }], { ...wendel, name: "Brandenburg", label: "Brandenburg", kind: "state", districtCode: null });
       const r = await call("check_weather_warnings", { place: "Hauptstraße 5, Brandenburg", language: "en" });
       expect(at()).toEqual(["52.41,9.4"]);
       expect(body(r)).toContain('Brandenburg an der Havel (measured from the town centre — I found no "Hauptstraße 5" there)');
@@ -1967,11 +1976,11 @@ describe("a town and a thing the place search does not hold", () => {
       expect(query("listPlaces")).toContainEqual(expect.objectContaining({ q: "Sachsen", state: "14" }));
     });
     it("the town of a text with its Land, not a town called like the Land", async () => {
-      const rows = [row("Sachsen b.Ansbach", "municipality", 49.29), row("Brandenburg an der Havel", "municipality", 52.41), row("Leipzig", "municipality", 51.34), row("Cottbus", "municipality", 51.76)];
+      const rows = [{ ...row("Sachsen b.Ansbach", "municipality", 49.29), districtCode: "09571196" }, { ...row("Brandenburg an der Havel", "municipality", 52.41), districtCode: "12051000" }, { ...row("Leipzig", "municipality", 51.34), districtCode: "14713000" }, { ...row("Cottbus", "municipality", 51.76), districtCode: "12052000" }];
       held(rows);
       const r = await call("check_weather_warnings", { place: "Leipziger Straße 1, Leipzig, Sachsen", language: "en" });
       expect(body(r)).toContain('Leipzig (measured from the town centre — I found no "Leipziger Straße 1" there)');
-      expect(query("listPlaces").at(-1)).toMatchObject({ q: "Leipzig", kind: "municipality", state: "14" });
+      expect(query("resolvePlace").at(-1)).toMatchObject({ q: "Leipzig" });
       const c = await call("check_weather_warnings", { place: "36037 Cottbus, Brandenburg", language: "en" });
       expect(at()).toEqual(["51.34,9.4", "51.76,9.4"]);
       expect(body(c)).not.toContain("town centre");
@@ -1983,21 +1992,18 @@ describe("a town and a thing the place search does not hold", () => {
       await call("check_weather_warnings", { place: "Leipziger Straße 1, St. Wendel, Saarland", language: "en" });
       expect(at()).toEqual(["49.468,7.173"]);
     });
-    it("a town of exactly the name goes before one whose name goes on", async () => {
-      held([row("Halle an der Saale", "municipality", 51.48), row("Halle", "municipality", 52.06)]);
-      await call("check_weather_warnings", { place: "Leipziger Straße 1, Halle", language: "en" });
-      expect(at()).toEqual(["52.06,9.4"]);
-    });
-    it("two towns and no street: the far larger one, else the question which", async () => {
-      held([{ ...row("Köln", "municipality", 50.94), population: 1000000 }, { ...row("Burg", "municipality", 52.27), population: 20000 }, { ...row("Neuburg", "municipality", 48.73), population: 30000 }]);
-      const r = await call("check_weather_warnings", { place: "Köln, Burg", language: "en" });
-      expect(at()).toEqual(["50.94,9.4"]);
-      expect(body(r)).toContain('Köln (measured from the town centre — I found no "Burg" there)');
-      const said = await Promise.all(LANGUAGES.map((language) => call("check_weather_warnings", { place: "Neuburg, Burg", language })));
-      expect(at()).toHaveLength(1);
-      for (const a of said) expect(a.structuredContent).toMatchObject({ ambiguous: true, query: "Neuburg, Burg", candidates: [{ name: "Burg" }, { name: "Neuburg" }] });
+    it("two towns and no street: the question which, never the larger one unasked", async () => {
+      held([{ ...row("Köln", "municipality", 50.94), population: 1000000 }, { ...row("Burg", "municipality", 52.27), population: 20000 }]);
+      const said = await Promise.all(LANGUAGES.map((language) => call("check_weather_warnings", { place: "Köln, Burg", language })));
+      expect(at()).toEqual([]);
+      for (const a of said) expect(a.structuredContent).toMatchObject({ ambiguous: true, query: "Köln, Burg", candidates: [{ name: "Burg" }, { name: "Köln" }] });
       expect(new Set(said.map((a) => body(a).split("\n")[0])).size).toBe(LANGUAGES.length);
-      expect(body(said[LANGUAGES.indexOf("en")]!)).toContain('"Neuburg, Burg" names several places');
+      expect(body(said[LANGUAGES.indexOf("en")]!)).toContain('"Köln, Burg" names several places');
+    });
+    it("of several towns named one is shared: the question which of that name", async () => {
+      held([row("Burg", "municipality", 52.27), row("Burg", "municipality", 51.1)]);
+      expect((await call("check_weather_warnings", { place: "Nirgendheim, Burg", language: "en" })).structuredContent).toMatchObject({ ambiguous: true, query: "Burg", candidates: [{ lat: 52.27 }, { lat: 51.1 }] });
+      expect((await call("check_weather_warnings", { place: "Burg Nirgendheim", language: "en" })).structuredContent).toMatchObject({ ambiguous: true, query: "Burg" });
     });
     it("a town and a thing that is no town: the town", async () => {
       held([row("Köln", "municipality", 50.94)]);
@@ -2118,8 +2124,7 @@ describe("parity of four answers with today's server", () => {
      */
     function world(named: unknown[], near: unknown[], boards: (path: string) => unknown[] | "fail"): void {
       mockServer.use(handlerFor("listStopBoards", () => problem(404, "not_found")));
-      mockServer.use(handlerFor("listPlaces", (url) => HttpResponse.json({ ...exampleOf<Body>("listPlaces"), data: url.searchParams.get("q") === "Berlin"
-        ? [{ id: "1", name: "Berlin", kind: "municipality", location: { lat: 52.52, lon: 13.405 }, districtCode: "11000", sourceFamily: "bkg_gvisys" }] : [] })));
+      gazetteer([placeRow("Berlin", "municipality", 52.52, 13.405, { districtCode: "11000" }), ...(named as { name: string; location: { lat: number; lon: number } }[]).map((x) => placeRow(x.name, "stop", x.location.lat, x.location.lon, { nameEn: "Berlin Alexanderplatz" }))]);
       mockServer.use(handlerFor("listStations", (url) => HttpResponse.json({ ...exampleOf<Body>("listStations"), data: url.searchParams.get("q") !== null ? named : near })));
       mockServer.use(handlerFor("listStationDepartures", (url) => {
         const b = boards(url.pathname);
@@ -2133,10 +2138,10 @@ describe("parity of four answers with today's server", () => {
         ? [d({ delayMin: 2, expectedAt: "2026-11-24T18:44:00Z", realtime: true }), d({ cancelled: true, line: "S7" }), d({ delayMin: 0, realtime: true, line: "S3" }), d({ mode: "tram", line: "M4", destination: null, platform: null, noForecast: true })]
         : [d({ line: "U5", mode: "subway", destination: "U Hönow (Berlin)", platform: "2" })]));
       const r = await call("get_departures", { place: "Berlin Alexanderplatz", language: "en" });
-      expect(query("listStations")).toEqual([{ q: "Berlin Alexanderplatz", limit: "1", lang: "en" }, { at: "52.52,13.41", radius_m: "5000", limit: "40", lang: "en" }]);
+      expect(query("listStations")).toEqual([{ at: "52.52,13.41", radius_m: "5000", limit: "40", lang: "en" }]);
       // Today's words around a place: the window's end in the head, one line per stop, each departure indented.
       expect(body(r).split("\n")).toEqual([
-        "The nearest stops around Berlin Alexanderplatz (within 5 km) with their next departures until 20:40:",
+        "The nearest stops around S+U Alexanderplatz Bhf (Berlin) (within 5 km) with their next departures until 20:40:",
         "S+U Alexanderplatz Bhf (Berlin) (21 m) — stop_id 1:a:", "  19:42 S9 → Flughafen BER, platform 3, +2 min (expected 19:44)", "  19:42 S7 → Flughafen BER, platform 3, cancelled", "  19:42 S3 → Flughafen BER, platform 3, on time", "  19:42 tram M4 → destination not given, no forecast",
         "U Rotes Rathaus (Berlin) (0.4 km) — stop_id 1:b:", "  19:42 U5 → U Hönow (Berlin), platform 2, timetable",
         "More departures of one stop: get_departures with its stop_id.",
@@ -2248,21 +2253,8 @@ describe("parity of four answers with today's server", () => {
     it("a place the search misses and no stop holds: the town centre without a second search of the same words", async () => {
       world([], [st("1:a", "de:1:a", alex.name, 21)], () => [d({})]);
       const r = await call("get_departures", { place: "Berlin Nirgendwo", language: "en" });
-      expect(calls.filter((c) => c.operationId === "listPlaces").map((c) => c.url.searchParams.get("q"))).toEqual(["Berlin Nirgendwo", "Berlin"]);
+      expect(query("resolvePlace").map((c) => c["q"])).toEqual(["Berlin Nirgendwo", "Berlin"]);
       expect(body(r).split("\n")[0]).toBe('The nearest stops around Berlin (measured from the town centre — I found no "Nirgendwo" there) (within 5 km) with their next departures until 20:40:');
-    });
-    it("a stop of that name in another town than the place names is not taken: the town centre answers", async () => {
-      world([st("1:z", "de:2:z", "Alexanderplatz (Elsewhere)", 0, "07134")], [st("1:a", "de:1:a", alex.name, 21)], () => [d({})]);
-      const r = await call("get_departures", { place: "Berlin Alexanderplatz", language: "en" });
-      expect(body(r).split("\n")[0]).toMatch(/^The nearest stops around Berlin \(measured from the town centre/u);
-    });
-    it("a place naming no town says in its label that the point is a stop", async () => {
-      world([st("1:a", "de:1:a", "Alexanderplatz (Berlin)", 0)], [st("1:a", "de:1:a", alex.name, 21)], () => [d({})]);
-      for (const language of LANGS) {
-        expect(body(await call("get_departures", { place: "Alexanderplatz", language })).split("\n")[0]).toBe(language === "de"
-          ? "Die nächsten Haltestellen um Alexanderplatz (Haltestelle Alexanderplatz (Berlin)) (Umkreis 5 km) mit ihren nächsten Abfahrten bis 20:40:"
-          : "The nearest stops around Alexanderplatz (the stop Alexanderplatz (Berlin)) (within 5 km) with their next departures until 20:40:");
-      }
     });
   });
 });
@@ -2563,6 +2555,7 @@ describe("stations", () => {
       expect(body(en)).toBe('I know "Stuttgart Charlottenplatz" as a stop, but not as a DB station, and no lift or escalator status is published for this stop. Its step-free platforms, where surveyed: describe_station.');
       expect(en._meta).toMatchObject({ errorCode: "out_of_coverage" });
       expect(query("listStations")).toEqual([{ q: "Stuttgart Charlottenplatz", limit: "1", railway: "true", lang: "en" }, { q: "Stuttgart Charlottenplatz", limit: "1", lang: "en" }]);
+      expect(query("resolvePlace")).toHaveLength(2);
       expect(query("listStationFacilities")).toEqual([{ limit: "20", lang: "en" }]);
       expect(calls.find((c) => c.operationId === "listStationFacilities")?.url.pathname).toContain(encodeURIComponent("stop-charlottenplatz"));
       mockServer.use(handlerFor("listStationFacilities", () => problem(404, "not_found")));
@@ -3008,7 +3001,7 @@ describe("watch_situation: the target is the platform's key, resolved from the p
     expect(r).toMatchObject({ isError: true, content: [{ type: "text", text: 'Die Haltestelle "Nirgendwo" kenne ich nicht. Bitte den Namen so nennen, wie er am Schild steht, am besten mit Ort (z. B. "Fulda Bahnhof", "München, Marienplatz"). Es wurde keine Beobachtung geöffnet.' }] });
     expect(query("getWatch")).toEqual([]);
     // A name that carries a town (get_departures' rule): no such stop in that town.
-    mockServer.use(handlerFor("listPlaces", (url) => Response.json({ ...exampleOf("listPlaces"), data: url.searchParams.get("q") === "Berlin" ? [{ ...exampleOf<{ data: object[] }>("listPlaces").data[0], name: "Berlin" }] : [] })));
+    mockServer.use(handlerFor("listPlaces", (url) => Response.json({ ...exampleOf("listPlaces"), data: url.searchParams.get("q") === "Berlin" ? [{ ...exampleOf<{ data: object[] }>("listPlaces").data[0], name: "Berlin", kind: "municipality" }] : [] })));
     calls.length = 0;
     const town = await call("watch_situation", { kind: "station", key: "Berlin Alexanderplatz", language: "en" });
     expect(textOf(town)).toBe('I do not know a stop called "Berlin Alexanderplatz" in Berlin. Please give the name as it appears on the sign — I will not answer with a stop of that name in another town. No watch was opened.');
@@ -3129,7 +3122,7 @@ describe("a place given as a street and house number", () => {
       serve("getPlacesCoverage", { kinds: [], lands: [], addresses: [{ land: "Hessen", dataAsOf: "2026-11-01" }] });
       serve("listPlaces", []);
       await call("find_parking", { place: "Hauptstraße 12, Fulda", language });
-      expect(ops().slice(0, 3)).toEqual(["getPlacesCoverage", "resolvePlace", "listPlaces"]);
+      expect(ops().slice(0, 3)).toEqual(["getPlacesCoverage", "resolvePlace", "resolvePlace"]);
     });
   }
 });

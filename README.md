@@ -104,8 +104,8 @@ feeds and what is held back; the resource `viafrei://coverage` is the server's o
 - **Watches.** A watch lives in the conversation that opened it, at most 10 per conversation and 24 hours each.
   Your client shows its news when you ask, or at once if it supports MCP notifications; nothing is sent by e-mail.
 - **Not covered.** No journey from A to B, no tickets or fares, no e-scooters. ViaFrei is made for Germany: abroad it
-  knows only some stops and departures that stand in the German timetable data or that long-distance coaches serve. The
-  name of a foreign city can be taken for a German place with a similar name, so check the place the answer names.
+  knows only some stops and departures that stand in the German timetable data or that long-distance coaches serve. A
+  place is taken only when your text names it: for one of a similar name you are asked which you mean.
 
 ## 💬 A real answer
 

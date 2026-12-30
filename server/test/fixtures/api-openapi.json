@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "x-source": {
-    "comment": "Copied from the viafrei-api repository, api/openapi.json at the release tag v2.1.4.",
+    "comment": "Copied from the viafrei-api repository, api/openapi.json at the release tag v2.1.4. resolvePlace and the places of listPlaces (PlaceItem) are at the release tag v2.37.0.",
     "commit": "ad65bffe4a6ecdee6246170157734c5bd28a60ec"
   },
   "components": {
@@ -7815,6 +7815,12 @@
               "null"
             ]
           },
+          "geonameId": {
+            "description": "For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "id": {
             "type": "string"
           },
@@ -7827,6 +7833,7 @@
               "region",
               "state",
               "station_area",
+              "postcode",
               "other"
             ],
             "type": "string"
@@ -7837,6 +7844,14 @@
           },
           "location": {
             "$ref": "#/components/schemas/Position"
+          },
+          "match": {
+            "description": "exact: the text asked names the place: every word of it is a word of one of the place's names (its own, its English one) or a usual abbreviation of one (Frankfurt a.M.), the word for what the place is (Insel Sylt), or something true of it (its Land: München, Bayern); a Gemeinde may be named without what its official name adds (Frankfurt for Frankfurt am Main). similar: the place's name resembles the text or holds a part of it (Wienhausen for Wien); it may or may not be what was meant. When no place is exact, offer the similar ones as a question, and do not take one for the answer.",
+            "enum": [
+              "exact",
+              "similar"
+            ],
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -7854,11 +7869,24 @@
             "format": "int64",
             "type": "integer"
           },
+          "postcode": {
+            "description": "For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. The row is computed from OpenStreetMap's addresses (ODbL), not one of them. Absent for any other place.",
+            "examples": [
+              "10115"
+            ],
+            "pattern": "^[0-9]{5}$",
+            "type": "string"
+          },
+          "slug": {
+            "description": "For a municipality with a place page, that page's slug (koeln), the key getPlaceOverview takes and listCatalogue kind=places names. Absent for any other place.",
+            "type": "string"
+          },
           "sourceFamily": {
             "type": "string"
           }
         },
         "required": [
+          "match",
           "districtCode",
           "id",
           "name",
@@ -8878,7 +8906,7 @@
         "properties": {
           "data": {
             "additionalProperties": false,
-            "description": "The place; null when the text names no one place (none, or several alike).",
+            "description": "The place; null when the text names no one place (none, or several alike): meta.unresolved then says why.",
             "properties": {
               "alternatives": {
                 "description": "The other places of the same name the label names; empty when none.",
@@ -8898,6 +8926,13 @@
                 "description": "The kind of the place.",
                 "type": "string"
               },
+              "kreis": {
+                "description": "The Kreis a town lies in, in German, as listPlaces states it; null for any other place.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "label": {
                 "description": "What the answer says of the place, with its kind and the alternatives where the name is shared.",
                 "type": "string"
@@ -8908,6 +8943,13 @@
               "name": {
                 "description": "The place's name: the label without the other places of the same name.",
                 "type": "string"
+              },
+              "state": {
+                "description": "The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -8916,6 +8958,8 @@
               "kind",
               "location",
               "districtCode",
+              "state",
+              "kreis",
               "alternatives"
             ],
             "type": [
@@ -8927,13 +8971,122 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/ResolvePlaceMeta"
           }
         },
         "required": [
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "ResolvePlaceMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
+          "suggestions": {
+            "description": "Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does not name as it stands: offer them as a question, and take none for the answer. Empty when there are none, and beside a place.",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPlace"
+            },
+            "type": "array"
+          },
+          "unresolved": {
+            "description": "Why data is null; null when a place is given. outside_germany: the text names another country, alone or beside the place (Wien, Österreich). ambiguous: several places alike bear the name (meta.suggestions). not_found: no place held is called what the text says; what is merely similar is in meta.suggestions. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration.",
+            "enum": [
+              "ambiguous",
+              "outside_germany",
+              "not_found",
+              "address_not_found",
+              "house_number",
+              "no_coordinate",
+              "gazetteer_empty",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unresolved",
+          "suggestions",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -10531,6 +10684,37 @@
         ],
         "type": "object"
       },
+      "SourceStatement": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "description": "The official key of the Land, the Kreis or the Gemeinde the text speaks of (2, 5 or 8 digits); null when it is of none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family": {
+            "description": "The source family whose data the text is about, as in meta.attribution.",
+            "type": "string"
+          },
+          "text": {
+            "description": "What the source says of its data; the same text as in the family's notes.condition.",
+            "type": "string"
+          },
+          "textLanguage": {
+            "description": "The language of text (BCP 47): the one asked, or de where no translation is held.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "text",
+          "textLanguage",
+          "area"
+        ],
+        "type": "object"
+      },
       "SourcesEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -11669,6 +11853,36 @@
           "fromLocal",
           "until",
           "untilLocal"
+        ],
+        "type": "object"
+      },
+      "SuggestedPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "districtCode": {
+            "description": "The municipality key (AGS) of a town; null for any other place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Its kind.",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "description": "Its name, with the Land or the kind where several are alike.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "location",
+          "districtCode"
         ],
         "type": "object"
       },
@@ -20166,7 +20380,8 @@
                           },
                           "sourceFamily": "geonames",
                           "districtCode": "01",
-                          "ags": "01"
+                          "ags": "01",
+                          "match": "exact"
                         }
                       ],
                       "meta": {
@@ -20855,7 +21070,7 @@
     },
     "/v1/places/resolve": {
       "get": {
-        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place. Needs the scope places.",
+        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why; a place whose name is only similar to the text is never the answer and stands in meta.suggestions. Needs the scope places.",
         "operationId": "resolvePlace",
         "parameters": [
           {
@@ -20905,6 +21120,8 @@
                           "lon": 7.01625
                         },
                         "districtCode": "01",
+                        "state": null,
+                        "kreis": null,
                         "alternatives": []
                       },
                       "meta": {
@@ -20919,7 +21136,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -20940,12 +21158,15 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "unresolved": null,
+                        "suggestions": []
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/places/resolve"

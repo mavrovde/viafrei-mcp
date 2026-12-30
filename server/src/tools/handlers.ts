@@ -13,7 +13,7 @@ import { creditOf, sourceList, unabridgedOnly } from "../sources.js";
 import type * as T from "../api/types.js";
 import { apiFailure, berlinDateTime, berlinTime, checkedStamp, creditPlace, datedTime, decimalMark, eur, km, localDay, placeCreditsOf, standTime, roDe, toolError, toolResult, type Language, type Words, pick, TOOL_RESULT_CHARS } from "../presentation.js";
 import { afterYes, conditionNoteOf, isSidOffer, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../sid-consent.js";
-import { atParam, bool, isResult, looksLikeHouseNumber, num, OPTIONAL_READ_MS, optionalRead, placeMissing, placeUnknown, position, radiusM, str, strs, townCentre, type Args, type Handler, type Position, type ToolContext } from "./context.js";
+import { atParam, bool, isResult, looksLikeHouseNumber, num, OPTIONAL_READ_MS, optionalRead, placeMissing, position, radiusM, str, strs, type Args, type Handler, type Position, type ToolContext } from "./context.js";
 import { getDrivingRules } from "./driving-rules.js";
 import { landBySlug } from "../rules/lorry-ban-calendar.js";
 import { findNearby, kmText, nearestFirst } from "./nearby.js";
@@ -38,7 +38,8 @@ import { aroundText, asSummary, byLevel, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, 
 import { findSpeedCameras } from "./speed-cameras.js";
 import { getTrainDepartures } from "./trains.js";
 import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
-import { landOf, regionOf } from "./region.js";
+import { abroadAnswer, lookUp, stationNamed, type NamedStation } from "./named-place.js";
+import { landOf, regionOf, type Region } from "./region.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
 import { findCityParking } from "./city-lists.js";
@@ -2534,6 +2535,8 @@ const findPoi: Handler = async (args, ctx) => {
   const r = await ctx.api.get<T.Poi[]>("listPois", { name: str(args["name"]), in: inTown, at, radius_m: at === undefined ? undefined : radiusM(radiusKm), category: str(args["category"]), limit: num(args["limit"]), cursor: str(args["cursor"]) });
   const query = { name: str(args["name"]) ?? null, category: str(args["category"]) ?? null, in: inTown ?? null };
   // An empty page after a cursor is the end of the list, no count of it: found 0 and no total.
+  const elsewhere = r.data.length === 0 && inTown !== undefined ? await abroadAnswer(inTown, ctx) : undefined;
+  if (elsewhere !== undefined) return elsewhere;
   if (r.data.length === 0) return none(language, [r.meta], pick(language, { de: "Orte", en: "places", ru: `места`, bg: `места`, uk: `місця`, ro: `locuri`, tr: `yerler` }), { ...query, found: 0, ...(str(args["cursor"]) === undefined ? { total: 0 } : {}), results: [] }, at === undefined ? undefined : searchedLine(radiusKm, (from ?? "").replace(/^\((.*)\)$/u, "$1"), language));
   const total = r.meta.page?.total;
   const next = r.meta.page?.nextCursor ?? null;
@@ -2584,15 +2587,16 @@ const findAddress: Handler = async (args, ctx) => {
     // credits nothing and lists found 0. The contract's coverage names the Länder the addresses cover.
     const cov = await ctx.api.get<T.PlacesCoverageData>("getPlacesCoverage", {});
     if (cov.data.addresses.length === 0) return toolResult(ADDRESS_WORDS[language].notLoaded, [], language, { structured: { found: 0, query: str(args["query"]) } });
+    const elsewhere = q === undefined ? undefined : await abroadAnswer(q, ctx);
+    if (elsewhere !== undefined) return elsewhere;
     return none(language, [r.meta], pick(language, { de: "Adressen", en: "addresses", ru: `адреса`, bg: `адреси`, uk: `адреси`, ro: `adrese`, tr: `adresler` }));
   }
   return toolResult(addressAnswer(str(args["query"]) ?? "", r.data.addresses, language, r.data.objects), [r.meta], language);
 };
 
 /** The official region code the contract's `area` wants: given as one, a region name through listPlaces, or a position through describeLocation. */
-async function areaCode(args: Args, ctx: ToolContext): Promise<{ code: string | undefined; metas: DataMeta[] }> {
-  const { code, metas } = await regionOf(args, ctx);
-  return { code, metas };
+async function areaCode(args: Args, ctx: ToolContext): Promise<Pick<Region, "code" | "metas" | "refusal">> {
+  return regionOf(args, ctx);
 }
 
 /**
@@ -2666,39 +2670,36 @@ function withoutFamilies(metas: readonly DataMeta[], families: ReadonlySet<strin
 }
 
 /**
- * The station a station tool asks about: an EVA number or a name, through the API's station search. `railway`
+ * The station a station tool asks about: by its number as given, or the one its name names (stationNamed). `railway`
  * keeps the DB stations only, as today's station facilities check resolves a name (a bus stop of the same name
  * is no station with lifts DB reports); a stop board asks every stop.
  */
-async function stationOf(args: Args, ctx: ToolContext, railway = false): Promise<Envelope<T.Station[]>> {
-  const eva = str(args["eva_no"]) ?? str(args["stop_id"]);
+async function stationOf(args: Args, ctx: ToolContext, railway = false): Promise<NamedStation> {
+  const code = str(args["eva_no"]) ?? str(args["stop_id"]);
   const q = str(args["station"]) ?? str(args["stop"]);
-  return ctx.api.get<T.Station[]>("listStations", { code: eva, q: eva === undefined ? q : undefined, limit: 1, railway: railway ? "true" : undefined });
+  if (code === undefined && q !== undefined) return stationNamed(q, ctx, railway);
+  const r = await ctx.api.get<T.Station[]>("listStations", { code, limit: 1, railway: railway ? "true" : undefined });
+  return { station: r.data[0], meta: r.meta };
 }
 
-/**
- * The town a stop's name carries ("München, Marienplatz", "Hauptbahnhof München", "Köln Nippes"), as today's
- * server reads it (main get_departures.ts, the town out of the question): a part before a comma, else a word,
- * that the place search knows as a municipality of exactly that name. undefined when none is one.
- */
 /** Verbatim from today's server (get_departures.ts unknownInTown). */
 const STOP_IN_TOWN: Record<Language, (q: string, town: string) => string> = {
   de: (q, town) => `In ${town} finde ich keine Haltestelle "${q}". Bitte den Namen so nennen, wie er am Schild steht — eine gleichnamige Haltestelle in einem anderen Ort nenne ich nicht.`,
   en: (q, town) => `I do not know a stop called "${q}" in ${town}. Please give the name as it appears on the sign — I will not answer with a stop of that name in another town.`, ru: (q, town) => `В ${town} я не знаю остановки "${q}". Назовите имя так, как оно написано на табличке — остановку с таким же названием в другом месте я не назову.`, bg: (q, town) => `В ${town} не познавам спирка "${q}". Посочете името така, както е изписано на табелата — спирка със същото име в друго място няма да посоча.`, uk: (q, town) => `У ${town} я не знаю зупинки "${q}". Назвіть ім'я так, як воно написане на табличці — зупинку з такою самою назвою в іншому місці я не назву.`, ro: (q, town) => `Nu cunosc o stație numită "${q}" în ${town}. Dați numele așa cum apare pe indicator — nu răspund cu o stație cu același nume din altă localitate.`, tr: (q, town) => `${town} içinde "${q}" adlı bir durak bilmiyorum. Lütfen adı tabelada yazdığı gibi verin — başka bir yerdeki aynı adlı durakla yanıt vermem.`,
 };
 
+/**
+ * The town a stop's name carries ("München, Marienplatz", "Hauptbahnhof München", "Köln Nippes"), as today's server
+ * reads it (main get_departures.ts, the town out of the question): a part before or after a comma, else a word, that
+ * the place resolver says is a town's name. undefined when none is one.
+ */
 async function townIn(q: string, ctx: ToolContext): Promise<string | undefined> {
-  return (await townPlace(q, ctx))?.name;
-}
-
-async function townPlace(q: string, ctx: ToolContext): Promise<T.PlaceItem | undefined> {
   const comma = q.split(",").map((p) => p.trim()).filter((p) => p !== "");
   const words = q.split(/[\s,]+/u).filter((w) => w.length >= 3 && !/\d/u.test(w));
   // At most four reads, on the not-found path only.
   for (const candidate of [...new Set([...(comma.length > 1 ? comma : []), ...words])].slice(0, 4)) {
-    const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: candidate, kind: "municipality", limit: 1 });
-    const p = r.data[0];
-    if (p !== undefined && p.name.toLocaleLowerCase("de") === candidate.toLocaleLowerCase("de")) return p;
+    const { place } = await lookUp(candidate, ctx);
+    if (place?.kind === "municipality") return place.name;
   }
   return undefined;
 }
@@ -2708,39 +2709,6 @@ export const NEAR_RADIUS_M = 5000;
 export const NEAR_STOPS = 8;
 const NEAR_PER_STOP = 4;
 const NEAR_WINDOW_MIN = 60;
-
-/** The point a place names: the place search first, else a stop of that name, else today's town-centre reading. */
-async function nearPoint(args: Args, ctx: ToolContext): Promise<{ at: LatLon; label: string; metas: DataMeta[] } | CallToolResult> {
-  const { language } = ctx;
-  const place = num(args["lat"]) === undefined ? str(args["place"]) : undefined;
-  // A street and house number keeps today's resolver and its refusal where no address data is held.
-  if (place === undefined || looksLikeHouseNumber(place)) {
-    const pos = await position(args, ctx);
-    if (isResult(pos)) return pos;
-    return { at: pos.at, label: aroundText(pos.label, pos.at), metas: [] };
-  }
-  const p = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: place, limit: 1 });
-  if (p.data[0] !== undefined) { creditPlace(p.meta.attribution); return { at: p.data[0].location, label: p.data[0].name, metas: [] }; }
-  const s = await ctx.api.get<T.Station[]>("listStations", { q: place, limit: 1 });
-  const stop = s.data[0];
-  if (stop !== undefined) {
-    // A place that names a town takes a stop of that name only in that town (today's get_departures rule);
-    // a place naming no town says that its point is a stop.
-    const town = await townPlace(place, ctx);
-    if (town === undefined) return { at: stop.location, label: pick(language, { de: `${place} (Haltestelle ${stop.name})`, en: `${place} (the stop ${stop.name})`, ru: `${place} (остановка ${stop.name})`, bg: `${place} (спирка ${stop.name})`, uk: `${place} (зупинка ${stop.name})`, ro: `${place} (stația ${stop.name})`, tr: `${place} (${stop.name} durağı)` }), metas: [s.meta] };
-    if (inTown(stop, town)) return { at: stop.location, label: place, metas: [s.meta] };
-  }
-  // The place search already missed the whole place: its town centre, never a second read of the same words.
-  const centre = await townCentre(place, ctx);
-  if (centre === undefined) return placeUnknown(ctx, place);
-  if (isResult(centre)) return centre;
-  return { at: centre.at, label: aroundText(centre.label, centre.at), metas: [] };
-}
-
-/** A stop lies in a town: the same Kreis key where both carry one, else the town's name in the stop's. */
-const inTown = (stop: T.Station, town: T.PlaceItem): boolean => (stop.districtCode && town.districtCode
-  ? stop.districtCode === town.districtCode
-  : stop.name.toLocaleLowerCase("de").includes(town.name.toLocaleLowerCase("de")));
 
 /**
  * listStopBoards: the API chooses the stops around a position (today's choice, the API's job) and reads their
@@ -2813,21 +2781,22 @@ function besideBoards(coaches: Envelope<T.CoachesData> | undefined, boards: read
 }
 
 /** No stop near: said as ever, and the coaches that leave within their wider radius after it. */
-function noStops(pt: { label: string; metas: DataMeta[] }, read: DataMeta, coaches: Envelope<T.CoachesData> | undefined, language: Language): CallToolResult {
+function noStops(pt: { label: string }, read: DataMeta, coaches: Envelope<T.CoachesData> | undefined, language: Language): CallToolResult {
   const beside = besideBoards(coaches, [], new Date(), language);
   const searched = [searchedLine(NEAR_RADIUS_M / 1000, pt.label, language), ...beside.lines].join("\n");
-  return none(language, [...pt.metas, read, ...beside.metas], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }), undefined, searched);
+  return none(language, [read, ...beside.metas], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }), undefined, searched);
 }
 
 /** With a place or a position: the nearest stops (one per stop code) with their next departures, as today's answer. */
 async function departuresNear(args: Args, ctx: ToolContext): Promise<CallToolResult> {
   const { language } = ctx;
-  const pt = await nearPoint(args, ctx);
-  if (isResult(pt)) return pt;
+  const pos = await position(args, ctx);
+  if (isResult(pos)) return pos;
+  const pt = { at: pos.at, label: aroundText(pos.label, pos.at) };
   const [one, coaches] = await Promise.all([stopBoards(pt.at, args, ctx), coachesNear(pt.at, ctx)]);
   if (one !== undefined) {
     if (one.data.stops.length === 0) return noStops(pt, one.meta, coaches, language);
-    return nearAnswer(pt.label, one.data.stops, [...pt.metas, one.meta], language, coaches);
+    return nearAnswer(pt.label, one.data.stops, [one.meta], language, coaches);
   }
   const near = await ctx.api.get<T.Station[]>("listStations", { at: atParam(pt.at), radius_m: NEAR_RADIUS_M, limit: 40 });
   const seen = new Set<string>();
@@ -2841,7 +2810,7 @@ async function departuresNear(args: Args, ctx: ToolContext): Promise<CallToolRes
   for (const b of boards) if (b.status === "rejected" && !(b.reason instanceof ApiError)) throw b.reason;
   if (boards.every((b) => b.status === "rejected")) return apiFailure((boards[0] as PromiseRejectedResult).reason, language);
   const rows = stops.map((s, i) => { const b = boards[i]!; return { name: s.name, stopId: s.id, distanceM: s.distanceM, departures: b.status === "fulfilled" ? b.value.data.departures : null }; });
-  const metas = [...pt.metas, near.meta, ...boards.flatMap((b) => (b.status === "fulfilled" ? [b.value.meta] : []))];
+  const metas = [near.meta, ...boards.flatMap((b) => (b.status === "fulfilled" ? [b.value.meta] : []))];
   return nearAnswer(pt.label, rows, metas, language, coaches);
 }
 
@@ -2866,11 +2835,11 @@ const getDepartures: Handler = async (args, ctx) => {
   }
   // One way in (departuresRefusal): without a stop or stop_id, a place or a position was given.
   if (!given("stop") && !given("stop_id")) return departuresNear(args, ctx);
-  const stations = await stationOf(args, ctx);
-  const station = stations.data[0];
+  const { station, meta: read, refusal: unsure } = await stationOf(args, ctx);
+  if (unsure !== undefined) return unsure;
   if (station === undefined) {
     const asked = str(args["stop"]) ?? str(args["stop_id"]);
-    if (asked === undefined) return none(language, [stations.meta], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }));
+    if (asked === undefined) return none(language, [read], pick(language, { de: "Haltestellen", en: "stops", ru: `остановки`, bg: `спирки`, uk: `зупинки`, ro: `stații`, tr: `duraklar` }));
     // Today's server reads a town out of the stop's name and says the stop is not in THAT town.
     const town = str(args["stop"]) === undefined ? undefined : await townIn(asked, ctx);
     return town === undefined ? NOT_KNOWN.stop(asked, language) : toolError(STOP_IN_TOWN[language](asked, town), "not_found");
@@ -2880,7 +2849,7 @@ const getDepartures: Handler = async (args, ctx) => {
   beside.catch(() => undefined);
   const r = await ctx.api.get<T.Board>("listStationDepartures", { stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), modes: strs(args["modes"]), limit: num(args["limit"]) });
   const other = r.data.departures.length === 0 ? await modesElsewhere(args, ctx, station) : null;
-  return boardAnswer(other ?? r, [stations.meta, (other ?? r).meta], language, await beside);
+  return boardAnswer(other ?? r, [read, (other ?? r).meta], language, await beside);
 };
 
 /**
@@ -2940,19 +2909,19 @@ const FACILITIES_LIMIT = 20;
 const checkStationFacilities: Handler = async (args, ctx) => {
   const { language } = ctx;
   if (noStation(args)) return NEED_STATION(language);
-  const stations = await stationOf(args, ctx, true);
-  const station = stations.data[0];
+  const { station, meta: read, refusal } = await stationOf(args, ctx, true);
   const facility = str(args["facility"]);
   const kind = facility === "any" ? undefined : facility;
   // Today's default list length, sent so the counts and the list agree on it.
   const limit = num(args["limit"]) ?? FACILITIES_LIMIT;
   if (station === undefined) {
     const asked = str(args["station"]) ?? str(args["eva_no"]);
-    if (asked === undefined) return none(language, [stations.meta], pick(language, { de: "Bahnhöfe", en: "stations", ru: `вокзалы`, bg: `гари`, uk: `вокзали`, ro: `gări`, tr: `istasyonlar` }));
+    if (asked === undefined) return none(language, [read], pick(language, { de: "Bahnhöfe", en: "stations", ru: `вокзалы`, bg: `гари`, uk: `вокзали`, ro: `gări`, tr: `istasyonlar` }));
     const name = str(args["station"]);
     // No DB station of that name: a stop of it (a tram or U-Bahn stop) is known, and its lifts are read where any are published.
-    const stop = name === undefined ? undefined : (await ctx.api.get<T.Station[]>("listStations", { q: name, limit: 1 })).data[0];
-    if (stop === undefined) return NOT_KNOWN.facilityStation(asked, language);
+    const any = name === undefined ? undefined : await stationNamed(name, ctx, false);
+    const stop = any?.station;
+    if (stop === undefined) return refusal ?? any?.refusal ?? NOT_KNOWN.facilityStation(asked, language);
     const own = await ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: stop.id, kind, limit })
       .catch((err: unknown) => { if (err instanceof ApiError && err.kind === "not_found") return null; throw err; });
     if (own !== null && own.data.counts.active + own.data.counts.inactive + own.data.counts.unknown > 0) {
@@ -2989,13 +2958,14 @@ const describeStation: Handler = async (args, ctx) => {
   if (noStation(args)) return NEED_STATION(language);
   // The DB station of that name first ("Leipzig Hbf" is the station, not the tram stop in front of it); a stop otherwise.
   const railway = await stationOf(args, ctx, true);
-  const stations = railway.data.length > 0 ? railway : await stationOf(args, ctx);
-  const station = stations.data[0];
+  const { station, meta: found, refusal } = railway.station === undefined ? await stationOf(args, ctx) : railway;
   if (station === undefined) {
+    const unsure = railway.refusal ?? refusal;
+    if (unsure !== undefined) return unsure;
     const eva = str(args["eva_no"]);
     const name = str(args["station"]);
     if (eva !== undefined) return NOT_KNOWN.eva(eva, language);
-    return name === undefined ? none(language, [stations.meta], pick(language, { de: "Bahnhöfe", en: "stations", ru: `вокзалы`, bg: `гари`, uk: `вокзали`, ro: `gări`, tr: `istasyonlar` })) : NOT_KNOWN.station(name, language);
+    return name === undefined ? none(language, [found], pick(language, { de: "Bahnhöfe", en: "stations", ru: `вокзалы`, bg: `гари`, uk: `вокзали`, ro: `gări`, tr: `istasyonlar` })) : NOT_KNOWN.station(name, language);
   }
   const n = num(args["departures"]) ?? STATION_DEPARTURES;
   // The API lists at least one departure (getStationPage's minimum is 1): 0 asks for its least, and the board is left out.
@@ -3009,7 +2979,7 @@ const describeStation: Handler = async (args, ctx) => {
     ctx.api.get<T.StationFacilitiesData>("listStationFacilities", { stationId: station.id }),
     n > 0 ? ctx.api.get<T.Board>("listStationDepartures", { stationId: station.id, limit: n }) : Promise.resolve(null),
   ]);
-  return toolResult(stationPageText(language, station, fac, board), [stations.meta, fac.meta, ...(board === null ? [] : [board.meta])], language);
+  return toolResult(stationPageText(language, station, fac, board), [found, fac.meta, ...(board === null ? [] : [board.meta])], language);
 };
 
 const LAT_LON = /^-?\d{1,2}(\.\d+)?,\s*-?\d{1,3}(\.\d+)?$/u;
@@ -3098,14 +3068,14 @@ async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promis
   }
   if (kind === "place" || kind === "weather") return { target: key.replace(/\s/g, "") };
   if (kind === "station" && !/^[\w:-]*\d[\w:-]*$/u.test(key)) {
-    const found = await ctx.api.get<T.Station[]>("listStations", { q: key, limit: 1 });
-    const first = found.data[0];
-    if (first === undefined) return stopNotFound(key, ctx);
+    const { station: first, refusal } = await stationNamed(key, ctx, false);
+    if (first === undefined) return refusal ?? stopNotFound(key, ctx);
     return { target: first.id, resolved: { from: key, label: first.name, what: { de: `Haltestelle ${first.name}`, en: `the stop ${first.name}`, ru: `остановка ${first.name}`, bg: `спирка ${first.name}`, uk: `зупинка ${first.name}`, ro: `stația ${first.name}`, tr: `${first.name} durağı` } } };
   }
   if (kind === "charger" && !(/\d/u.test(key) && !/\s/u.test(key))) return chargerByPlace(key, ctx);
   if (kind === "region") {
-    const { code, metas } = await areaCode({ region: key }, ctx);
+    const { code, metas, refusal } = await areaCode({ region: key }, ctx);
+    if (refusal !== undefined) return refusal;
     if (code === undefined) return toolError(pick(ctx.language, { de: `Die Region „${key}“ habe ich nicht gefunden. Es wurde keine Beobachtung geöffnet.`, en: `I could not find the region "${key}". No watch was opened.`, ru: `Регион «${key}» я не нашёл. Наблюдение не открыто.`, bg: `Не намерих региона „${key}“. Не е отворено наблюдение.`, uk: `Регіон «${key}» я не знайшов. Спостереження не відкрито.`, ro: `Nu am găsit regiunea „${key}”. Nu a fost deschisă nicio urmărire.`, tr: `"${key}" bölgesini bulamadım. İzleme açılmadı.` }), "not_found");
     if (/^[0-9]{2,12}$/u.test(key)) return { target: code };
     for (const m of metas) creditPlace(m.attribution ?? []);
