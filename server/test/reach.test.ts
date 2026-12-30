@@ -140,6 +140,12 @@ describe("the reach fits the place", () => {
     expect([lorryReachKm("lorry"), lorryReachKm("long_lorry")]).toEqual([5, 25]);
   });
 
+  it("VIAFREI_TOWN_REACH_M is a whole number of metres from 1000 to 50000, else refused at boot; unset, the default stands", () => {
+    for (const m of [1_000, 50_000]) expect(apiConfigFromEnv({ VIAFREI_TOWN_REACH_M: ` ${m} ` }).townReachM).toBe(m);
+    expect(apiConfigFromEnv({ VIAFREI_TOWN_REACH_M: " " })).not.toHaveProperty("townReachM");
+    for (const bad of ["999", "50667", "15 km", "1500.5", "-15000", "0x3a98"]) expect(() => apiConfigFromEnv({ VIAFREI_TOWN_REACH_M: bad }), bad).toThrow(/VIAFREI_TOWN_REACH_M/u);
+  });
+
   it("VIAFREI_ROAD_REACH_KM is refused at boot when it is not what it says", () => {
     expect(apiConfigFromEnv({ VIAFREI_ROAD_REACH_KM: "town=6, city=50,point=1" }).roadReachKm).toEqual({ town: 6, city: 50, point: 1 });
     expect(apiConfigFromEnv({ VIAFREI_ROAD_REACH_KM: " " })).not.toHaveProperty("roadReachKm");

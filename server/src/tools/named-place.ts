@@ -114,7 +114,7 @@ function abroad(q: string, suggestions: readonly T.SuggestedPlace[], language: L
 /** Why the names are offered: several places bear the asked name, or several stops do; the text names several places; none bears it and these are near it; or a place is named and these are its stations. */
 export type Offer = "alike" | "stops" | "several" | "similar" | "stations";
 
-/** A name offered: a place, or a station with the ids a tool takes it by; its Kreis where a read said it. */
+/** A name offered: a place, or a station with the ids a tool takes it by (stop_id, eva_no); its Kreis where a read said it. */
 export type Offered = T.SuggestedPlace & { readonly kreis?: string | null; readonly stopId?: string | null; readonly evaNo?: string | null };
 
 /**
@@ -204,7 +204,7 @@ function offerLine(p: Offered, language: Language): string {
   const land = landOf(p, language);
   const kreis = p.kreis == null || p.kreis === land || p.name.includes(p.kreis) ? null : kreisWord(p.kreis, language);
   const parts = [KIND_WORD()[p.kind]?.[language], land !== null && p.name.includes(land) ? null : land, kreis, `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`];
-  return `${p.name} — ${parts.filter((x): x is string => typeof x === "string").join(", ")}`;
+  return `${p.name} — ${parts.filter((x): x is string => typeof x === "string").join(", ")}${p.stopId == null ? "" : ` — stop_id ${p.stopId}`}`;
 }
 
 /** A country's name as it is compared: the place names' fold, no article, ae, oe and ue read as umlauts, the Turkish dotless i as i. */
@@ -254,7 +254,7 @@ export type NamedStation = { readonly station: T.Station | undefined; readonly m
 /** A station's name as it is compared, "Hauptbahnhof" and "Hbf" as one word, as the station search reads them. */
 const stationFold = (name: string): string => normalizeName(name).replace(/\bhauptbahnhof\b/gu, "hbf");
 
-const offered = (s: T.Station): Offered => ({ name: s.name, kind: "stop", location: s.location, districtCode: s.districtCode ?? null, stopId: s.stopCode, evaNo: s.eva });
+const offered = (s: T.Station): Offered => ({ name: s.name, kind: "stop", location: s.location, districtCode: s.districtCode ?? null, stopId: s.id, evaNo: s.eva });
 
 /** A station with the Kreis it stands in, which tells it from another of its name; without it where that read fails. */
 async function inItsKreis(s: T.Station, ctx: ToolContext): Promise<{ row: Offered; meta: DataMeta }> {
@@ -279,10 +279,11 @@ async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContex
 
 /**
  * The main station of a town, as the resolver reads "<town> Hbf" ("Frankfurt (Main) Hbf" for Frankfurt am Main): where
- * it names a station within the town's reach, never the one of a namesake elsewhere.
+ * it names a station within the town's reach, never the one of a namesake elsewhere. The resolver gives no extent of a
+ * town, so the reach is a distance from its centre (VIAFREI_TOWN_REACH_M); all it does is keep a namesake's station out.
  */
 async function mainStation(town: string, centre: LatLon, only: Params, ctx: ToolContext): Promise<NamedStation | undefined> {
-  const townReachM = 15_000;
+  const townReachM = ctx.api.config.townReachM ?? 15_000;
   const { place } = await lookUp(`${town} Hbf`, ctx);
   if (place === undefined || !["station_area", "stop"].includes(place.kind ?? "") || metres(place.at, centre) > townReachM) return undefined;
   const found = await stationAt(place.name ?? `${town} Hbf`, place.at, only, ctx);
@@ -313,8 +314,9 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: read, ...only });
   const bearers = data.filter((s) => stationFold(s.name) === stationFold(q));
-  // One a place: the stops of one station bear its name side by side.
-  const places = bearers.filter((s, i) => bearers.findIndex((o) => metres(o.location, s.location) <= atStationM()) === i);
+  // One a place: the stops of one station bear its name side by side. The railway's stations first, as whichStation says them.
+  const ranked = [...bearers.filter((s) => s.eva !== null), ...bearers.filter((s) => s.eva === null)];
+  const places = ranked.filter((s, i) => ranked.findIndex((o) => metres(o.location, s.location) <= atStationM()) === i);
   if (places.length > 1) {
     const shown = await Promise.all(places.slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
     const rows = [...shown.map((s) => s.row), ...places.slice(OFFERED).map(offered)];

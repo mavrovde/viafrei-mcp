@@ -451,6 +451,13 @@ function render(catalogue) {
 
     w(...uriSection('## Resources', 'URI', resources, resource => resource.uri));
     w(...uriSection('## Resource templates', 'URI template', resourceTemplates, template => template.uriTemplate));
+    w(
+        '`viafrei://place/{query}` holds a list of the places the text names. Where it',
+        'names none, it holds an object: `found` (0), `query` and `candidates`, up to',
+        'three places to choose between (none when nothing is near the name), with',
+        '`ambiguous` or `outsideGermany` set to `true` where that is the reason.',
+        ''
+    );
 
     w(
         '## Prompts',

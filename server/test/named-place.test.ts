@@ -9,7 +9,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../src/api/types.js";
 import { loadCatalogue } from "../src/catalogue.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
-import { countryIn } from "../src/tools/named-place.js";
+import { apiConfigFromEnv } from "../src/api/client.js";
+import { countryIn, stationNamed } from "../src/tools/named-place.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { gazetteer, row } from "./gazetteer.js";
 import { connect, textOf } from "./harness.js";
@@ -241,6 +242,26 @@ describe("a town named as a station", () => {
       expect((r.structuredContent?.["candidates"] as { name: string }[]).map((c) => c.name)).toEqual(["Alexanderplatz", "Hackescher Markt", "Jannowitzbrücke"]);
     }
   });
+  it("whose main station stands 14.9 km from its centre is answered there; at 15.1 km it is asked about", async () => {
+    // A thousandth of a degree of latitude is 111.2 m.
+    for (const [km, taken] of [[14.9, true], [15.1, false]] as const) {
+      const lat = 52.5186 + km / 111.195;
+      world([], [BERLIN, row("Berlin Hbf", "station_area", lat, 13.4081)], [...THERE.slice(0, 4), station("Berlin Hbf", lat, 13.4081)]);
+      calls.length = 0;
+      await call("get_departures", { stop: "Berlin", language: "en" });
+      expect(calls.some((c) => c.operationId === "listStationDepartures"), `${km} km`).toBe(taken);
+    }
+  });
+  it("the setting moves that limit", async () => {
+    const from = apiConfigFromEnv({ VIAFREI_API_URL: "http://alpha.example", VIAFREI_API_KEY: "k", VIAFREI_TOWN_REACH_M: "1000" });
+    const api = { config: from, get: async (op: string, q: Record<string, unknown>) => {
+      if (op === "resolvePlace") return { data: { ...(q["q"] === "Berlin" ? BERLIN : HBF), label: q["q"] }, meta: {} };
+      return { data: q["q"] === "Berlin" ? [] : THERE.slice(0, 1), meta: {} };
+    } };
+    const asked = await stationNamed("Berlin", { api, language: "en" } as never, true);
+    expect(asked.station).toBeUndefined();
+    expect((await stationNamed("Berlin", { api: { ...api, config: {} }, language: "en" } as never, true)).station).toBeDefined();
+  });
   it("with no main station is asked about, its railway stations before the stops nearer by, and with one search", async () => {
     const few = [THERE[3]!, THERE[2]!, station("Nikolaiviertel", 52.5165, 13.4085, null)];
     for (const [tool, names] of [["get_departures", ["Jannowitzbrücke", "Rotes Rathaus", "Nikolaiviertel"]], ["describe_station", ["Jannowitzbrücke"]], ["check_station_facilities", ["Jannowitzbrücke"]]] as const) {
@@ -282,7 +303,8 @@ describe("a stop's name borne in several towns", () => {
         const { candidates, ...head } = r.structuredContent as { candidates: object[] };
         expect(head, `${tool} ${language}`).toMatchObject({ ambiguous: true, query: "Rathaus" });
         expect(candidates.map((c) => (c as { kreis: string }).kreis).sort(), tool).toEqual(["Hamburg", "Köln"]);
-        expect(candidates[0], tool).toMatchObject({ name: "Rathaus", stopId: "de:Rathaus" });
+        expect(candidates[0], tool).toMatchObject({ name: "Rathaus", stopId: expect.stringMatching(/^1:Rathaus/u) });
+        for (const c of candidates) expect(textOf(r), tool).toContain(` — stop_id ${(c as { stopId: string }).stopId}`);
         expect(textOf(r), tool).toContain("Köln");
       }
     }
@@ -290,8 +312,16 @@ describe("a stop's name borne in several towns", () => {
     located();
     expect(textOf(await call("get_departures", { stop: "Rathaus", language: "de" })).split("\n").slice(0, 3)).toEqual([
       "„Rathaus“ heißen mehrere Haltestellen, ich rate nicht. Welche ist gemeint? Bitte mit dem Ort davor erneut fragen („Ort, Rathaus“):",
-      "1. Rathaus — Haltestelle, Hamburg, 53.55060, 9.99370", "2. Rathaus — Haltestelle, Nordrhein-Westfalen, Köln, 50.93800, 6.95900",
+      "1. Rathaus — Haltestelle, Hamburg, 53.55060, 9.99370 — stop_id 1:Rathaus53.5506", "2. Rathaus — Haltestelle, Nordrhein-Westfalen, Köln, 50.93800, 6.95900 — stop_id 1:Rathaus50.938",
     ]);
+  });
+  it("offers the railway's station before the stops the search lists first", async () => {
+    const stops = [48, 49, 50].map((lat) => station("Rathaus", lat, 9, null)), rail = station("Rathaus", 51, 9);
+    world([], [], [...stops, rail]);
+    located();
+    const r = await call("get_departures", { stop: "Rathaus", language: "en" });
+    expect((r.structuredContent?.["candidates"] as { lat: number }[]).map((c) => c.lat)).toEqual([51, 48, 49]);
+    expect(r.structuredContent?.["candidates"]).toMatchObject([{ evaNo: "8000001" }, {}, {}]);
   });
   it("borne in one place alone, or beside longer names, is taken directly", async () => {
     for (const [q, held] of [["Rathaus", [HAMBURG, SIDE]], ["Fulda", [station("Fulda", 50.555, 9.684), station("Fulda Aschenberg", 50.57, 9.66)]], ["Köln Hbf", STATIONS]] as const) {

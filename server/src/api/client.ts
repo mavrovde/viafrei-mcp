@@ -25,6 +25,8 @@ export type ApiConfig = {
   readonly optionalReadMs?: number;
   /** How far a road question about a place looks, where it is not the default (tools/reach.ts). */
   readonly roadReachKm?: Partial<RoadReach>;
+  /** How far from a town's centre its main station may stand, in metres (tools/named-place.ts). */
+  readonly townReachM?: number;
   /** How long the API's list of sources is used before it is read again, in seconds (sources.ts). */
   readonly sourcesRefreshS?: number;
 };
@@ -54,6 +56,8 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
   const refresh = env["VIAFREI_SOURCES_REFRESH_S"]?.trim() ?? "";
   if (refresh !== "" && !(/^\d+$/u.test(refresh) && Number(refresh) >= 10 && Number(refresh) <= 86_400)) throw new Error("VIAFREI_SOURCES_REFRESH_S must be a whole number of seconds, from 10 to 86400");
   const reach = env["VIAFREI_ROAD_REACH_KM"]?.trim() ?? "";
+  const town = env["VIAFREI_TOWN_REACH_M"]?.trim() ?? "";
+  if (town !== "" && !(/^\d+$/u.test(town) && Number(town) >= 1_000 && Number(town) <= 50_000)) throw new Error("VIAFREI_TOWN_REACH_M must be a whole number of metres, from 1000 to 50000");
   return {
     baseUrl: (env["VIAFREI_API_URL"]?.trim() || DEFAULT_API_URL).replace(/\/+$/, ""),
     key: key === "" ? null : key,
@@ -61,6 +65,7 @@ export function apiConfigFromEnv(env: Record<string, string | undefined> = proce
     ...(paged === "" ? {} : { pagedReadMs: Number(paged) }),
     ...(optional === "" ? {} : { optionalReadMs: Number(optional) }),
     ...(reach === "" ? {} : { roadReachKm: roadReachFromEnv(reach) }),
+    ...(town === "" ? {} : { townReachM: Number(town) }),
     ...(refresh === "" ? {} : { sourcesRefreshS: Number(refresh) }),
   };
 }

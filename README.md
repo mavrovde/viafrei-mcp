@@ -363,6 +363,9 @@ Pick one in your client's prompt menu and fill in the blanks; it calls the right
 are rendered from a dated snapshot of it, and CI fails if either drifts from that
 snapshot. Ask any MCP client for `tools/list` to see what is live this minute.
 
+`viafrei://place/{query}` holds a JSON list of the places the text names, or, where it names none, an object:
+`{"found": 0, "query": …, "candidates": […]}`, with up to three places to choose between.
+
 ### Worked use cases
 
 Walkthroughs that chain several tools, each naming what comes back:
@@ -649,6 +652,7 @@ front and list its public origin in `MCP_ALLOWED_ORIGINS` and `MCP_PUBLIC_URL`.
 | `VIAFREI_API_PAGED_READ_MS` | `8000` | a read of several API pages as a whole (100 ms to 60 s); past it the answer is what was read, said as not all |
 | `VIAFREI_API_OPTIONAL_READ_MS` | `2500` | a read an answer can do without: the long-distance coaches beside a stop, what road authorities publish around a place (100 ms to 15 s); past it the answer is given without it |
 | `VIAFREI_ROAD_REACH_KM` | `point=2,town=5,city=8,area=25` | how many kilometres around a place `check_road_status` and `find_roadworks_ahead` look: a stop, an address or a junction; a town; a city; a Kreis or a region. Each from 1 to 50; a part left out keeps its default. Every answer says the radius it read |
+| `VIAFREI_TOWN_REACH_M` | `15000` | how many metres from a town's centre its main station may stand for a town asked as a station ("Berlin") to be answered there (1000 to 50000). It only keeps the station of another town of the same name out: the place resolver gives no extent of a town |
 | `VIAFREI_SOURCES_REFRESH_S` | `600` | how long the API's list of sources is used before it is read again (10 to 86400 s); a read that fails leaves the last good one in use |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8787` | the bind (`HOST`, `PORT` are read when these are unset) |
 | `MCP_ALLOW_PUBLIC` | `0` | `1` allows a bind beyond loopback; without it the process refuses to start |
