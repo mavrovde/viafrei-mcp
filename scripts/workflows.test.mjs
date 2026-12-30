@@ -273,8 +273,10 @@ console.log("Stryker's own test configuration");
     check("a hanging test fails before Stryker's own limit", testMs > 0 && testMs < stryker.timeoutMS);
     check('a mutant has time for the whole suite while others run beside it', stryker.timeoutFactor >= 3);
     check('the files share one worker, and every file starts with fresh modules', /isolate: false/u.test(own) && own.includes('test/fresh-modules.ts') && existsSync(join(ROOT, 'server/test/fresh-modules.ts')));
-    // Stryker changes the sources in place, so a test that reads them would see its code and fail the first run.
-    check('the test that reads the sources is left out there', /exclude:\s*\[\s*\.\.\.configDefaults\.exclude,\s*"test\/static-tables\.test\.ts"\s*\]/u.test(own) && existsSync(join(ROOT, 'server/test/static-tables.test.ts')));
+    // Stryker changes the sources in place, so a case that reads them would see its code and fail the first run.
+    check('the cases that read the sources are left out there alone, by one variable and no list of names', !main.includes('SOURCES_INSTRUMENTED') && /SOURCES_INSTRUMENTED:\s*"1"/u.test(own) && !/\bexclude:/u.test(own)
+        && /itReadsSources = it\.skipIf\(process\.env\["SOURCES_INSTRUMENTED"\] === "1"\)/u.test(read('server/test/source-text.ts')));
+    check('and a test holds every other test file to that one way of reading them', /it\("no other test file reads a file under src"/u.test(read('server/test/source-text.test.ts')));
 }
 
 console.log(`\n${String(passed())} passed, ${String(failures.length)} failed`);

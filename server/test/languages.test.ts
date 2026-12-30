@@ -10,8 +10,6 @@
  * The API is asked in German for the five, but for the reads whose publishers' messages it has in every one of them
  * (MESSAGE_READS): those are asked in the answer's language; its legal texts stay verbatim.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import ts from "typescript";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { calls, mockServer, speaking } from "./api-mock.js";
@@ -23,9 +21,9 @@ import { loadCatalogue } from "../src/catalogue.js";
 import { LANGUAGES, apiLanguageOf, languageOf } from "../src/presentation.js";
 import { normalisePromptArguments } from "../src/prompts/arguments.js";
 import { answerIn, languageArg } from "../src/prompts/types.js";
+import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
 
 const FURTHER = ["ru", "bg", "uk", "ro", "tr"] as const;
-const ROOT = join(import.meta.dirname, "..");
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -145,14 +143,6 @@ describe("language codes", () => {
   });
 });
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) return sources(p);
-    return name.endsWith(".ts") && !name.endsWith(".test.ts") ? [p] : [];
-  });
-}
-
 const keyOf = (p: ts.ObjectLiteralElementLike, src: ts.SourceFile): string | null =>
   (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p) || ts.isMethodDeclaration(p)) && p.name !== undefined
     ? p.name.getText(src).replace(/^["']|["']$/gu, "") : null;
@@ -225,16 +215,16 @@ export function twoWayTexts(file: string, text: string): string[] {
 }
 
 describe("the source carries the seven languages", () => {
-  const files = sources(join(ROOT, "src")).map((p) => ({ file: relative(ROOT, p).split("\\").join("/"), text: readFileSync(p, "utf8") }));
+  const files = () => sourceFiles().map((file) => ({ file, text: sourceText(file) }));
 
-  it("reads the tools' sources", () => {
-    expect(files.filter((f) => f.file.startsWith("src/tools/")).length).toBeGreaterThan(30);
+  itReadsSources("reads the tools' sources", () => {
+    expect(files().filter((f) => f.file.startsWith("src/tools/")).length).toBeGreaterThan(30);
   });
-  it("every table keyed by language has all seven keys, none of them empty", () => {
-    expect(files.flatMap((f) => languageTables(f.file, f.text))).toEqual([]);
+  itReadsSources("every table keyed by language has all seven keys, none of them empty", () => {
+    expect(files().flatMap((f) => languageTables(f.file, f.text))).toEqual([]);
   });
-  it("no text is chosen German-or-English by a two-way branch", () => {
-    expect(files.flatMap((f) => twoWayTexts(f.file, f.text))).toEqual([]);
+  itReadsSources("no text is chosen German-or-English by a two-way branch", () => {
+    expect(files().flatMap((f) => twoWayTexts(f.file, f.text))).toEqual([]);
   });
   it("a planted table without a key, or with an empty one, is refused; a full one passes", () => {
     const full = `const W = { de: "Ja", en: "Yes", ru: "Да", bg: "Да", uk: "Так", ro: "Da", tr: "Evet" };`;

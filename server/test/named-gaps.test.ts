@@ -22,6 +22,7 @@ import { noAlertBlock } from "../src/tools/transit-words.js";
 import { extractOf, keysOf, parkingTownsOf, sourcesOf } from "../scripts/gen-road-gaps.mjs";
 import { exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect } from "./harness.js";
+import { sourceText } from "./source-text.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-22T21:00:00Z")); });
@@ -59,7 +60,7 @@ describe("the towns are the register's", () => {
   it("both generated files are what the generator writes from the register's rows", () => {
     const written = sourcesOf(register.gaps, register.keys) as Record<string, string>;
     expect(Object.keys(written)).toEqual(["road-gap-towns.ts", "parking-gap-towns.ts"]);
-    for (const [name, text] of Object.entries(written)) expect(readFileSync(join(import.meta.dirname, "../src/content", name), "utf8"), name).toBe(text);
+    for (const [name, text] of Object.entries(written)) expect(sourceText(`src/content/${name}`), name).toBe(text);
     expect(extractOf(register.gaps)).toEqual(register.gaps);
   });
   it("every listed town is found by its key, and answers", () => {

@@ -23,7 +23,7 @@ afterAll(() => mockServer.close());
 
 const WHEN = "2026-03-30T00:00:00Z";
 const LANGS = ["de", "en"] as const;
-const settled = () => http.post(`${API_BASE}/v1/refreshes`, () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, source: TRAIN_BOARD_SOURCE } }, { status: 201 }));
+const settled = () => handlerFor("createRefresh", () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, source: TRAIN_BOARD_SOURCE } }, { status: 201 }));
 const ops = (): string[] => calls.map((c) => c.operationId);
 
 const dep = (o: Record<string, unknown> = {}) => ({
@@ -215,7 +215,7 @@ describe("the refresh", () => {
   it("failed for every part, nothing fresh, German: an error naming that DB is not reachable and that none is held", async () => {
     const failed = exampleOf<Body>("getRefresh");
     mockServer.use(
-      http.post(`${API_BASE}/v1/refreshes`, () => HttpResponse.json({ ...failed, data: { ...failed.data, state: "failed", reason: "upstream https://api.viafrei.de/x?key=1" } }, { status: 201 })),
+      handlerFor("createRefresh", () => HttpResponse.json({ ...failed, data: { ...failed.data, state: "failed", reason: "upstream https://api.viafrei.de/x?key=1" } }, { status: 201 })),
       boards({ "8001001": { fresh: false, fetchedAt: null, ageSeconds: null, departures: [] } }),
     );
     const r = await ask({ eva_no: "8001001", language: "de" });
@@ -225,28 +225,28 @@ describe("the refresh", () => {
 
   it("a refresh that cannot be read again counts as still running; German wording", async () => {
     mockServer.use(
-      http.post(`${API_BASE}/v1/refreshes`, () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending", id: "7" } }, { status: 202 })),
+      handlerFor("createRefresh", () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending", id: "7" } }, { status: 202 })),
       handlerFor("getRefresh", () => problem(503, "unavailable")),
       boards({ "8001001": { fresh: false, fetchedAt: "2026-03-29T23:40:00Z", ageSeconds: null, departures: [] } }),
     );
     const r = await ask({ eva_no: "8001001", language: "de" });
     expect(r.isError).toBeUndefined();
-    expect(ops()).toEqual(["listStations", "getRefresh", "getTrainBoard"]);
+    expect(ops()).toEqual(["listStations", "createRefresh", "getRefresh", "getTrainBoard"]);
     expect(body(r)).toBe("Für Schömpingbach Hbf liegt gerade keine aktuelle Abfahrtstafel der DB vor; die neueste ist vom 30.03.2026, 01:40. Die Aktualisierung läuft noch – bitte gleich noch einmal fragen.");
   });
 
   it("a wait already spent asks the refresh no second time", async () => {
     mockServer.use(
-      http.post(`${API_BASE}/v1/refreshes`, () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending" } }, { status: 202 })),
+      handlerFor("createRefresh", () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending" } }, { status: 202 })),
       boards({ "8001001": { fresh: false, fetchedAt: null, ageSeconds: null, departures: [] } }),
     );
     const r = await ask({ eva_no: "8001001" }, { totalMs: 0, pollMs: 5 });
-    expect(ops()).toEqual(["listStations", "getTrainBoard"]);
+    expect(ops()).toEqual(["listStations", "createRefresh", "getTrainBoard"]);
     expect(textOf(r)).toContain("The refresh is still running");
   });
 
   it("a refresher that is rate limited: the tool says to wait, no board is read", async () => {
-    mockServer.use(http.post(`${API_BASE}/v1/refreshes`, () => problem(429, "rate-limited")));
+    mockServer.use(handlerFor("createRefresh", () => problem(429, "rate-limited")));
     const r = await ask({ eva_no: "8001001" });
     expect(r.isError).toBe(true);
     expect(textOf(r)).toBe("Too many requests right now – please ask again in a minute.");
@@ -254,13 +254,13 @@ describe("the refresh", () => {
   });
 
   it("a refresher that does not answer: the board as the API holds it", async () => {
-    mockServer.use(http.post(`${API_BASE}/v1/refreshes`, () => HttpResponse.error()));
+    mockServer.use(handlerFor("createRefresh", () => HttpResponse.error()));
     const r = await ask({ eva_no: "8001001" });
     expect(body(r)).toBe("Departures from Schömpingbach Hbf (2026-03-30 02:00 to 03:00):\n2026-03-30 02:12 ICE 578 → Hamburg-Altona, platform 4, on time");
   });
 
   it("a number the refresher refuses, in German", async () => {
-    mockServer.use(http.post(`${API_BASE}/v1/refreshes`, () => problem(400, "invalid-parameter", "x", ["body.subject.eva"])));
+    mockServer.use(handlerFor("createRefresh", () => problem(400, "invalid-parameter", "x", ["body.subject.eva"])));
     const r = await ask({ eva_no: "1234567", language: "de" });
     expect(textOf(r)).toBe("Die DB-Fahrplanschnittstelle kennt keinen Bahnhof mit der Nummer 1234567. Bitte den Bahnhofsnamen nennen.");
   });
@@ -361,7 +361,7 @@ describe("structuredContent: the shape the server sent before the move", () => {
   });
 
   it("a board that is not current: no departure, DB marked as not answered", async () => {
-    mockServer.use(http.post(`${API_BASE}/v1/refreshes`, () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending" } }, { status: 202 })),
+    mockServer.use(handlerFor("createRefresh", () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending" } }, { status: 202 })),
       handlerFor("getRefresh", () => HttpResponse.json({ ...exampleOf<Body>("getRefresh"), data: { ...exampleOf<Body>("getRefresh").data, state: "pending" } })),
       boards({ "8001001": { fresh: false, fetchedAt: "2026-03-29T23:40:00Z", ageSeconds: 1_200, departures: [] } }));
     const r = await ask({ eva_no: "8001001" }, { totalMs: 20, pollMs: 5 });

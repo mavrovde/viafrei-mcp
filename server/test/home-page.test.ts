@@ -4,7 +4,6 @@
  * must equal the .html it is made from, and the page's catalogue must equal what the server registers.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,6 +15,7 @@ import { HOME_PAGE_HTML } from "../src/content/home-page.js";
 import { homePageCsp, inlineScripts, wantsHtml } from "../src/home-page.js";
 import { API_BASE } from "./api-mock.js";
 import { connect, TEST_KEY } from "./harness.js";
+import { sourceText } from "./source-text.js";
 
 const appFetch = undiciFetch as unknown as typeof fetch;
 const running: Server[] = [];
@@ -40,7 +40,7 @@ const sha = (s: string): string => `'sha256-${createHash("sha256").update(s, "ut
 
 describe("the compiled-in page", () => {
   it("equals content/home-page.html byte for byte (rerun scripts/gen-home-page.mjs after an edit)", () => {
-    expect(HOME_PAGE_HTML).toBe(readFileSync(new URL("../src/content/home-page.html", import.meta.url), "utf8"));
+    expect(HOME_PAGE_HTML).toBe(sourceText("src/content/home-page.html"));
   });
 
   it("is a full English document with the ViaFrei icon and names the endpoint", () => {

@@ -20,9 +20,8 @@ function refreshExample(status: "201" | "202", name: string): Body {
 const posted: unknown[] = [];
 /** createRefresh answering `respond`, recording each body it was sent. */
 const createRefresh = (respond: () => Response) =>
-  http.post(`${API_BASE}/v1/refreshes`, async ({ request }) => {
+  handlerFor("createRefresh", async (_url, request) => {
     posted.push(await request.json());
-    calls.push({ operationId: "createRefresh", url: new URL(request.url), headers: request.headers });
     return respond();
   });
 
