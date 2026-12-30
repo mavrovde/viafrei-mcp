@@ -43,10 +43,10 @@ console.log("the shards");
   const st = (n, seconds) => Array.from({ length: n }, (_, i) => ({ range: `src/a.ts:${i + 1}-${i + 1}`, seconds }));
   check("no statement, no shard", shardsFor([]).length === 0);
   check("a small change is one shard", shardsFor(st(5, 10)).length === 1);
-  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(195, 10)).length === PARALLEL);
-  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 10)).length === 137 && shardsFor(st(1500, 10)).every((s) => s.seconds <= SHARD_S));
+  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(195, 20)).length === PARALLEL);
+  check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 20)).length === 137 && shardsFor(st(1500, 20)).every((s) => s.seconds <= SHARD_S));
   check("a long piece of one line does not stop the plan", shardsFor([...st(3, 10), { range: "src/b.ts:1-9", seconds: 4000 }]).length === 2);
-  check("and does not make the others longer", shardsFor([...st(600, 10), { range: "src/b.ts:1-9", seconds: 200 }]).filter((s) => s.seconds > SHARD_S).length === 1);
+  check("and does not make the others longer", shardsFor([...st(600, 20), { range: "src/b.ts:1-9", seconds: 400 }]).filter((s) => s.seconds > SHARD_S).length === 1);
 }
 
 console.log("a cut statement");
@@ -209,7 +209,9 @@ console.log("the costs file");
   const text = "export const a = (x) => x + 1;\nexport const b = [1, 2, 3];\n";
   const m = (line, status, isStatic) => ({ id: "1", status, static: isStatic, coveredBy: ["t"], location: { start: { line } } });
   const c = costsOf({ "src/a.ts": { mutants: [m(1, "Killed", false), m(2, "Survived", true), m(2, "Survived", true)] } }, () => text, "run 1");
-  check("a static mutant that lives is dear, and the file keeps its score", c.statements["src/a.ts#b"] === 22 && c.files["src/a.ts"].score === 33.33, JSON.stringify(c));
+  const seen = (status) => costsOf({ "src/a.ts": { mutants: [{ ...m(1, status, false), coveredBy: Array(300).fill("t") }] } }, () => text, "run 1").files["src/a.ts"].perNode;
+  check("a mutant nobody detects costs more than one the first test kills: all its tests run to their end", seen("Survived") > 4 * seen("Killed"));
+  check("a static mutant that lives is dear, and the file keeps its score", c.statements["src/a.ts#b"] === 48 && c.files["src/a.ts"].score === 33.33, JSON.stringify(c));
 }
 
 console.log("static mutants");

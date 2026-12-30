@@ -37,15 +37,14 @@ export const UNTESTED = 10;
 export const PARALLEL = 18;
 export const PARALLEL_FULL = 8;
 /**
- * What a shard holds at most, in seconds of GitHub's faster runner. The slower one, which a third of the shards of run
- * 51709698086 got, needs twice as long, and a shard about 100 s before its first mutant. A mutant that hangs costs its
- * whole time limit, which no figure here knows: at 240 s one shard of 83 ran into the job's 15 minutes, twice (run
- * 51817235637), and the others took up to 11. A change that WAVE_S holds in one wave is judged with its users and tests,
- * a larger one alone. Two test runners share a machine since 2.22.2, not four (stryker.config.mjs), so both are
- * smaller (170 and 205 before): of the 98 shards of run 52209168868 the longest took 14.5 minutes with four.
+ * What a shard holds at most, in seconds of mutants as mutation-costs.mjs counts them. A shard needs about 150 s more
+ * before its first mutant, and GitHub's slower runner up to 1.7 times as long, so 220 ends within about 10 of the job's
+ * 15 minutes, which leaves room for a mutant that hangs. Until 2.24.2 the figure was 110 of an estimate that did not know
+ * what an undetected mutant costs: a shard called 107 s took 10 minutes, and on two slower machines more than 15.
+ * A change that WAVE_S holds in one wave is judged with its users and tests, a larger one alone.
  */
-export const WAVE_S = 110;
-export const SHARD_S = 110;
+export const WAVE_S = 220;
+export const SHARD_S = 220;
 /** A statement is cut into pieces of about this many seconds. */
 export const PIECE_S = 120;
 /**

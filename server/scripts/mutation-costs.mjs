@@ -13,17 +13,18 @@ import { fileURLToPath } from "node:url";
 import { SERVER, inScope, statementsOf } from "./mutation-scope.mjs";
 
 /**
- * Seconds of a shard per mutant on GitHub's faster runner: a fixed part and one for each test that covers it, fitted to
- * the ten shards run 51709698086 finished (each within a fifth of it, but for one that was a third quicker). A static
- * mutant runs the suite up to the first test that fails; one no test covers runs nothing.
+ * Seconds of a shard per mutant, beside about 150 s a shard needs before its first one: a fixed part and one for each test
+ * that covers it, fitted by least squares to the 179 shards run 52750438366 finished (median error 15 %). A mutant nobody
+ * detects runs every test that covers it to the end, nine times the cost of one the first test kills; a static mutant
+ * runs the suite up to the first test that fails; one no test covers runs nothing.
  */
-const COST = { mutant: 0.27, coveringTest: 0.0016, staticKilled: 3.4, staticAlive: 11 };
+const COST = { mutant: 0.57, killedTest: 0.0022, survivedTest: 0.019, staticKilled: 2.9, staticAlive: 24 };
 /** A statement within this many seconds of its file's average has no line of its own. */
 const NEAR = 3;
 
 export const cost = (m) => {
   if (m.static === true) return m.status === "Killed" ? COST.staticKilled : COST.staticAlive;
-  return m.status === "NoCoverage" ? 0 : COST.mutant + COST.coveringTest * (m.coveredBy ?? []).length;
+  return m.status === "NoCoverage" ? 0 : COST.mutant + (m.status === "Survived" ? COST.survivedTest : COST.killedTest) * (m.coveredBy ?? []).length;
 };
 const DETECTED = new Set(["Killed", "Timeout"]);
 const SCORED = new Set(["Killed", "Timeout", "Survived", "NoCoverage"]);
