@@ -174,7 +174,7 @@ const lampWord = (lamp: string | undefined, language: Language): string => wordO
 /** Today's railReasonLine; "" for a kind of reason not known here. */
 export function railReasonLine(r: T.RailReason, language: Language): string {
   const w = W()[language].ampelWhy;
-  const side = (s: "dep" | "arr" | "both" | undefined): string => (s === undefined || s === "both" ? "" : ` (${s === "dep" ? w.dep : w.arr})`);
+  const side = (s: "dep" | "arr" | "both" | undefined): string => (s === "dep" || s === "arr" ? ` (${w[s]})` : "");
   switch (r.kind) {
     case "late": return w.late(LATE_OVER_MIN, r.n ?? 0, r.of ?? 0) + side(r.side);
     case "cancelled": return w.cancelled(r.n ?? 0, r.of ?? 0) + side(r.side);
