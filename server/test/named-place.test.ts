@@ -70,6 +70,27 @@ const ARGUMENTS: readonly (readonly [tool: string, argument: string, rest?: Reco
 /** No similar name to take: a town the API matches by its very name (find_poi's `in`, find_address), the rules' own list of cities, and a watch of this session. */
 const BY_NAME_ONLY = ["find_poi in", "find_address query", "get_driving_rules city", "stop_watch key"];
 
+describe("the town of a Land named beside it is credited to the source of its row", () => {
+  const credit = (family: string) => ({ family, text: `Places: ${family}`, licence: "CC BY 4.0" });
+  /** What the answer of a tool credits for "Neustadt, Hessen", a town only the place search is asked for. */
+  const credited = async (sourceFamily: string, families: readonly string[]): Promise<string[]> => {
+    const town = row("Neustadt", "municipality", 50.85, 9.11, { districtCode: "06534019", sourceFamily, match: "exact" });
+    world();
+    mockServer.use(handlerFor("listPlaces", () => HttpResponse.json({ data: [town], meta: { ...exampleOf<{ meta: object }>("listPlaces").meta, attribution: families.map(credit) } })));
+    const r = await call("find_charging_station", { place: "Neustadt, Hessen", language: "en" });
+    expect(textOf(r)).toContain("Neustadt");
+    const all = `${textOf(r)}\n${String(r._meta?.["attribution"])}`;
+    return ["bkg", "geonames", "osm"].filter((f) => all.includes(`Places: ${f}`));
+  };
+  it("its own credit alone among several", async () => {
+    expect(await credited("geonames", ["bkg", "geonames", "osm"])).toEqual(["geonames"]);
+    expect(await credited("bkg", ["bkg"])).toEqual(["bkg"]);
+  });
+  it("every credit of the read where none names its source: none is dropped", async () => {
+    expect(await credited("another", ["bkg", "geonames"])).toEqual(["bkg", "geonames"]);
+  });
+});
+
 describe("a place is taken only when the text names it", () => {
   it("every argument of the catalogue that takes a place in words is held here", () => {
     const words = new Set(["place", "near", "region", "station", "stop", "query", "key", "in", "city"]);
