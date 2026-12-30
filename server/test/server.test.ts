@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpResponse } from "msw";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
+import { gazetteer, row } from "./gazetteer.js";
 import { connect, textOf } from "./harness.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -74,6 +75,19 @@ describe("resources", () => {
     const r = await read("viafrei://place/K%C3%B6ln%20Hbf");
     expect(query("listPlaces")).toEqual([{ q: "Köln Hbf", limit: "5" }]);
     expect(JSON.parse(r.text)).toEqual(ex("listPlaces"));
+  });
+  it("viafrei://place/<name>: only a place the text names; else what the resolver knows, or an honest no with the names near it", async () => {
+    const koeln = row("Köln", "municipality", 50.94, 6.96), street = row("Züricher Straße", "station_area", 48.81, 9.2);
+    const of = async (name: string): Promise<unknown> => JSON.parse((await read(`viafrei://place/${encodeURIComponent(name)}`)).text);
+    gazetteer([koeln, street, row("Neustadt", "municipality", 54.1, 10.8), row("Neustadt", "municipality", 49.7, 12.2)], ["Wien, Österreich"], { "Kölner Dom": [row("Kölner Dom", "poi", 50.941, 6.958)], Burg: [koeln, street] });
+    expect(await of("Köln")).toEqual([{ ...koeln, match: "exact" }]);
+    expect(await of("Kölner Dom")).toEqual([{ name: "Kölner Dom", kind: "poi", location: { lat: 50.941, lon: 6.958 }, districtCode: null }]);
+    expect(await of("Zürich")).toEqual({ found: 0, query: "Zürich", candidates: [{ name: "Züricher Straße", kind: "station_area", location: street.location, districtCode: null }] });
+    expect(await of("Burg")).toMatchObject({ found: 0, ambiguous: true, candidates: [{ name: "Köln" }, { name: "Züricher Straße" }] });
+    expect(await of("Wien, Österreich")).toEqual({ found: 0, query: "Wien, Österreich", outsideGermany: true, candidates: [] });
+    expect(await of("Xyzhausen")).toEqual({ found: 0, query: "Xyzhausen", candidates: [] });
+    mockServer.use(handlerFor("listPlaces", () => problem(404, "feature-disabled")));
+    await expect(read("viafrei://place/K%C3%B6ln")).rejects.toThrow();
   });
 
   it("a session's watches: the list, one watch read from the API, and a watch that is not there", async () => {

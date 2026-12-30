@@ -12,7 +12,7 @@ import type * as T from "../api/types.js";
 import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, radiusM, str, type Handler } from "./context.js";
 import { haversineM } from "./location.js";
-import { lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
+import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
 import { searchedLine } from "./reach.js";
 import { aroundText } from "./weather-words.js";
 
@@ -144,26 +144,31 @@ export const findPlace: Handler = async (args, ctx) => {
   const query = str(args["query"]) ?? "";
   const kindArg = str(args["kind"]);
   let at: string | undefined;
+  let from: T.PlaceItem["location"] | undefined;
   let around = "";
   if (str(args["near"]) !== undefined || num(args["lat"]) !== undefined) {
     const pos = await position(args, ctx, "near");
     if (isResult(pos)) return pos;
-    at = atParam(pos.at);
+    from = pos.at;
+    at = atParam(from);
     around = aroundText(pos.label, pos.at);
   }
   const radiusKm = num(args["radius_km"]);
-  const r = await ctx.api.get<T.PlaceItem[]>("listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
+  const r = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
   // The places the text names, as the API marks them. One of a merely similar name is none of them: with nothing else
   // held, what the resolver knows by that text (a landmark, an address, another country) is said, else which is meant.
   const named = r.data.filter((p) => p.match !== "similar");
   if (named.length === 0) {
     const found = await lookUp(query, ctx);
-    if (found.place !== undefined && kindArg === undefined) {
+    const distanceM = found.place === undefined || from === undefined ? undefined : haversineM(from.lat, from.lon, found.place.at.lat, found.place.at.lon);
+    // A place known, but farther from `near` than asked, is not found there; nor is one of a similar name what was asked.
+    const outside = distanceM !== undefined && radiusKm !== undefined && distanceM > radiusKm * 1000;
+    if (found.place !== undefined && kindArg === undefined && !outside) {
       const { at: point, label, name, kind, code } = taken(found);
-      return toolResult([c.one(query), `1. ${line({ id: "", name: label ?? name ?? query, kind: KIND_WORD()[kind ?? ""] === undefined ? "" : kind!, location: point, districtCode: code ?? null, sourceFamily: "" }, language, false)}`].join("\n"), [NO_META], language, { asOf: null });
+      return toolResult([c.one(query), `1. ${line({ id: "", name: label ?? name ?? query, kind: KIND_WORD()[kind ?? ""] === undefined ? "" : kind!, location: point, districtCode: code ?? null, sourceFamily: "", ...(distanceM === undefined ? {} : { distanceM }) }, language, true)}`].join("\n"), [NO_META], language, { asOf: null });
     }
     if (found.place === undefined && found.why === "outside_germany") return unnamedAnswer(query, found, language)!;
-    if (r.data.length > 0) return whichOne(query, onePerPlace(r.data), [r.meta], language, "similar");
+    if (r.data.length > 0 && !outside) return whichOne(query, onePerPlace(r.data), [r.meta], language, "similar");
     // Today's server tells "this name is not in the index" from "no index is loaded" (placeGazetteerLoaded).
     const cov = await ctx.api.get<T.PlacesCoverageData>("getPlacesCoverage", {});
     return toolResult(cov.data.kinds.length === 0 ? c.empty : `${c.none(query)}${at === undefined || radiusKm === undefined ? "" : ` ${searchedLine(radiusKm, around, language)}`}`, [r.meta], language, { structured: { found: 0, query } });

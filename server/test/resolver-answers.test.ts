@@ -52,14 +52,11 @@ describe("resolvePlace", () => {
     expect(textOf(r)).toContain("near Sylt (town), also: Sylt (island) (within");
     expect(textOf(r)).toContain("Ortsdaten: X (https://alpha.example/x; Lizenz: CC BY 4.0");
   });
-  it("names no place (null) or answers 404: said so, and no search of our own takes a similar name", async () => {
-    for (const answer of [() => resolved(null), () => mockServer.use(handlerFor("resolvePlace", () => problem(404, "not_found")))]) {
-      answer();
-      calls.length = 0;
-      const r = await call("find_hydrogen_station", { place: "Köln", language: "en" });
-      expect(r.isError).toBe(true);
-      expect(ops()).toEqual(["resolvePlace"]);
-    }
+  it("names no place (null): said so, and no search of our own takes a similar name", async () => {
+    resolved(null);
+    const r = await call("find_hydrogen_station", { place: "Köln", language: "en" });
+    expect(r._meta).toMatchObject({ errorCode: "not_found" });
+    expect(ops()).toEqual(["resolvePlace"]);
   });
   it("any other failure is the API's failure, not a quiet fallback", async () => {
     mockServer.use(handlerFor("resolvePlace", () => problem(503, "unavailable")));

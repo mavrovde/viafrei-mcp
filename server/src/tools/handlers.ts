@@ -2909,12 +2909,13 @@ const FACILITIES_LIMIT = 20;
 const checkStationFacilities: Handler = async (args, ctx) => {
   const { language } = ctx;
   if (noStation(args)) return NEED_STATION(language);
-  const { station, meta: read, refusal } = await stationOf(args, ctx, true);
+  const { station, meta: read, refusal, settled } = await stationOf(args, ctx, true);
   const facility = str(args["facility"]);
   const kind = facility === "any" ? undefined : facility;
   // Today's default list length, sent so the counts and the list agree on it.
   const limit = num(args["limit"]) ?? FACILITIES_LIMIT;
   if (station === undefined) {
+    if (settled) return refusal!;
     const asked = str(args["station"]) ?? str(args["eva_no"]);
     if (asked === undefined) return none(language, [read], pick(language, { de: "Bahnhöfe", en: "stations", ru: `вокзалы`, bg: `гари`, uk: `вокзали`, ro: `gări`, tr: `istasyonlar` }));
     const name = str(args["station"]);
@@ -2958,7 +2959,7 @@ const describeStation: Handler = async (args, ctx) => {
   if (noStation(args)) return NEED_STATION(language);
   // The DB station of that name first ("Leipzig Hbf" is the station, not the tram stop in front of it); a stop otherwise.
   const railway = await stationOf(args, ctx, true);
-  const { station, meta: found, refusal } = railway.station === undefined ? await stationOf(args, ctx) : railway;
+  const { station, meta: found, refusal } = railway.station === undefined && railway.settled === undefined ? await stationOf(args, ctx) : railway;
   if (station === undefined) {
     const unsure = railway.refusal ?? refusal;
     if (unsure !== undefined) return unsure;

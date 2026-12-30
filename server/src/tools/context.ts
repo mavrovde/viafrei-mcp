@@ -6,7 +6,7 @@ import type { OperationId } from "../api/operations.js";
 import type { PlaceItem, PlacesCoverageData, SuggestedPlace } from "../api/types.js";
 import { toolError, type Language } from "../presentation.js";
 import { LAENDER, onePerPlace } from "./find-place.js";
-import { lookUp, NO_META, taken, unnamedAnswer, whichOne, type Named } from "./named-place.js";
+import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne, type Named, type Offered } from "./named-place.js";
 import { placeWordsOf } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -187,7 +187,7 @@ export function namedTowns(q: string): { towns: { town: string; thing: string }[
 const isStreet = (part: string): boolean => /(?:stra(?:ß|ss)e|str\.?|weg|platz|allee|gasse|ring|damm|ufer|chaussee)$/iu.test(part);
 
 /** The towns a name is: the one it names, or those it names alike; none is said by no row. */
-type Towns = { readonly one?: Named; readonly rows: readonly SuggestedPlace[]; readonly metas: readonly DataMeta[] };
+type Towns = { readonly one?: Named; readonly rows: readonly Offered[]; readonly metas: readonly DataMeta[] };
 
 /**
  * The towns of a part of a text, by its very name. The resolver says it, but for two things it is not asked: the towns
@@ -204,12 +204,12 @@ async function townsNamed(town: string, land: string | undefined, ctx: ToolConte
   } else if (land === undefined) {
     return found.why === "ambiguous" ? { rows: found.suggestions, metas: [found.meta] } : { rows: [], metas: [] };
   }
-  const { data, meta } = await ctx.api.get<PlaceItem[]>("listPlaces", { q: town, kind: "municipality", limit: 10, ...(land === undefined ? {} : { state: land }) });
+  const { data, meta } = await byName<PlaceItem[]>(ctx.api, "listPlaces", { q: town, kind: "municipality", limit: 10, ...(land === undefined ? {} : { state: land }) });
   const rows = onePerPlace(data.filter((p) => p.match === "exact"));
   const only = rows.length === 1 ? rows[0]! : undefined;
   return {
     ...(only === undefined ? {} : { one: { place: { at: only.location, label: only.name, name: only.name, code: only.ags ?? only.districtCode, kind: only.kind }, credits: creditsOf(only, meta.attribution ?? []) } }),
-    rows: rows.map((p) => ({ name: p.kreis === undefined ? p.name : `${p.name} (${p.kreis})`, kind: p.kind, location: p.location, districtCode: p.districtCode ?? null })), metas: [meta],
+    rows: rows.map((p) => ({ name: p.kreis === undefined ? p.name : `${p.name} (${p.kreis})`, kind: p.kind, location: p.location, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null })), metas: [meta],
   };
 }
 

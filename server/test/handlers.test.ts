@@ -2184,7 +2184,7 @@ describe("parity of four answers with today's server", () => {
     it("modes asked by name: the first stop with none of them yields to the next stop beside it that has them", async () => {
       world([hbf, across, otherTown, quiet, tramStop], [], (path) => (path.includes("1%3Atram") ? [d({ mode: "tram", line: "15" })] : /1%3A(far|x)\//u.test(path) ? [d({ mode: "tram", line: "5" })] : []));
       const r = await call("get_departures", { stop: "Leipzig, Hauptbahnhof", modes: ["tram"], language: "en" });
-      expect(query("listStations")).toEqual([{ q: "Leipzig, Hauptbahnhof", limit: "1", lang: "en" }, { q: "Leipzig, Hauptbahnhof", limit: "6", lang: "en" }]);
+      expect(query("listStations")).toEqual([{ q: "Leipzig, Hauptbahnhof", limit: "20", lang: "en" }, { q: "Leipzig, Hauptbahnhof", limit: "6", lang: "en" }]);
       // The stops beyond a kilometre are never read; the quiet one beside it is read and passed over.
       expect(calls.filter((c) => c.operationId === "listStationDepartures").map((c) => decodeURIComponent(c.url.pathname))).toEqual(["/v1/stations/1:db/departures", "/v1/stations/1:q/departures", "/v1/stations/1:tram/departures"]);
       expect(body(r)).toBe("Departures from Board of x — timetable, 19:40 to 20:40:\n19:42 tram 15 → Flughafen BER, platform 3");
@@ -2463,7 +2463,7 @@ describe("stations", () => {
     it(`get_departures by name (${language}): the station's board with delays, cancellations and platforms`, async () => {
       serve("listStationDepartures", board(deps));
       const r = await call("get_departures", { stop: "Schömpingbach", when: "2026-03-30T08:00:00+02:00", duration_min: 30, modes: ["rail", "bus"], limit: 4, language });
-      expect(query("listStations")).toEqual([{ q: "Schömpingbach", limit: "1", lang: language }]);
+      expect(query("listStations")).toEqual([{ q: "Schömpingbach", limit: "20", lang: language }]);
       expect(calls.find((c) => c.operationId === "listStationDepartures")!.url.pathname).toBe("/v1/stations/1%3Ade%3A01002%3A9001/departures");
       expect(query("listStationDepartures")).toEqual([{ from: "2026-03-30T08:00:00+02:00", duration_min: "30", modes: "rail,bus", limit: "4", lang: language }]);
       await pinned("handlers", body(r));
@@ -2546,16 +2546,18 @@ describe("stations", () => {
     const text = async (args: Record<string, unknown>) => body(await call("check_station_facilities", { station: "Schömpingbach Hbf", ...args }));
     it("a stop that is no DB station (prod: Stuttgart Charlottenplatz): known as a stop, its lifts said where published, else out of coverage", async () => {
       // The railway search knows no DB station of that name; the stop search answers the urban rail stop.
-      const stop = { ...ex<Record<string, unknown>[]>("listStations")[0], id: "stop-charlottenplatz", name: "Charlottenplatz", eva: null, evaNumbers: [], modes: ["tram"] };
+      const stop = { ...ex<{ location: { lat: number; lon: number } }[]>("listStations")[0]!, id: "stop-charlottenplatz", name: "Charlottenplatz", eva: null, evaNumbers: [], modes: ["tram"] };
       mockServer.use(handlerFor("listStations", (u) => HttpResponse.json({ ...exampleOf<Body>("listStations"), data: u.searchParams.get("railway") === "true" ? [] : [stop] })));
+      gazetteer([placeRow("Stuttgart Charlottenplatz", "station_area", stop.location.lat, stop.location.lon)]);
       serve("listStationFacilities", facilities([]));
       const en = await call("check_station_facilities", { station: "Stuttgart Charlottenplatz", language: "en" });
       expect(en.isError).toBe(true);
       // The name the person asked is echoed, as every refusal of a name does, not the register's shorter one.
       expect(body(en)).toBe('I know "Stuttgart Charlottenplatz" as a stop, but not as a DB station, and no lift or escalator status is published for this stop. Its step-free platforms, where surveyed: describe_station.');
       expect(en._meta).toMatchObject({ errorCode: "out_of_coverage" });
-      expect(query("listStations")).toEqual([{ q: "Stuttgart Charlottenplatz", limit: "1", railway: "true", lang: "en" }, { q: "Stuttgart Charlottenplatz", limit: "1", lang: "en" }]);
-      expect(query("resolvePlace")).toHaveLength(2);
+      expect(query("listStations")).toEqual([{ q: "Stuttgart Charlottenplatz", limit: "20", railway: "true", lang: "en" }, { q: "Stuttgart Charlottenplatz", at: `${stop.location.lat},${stop.location.lon}`, radius_m: "1000", limit: "10", railway: "true", lang: "en" }, { q: "Stuttgart Charlottenplatz", limit: "20", lang: "en" }]);
+      // Both searches need what the text names; it is asked once.
+      expect(query("resolvePlace")).toHaveLength(1);
       expect(query("listStationFacilities")).toEqual([{ limit: "20", lang: "en" }]);
       expect(calls.find((c) => c.operationId === "listStationFacilities")?.url.pathname).toContain(encodeURIComponent("stop-charlottenplatz"));
       mockServer.use(handlerFor("listStationFacilities", () => problem(404, "not_found")));
@@ -2988,7 +2990,7 @@ describe("watch_situation: the target is the platform's key, resolved from the p
   });
   it("a station on the station the search finds, a station id as given; a region on its official key, a key as given", async () => {
     expect(await target("station", "Leipzig Hbf")).toBe("1:de:01002:9001");
-    expect(query("listStations")).toEqual([{ q: "Leipzig Hbf", limit: "1", lang: "de" }]);
+    expect(query("listStations")).toEqual([{ q: "Leipzig Hbf", limit: "20", lang: "de" }]);
     expect(await target("station", "8010205")).toBe("8010205");
     expect(await target("region", "Sachsen")).toBe("14");
     expect(await target("region", "14")).toBe("14");

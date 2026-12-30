@@ -32,7 +32,7 @@ async function call(tool: string, args: Record<string, unknown>): Promise<CallTo
 /** The reads that only look a name up; any other one is an answer for a place. */
 const answered = (): string[] => calls.map((c) => c.operationId).filter((op) => !["resolvePlace", "listPlaces", "listStations", "getPlacesCoverage"].includes(op));
 
-const station = (name: string, lat: number, lon: number): T.Station => ({ id: `1:${name}`, name, location: { lat, lon }, stopCode: `de:${name}`, eva: "8000001", evaNumbers: ["8000001"], modes: [], distanceM: 100, districtCode: null });
+const station = (name: string, lat: number, lon: number, eva: string | null = "8000001"): T.Station => ({ id: `1:${name}${lat}`, name, location: { lat, lon }, stopCode: `de:${name}`, eva, evaNumbers: eva === null ? [] : [eva], modes: [], distanceM: 100, districtCode: null });
 const fold = (x: string): string => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** The place world: names seen in production on 2026-12-30, and the towns the order names. */
@@ -53,7 +53,7 @@ function world(abroad: readonly string[] = [], places: readonly T.PlaceItem[] = 
     const q = url.searchParams.get("q"), at = url.searchParams.get("at")?.split(",").map(Number), km = Number(url.searchParams.get("radius_m")) / 1000;
     const far = (s: T.Station): number => (at === undefined ? 0 : Math.hypot((s.location.lat - at[0]!) * 111, (s.location.lon - at[1]!) * 71));
     const word = q === null ? "" : fold(q.split(/[\s,]+/u).at(-1)!);
-    const data = stations.filter((s) => fold(s.name).includes(word) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name > b.name ? 1 : -1) : far(a) - far(b)));
+    const data = stations.filter((s) => fold(s.name).includes(word) && (url.searchParams.get("railway") === null || s.eva !== null) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name === b.name ? 0 : a.name > b.name ? 1 : -1) : far(a) - far(b)));
     return HttpResponse.json({ ...exampleOf<object>("listStations"), data: data.slice(0, Number(url.searchParams.get("limit") ?? 20)) });
   }));
 }
@@ -204,6 +204,196 @@ describe("a Kreis in words, whose key only the place search holds", () => {
     const r = await call("check_transit_disruption", { region: "Birkenau", language: "de" });
     expect(answered()).toEqual([]);
     expect(r.structuredContent).toMatchObject({ found: 0, candidates: [{ name: "Birkenfeld" }] });
+  });
+});
+
+describe("a town named as a station", () => {
+  const BERLIN = row("Berlin", "municipality", 52.5186, 13.4081, { districtCode: "11000000" }), HBF = row("Berlin Hbf", "station_area", 52.5246, 13.3694);
+  // The resolver's point is nearer the forecourt's stop than the station itself. Three railway stations and a tram stop stand nearer the centre than the main station (prod 2026-12-30).
+  const THERE = [station("Alexanderplatz", 52.5215, 13.411), station("Hackescher Markt", 52.5226, 13.4022), station("Jannowitzbrücke", 52.5144, 13.418), station("Rotes Rathaus", 52.5188, 13.4085, null), station("Berlin Hbf (Washingtonplatz)", 52.5245, 13.3694, null), station("Berlin Hbf", 52.5251, 13.3694)];
+  const reads = (): string[] => calls.filter((c) => c.operationId === "resolvePlace").map((c) => c.url.searchParams.get("q")!);
+  const TOOLS = [["get_departures", "stop"], ["get_train_departures", "station"], ["describe_station", "station"], ["check_station_facilities", "station"], ["watch_situation", "key", { kind: "station" }]] as const;
+  it("is answered at its main station, though three others are nearer, with what it names asked once each", async () => {
+    for (const [tool, argument, rest = {}] of TOOLS) {
+      world([], [BERLIN, HBF], THERE);
+      calls.length = 0;
+      const r = await call(tool, { ...rest, [argument]: "Berlin", language: "en" });
+      expect(r.structuredContent?.["candidates"], tool).toBeUndefined();
+      expect(answered().length, tool).toBeGreaterThan(0);
+      if (tool !== "get_train_departures") expect(calls.some((c) => decodeURIComponent(c.url.href.replaceAll("+", " ")).includes("1:Berlin Hbf52.5251")), tool).toBe(true);
+      expect(reads(), tool).toEqual(["Berlin", "Berlin Hbf"]);
+    }
+    world([], [BERLIN, HBF], THERE);
+    expect(textOf(await call("get_train_departures", { station: "Berlin", language: "en" })).split("\n")[0]).toContain("Berlin Hbf");
+  });
+  it("whose main station is written otherwise is answered there too (Frankfurt am Main)", async () => {
+    world([], [row("Frankfurt am Main", "municipality", 50.1109, 8.6821), row("Frankfurt (Main) Hbf", "station_area", 50.1071, 8.6638, { nameEn: "Frankfurt am Main Hbf" })], [station("Frankfurt (Main) Hbf", 50.1071, 8.6638), station("Frankfurt (Main) Süd", 50.0995, 8.6863)]);
+    await call("get_departures", { stop: "Frankfurt am Main", language: "en" });
+    expect(calls.find((c) => c.operationId === "listStationDepartures")?.url.pathname).toContain(encodeURIComponent("1:Frankfurt (Main) Hbf"));
+  });
+  it("whose main station is a namesake's, is no station, or is not held as one, is asked about", async () => {
+    const far = row("Berlin Hbf", "station_area", 48, 9), poi = row("Berlin Hbf", "poi", 52.5251, 13.3694);
+    for (const [places, stations] of [[[BERLIN, far], [...THERE, station("Berlin Hbf", 48, 9)]], [[BERLIN, poi], THERE], [[BERLIN, HBF], THERE.slice(0, 4)]] as const) {
+      world([], places, stations);
+      calls.length = 0;
+      const r = await call("get_train_departures", { station: "Berlin", language: "en" });
+      expect(answered()).toEqual([]);
+      expect((r.structuredContent?.["candidates"] as { name: string }[]).map((c) => c.name)).toEqual(["Alexanderplatz", "Hackescher Markt", "Jannowitzbrücke"]);
+    }
+  });
+  it("with no main station is asked about, its railway stations before the stops nearer by, and with one search", async () => {
+    const few = [THERE[3]!, THERE[2]!, station("Nikolaiviertel", 52.5165, 13.4085, null)];
+    for (const [tool, names] of [["get_departures", ["Jannowitzbrücke", "Rotes Rathaus", "Nikolaiviertel"]], ["describe_station", ["Jannowitzbrücke"]], ["check_station_facilities", ["Jannowitzbrücke"]]] as const) {
+      world([], [BERLIN], few);
+      calls.length = 0;
+      const r = await call(tool, { [tool === "get_departures" ? "stop" : "station"]: "Berlin", language: "en" });
+      expect((r.structuredContent?.["candidates"] as { name: string }[]).map((c) => c.name), tool).toEqual(names);
+      expect(calls.filter((c) => c.operationId === "listStations" && c.url.searchParams.get("q") === "Berlin"), tool).toHaveLength(1);
+      expect(reads(), tool).toEqual(["Berlin", "Berlin Hbf"]);
+    }
+  });
+  it("a Kreis, a Land or a region is no town: asked about, no main station read", async () => {
+    for (const kind of ["district", "state", "region"]) {
+      world([], [row("Berlin", kind, 52.5186, 13.4081), HBF], THERE);
+      calls.length = 0;
+      const r = await call("get_departures", { stop: "Berlin", language: "en" });
+      expect(r.structuredContent, kind).toMatchObject({ found: 0 });
+      expect(reads(), kind).toEqual(["Berlin"]);
+    }
+  });
+});
+
+describe("a stop's name borne in several towns", () => {
+  const HAMBURG = station("Rathaus", 53.5506, 9.9937, null), SIDE = station("Rathaus", 53.5511, 9.994, null), KOELN = station("Rathaus", 50.938, 6.959, null);
+  const located = () => mockServer.use(handlerFor("describeLocation", (url) => {
+    const north = url.searchParams.get("at")!.startsWith("53");
+    const ex = exampleOf<{ data: object }>("describeLocation");
+    return HttpResponse.json({ ...ex, data: { ...ex.data, district: { name: north ? "Hamburg" : "Köln", code: north ? "02000" : "05315", location: { lat: 1, lon: 1 }, distanceM: 0 } } });
+  }));
+  const TOOLS = [["get_departures", "stop"], ["describe_station", "station"], ["check_station_facilities", "station"], ["watch_situation", "key", { kind: "station" }]] as const;
+  it("is asked about, each with its Kreis and the id it can be asked by; two stops side by side are one", async () => {
+    for (const [tool, argument, rest = {}] of TOOLS) {
+      for (const language of LANGUAGES) {
+        world([], [], [HAMBURG, SIDE, KOELN]);
+        located();
+        calls.length = 0;
+        const r = await call(tool, { ...rest, [argument]: "Rathaus", language });
+        expect(answered().filter((op) => op !== "describeLocation"), tool).toEqual([]);
+        const { candidates, ...head } = r.structuredContent as { candidates: object[] };
+        expect(head, `${tool} ${language}`).toMatchObject({ ambiguous: true, query: "Rathaus" });
+        expect(candidates.map((c) => (c as { kreis: string }).kreis).sort(), tool).toEqual(["Hamburg", "Köln"]);
+        expect(candidates[0], tool).toMatchObject({ name: "Rathaus", stopId: "de:Rathaus" });
+        expect(textOf(r), tool).toContain("Köln");
+      }
+    }
+    world([], [], [HAMBURG, SIDE, KOELN]);
+    located();
+    expect(textOf(await call("get_departures", { stop: "Rathaus", language: "de" })).split("\n").slice(0, 3)).toEqual([
+      "„Rathaus“ heißen mehrere Haltestellen, ich rate nicht. Welche ist gemeint? Bitte mit dem Ort davor erneut fragen („Ort, Rathaus“):",
+      "1. Rathaus — Haltestelle, Hamburg, 53.55060, 9.99370", "2. Rathaus — Haltestelle, Nordrhein-Westfalen, Köln, 50.93800, 6.95900",
+    ]);
+  });
+  it("borne in one place alone, or beside longer names, is taken directly", async () => {
+    for (const [q, held] of [["Rathaus", [HAMBURG, SIDE]], ["Fulda", [station("Fulda", 50.555, 9.684), station("Fulda Aschenberg", 50.57, 9.66)]], ["Köln Hbf", STATIONS]] as const) {
+      world([], PLACES, held);
+      calls.length = 0;
+      await call("get_departures", { stop: q, language: "en" });
+      expect(calls.find((c) => c.operationId === "listStationDepartures")?.url.pathname, q).toContain(encodeURIComponent(`1:${q}`));
+      expect(calls.filter((c) => c.operationId === "resolvePlace"), q).toEqual([]);
+    }
+  });
+  it("by more than were read says that more exist, and one whose Kreis cannot be read is offered without it", async () => {
+    world([], [], Array.from({ length: 25 }, (_, i) => station("Rathaus", 48 + i / 5, 9, null)));
+    mockServer.use(handlerFor("describeLocation", () => problem(503, "unavailable")));
+    const r = await call("get_departures", { stop: "Rathaus", language: "en" });
+    expect(textOf(r).split("\n")[4]).toBe("… and more.");
+    expect((r.structuredContent?.["candidates"] as { kreis: string | null }[]).map((c) => c.kreis)).toEqual([null, null, null]);
+  });
+});
+
+describe("an API that cannot look a name up", () => {
+  it("is an outage in every tool, never a place that is not known", async () => {
+    const empty = () => HttpResponse.json({ data: null, meta: { ...exampleOf<{ meta: object }>("resolvePlace").meta, unresolved: "gazetteer_empty", suggestions: [] } });
+    for (const [tool, argument, rest = {}] of ARGUMENTS) {
+      for (const answer of [() => problem(404, "feature-disabled"), empty]) {
+        world([], [], []);
+        mockServer.use(handlerFor("resolvePlace", answer));
+        const r = await call(tool, { ...rest, [argument]: "Köln", language: "en" });
+        expect(r.isError, tool).toBe(true);
+        expect(r._meta, tool).toMatchObject({ errorCode: "unavailable" });
+        expect(textOf(r), tool).not.toContain("I do not know");
+      }
+    }
+  });
+  it("nor is a search by name that is switched off", async () => {
+    for (const [op, tool, args] of [["listStations", "get_departures", { stop: "Köln Hbf" }], ["listPlaces", "find_place", { query: "Köln" }], ["listPlaces", "check_transit_disruption", { region: "Kreis Fulda" }]] as const) {
+      world();
+      mockServer.use(handlerFor(op, () => problem(404, "feature-disabled")));
+      expect((await call(tool, { ...args, language: "en" }))._meta, tool).toMatchObject({ errorCode: "unavailable" });
+    }
+  });
+});
+
+describe("two reads that judge a name otherwise", () => {
+  const BIG = row("Halle (Saale)", "municipality", 51.482, 11.97, { kreis: "kreisfreie Stadt Halle (Saale)" }), SMALL = row("Halle (Westf.)", "municipality", 52.06, 8.36, { kreis: "Kreis Gütersloh" });
+  it("the resolver decides where a place is needed: it takes one of two bearers the search marks both, or asks", async () => {
+    gazetteer([SMALL, BIG], [], { Halle: [BIG] });
+    await call("check_weather_warnings", { place: "Halle", language: "de" });
+    expect(calls.find((c) => c.operationId === "getWeatherRisk")?.url.searchParams.get("at")).toBe("51.482,11.97");
+    calls.length = 0;
+    gazetteer([BIG], [], { Halle: [BIG, SMALL] });
+    const r = await call("check_weather_warnings", { place: "Halle", language: "de" });
+    expect(answered()).toEqual([]);
+    expect(r.structuredContent).toMatchObject({ ambiguous: true, candidates: [{ name: "Halle (Saale) (kreisfreie Stadt Halle (Saale))", kreis: null }, {}] });
+  });
+  it("find_place lists both", async () => {
+    gazetteer([SMALL, BIG], [], { Halle: [BIG] });
+    expect(textOf(await call("find_place", { query: "Halle", language: "de" }))).toMatch(/1\. Halle \(Westf\.\)[^]*2\. Halle \(Saale\)/u);
+  });
+  it("a similar place find_place offers carries its Kreis; it is null where none is known", async () => {
+    gazetteer([row("Hallerndorf", "municipality", 49.76, 10.98, { kreis: "Kreis Forchheim" }), row("Hallenberg", "municipality", 51.11, 8.62)]);
+    expect((await call("find_place", { query: "Hallex", language: "de" })).structuredContent).toMatchObject({ candidates: [{ kreis: "Kreis Forchheim" }, { kreis: null }] });
+  });
+});
+
+describe("find_place near a place", () => {
+  const FULDA = row("Fulda", "municipality", 50.55, 9.68), KOELN = row("Köln", "municipality", 50.938, 6.957), NEAR = row("Kölnische Straße", "station_area", 50.551, 9.69);
+  const search = (rows: readonly T.PlaceItem[]) => mockServer.use(handlerFor("listPlaces", () => HttpResponse.json({ data: rows.map((r) => ({ ...r, match: "similar" })), meta: exampleOf<{ meta: object }>("listPlaces").meta })));
+  it("a place the text names outside the radius is not found there, and none of a similar name is offered for it", async () => {
+    for (const held of [[], [NEAR]]) {
+      gazetteer([FULDA, KOELN]);
+      search(held);
+      const r = await call("find_place", { query: "Köln", near: "Fulda", radius_km: 5, language: "en" });
+      expect(r.structuredContent).toMatchObject({ found: 0, query: "Köln" });
+      expect(r.structuredContent).not.toHaveProperty("candidates");
+      expect(textOf(r)).toContain("5 km");
+      expect(textOf(r)).toContain("Fulda");
+      expect(textOf(r)).not.toContain("50.93800");
+    }
+  });
+  it("inside the radius, or with none, it is said with its distance", async () => {
+    for (const radius of [{ radius_km: 200 }, {}]) {
+      gazetteer([FULDA, KOELN]);
+      search([]);
+      expect(textOf(await call("find_place", { query: "Köln", near: "Fulda", ...radius, language: "en" }))).toContain("1. Köln — town, 196 km, 50.93800, 6.95700");
+    }
+  });
+});
+
+describe("a region that is known but has no official key", () => {
+  it("is said so, never that it is not known, and no figures are read", async () => {
+    for (const kind of ["region", "state", "station_area"]) {
+      for (const language of LANGUAGES) {
+        gazetteer([row("Bergland", kind, 50, 9)]);
+        const ex = exampleOf<{ data: object }>("describeLocation");
+        mockServer.use(handlerFor("describeLocation", () => HttpResponse.json({ ...ex, data: { ...ex.data, district: null, state: null } })));
+        calls.length = 0;
+        const r = await call("check_transit_disruption", { region: "Bergland", language });
+        expect(calls.some((c) => c.operationId === "listTransitDisruptions"), kind).toBe(false);
+        expect(r.isError, kind).toBe(true);
+        if (language === "en") expect(textOf(r), kind).toContain('I know "Bergland", but I hold no official region key');
+      }
+    }
   });
 });
 

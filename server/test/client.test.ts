@@ -134,14 +134,16 @@ describe("ApiClient", () => {
     execFileSync(process.execPath, [new URL("../scripts/gen-operations.mjs", import.meta.url).pathname, "--check"]);
   });
 
-  // Ahead of an API release the fixture may be the head of the viafrei-api pull request that adds what a tool
-  // needs (its commit named); a release built from it needs that API release first, and the pin follows it.
-  it("the contract fixture is api/openapi.json of the release api.pin names, or of a named API pull request head", () => {
+  // api.pin names the API release the pre-release job runs against. The fixture says itself which releases its parts
+  // are from: none may be newer than that one, or a part only the head of a named viafrei-api pull request.
+  it("the contract fixture is of releases no newer than the one api.pin names, or of a named API pull request head", () => {
     const pin = /^api_version=(\d+\.\d+\.\d+)$/m.exec(readFileSync(new URL("../api.pin", import.meta.url), "utf8"))?.[1];
     const spec = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as { "x-source": { comment: string; commit: string } };
-    expect(pin).toBe("2.1.4");
+    expect(pin).toBe("2.37.0");
     const { comment, commit } = spec["x-source"];
-    expect(comment.includes(`at the release tag v${pin ?? ""}`) || (/at the head of its pull request \d+/u.test(comment) && /^[0-9a-f]{40}$/u.test(commit))).toBe(true);
+    const order = (v: string): number => v.split(".").reduce((n, x) => n * 1_000 + Number(x), 0);
+    const parts = [...comment.matchAll(/at the release tag v(\d+\.\d+\.\d+)/gu)].map((m) => order(m[1]!));
+    expect((parts.length > 0 && Math.max(...parts) <= order(pin!)) || (/at the head of its pull request \d+/u.test(comment) && /^[0-9a-f]{40}$/u.test(commit))).toBe(true);
   });
 
   it("asks for a tool call's language with the contract's lang parameter, where the operation takes it", () => {

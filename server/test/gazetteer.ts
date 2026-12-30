@@ -24,8 +24,11 @@ const similar = (p: T.PlaceItem, q: string): boolean => !/[\s,]/u.test(q) && fol
 /** A row as resolvePlace offers it: its name, with its Kreis where the row says it. */
 export const suggested = (p: T.PlaceItem): T.SuggestedPlace => ({ name: p.kreis === undefined ? p.name : `${p.name} (${p.kreis})`, kind: p.kind, location: p.location, districtCode: p.ags ?? p.districtCode ?? null });
 
-/** Installs both reads over the rows; a text in `abroad` names another country. */
-export function gazetteer(rows: readonly T.PlaceItem[], abroad: readonly string[] = []): void {
+/**
+ * Installs both reads over the rows; a text in `abroad` names another country. `resolver` is what the resolver says of a
+ * text where it judges otherwise than the search marks (one of two bearers by its size, or none): the two are two reads.
+ */
+export function gazetteer(rows: readonly T.PlaceItem[], abroad: readonly string[] = [], resolver: Readonly<Record<string, readonly T.PlaceItem[]>> = {}): void {
   const meta = (id: string): Record<string, unknown> => exampleOf<{ meta: Record<string, unknown> }>(id).meta;
   mockServer.use(
     handlerFor("listPlaces", (url) => {
@@ -39,7 +42,7 @@ export function gazetteer(rows: readonly T.PlaceItem[], abroad: readonly string[
       const q = url.searchParams.get("q")!;
       const none = (unresolved: string, suggestions: T.SuggestedPlace[]) => HttpResponse.json({ data: null, meta: { ...meta("resolvePlace"), unresolved, suggestions, ...(suggestions.length === 0 ? { attribution: [] } : {}) } });
       if (abroad.includes(q)) return none("outside_germany", []);
-      const exact = rows.filter((p) => named(p, q));
+      const exact = resolver[q] ?? rows.filter((p) => named(p, q));
       if (exact.length > 1) return none("ambiguous", exact.map(suggested));
       const p = exact[0];
       if (p === undefined) return none("not_found", rows.filter((x) => similar(x, q)).map(suggested));

@@ -93,7 +93,7 @@ describe("the credit of the facilities answer", () => {
     const credit = (family: string, text: string) => ({ family, domain: "x", publisher: text, text, licence: "CC0 1.0", licenceUrl: null, shareAlike: false, shareAlikeOffer: null, termsUrl: null, sourceUrl: null });
     const meta = (family: string, text: string) => ({ generatedAt: "2026-03-30T00:00:00Z", language: "en", asOf: "2026-03-30T00:00:00Z", freshness: [], attribution: [credit(family, text)] });
     const get = async (op: string) => {
-      if (op === "listStations") return { data: [{ id: "1:a", name: "Hamburg Hbf", evaNo: "101" }], meta: meta("delfi_static", "Fahrplandaten") };
+      if (op === "listStations") return { data: [{ id: "1:a", name: "Hamburg Hbf", evaNo: "101", location: { lat: 53.55, lon: 10.01 } }], meta: meta("delfi_static", "Fahrplandaten") };
       if (op === "listStationFacilities") return { data: data({ platforms: null }), meta: meta("db_fasta", "Aufzüge und Fahrtreppen") };
       throw new Error(op);
     };
