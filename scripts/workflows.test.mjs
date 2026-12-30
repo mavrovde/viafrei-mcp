@@ -123,7 +123,7 @@ function faults(files) {
     // The mutants: planned once, judged in shards, and a shard that did not succeed is red.
     const gate = jobs('mutation.yml').get('mutation') ?? [];
     if (keyOf(gate, 'if') !== 'always()' || keyOf(gate, 'needs') !== '[plan, shards]') out.push('mutation.yml: the gate does not always judge the plan and the shards');
-    const judge = outOfOrder(gate.join('\n'), ['[[ $PLAN == success ]] ||', '[[ $SHARDS == success || ( $SHARDS == skipped && $COUNT == 0 ) ]] ||', 'scripts/mutation.mjs gather']);
+    const judge = outOfOrder(gate.join('\n'), ['[[ $PLAN == success ]] ||', '[[ $SHARDS == success || ( $SHARDS == skipped && $COUNT == 0 ) ]] ||', 'name: mutation-plan\n          path: ${{ runner.temp }}', 'pattern: mutation-*', 'scripts/mutation.mjs gather "$RUNNER_TEMP/mutation-plan.json"']);
     if (judge !== undefined) out.push(`mutation.yml: ${judge} is missing or out of order`);
     if (!textOf('mutation.yml', 'shards').includes('if-no-files-found: error')) out.push('mutation.yml: a shard may end without a report');
     if (/^ {2}(?:pull_request|push|workflow_dispatch):/mu.test(files['mutation.yml'] ?? '')) out.push('mutation.yml runs by itself');
@@ -195,6 +195,7 @@ console.log('the wiring of CI and the release');
         ['the mutants of the merge and not of the proposal', "the proposal's own commit", plant('mutation-release.yml', '      commit: ${{ github.event.pull_request.head.sha || github.sha }}', '      commit: ${{ github.sha }}')],
         ['a red run that is called judged', 'before its mutants were', plant('mutation-release.yml', '    needs: mutation\n', '    if: always()\n    needs: mutation\n')],
         ['mutants judged on another tree', 'judged on its own tree', plant('publish.yml', '"$COMMIT^{tree}"', '"origin/main^{tree}"')],
+        ['a plan looked for in a folder that one artifact alone does not get', 'missing or out of order', plant('mutation.yml', '"$RUNNER_TEMP/mutation-plan.json" mutation mutation-report.md', 'mutation/mutation-plan/mutation-plan.json mutation mutation-report.md')],
         ['a word taken for a run', 'missing or out of order', plant('mutation.yml', '&& $JUDGED =~ ^[0-9]+$ ', '')],
         ['the tarball gate after the publish', 'out of order', plant('publish.yml', 'npm run check:tarball -- "${{ steps.pack.outputs.tarball }}"', 'true')],
         ['the image pushed before the scan', 'out of order', plant('image.yml', 'run: scripts/image-scan.sh viafrei-mcp:check', 'run: true')],
