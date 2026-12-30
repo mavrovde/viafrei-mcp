@@ -4,13 +4,13 @@
 // tested on them before they are released. Written once per coming release; when test/fixtures/api-closed-lists.json is of
 // that release or a later one, the fixture is out of use (test/next-contract.test.ts says so and turns red).
 //
-//   node scripts/next-contract.mjs openapi.json X.Y.Z > test/fixtures/api-next.json
+//   node scripts/next-contract.mjs openapi.json X.Y.Z > test/fixtures/api-next.json   (api-later.json: the release after it)
 import { readFileSync } from "node:fs";
 
 const [, , file, release] = process.argv;
 if (file === undefined || !/^\d+\.\d+\.\d+$/u.test(release ?? "")) throw new Error("next-contract.mjs OPENAPI.json X.Y.Z");
 const contract = JSON.parse(readFileSync(file, "utf8"));
-const OPERATIONS = ["listParkingOptions", "listMotorwayParking", "listNearby", "listPois", "listFuelOptions", "getFuelStation", "getStationPage"];
+const OPERATIONS = ["listParkingOptions", "listMotorwayParking", "listNearby", "listPois", "listFuelOptions", "getFuelStation", "getStationPage", "listAddresses", "resolvePlace", "listPlaces", "listChargingOptions"];
 
 const schemas = {};
 const plain = (node) => {

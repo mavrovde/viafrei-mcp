@@ -5,12 +5,12 @@
  * park without a name lost the whole find_nearby answer.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiError } from "../src/api/client.js";
 import { HANDLERS } from "../src/tools/handlers.js";
 import { SessionWatches } from "../src/tools/context.js";
-import { NEXT, type Answer } from "./next-contract.js";
+import { LATER, NEXT, type Answer } from "./next-contract.js";
 import { atMoment } from "./moment.js";
 
 type Schema = { $ref?: string; type?: string | string[]; enum?: unknown[]; format?: string; properties?: Record<string, Schema>; required?: string[]; items?: Schema; additionalProperties?: Schema | boolean; anyOf?: Schema[]; oneOf?: Schema[]; pattern?: string; minimum?: number };
@@ -25,7 +25,8 @@ function contractOf(file: string): Contract {
   })) };
 }
 const RELEASED = contractOf("api-openapi.json"), PROPOSED = contractOf("api-proposed.json");
-const COMING: Contract = { schemas: NEXT.components.schemas as Record<string, Schema>, answers: new Map(Object.entries(NEXT.answers).map(([op, a]) => [op, a.schema as Schema])) };
+const comingOf = (d: typeof NEXT): Contract => ({ schemas: d.components.schemas as Record<string, Schema>, answers: new Map(Object.entries(d.answers).map(([op, a]) => [op, a.schema as Schema])) });
+let COMING = comingOf(NEXT);
 // A proposed schema the released contract holds too names only the fields it adds.
 const joined = Object.fromEntries(Object.entries(PROPOSED.schemas).map(([name, s]) => [name, { ...s, ...RELEASED.schemas[name], properties: { ...s.properties, ...RELEASED.schemas[name]?.properties } }]));
 const PINNED: Contract = { schemas: { ...COMING.schemas, ...RELEASED.schemas, ...joined }, answers: new Map([...RELEASED.answers, ...PROPOSED.answers]) };
@@ -95,7 +96,8 @@ async function run(tool: string, args: Record<string, unknown>, answerFor: (op: 
   return HANDLERS[tool]!({ ...args, language: "en" }, { tool, language: "en", api: client, refreshWait: { totalMs: 0, pollMs: 1 }, watches: new SessionWatches() } as never);
 }
 
-describe("an answer without one of its fields", () => {
+describe.each([["the coming release", NEXT], ["the release after it", LATER]] as const)("an answer without one of its fields: %s", (_, document) => {
+  beforeAll(() => { COMING = comingOf(document); });
   it.each(CALLS)("%s %j", async (tool, args) => {
     atMoment("2026-12-29T12:00:00Z");
     const answers = new Map<string, ReturnType<typeof full>>();

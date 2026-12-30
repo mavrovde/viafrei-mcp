@@ -11,25 +11,30 @@ import type { Language } from "../src/presentation.js";
 import { HANDLERS } from "../src/tools/handlers.js";
 
 type Schema = { enum?: unknown[]; items?: Schema; properties?: Record<string, Schema> };
-export const NEXT = JSON.parse(readFileSync(new URL("./fixtures/api-next.json", import.meta.url), "utf8")) as {
-  "x-source": { release: string }; answers: Record<string, { schema: object; example: Answer }>; components: { schemas: Record<string, Schema> };
-};
+type Document = { "x-source": { release: string }; answers: Record<string, { schema: object; example: Answer }>; components: { schemas: Record<string, Schema> } };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Answer = { data: any; meta: any };
 
-const ajv = new Ajv2020({ strict: false, allErrors: true });
-formats.default(ajv);
-ajv.addSchema(NEXT, "next");
-
-/** The example answer of an operation, changed by `change`. `beyond`: the change adds a value of a later release still, which no schema knows. */
-export function answerOf(op: string, change: (a: Answer) => void = () => undefined, beyond = false): Answer {
-  const { schema, example } = NEXT.answers[op]!;
-  const answer = structuredClone(example);
-  change(answer);
-  const local = JSON.parse(JSON.stringify(schema).replaceAll("#/components/", "next#/components/")) as object;
-  if (!beyond && !ajv.validate(local, answer)) throw new Error(`${op}: ${ajv.errorsText(ajv.errors)}`);
-  return answer;
+/** A coming contract, and its answers held to it. */
+function contract(name: "next" | "later") {
+  const document = JSON.parse(readFileSync(new URL(`./fixtures/api-${name}.json`, import.meta.url), "utf8")) as Document;
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  formats.default(ajv);
+  ajv.addSchema(document, name);
+  /** The example answer of an operation, changed by `change`. `beyond`: the change adds a value of a later release still, which no schema knows. */
+  const answerOf = (op: string, change: (a: Answer) => void = () => undefined, beyond = false): Answer => {
+    const { schema, example } = document.answers[op]!;
+    const answer = structuredClone(example);
+    change(answer);
+    const local = JSON.parse(JSON.stringify(schema).replaceAll("#/components/", `${name}#/components/`)) as object;
+    if (!beyond && !ajv.validate(local, answer)) throw new Error(`${op}: ${ajv.errorsText(ajv.errors)}`);
+    return answer;
+  };
+  return { document, answerOf };
 }
+export const { document: NEXT, answerOf } = contract("next");
+/** The release after it: what every kind of place states of itself. */
+export const { document: LATER, answerOf: laterAnswerOf } = contract("later");
 
 /** The values of a closed list, by schema and field. */
 export function listOf(schema: string, field: string): string[] {
