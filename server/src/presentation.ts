@@ -355,7 +355,8 @@ export function toolResult(body: string, metas: readonly DataMeta[], language: L
   const condition = [...new Set([...notesOnce(metas, "condition"), ...(extra.conditionNote ? [extra.conditionNote] : [])])];
   const asOfs = metas.map((m) => m.asOf).filter((x): x is string => typeof x === "string").sort();
   const undated = extra.asOf === null;
-  const asOf = extra.asOf ?? asOfs[0] ?? metas[0]?.generatedAt ?? new Date().toISOString();
+  // An envelope said by its credits alone (NO_META) has no time and dates nothing.
+  const asOf = extra.asOf ?? asOfs[0] ?? metas.find((m) => m.generatedAt !== "")?.generatedAt ?? new Date().toISOString();
   // One database published as several feeds credits each with the same line: said once.
   const credits = [...new Set(attributions.map(creditWithLinks))];
   const attributionText = credits.join(" · ");

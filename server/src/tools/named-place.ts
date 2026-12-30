@@ -22,7 +22,7 @@ export type Named = { readonly place: Position; readonly credits: readonly Attri
 /** Why the text names none, with the places whose names are nearest it (never the answer). */
 export type Unnamed = { readonly place: undefined; readonly why: string; readonly suggestions: readonly T.SuggestedPlace[]; readonly meta: DataMeta };
 
-/** The envelope of a read said by its credits alone. */
+/** The envelope of a read said by its credits alone: it has no time, and an answer takes none from it (toolResult). */
 export const NO_META: DataMeta = { requestId: "", generatedAt: "", language: "" };
 
 /** The API's own reason for a text that names another country. */
