@@ -127,6 +127,19 @@ function faults(files) {
     if (judge !== undefined) out.push(`mutation.yml: ${judge} is missing or out of order`);
     if (!textOf('mutation.yml', 'shards').includes('if-no-files-found: error')) out.push('mutation.yml: a shard may end without a report');
     if (/^ {2}(?:pull_request|push|workflow_dispatch):/mu.test(files['mutation.yml'] ?? '')) out.push('mutation.yml runs by itself');
+    const plan = outOfOrder(textOf('mutation.yml', 'plan'), ['base=$(scripts/mutation-base.sh "$version" "$REF_TYPE")', '[[ -n $base && $JUDGED =~ ^[0-9]+$ ]] ||', 'exit 0', 'scripts/mutation.mjs plan']);
+    if (plan !== undefined) out.push(`mutation.yml: ${plan} is missing or out of order`);
+
+    // Before the tag: the release's own pull request has its mutants judged, and only a green run of that is taken for the tag.
+    const early = files['mutation-release.yml'] ?? '';
+    if (!early.includes('\non:\n  pull_request:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-release.yml: does not run on the pull request of a release and by hand alone');
+    const mutants = jobs('mutation-release.yml').get('mutation') ?? [];
+    if (keyOf(mutants, 'if') !== "github.event_name == 'workflow_dispatch' || (startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)") out.push('mutation-release.yml: runs for another pull request than release-please\'s');
+    if (!mutants.join('\n').includes('    uses: ./.github/workflows/mutation.yml\n    with:\n      commit: ${{ github.event.pull_request.head.sha || github.sha }}\n      parallel: 10')) out.push('mutation-release.yml: does not judge the proposal\'s own commit, ten shards at a time');
+    const seal = jobs('mutation-release.yml').get('judged') ?? [];
+    if (keyOf(seal, 'needs') !== 'mutation' || keyOf(seal, 'if') !== '' || !seal.join('\n').includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}') || !seal.join('\n').includes('name=mutants-$BASE-$tree')) out.push('mutation-release.yml: a tree is called judged before its mutants were');
+    if (outOfOrder(textOf('publish.yml', 'gate'), ['run: scripts/release-gate.sh', 'base=$(scripts/mutation-base.sh "v$VERSION" tag)', 'scripts/tree-green.sh "$(git rev-parse "$COMMIT^{tree}")" "mutants-$base" mutation-release.yml']) !== undefined || !textOf('publish.yml', 'mutation').includes('judged: ${{ needs.gate.outputs.judged }}')) out.push('publish.yml: takes other mutants than those judged on its own tree');
+    if (!read('scripts/approve-release-runs.sh').includes(`"${/^name: (.+)$/mu.exec(early)?.[1] ?? '?'}"`)) out.push('approve-release-runs.sh: does not wait for the mutants of the release');
 
     // Every mutant once a night, by one schedule and by hand, and by no release; one job alone may write, and issues only.
     const night = files['mutation-nightly.yml'] ?? '';
@@ -177,6 +190,12 @@ console.log('the wiring of CI and the release');
         ['a gate that cannot read the nights', 'for a red night', plant('publish.yml', '      actions: read # CI', '      actions: none # CI')],
         ['a second right to write', 'more than the report', plant('mutation-nightly.yml', '  actions: read # the jobs', '  actions: write # the jobs')],
         ['the mutants started by hand past the night', 'runs by itself', plant('mutation.yml', '  workflow_call:\n', '  workflow_dispatch:\n  workflow_call:\n')],
+        ['a release whose mutants nobody judges before the tag', 'on the pull request of a release', plant('mutation-release.yml', '  pull_request:\n    branches: [main]\n', '')],
+        ['the mutants of every pull request', "than release-please's", plant('mutation-release.yml', "startsWith(github.head_ref, 'release-please--') && ", '')],
+        ['the mutants of the merge and not of the proposal', "the proposal's own commit", plant('mutation-release.yml', '      commit: ${{ github.event.pull_request.head.sha || github.sha }}', '      commit: ${{ github.sha }}')],
+        ['a red run that is called judged', 'before its mutants were', plant('mutation-release.yml', '    needs: mutation\n', '    if: always()\n    needs: mutation\n')],
+        ['mutants judged on another tree', 'judged on its own tree', plant('publish.yml', '"$COMMIT^{tree}"', '"origin/main^{tree}"')],
+        ['a word taken for a run', 'missing or out of order', plant('mutation.yml', '&& $JUDGED =~ ^[0-9]+$ ', '')],
         ['the tarball gate after the publish', 'out of order', plant('publish.yml', 'npm run check:tarball -- "${{ steps.pack.outputs.tarball }}"', 'true')],
         ['the image pushed before the scan', 'out of order', plant('image.yml', 'run: scripts/image-scan.sh viafrei-mcp:check', 'run: true')],
         ['an image without this release\'s checks', 'the release and its checks', plant('image.yml', 'run: scripts/release-checks.sh "$GITHUB_REF_NAME"', 'run: true')],

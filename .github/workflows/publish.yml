@@ -7,7 +7,9 @@
 #      (scripts/mutation-night.sh clear). CI has tested exactly these files, the image
 #      included, so nothing of it is repeated here;
 #   2. mutation and server-e2e-api, at once: the mutants the change can have moved,
-#      and the server against the real API;
+#      and the server against the real API. The mutants were judged before the tag on
+#      the release's pull request (mutation-release.yml): a green run there on exactly
+#      this tree, against the same published release, counts, and else they are judged here;
 #   3. publish (npm) and image (image.yml on the tag), at once, and only after both:
 #      a job of 2 that failed, was skipped or cancelled stops them;
 #   4. release-page, once npm serves the version.
@@ -70,6 +72,7 @@ jobs:
     outputs:
       version: ${{ steps.gate.outputs.version }}
       commit: ${{ steps.gate.outputs.commit }}
+      judged: ${{ steps.judged.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,6 +90,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: scripts/mutation-night.sh clear
+      - name: Were its mutants judged on the release's pull request?
+        id: judged
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.gate.outputs.version }}
+          COMMIT: ${{ steps.gate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          base=$(scripts/mutation-base.sh "v$VERSION" tag)
+          [[ -n $base ]] || { echo "no published release to count from: judged here"; exit 0; }
+          scripts/tree-green.sh "$(git rev-parse "$COMMIT^{tree}")" "mutants-$base" mutation-release.yml
 
   mutation:
     name: Mutation
@@ -96,6 +111,7 @@ jobs:
     uses: ./.github/workflows/mutation.yml
     with:
       commit: ${{ needs.gate.outputs.commit }}
+      judged: ${{ needs.gate.outputs.judged }}
 
   # The MCP server against the REAL API before anything is published: the
   # viafrei-api release server/api.pin names (its published image), on the
