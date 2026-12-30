@@ -9,6 +9,8 @@ History note: on 2026-12-02 this repository's history was rewritten to remove th
 
 ## [2.24.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.23.0...v2.24.0) (2026-12-30)
 
+Tagged, never published: no image and no npm package carry this version. 2.24.1 is the first published release of 2.24, and everything below is in it.
+
 
 ### Added
 
