@@ -1,0 +1,910 @@
+{
+ "x-source": {
+  "comment": "Every closed list in the answers the server reads, from the viafrei-api repository, api/openapi.json at the release tag v2.38.0, by scripts/closed-lists.mjs.",
+  "release": "2.38.0"
+ },
+ "lists": {
+  "AreaPunctuality.level": [
+   "all",
+   "city",
+   "kreis",
+   "land"
+  ],
+  "Attribution.creditPlacement": [
+   "at_data"
+  ],
+  "ChargeAmount.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargeFeeHours.days": [
+   "friday",
+   "monday",
+   "saturday",
+   "sunday",
+   "thursday",
+   "tuesday",
+   "wednesday"
+  ],
+  "ChargeFeeHours.zone": [
+   "local",
+   "utc"
+  ],
+  "ChargePoint.availability.state": [
+   "available",
+   "occupied",
+   "other",
+   "out_of_order",
+   "reserved",
+   "stale",
+   "unknown"
+  ],
+  "ChargePoint.current": [
+   "ac",
+   "dc",
+   "other"
+  ],
+  "ChargePoint.prices.perKwh.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargePoint.prices.perMinute.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargePoint.prices.perSession.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargeTimeFee.countsFrom": [
+   "end_of_charging",
+   "not_stated",
+   "start_of_charging"
+  ],
+  "ChargingArea.leavesOut": [
+   "no_town_confirmed"
+  ],
+  "ChargingBestPrice.powerClass": [
+   "ac",
+   "dc_below_150",
+   "from_150"
+  ],
+  "ChargingClassPrice.powerClass": [
+   "ac",
+   "dc_below_150",
+   "from_150"
+  ],
+  "ChargingPlace.price.basis": [
+   "gross",
+   "net",
+   "not_stated"
+  ],
+  "ChargingPlace.price.currency": [
+   "EUR"
+  ],
+  "ChargingPlace.priceWithFees.perKwh.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargingPlace.priceWithFees.perMinute.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargingPlace.priceWithFees.perSession.tax": [
+   "excluded",
+   "included",
+   "not_stated"
+  ],
+  "ChargingQuery.access": [
+   "all",
+   "public",
+   "restricted"
+  ],
+  "ChargingQuery.group": [
+   "place"
+  ],
+  "ChargingQuery.powerClass": [
+   "ac",
+   "dc_below_150",
+   "from_150"
+  ],
+  "ChargingQuery.sort": [
+   "distance",
+   "power",
+   "price"
+  ],
+  "ChargingSite.access": [
+   "other",
+   "public",
+   "restricted",
+   "unknown"
+  ],
+  "ChargingSitePage.access": [
+   "other",
+   "public",
+   "restricted",
+   "unknown"
+  ],
+  "CityCount.usual.basis": [
+   "monthly_profile",
+   "recorded_counts"
+  ],
+  "CityCount.usual.dayKind": [
+   "saturday",
+   "sunday_holiday",
+   "workday"
+  ],
+  "CityCount.usual.holidays": [
+   "land",
+   "nationwide"
+  ],
+  "CityCount.usualMissing": [
+   "no_value_for_hour",
+   "too_little_history",
+   "too_old"
+  ],
+  "CityCountDirection.directionCode": [
+   "east",
+   "north",
+   "northeast",
+   "northwest",
+   "south",
+   "southeast",
+   "southwest",
+   "west"
+  ],
+  "CityPlacesBlock.category": [
+   "bike_parking",
+   "bike_service",
+   "mobility_station",
+   "taxi"
+  ],
+  "CityTrafficLevel.level": [
+   "congested",
+   "free",
+   "heavy",
+   "standstill",
+   "unknown"
+  ],
+  "CityTrafficSegment.level": [
+   "congested",
+   "heavy",
+   "standstill"
+  ],
+  "CityTrafficSegment.streetClassCode": [
+   "connecting_road",
+   "main_road",
+   "motorway",
+   "residents_road"
+  ],
+  "CoachDeparture.vehicle": [
+   "coach",
+   "train"
+  ],
+  "Corridor.direction": [
+   "both",
+   "east",
+   "north",
+   "south",
+   "west"
+  ],
+  "Corridor.roadType": [
+   "federal",
+   "motorway",
+   "other",
+   "state",
+   "urban"
+  ],
+  "DataWarning.code": [
+   "data_stale",
+   "kinds_left_out",
+   "partial",
+   "served_stale",
+   "unknown_kind",
+   "withheld"
+  ],
+  "DrivingRulesData.disclaimer": [
+   "Informational, not legal advice."
+  ],
+  "FreshnessEntry.role": [
+   "reference",
+   "source",
+   "sweep",
+   "warnings"
+  ],
+  "FuelQueryMeta.areaCoverage": [
+   "held",
+   "priced_beyond",
+   "unknown"
+  ],
+  "FuelTown.leavesOut": [
+   "no_town_confirmed"
+  ],
+  "HealthBody.status": [
+   "ok"
+  ],
+  "InterchangeDeparture.mode": [
+   "subway",
+   "tram"
+  ],
+  "KeyData.environment": [
+   "live",
+   "test"
+  ],
+  "KeyPlan.tier": [
+   "bulk",
+   "critical",
+   "standard"
+  ],
+  "KeyPlan.useClass": [
+   "commercial",
+   "consumer",
+   "non_commercial"
+  ],
+  "LampReason.lamp": [
+   "amber",
+   "red"
+  ],
+  "LampReason.reason": [
+   "bridge_closed",
+   "jam",
+   "limited_sight",
+   "long_jam",
+   "narrowing",
+   "ramp_closed",
+   "road_closed",
+   "safety",
+   "slippery",
+   "warning",
+   "weather_warning"
+  ],
+  "LampSight.state": [
+   "fresh",
+   "missing",
+   "stale"
+  ],
+  "ListedAddress.osmType": [
+   "node",
+   "relation",
+   "way"
+  ],
+  "LocationData.junction.from": [
+   "gazetteer",
+   "osm"
+  ],
+  "LocationData.lowEmissionZone.plaque.from": [
+   "curated_entry",
+   "national_fact"
+  ],
+  "LocationData.lowEmissionZone.verdict": [
+   "inside",
+   "outside",
+   "transfer",
+   "unknown"
+  ],
+  "LowEmissionZone.role": [
+   "exempt_road",
+   "transfer",
+   "zone"
+  ],
+  "MergedPoint.osmType": [
+   "node",
+   "relation",
+   "way"
+  ],
+  "MessageTranslation.state": [
+   "done",
+   "none",
+   "pending"
+  ],
+  "MotorwayData.coverage.roadType": [
+   "federal",
+   "motorway",
+   "other",
+   "state",
+   "urban"
+  ],
+  "MotorwayData.lamp": [
+   "amber",
+   "green",
+   "red"
+  ],
+  "MotorwayData.lampReason": [
+   "bridge_closed",
+   "jam",
+   "limited_sight",
+   "long_jam",
+   "narrowing",
+   "ramp_closed",
+   "road_closed",
+   "safety",
+   "slippery",
+   "warning",
+   "weather_warning"
+  ],
+  "MotorwayEntryView.jam.endSide": [
+   "at",
+   "before",
+   "past"
+  ],
+  "MotorwayEntryView.jam.howLong.dayKind": [
+   "weekday",
+   "weekend"
+  ],
+  "MotorwayEntryView.jam.trend.direction": [
+   "growing",
+   "shrinking",
+   "stable"
+  ],
+  "MotorwayEntryView.jam.trend.metric": [
+   "delay",
+   "length"
+  ],
+  "MotorwayEntryView.jam.usual.verdict": [
+   "unusual",
+   "usual"
+  ],
+  "MotorwayEntryView.kind": [
+   "closure",
+   "roadworks",
+   "warning"
+  ],
+  "MotorwayExit.kind": [
+   "interchange",
+   "junction",
+   "triangle"
+  ],
+  "MotorwayPlanDirection.kind": [
+   "both",
+   "toward",
+   "unknown"
+  ],
+  "MotorwayPlanEntry.place.placer": [
+   "publisher",
+   "viafrei"
+  ],
+  "MotorwayPlanImpact.code": [
+   "alternate_one_lane",
+   "carriageway_closed",
+   "contraflow",
+   "danger",
+   "detour_signed",
+   "full_closure",
+   "hard_shoulder_closed",
+   "jam",
+   "lanes_closed",
+   "lanes_restricted",
+   "narrow_lanes",
+   "speed_limit"
+  ],
+  "MotorwayPlanJunction.kind": [
+   "interchange",
+   "junction",
+   "triangle"
+  ],
+  "MotorwayRow.lamp": [
+   "amber",
+   "green",
+   "red"
+  ],
+  "NearbyAmenity.kind": [
+   "cafe",
+   "drinking_water",
+   "restaurant",
+   "shop",
+   "shower",
+   "snack",
+   "toilet"
+  ],
+  "NearbyData.junctionsFrom": [
+   "gazetteer",
+   "osm"
+  ],
+  "NearbyPartStatus.part": [
+   "charging",
+   "city_places",
+   "fuel",
+   "junction",
+   "motorways",
+   "needs",
+   "parking",
+   "station"
+  ],
+  "NearbyPartStatus.status": [
+   "not_permitted",
+   "not_requested",
+   "ok",
+   "timeout",
+   "unavailable"
+  ],
+  "PageAddress.state": [
+   "current",
+   "moved"
+  ],
+  "PageLift.state": [
+   "active",
+   "inactive",
+   "unknown"
+  ],
+  "PageRailAmpel.lamp": [
+   "green",
+   "red",
+   "unknown",
+   "yellow"
+  ],
+  "PageRailLine.lamp": [
+   "green",
+   "red",
+   "unknown",
+   "yellow"
+  ],
+  "PageRailReason.kind": [
+   "alert",
+   "cancelled",
+   "late",
+   "line",
+   "median",
+   "platform",
+   "sight"
+  ],
+  "PageRailReason.lamp": [
+   "red",
+   "yellow"
+  ],
+  "PageSection.id": [
+   "departures",
+   "header",
+   "lifts",
+   "parking_charging",
+   "platforms",
+   "rail_ampel",
+   "service_alerts",
+   "step_free_now"
+  ],
+  "PageStepFreePlatform.lift": [
+   "none",
+   "ok",
+   "out",
+   "unknown"
+  ],
+  "ParkingContextItem.kind": [
+   "bike_parking",
+   "coach_parking",
+   "motorhome_parking",
+   "street_parking"
+  ],
+  "ParkingForecast.class": [
+   "green",
+   "red",
+   "yellow"
+  ],
+  "ParkingForecast.dayType": [
+   "saturday",
+   "sunday",
+   "weekday"
+  ],
+  "ParkingForecastBand.class": [
+   "green",
+   "red",
+   "yellow"
+  ],
+  "ParkingListing.kind": [
+   "garage",
+   "lot",
+   "on_street",
+   "other",
+   "park_and_ride",
+   "rest_area",
+   "truck_parking"
+  ],
+  "ParkingListing.occupancy.state": [
+   "closed",
+   "filling",
+   "free",
+   "full",
+   "other",
+   "unknown"
+  ],
+  "ParkingSite.kind": [
+   "garage",
+   "lot",
+   "on_street",
+   "other",
+   "park_and_ride",
+   "rest_area",
+   "truck_parking"
+  ],
+  "ParkingSite.occupancy.state": [
+   "closed",
+   "filling",
+   "free",
+   "full",
+   "other",
+   "unknown"
+  ],
+  "PartStatus.part": [
+   "charging",
+   "parking"
+  ],
+  "PartStatus.status": [
+   "not_permitted",
+   "not_requested",
+   "ok",
+   "timeout",
+   "unavailable"
+  ],
+  "PlaceChoice.kind": [
+   "plain",
+   "stand",
+   "stop",
+   "track"
+  ],
+  "PlaceItem.kind": [
+   "district",
+   "locality",
+   "municipality",
+   "other",
+   "postcode",
+   "region",
+   "state",
+   "station_area"
+  ],
+  "PlaceItem.match": [
+   "exact",
+   "similar"
+  ],
+  "PlaceSummary.kind": [
+   "district",
+   "locality",
+   "municipality",
+   "other",
+   "postcode",
+   "region",
+   "state",
+   "station_area"
+  ],
+  "PlatformFacts.levelBoarding": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformFacts.stepFree": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformFacts.tactileGuidance": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformFacts.wheelchair": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformsStation.station.levelBoarding": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformsStation.station.stepFree": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformsStation.station.tactileGuidance": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PlatformsStation.station.wheelchair": [
+   "no",
+   "partial",
+   "unknown",
+   "yes"
+  ],
+  "PointRanking.powerClass": [
+   "ac",
+   "dc_below_150",
+   "from_150"
+  ],
+  "PointRanking.reason": [
+   "class_not_stated",
+   "fee_by_time",
+   "fee_not_readable",
+   "no_price_per_kwh",
+   "other_currency",
+   "price_date_not_stated",
+   "price_not_plausible",
+   "price_old",
+   "tax_not_stated",
+   "zero_not_confirmed"
+  ],
+  "PressureData.state": [
+   "ok",
+   "saturated"
+  ],
+  "ReadinessBody.status": [
+   "not_ready",
+   "ready"
+  ],
+  "RefreshData.state": [
+   "failed",
+   "none_due",
+   "pending",
+   "refreshed",
+   "refused"
+  ],
+  "ResolvePlaceMeta.unresolved": [
+   "address_not_found",
+   "ambiguous",
+   "gazetteer_empty",
+   "house_number",
+   "no_coordinate",
+   "not_found",
+   "outside_germany"
+  ],
+  "RoadConditionsData.lamp": [
+   "amber",
+   "green",
+   "red"
+  ],
+  "RoadConditionsData.lampReason": [
+   "bridge_closed",
+   "jam",
+   "limited_sight",
+   "long_jam",
+   "narrowing",
+   "ramp_closed",
+   "road_closed",
+   "safety",
+   "slippery",
+   "warning",
+   "weather_warning"
+  ],
+  "RoadContextItem.detourState": [
+   "dated",
+   "standby"
+  ],
+  "RoadLorryNetwork.network": [
+   "city",
+   "hb",
+   "ivm",
+   "sevas"
+  ],
+  "RoadSituation.autobahnList": [
+   "closure",
+   "closure_entry_exit",
+   "roadworks",
+   "warning"
+  ],
+  "RoadSituation.closureScope": [
+   "carriageway",
+   "ramp"
+  ],
+  "RoadSituation.direction": [
+   "both",
+   "east",
+   "north",
+   "south",
+   "unknown",
+   "west"
+  ],
+  "RoadSituation.headlineBy": [
+   "publisher",
+   "viafrei"
+  ],
+  "RoadSituation.jamEnd.side": [
+   "at",
+   "before",
+   "past"
+  ],
+  "RoadSituation.kind": [
+   "accident",
+   "closure",
+   "hazard",
+   "jam",
+   "other",
+   "recommendation",
+   "restriction",
+   "roadworks",
+   "weather"
+  ],
+  "RoadSituation.position.junctionFromKind": [
+   "interchange",
+   "junction",
+   "triangle"
+  ],
+  "RoadSituation.position.junctionToKind": [
+   "interchange",
+   "junction",
+   "triangle"
+  ],
+  "RoadSituation.roadType": [
+   "federal",
+   "motorway",
+   "other",
+   "state",
+   "urban"
+  ],
+  "RoadSituation.scope": [
+   "city",
+   "land",
+   "national"
+  ],
+  "RoadSituation.severity": [
+   "info",
+   "lane_closed",
+   "major",
+   "minor",
+   "other",
+   "road_closed"
+  ],
+  "RoadStatusGuidance.kind": [
+   "detour",
+   "guidance"
+  ],
+  "RoadStatusItem.status": [
+   "closed",
+   "current",
+   "planned",
+   "programme",
+   "restricted"
+  ],
+  "RoadStatusItem.term": [
+   "closure",
+   "restriction",
+   "roadworks"
+  ],
+  "RoadWeatherObservation.surfaceState": [
+   "dry",
+   "ice",
+   "other",
+   "snow",
+   "wet"
+  ],
+  "ShareAlikeParking.database": [
+   "nrw_pr",
+   "other",
+   "trucklounge"
+  ],
+  "SourceCondition.kind": [
+   "accept_terms",
+   "no_redistribution",
+   "share_alike",
+   "verbatim_note"
+  ],
+  "SourceRow.creditPlacement": [
+   "at_data"
+  ],
+  "SourceRow.licenceUrlKind": [
+   "licence_text",
+   "provider_page",
+   "rights_class",
+   "source_terms",
+   "statute"
+  ],
+  "SourceRow.status": [
+   "green",
+   "grey",
+   "red"
+  ],
+  "SourceUsage.basis": [
+   "announcement",
+   "check_log",
+   "list",
+   "yearly_statistic"
+  ],
+  "SourceUsage.role": [
+   "reference",
+   "source",
+   "sweep",
+   "warnings"
+  ],
+  "SourceUsage.scope": [
+   "city",
+   "land",
+   "national"
+  ],
+  "SpeedCamera.basis": [
+   "announcement",
+   "check_log",
+   "list",
+   "yearly_statistic"
+  ],
+  "StateConditionsData.lamp": [
+   "amber",
+   "green",
+   "red"
+  ],
+  "StopSurvey.stepFree": [
+   "partial",
+   "yes"
+  ],
+  "TermsOffer.parameter": [
+   "accept_terms"
+  ],
+  "TravelChoice.mode": [
+   "bus",
+   "long",
+   "regional",
+   "sbahn",
+   "sev",
+   "subway",
+   "tram"
+  ],
+  "Warning.code": [
+   "key_expiring"
+  ],
+  "WarningArea.geometry.type": [
+   "MultiPolygon",
+   "Polygon"
+  ],
+  "WeatherRiskData.lamp": [
+   "amber",
+   "green",
+   "red"
+  ],
+  "WeatherWarning.hazard": [
+   "flood",
+   "fog",
+   "frost",
+   "heat",
+   "ice",
+   "other",
+   "rain",
+   "snow",
+   "thunderstorm",
+   "uv",
+   "wind"
+  ],
+  "WeatherWarning.levelSource": [
+   "derived_from_severity",
+   "published"
+  ],
+  "WordsPhase.state": [
+   "ended",
+   "in_force",
+   "not_begun"
+  ],
+  "WorkFacts.closedPaths": [
+   "carriageway",
+   "cycleway",
+   "footway"
+  ],
+  "WorksParty.kind": [
+   "company",
+   "public"
+  ],
+  "WorksParty.role": [
+   "client",
+   "contractor",
+   "requester",
+   "responsible"
+  ],
+  "ZoneVerdict.kind": [
+   "inside",
+   "outside",
+   "transfer",
+   "unknown"
+  ],
+  "ZoneVerdict.plaque.from": [
+   "curated_entry",
+   "national_fact"
+  ]
+ }
+}

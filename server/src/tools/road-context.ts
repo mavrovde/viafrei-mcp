@@ -13,6 +13,7 @@ import { bayCoverage, bayRules, bayRulesText, bayVehicles, bayVehiclesText, load
 import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { streetKey } from "./asked-street.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
+import { wordOf } from "./closed-list.js";
 
 /** An on-street bay of listParkingOptions: a kind not known here too, but none of the cities' lists, which are read by themselves. */
 const isBay = (x: T.ParkingContextItem): boolean => x.kind !== "coach_parking" && cityListName(x.kind, "en") === undefined;
@@ -120,7 +121,7 @@ function factsOf(kind: string, x: T.RoadContextItem, w: RoadContextWords, langua
 
 /**
  * The sentences a kind needs beside its entries: what a detour is, by the state the API gives each entry, so a kind of
- * detour not known here is not taken for a closure either; and that the signs on site decide.
+ * detour not known here is not taken for a closure either; of a state not known here only that the signs on site decide.
  */
 function cautions({ kind, items }: ListedKind, w: RoadContextWords, language: Language): string[] {
   const byKind = kind === "detour" ? w.planned : kind === "motorway_detour" ? w.standby : kind === "loading_zone" || kind === "pedestrian_zone_access" ? w.onSite : null;
@@ -128,7 +129,7 @@ function cautions({ kind, items }: ListedKind, w: RoadContextWords, language: La
   if (kind === "motorhome_parking") return [w.noOccupancy, w.onSite];
   if (kind === "bike_parking") return [w.noOccupancy];
   if (kind === "parking_zone" || kind === "parking_ticket") return [w.onSite];
-  const said = items.slice(0, SHOWN).map((x) => (x.detourState === "standby" ? w.standby : x.detourState ? w.planned : byKind));
+  const said = items.slice(0, SHOWN).map((x) => (x.detourState == null ? byKind : wordOf({ standby: w.standby, dated: w.planned } satisfies Record<T.DetourState, string>, x.detourState) ?? byKind ?? w.onSite));
   return [...new Set(said)].filter((s) => s !== null);
 }
 

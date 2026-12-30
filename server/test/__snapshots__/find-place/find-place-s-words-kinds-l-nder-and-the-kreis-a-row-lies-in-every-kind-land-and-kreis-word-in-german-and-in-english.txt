@@ -5,6 +5,9 @@ kind station_area: Bahnhof / station
 kind stop: Haltestelle / stop
 kind motorway: Autobahn / motorway
 kind junction: Anschlussstelle / junction
+kind state: Bundesland / state
+kind locality: Ort / place
+kind postcode: Postleitzahl / postcode
 kind island: Insel / island
 land 10: Saarland / Saarland
 land 11: Berlin / Berlin

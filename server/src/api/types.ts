@@ -4,6 +4,25 @@
  */
 import type { LatLon } from "./client.js";
 
+/** The closed lists whose values are said in words, as the contract has them (test/closed-lists.test.ts compares them). */
+export type PriceBasis = "net" | "gross" | "not_stated";
+export type OsmType = "node" | "way" | "relation";
+export type FeeZone = "local" | "utc";
+export type JamSide = "past" | "before" | "at";
+export type JamDirection = "growing" | "shrinking" | "stable";
+export type JamMetric = "length" | "delay";
+export type JamVerdict = "usual" | "unusual";
+export type JamDays = "weekday" | "weekend";
+export type PhaseState = "in_force" | "not_begun" | "ended";
+export type Lamp = "green" | "amber" | "red";
+export type LampReasonCode = "road_closed" | "ramp_closed" | "safety" | "bridge_closed" | "long_jam" | "jam" | "weather_warning" | "slippery" | "warning" | "narrowing" | "limited_sight";
+export type RoadKind = "closure" | "roadworks" | "jam" | "accident" | "hazard" | "restriction" | "weather" | "recommendation" | "other";
+export type HeadlineBy = "publisher" | "viafrei";
+export type DetourState = "standby" | "dated";
+export type PartStatus = "ok" | "timeout" | "not_permitted" | "unavailable" | "not_requested";
+export type OccupancyState = "free" | "filling" | "full" | "closed" | "unknown" | "other";
+export type CoachVehicle = "coach" | "train";
+
 /** PlaceItem */
 export type PlaceItem = { id: string; name: string; kind: string; location: LatLon; distanceM?: number; districtCode?: string | null; sourceFamily: string;
   /** The Kreis the place lies in, in German, as the platform's place search states it ("kreisfreie Stadt", "Kreis Borken", "kreisfreie Stadt München", "Vogtlandkreis"); absent when none can be named. */
@@ -36,7 +55,7 @@ export type CoachesData = { radiusM: number; window: { from: string; until: stri
 export type Address = {
   street: string | null; number: string | null; postcode: string | null; place: string | null; land: string | null; location: LatLon; dataAsOf?: string | null;
   /** Proposed: the OSM object the row came from (today's osmType). */
-  osmType?: "node" | "way" | "relation" | null;
+  osmType?: OsmType | null;
 };
 /** Proposed (today's objectsAtAddress): a named OSM object at the address, the one that is the address first. */
 export type AddressObject = { name: string; alsoNamed: string[]; kinds: { category: string; categoryValue: string }[]; distanceM: number; ownAddress: boolean };
@@ -80,7 +99,7 @@ export type ChargingPlace = {
   address: ChargingAddress | null; reportedAddress?: ChargingAddress; reportedLocation?: LatLon; locatedNear?: string;
   connectors: { type: string; count: number; powerKw: number | null }[];
   /** null: no record publishes a price per kWh (never 0). */
-  price: { amount: number; basis: "net" | "gross"; currency: "EUR" } | null;
+  price: { amount: number; /** not_stated since API 2.38.0: the source says nothing of the tax. */ basis: PriceBasis; currency: "EUR" } | null;
   /** API 2.26.0: whether a point has a fee beside its price per kWh. */
   furtherFee?: boolean;
   /** API 2.28.0: all prices of the point with the lowest price per kWh, and whether other points' differ. */
@@ -165,8 +184,8 @@ export type NeedPlace = { name: string; kind: string; street: string | null; hou
 export type NearbyFuelStation = { name: string | null; brand: string | null; distanceM: number; prices: FuelPrice[] };
 export type NearbyJunction = { name: string; road: string | null; number: string | null; distanceM: number; location: LatLon };
 /** NearbyPartStatus (NearbyMeta.parts) */
-export type NearbyPart = "fuel" | "charging" | "parking" | "station" | "junction" | "needs";
-export type NearbyPartStatus = { part: NearbyPart; status: "ok" | "timeout" | "not_permitted" | "unavailable" | "not_requested"; problemType?: string };
+export type NearbyPart = "fuel" | "charging" | "parking" | "station" | "junction" | "motorways" | "needs" | "city_places";
+export type NearbyPartStatus = { part: NearbyPart; status: PartStatus; problemType?: string };
 /** Every category is optional: a category that is not ok (or not asked) is absent, and named in meta.parts. */
 export type NearbyData = {
   fuel?: NearbyFuelStation[]; charging?: ChargingSite[]; parking?: ParkingSite[]; stations?: Station[]; junctions?: NearbyJunction[];
@@ -195,7 +214,7 @@ export type WorkFacts = {
   from: string | null; to: string | null; closedPaths: string[] | null; explanation: string | null; explanationTranslation?: MessageTranslation; publisherPage: string | null;
 };
 /** WordsPhase (API 2.26.0): the phase of the works an entry's words are of, where the publisher tells the works in phases with their own times. */
-export type WordsPhase = { from: string | null; until: string | null; state: "in_force" | "not_begun" | "ended" };
+export type WordsPhase = { from: string | null; until: string | null; state: PhaseState };
 /** A section of roadworks its publisher states in several rows of the same words: what differs between them. */
 export type RoadSection = {
   id: string; kind: string; severity: string; validity: { from: string | null; until: string | null }; location: LatLon; distanceM: number;
@@ -285,7 +304,7 @@ export type RoadGuidance = { title: string | null; titleEn: string | null; words
 /** Proposed: today's jam detail (JamDetail, as jamStructured sends it). */
 export type RoadJam = {
   lengthKm: number | null; endText: string | null; endPlace: { km: number | null; side: string; place: string } | null;
-  trend: { direction: "growing" | "stable" | "shrinking"; metric: "length" | "delay"; earlier: { at: string; value: number } } | null;
+  trend: { direction: JamDirection; metric: JamMetric; earlier: { at: string; value: number } } | null;
   usual: { verdict: string; weeks: number; jamWeeks: number; weekday: number; hour: number } | null;
   howLong: { cases: number; fromHours: number; toHours: number; dayKind: string; weeks: number } | null;
   routeRecommendations: string[];

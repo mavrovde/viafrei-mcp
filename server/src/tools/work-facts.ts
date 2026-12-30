@@ -8,6 +8,7 @@ import type * as T from "../api/types.js";
 import { localeOf, pick, type Language } from "../presentation.js";
 import { byMachine, translated } from "./translations.js";
 import { phaseIdle, wordsToCome, type Phased } from "./words-phase.js";
+import { wordOf } from "./closed-list.js";
 
 /** The explanation is said to this length in a line; the structured data holds it whole. */
 const EXPLAINED_CHARS = 200;
@@ -146,11 +147,12 @@ export function sectionsText(s: Sectioned, language: Language, now: Date, when: 
   const mixed = sections.some((x) => x.kind !== sections[0]!.kind);
   const shut = pick(language, { de: "gesperrt", en: "closed", ru: "закрыто", bg: "затворено", uk: "закрито", ro: "închis", tr: "kapalı" });
   const open = pick(language, { de: "nicht voll gesperrt", en: "not fully closed", ru: "закрыто не полностью", bg: "не е изцяло затворено", uk: "закрито не повністю", ro: "nu este închis complet", tr: "tamamen kapalı değil" });
+  const closed: Record<T.RoadKind, string> = { closure: shut, roadworks: open, jam: open, accident: open, hazard: open, restriction: open, weather: open, recommendation: open, other: open };
   const onePlace = sections.every((x) => x.place !== null && x.place === sections[0]!.place);
   const each = sections.map((x) => [
     // a section with no length says its place, which else repeats it; a place they all share is said once
     ...(x.place !== null && (onePlace || x.lengthM === null) ? [x.place] : []),
-    ...(mixed ? [x.kind === "closure" ? shut : open] : []),
+    ...(mixed ? [wordOf(closed, x.kind)].filter((w) => w !== undefined) : []),
     ...workFactsText(x, language, worksNow(x, now)),
     ...(factsOf(x) === null ? lengthOf(x, language) : []),
     ...(x.validity.from === s.validity.from && x.validity.until === s.validity.until ? [] : [when(x.validity)]),

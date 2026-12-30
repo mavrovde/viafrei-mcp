@@ -59,7 +59,7 @@ describe("the prices of a charge point", () => {
   });
   it("the weekdays a fee applies on, in the language's short form; the operator's sentence only where it alone says what counts", () => {
     const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "holiday"];
-    expect(oneFee({ capAmount: null, hours: [{ from: "08:00", to: "20:00", days, zone: "local" }] })).toBe("ab 120 Minuten nach Ladeende, Mo, Di, Mi, Do, Fr, Sa, So, holiday 08:00–20:00");
+    expect(oneFee({ capAmount: null, hours: [{ from: "08:00", to: "20:00", days, zone: "local" }] })).toBe("ab 120 Minuten nach Ladeende, Mo, Di, Mi, Do, Fr, Sa, So, andere Tage 08:00–20:00");
     expect(oneFee({ texts: [{ language: "de", text: "Satz" }] })).not.toContain("Satz");
   });
   it("a fee whose time is over is not said", () => {

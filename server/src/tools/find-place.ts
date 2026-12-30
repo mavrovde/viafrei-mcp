@@ -12,9 +12,10 @@ import type * as T from "../api/types.js";
 import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, radiusM, str, type Handler } from "./context.js";
 import { haversineM } from "./location.js";
-import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
+import { byName, isNamed, lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
 import { searchedLine } from "./reach.js";
 import { aroundText } from "./weather-words.js";
+import { wordOf } from "./closed-list.js";
 
 const COPY = {
   de: {
@@ -46,6 +47,9 @@ export function KIND_WORD(): Readonly<Record<string, Readonly<Record<Language, s
     stop: { de: "Haltestelle", en: "stop", ru: `остановка`, bg: `спирка`, uk: `зупинка`, ro: `stație`, tr: `durak` },
     motorway: { de: "Autobahn", en: "motorway", ru: `автомагистраль`, bg: `магистрала`, uk: `автомагістраль`, ro: `autostradă`, tr: `otoyol` },
     junction: { de: "Anschlussstelle", en: "junction", ru: `развязка`, bg: `пътен възел`, uk: `розв'язка`, ro: `nod rutier`, tr: `kavşak` },
+    state: { de: "Bundesland", en: "state", ru: "федеральная земля", bg: "провинция", uk: "федеральна земля", ro: "land", tr: "eyalet" },
+    locality: { de: "Ort", en: "place", ru: "населённый пункт", bg: "населено място", uk: "населений пункт", ro: "localitate", tr: "yerleşim" },
+    postcode: { de: "Postleitzahl", en: "postcode", ru: "почтовый индекс", bg: "пощенски код", uk: "поштовий індекс", ro: "cod poștal", tr: "posta kodu" },
     island: { de: "Insel", en: "island", ru: `остров`, bg: `остров`, uk: `острів`, ro: `insulă`, tr: `ada` },
   };
 }
@@ -127,7 +131,7 @@ function landOf(p: T.PlaceItem, language: Language): string | null {
 function line(p: T.PlaceItem, language: Language, near: boolean): string {
   const land = landOf(p, language);
   const parts = [
-    KIND_WORD()[p.kind]?.[language] ?? p.kind,
+    wordOf(KIND_WORD(), p.kind)?.[language] ?? null,
     land,
     kreisWord(p.kreis, language),
     near && p.distanceM !== undefined ? `${(p.distanceM / 1000).toFixed(0)} km` : null,
@@ -157,7 +161,7 @@ export const findPlace: Handler = async (args, ctx) => {
   const r = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
   // The places the text names, as the API marks them. One of a merely similar name is none of them: with nothing else
   // held, what the resolver knows by that text (a landmark, an address, another country) is said, else which is meant.
-  const named = r.data.filter((p) => p.match !== "similar");
+  const named = r.data.filter(isNamed);
   if (named.length === 0) {
     const found = await lookUp(query, ctx);
     const distanceM = found.place === undefined || from === undefined ? undefined : haversineM(from.lat, from.lon, found.place.at.lat, found.place.at.lon);

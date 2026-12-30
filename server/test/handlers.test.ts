@@ -1229,7 +1229,7 @@ describe("find_place, find_poi, find_address", () => {
     // A town alone ("Fulda") or any text with no house number is no street and number: the API's own refusal.
     for (const query of ["Hauptstraße 1, Fulda", "Hauptstraße 1 36037", "Fulda", "xyzzy"]) {
       const r = await call("find_address", { query, language: "en" });
-      expect(body(r)).toBe("The request does not fit: One or more parameters are invalid.");
+      expect(body(r)).toMatch(/^I cannot search with this name: it is too short or not complete/u);
       expect(r._meta).not.toHaveProperty("errorReason");
     }
   });
@@ -1400,6 +1400,11 @@ describe("find_nearby and find_sharing", () => {
     ]);
     serve("listNearby", {}, parts({ needs: "timeout" }));
     expect(body(await call("find_nearby", { ...at, categories: ["food"], language: "de" })).split("\n").slice(1)).toEqual(["- Orte des Alltags: hat nicht rechtzeitig geantwortet – bitte gleich noch einmal fragen."]);
+    // a status and a part of a later API: that there is no answer, never a reason, and no code read out
+    serve("listNearby", { stations: [nbStation] }, parts({ charging: "a_later_status", a_later_part: "timeout", city_places: "unavailable" }));
+    expect(body(await call("find_nearby", { ...at, categories: ["station"], language: "en" })).split("\n").slice(2)).toEqual([
+      "- charging: there is no answer to this right now.", "- more: did not answer in time – please ask again shortly.", "- the city's lists: not available right now.",
+    ]);
   });
 
   it("find_nearby: categories asked out of order are said in the fixed order, the needs after the vehicle ones", async () => {

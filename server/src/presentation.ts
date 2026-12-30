@@ -7,7 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution, DataMeta } from "./api/client.js";
-import { ApiError, problemCode } from "./api/client.js";
+import { ApiError, problemCode, refusesValue } from "./api/client.js";
 import { registerIdOf } from "./sources.js";
 import type { ToolErrorCode, ToolErrorReason } from "./usage-names.js";
 
@@ -502,6 +502,18 @@ export function apiFailure(err: unknown, language: Language): CallToolResult {
     case "not_found":
       return toolError(pick(l, { de: "Dazu hat die ViaFrei-API nichts gefunden.", en: "The ViaFrei API found nothing for this.", ru: "API ViaFrei ничего не нашёл по этому запросу.", bg: "API на ViaFrei не намери нищо по това запитване.", uk: "API ViaFrei нічого не знайшов за цим запитом.", ro: "API-ul ViaFrei nu a găsit nimic pentru aceasta.", tr: "ViaFrei API bununla ilgili hiçbir şey bulamadı." }), "not_found");
     case "invalid": {
+      const unsearchable: boolean = refusesValue(err, "q");
+      if (unsearchable) {
+        return toolError(pick(l, {
+          de: "Mit diesem Namen kann ich nicht suchen: Er ist zu kurz oder nicht vollständig. Bitte ausgeschrieben nennen, zum Beispiel „Köln Hbf“ oder „Hauptstraße 1, Fulda“.",
+          en: "I cannot search with this name: it is too short or not complete. Please write it out, for example \"Köln Hbf\" or \"Hauptstraße 1, Fulda\".",
+          ru: "С таким названием я не могу искать: оно слишком короткое или неполное. Пожалуйста, напишите его полностью, например «Köln Hbf» или «Hauptstraße 1, Fulda».",
+          bg: "С това име не мога да търся: твърде кратко е или не е пълно. Моля, напишете го изцяло, например „Köln Hbf“ или „Hauptstraße 1, Fulda“.",
+          uk: "З такою назвою я не можу шукати: вона надто коротка або неповна. Будь ласка, напишіть її повністю, наприклад «Köln Hbf» або «Hauptstraße 1, Fulda».",
+          ro: "Nu pot căuta cu acest nume: este prea scurt sau incomplet. Vă rugăm să îl scrieți în întregime, de exemplu „Köln Hbf” sau „Hauptstraße 1, Fulda”.",
+          tr: "Bu adla arama yapamıyorum: çok kısa ya da eksik. Lütfen tam olarak yazın, örneğin \"Köln Hbf\" ya da \"Hauptstraße 1, Fulda\".",
+        }), "invalid_input");
+      }
       const detail = err.problem?.detail ?? err.message;
       return toolError(pick(l, { de: `Die Anfrage passt nicht: ${detail}`, en: `The request does not fit: ${detail}`, ru: `Запрос не подходит: ${detail}`, bg: `Запитването не е подходящо: ${detail}`, uk: `Запит не підходить: ${detail}`, ro: `Cererea nu se potrivește: ${detail}`, tr: `İstek uygun değil: ${detail}` }), "invalid_input");
     }

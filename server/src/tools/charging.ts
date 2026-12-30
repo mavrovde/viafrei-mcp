@@ -10,13 +10,14 @@
  * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
  * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
-import { feesData, feesUnread, pricesOfPoints, pricesText } from "./charging-fees.js";
+import { feesData, feesUnread, pricesOfPoints, pricesText, taxNotStated } from "./charging-fees.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { berlinDay, berlinTime, decimalMark, localDay, pick, toolResult, type Language, roDe } from "../presentation.js";
 import { atParam, bool, isResult, num, position, str, strs, type Args, type Handler } from "./context.js";
 import { clock, kmText, registerCaveat } from "./nearby.js";
 import { aroundText } from "./weather-words.js";
+import { wordOf } from "./closed-list.js";
 
 /** Today's default and largest radius. */
 const CHARGING_RADIUS_KM = 10;
@@ -122,12 +123,18 @@ export function placeStatusText(st: PlaceStatus | null, language: Language, now:
 
 /**
  * "0.57 €/kWh net", "0,489 €/kWh brutto": the price as the API publishes it, to its three decimals with trailing zeros
- * trimmed (0.590 is "0,59"), never rounded to cents; its basis said; null for an absent price, never 0.
+ * trimmed (0.590 is "0,59"), never rounded to cents; its basis said, and that the tax is not stated for any other than
+ * net or gross; null for an absent price, never 0.
  */
 export function priceText(price: T.ChargingPlace["price"], language: Language): string | null {
   if (price === null) return null;
   const n = price.amount.toFixed(3).replace(/\.?0+$/u, "");
-  const basis = price.basis === "net" ? (pick(language, { de: "netto", en: "net", ru: `нетто`, bg: `нето`, uk: `нетто`, ro: `net`, tr: `net` })) : pick(language, { de: "brutto", en: "gross", ru: `брутто`, bg: `бруто`, uk: `брутто`, ro: `brut`, tr: `brüt` });
+  const words: Record<T.PriceBasis, string> = {
+    net: pick(language, { de: "netto", en: "net", ru: `нетто`, bg: `нето`, uk: `нетто`, ro: `net`, tr: `net` }),
+    gross: pick(language, { de: "brutto", en: "gross", ru: `брутто`, bg: `бруто`, uk: `брутто`, ro: `brut`, tr: `brüt` }),
+    not_stated: `(${taxNotStated(language)})`,
+  };
+  const basis = wordOf(words, price.basis) ?? words.not_stated;
   return `${n.replace(".", decimalMark(language))} €/kWh ${basis}`;
 }
 

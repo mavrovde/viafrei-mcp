@@ -14,6 +14,9 @@ import type { Position, ToolContext } from "./context.js";
 import { KIND_WORD, kreisWord, LAENDER } from "./find-place.js";
 import { haversineM } from "./location.js";
 
+/** Whether a row of the place search is one the text names: an API before 2.37.0 does not say; a word not known here is no yes. */
+export const isNamed = (p: Pick<T.PlaceItem, "match">): boolean => p.match === undefined || p.match === "exact";
+
 /** A place the text names. */
 export type Named = { readonly place: Position; readonly credits: readonly Attribution[] };
 /** Why the text names none, with the places whose names are nearest it (never the answer). */

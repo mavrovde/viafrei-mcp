@@ -151,6 +151,10 @@ describe("long-distance coaches around a place", () => {
     expect(query("listCoachDepartures")[0]).toMatchObject({ at: "47.403474,14.561662" });
     expect(await said({ modes: ["bus"] })).toBe("N05");
     expect(await said({ modes: ["rail"] })).toBe("X10 X11");
+    coaches([coach({ vehicle: "a_later_vehicle" })]);
+    expect(await said({})).toBe("N05");
+    expect(await said({ modes: ["bus"] })).toBe("");
+    coaches([coach(), coach({ line: "X10", vehicle: "train" }), coach({ line: "X11", vehicle: "train", planned: "2026-03-30T01:20:00Z" })]);
     for (const args of [{ modes: ["tram"] }, { when: "2026-03-30T08:00:00+02:00" }]) {
       expect(await said(args)).toBe("");
       expect(query("listCoachDepartures")).toEqual([]);
@@ -483,17 +487,21 @@ describe("what road authorities publish around a place, in check_road_status", (
     mockServer.use(handlerFor("listRoadContext", () => problem(503, "unavailable")));
     expect((await ask("check_road_status", { ...at, language: "de" })).text).toBe(before.text);
   });
-  it("a detour is said to be a plan by its state, so a kind not known here is too; a known kind without a state as well", async () => {
+  it("a detour is said to be a plan by its state, so a kind not known here is too; a known kind without a state as well; of a state not known here the signs decide", async () => {
     const w = roadContextWords("de");
+    let onSite = 0;
     const said = async (k: string, ...states: (string | null)[]) => {
       arrange({ location: at, kinds: [kind(k, states.length, states.map((detourState) => entry({ detourState })))], cameras: { radiusM: 5000, total: 0, items: [] } });
       const a = await ask("check_road_status", { ...at, language: "de" });
+      onSite = count(a.said, w.onSite.slice(1));
       return [w.planned, w.standby].map((x) => count(a.said, x));
     };
     expect(await said("cycle_detour", "dated", "dated")).toEqual([1, 0]);
     expect(await said("cycle_detour", "standby")).toEqual([0, 1]);
     expect(await said("cycle_detour", "dated", "standby")).toEqual([1, 1]);
-    expect(await said("cycle_detour", "a_state_added_later")).toEqual([1, 0]);
+    const before = onSite;
+    expect(await said("cycle_detour", "a_state_added_later")).toEqual([0, 0]);
+    expect(onSite).toBe(before + 1);
     expect(await said("cycle_detour", null)).toEqual([0, 0]);
     expect(await said("detour", null)).toEqual([1, 0]);
     expect(await said("motorway_detour", null)).toEqual([0, 1]);

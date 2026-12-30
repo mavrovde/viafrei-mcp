@@ -5,7 +5,8 @@
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
-import { decimalMark, refreshedText, standTime, toolResult, type Language, pick } from "../presentation.js";
+import { decimalMark, refreshedText, standTime, toolResult, type Language, type Words, pick } from "../presentation.js";
+import { wordOf } from "./closed-list.js";
 import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import { cityListWords } from "./city-list-words.js";
 import { atParam, isResult, num, position, strs, type Handler } from "./context.js";
@@ -221,15 +222,18 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
     }
   }
   // A category that did not answer is said, never dropped (meta.parts).
-  const why: Record<string, Record<Language, string>> = {
+  const why: Record<Exclude<T.PartStatus, "ok" | "not_requested">, Words> = {
     timeout: { de: "hat nicht rechtzeitig geantwortet – bitte gleich noch einmal fragen.", en: "did not answer in time – please ask again shortly.", ru: `не ответил вовремя — пожалуйста, спросите ещё раз чуть позже.`, bg: `не отговори навреме — моля, попитайте отново след малко.`, uk: `не відповів вчасно — будь ласка, запитайте ще раз трохи пізніше.`, ro: `nu a răspuns la timp — vă rugăm să întrebați din nou în curând.`, tr: `zamanında yanıt vermedi — lütfen birazdan yeniden sorun.` },
     unavailable: { de: "gerade nicht verfügbar.", en: "not available right now.", ru: `сейчас недоступно.`, bg: `в момента не е налично.`, uk: `зараз недоступно.`, ro: `indisponibil momentan.`, tr: `şu anda kullanılamıyor.` },
     not_permitted: { de: "mit diesem Zugang nicht freigegeben.", en: "not included in this access.", ru: `не входит в этот доступ.`, bg: `не е включено в този достъп.`, uk: `не входить до цього доступу.`, ro: `neinclus în acest acces.`, tr: `bu erişime dahil değil.` },
   };
-  const PART_LABEL: Record<string, Record<Language, string>> = { ...LABEL(), needs: { de: "Orte des Alltags", en: "everyday places", ru: `повседневные места`, bg: `места от ежедневието`, uk: `повсякденні місця`, ro: `locuri de zi cu zi`, tr: `gündelik yerler` } };
+  const PART_LABEL: Readonly<Record<string, Words>> = { ...LABEL(), motorways: { de: "Autobahnen", en: "motorways", ru: "автомагистрали", bg: "магистрали", uk: "автомагістралі", ro: "autostrăzi", tr: "otoyollar" }, city_places: { de: "Listen der Stadt", en: "the city's lists", ru: "списки города", bg: "списъци на града", uk: "списки міста", ro: "listele orașului", tr: "şehrin listeleri" }, needs: { de: "Orte des Alltags", en: "everyday places", ru: `повседневные места`, bg: `места от ежедневието`, uk: `повсякденні місця`, ro: `locuri de zi cu zi`, tr: `gündelik yerler` } };
   for (const p of parts) {
-    const w = why[p.status];
-    if (w !== undefined) lines.push(`- ${PART_LABEL[p.part]?.[language] ?? p.part}: ${w[language]}`);
+    if (p.status === "ok" || p.status === "not_requested") continue;
+    // A status or a part not known here: that nothing is known of it, and no reason.
+    const w = wordOf(why, p.status) ?? { de: "dazu liegt gerade keine Antwort vor.", en: "there is no answer to this right now.", ru: "ответа на это сейчас нет.", bg: "в момента няма отговор за това.", uk: "відповіді на це зараз немає.", ro: "momentan nu există un răspuns.", tr: "buna şu anda bir yanıt yok." };
+    const label = wordOf(PART_LABEL, p.part) ?? { de: "Weiteres", en: "more", ru: "прочее", bg: "друго", uk: "інше", ro: "altele", tr: "diğer" };
+    lines.push(`- ${label[language]}: ${w[language]}`);
   }
   const km1 = (m: number | null | undefined): number => Math.round((m ?? 0) / 100) / 10;
   const read = await lists;

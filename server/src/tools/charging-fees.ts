@@ -6,6 +6,7 @@
 import type * as T from "../api/types.js";
 import { berlinDateTime, decimalMark, localeOf, pick, type Language } from "../presentation.js";
 import { translated } from "./translations.js";
+import { wordOf } from "./closed-list.js";
 
 /** "0,10 €": as published, to its six decimals, trailing zeros past the cents trimmed. */
 function money(amount: number, currency: string, language: Language): string {
@@ -14,10 +15,12 @@ function money(amount: number, currency: string, language: Language): string {
   return `${whole}${cents === "00" ? "" : `${decimalMark(language)}${cents}`} ${currency === "EUR" ? "€" : currency}`;
 }
 
+export const taxNotStated = (language: Language): string => pick(language, { de: "Steuer nicht angegeben", en: "tax not stated", ru: "налог не указан", bg: "данъкът не е посочен", uk: "податок не вказано", ro: "taxa nu este indicată", tr: "vergi belirtilmemiş" });
+
 function taxText(tax: string, language: Language): string {
   if (tax === "included") return pick(language, { de: "inkl. USt", en: "incl. VAT", ru: "вкл. НДС", bg: "с ДДС", uk: "з ПДВ", ro: "cu TVA", tr: "KDV dâhil" });
   if (tax === "excluded") return pick(language, { de: "zzgl. USt", en: "plus VAT", ru: "без НДС", bg: "без ДДС", uk: "без ПДВ", ro: "fără TVA", tr: "KDV hariç" });
-  return pick(language, { de: "Steuer nicht angegeben", en: "tax not stated", ru: "налог не указан", bg: "данъкът не е посочен", uk: "податок не вказано", ro: "taxa nu este indicată", tr: "vergi belirtilmemiş" });
+  return taxNotStated(language);
 }
 
 /** From and until which minute a fee runs, and what the minutes count from only where the operator says it. */
@@ -45,10 +48,11 @@ function hoursText(hours: T.TimeFee["hours"], language: Language): string | null
   if (hours.length === 0) return null;
   const codes = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   // 1 January 2024 was a Monday
-  const name = (d: string): string => (codes.includes(d) ? new Intl.DateTimeFormat(localeOf(language), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + codes.indexOf(d)))) : d);
+  const name = (d: string): string => (codes.includes(d) ? new Intl.DateTimeFormat(localeOf(language), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + codes.indexOf(d)))) : pick(language, { de: "andere Tage", en: "other days", ru: "другие дни", bg: "други дни", uk: "інші дні", ro: "alte zile", tr: "diğer günler" }));
   return hours.map((h) => {
     const on = h.days.map(name).join(", ");
-    const zone = h.zone === "utc" ? pick(language, { de: " UTC laut Betreiber", en: " UTC as the operator states", ru: " UTC по данным оператора", bg: " UTC според оператора", uk: " UTC за даними оператора", ro: " UTC conform operatorului", tr: " UTC, işletmeciye göre" }) : "";
+    const zones: Record<T.FeeZone, string> = { local: "", utc: pick(language, { de: " UTC laut Betreiber", en: " UTC as the operator states", ru: " UTC по данным оператора", bg: " UTC според оператора", uk: " UTC за даними оператора", ro: " UTC conform operatorului", tr: " UTC, işletmeciye göre" }) };
+    const zone = wordOf(zones, h.zone) ?? pick(language, { de: " (Zeitzone nicht bekannt)", en: " (time zone not known)", ru: " (часовой пояс неизвестен)", bg: " (часовата зона не е известна)", uk: " (часовий пояс невідомий)", ro: " (fus orar necunoscut)", tr: " (saat dilimi bilinmiyor)" });
     return `${on === "" ? "" : `${on} `}${h.from}–${h.to}${zone}`;
   }).join("; ");
 }
