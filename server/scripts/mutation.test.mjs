@@ -43,7 +43,7 @@ console.log("the shards");
   const st = (n, seconds) => Array.from({ length: n }, (_, i) => ({ range: `src/a.ts:${i + 1}-${i + 1}`, seconds }));
   check("no statement, no shard", shardsFor([]).length === 0);
   check("a small change is one shard", shardsFor(st(5, 10)).length === 1);
-  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(195, 20)).length === PARALLEL);
+  check(`a normal one runs at once (${PARALLEL} at most)`, shardsFor(st(210, 20)).length === PARALLEL);
   check("a full one takes as many as the time needs, none longer", shardsFor(st(1500, 20)).length === 137 && shardsFor(st(1500, 20)).every((s) => s.seconds <= SHARD_S));
   check("a long piece of one line does not stop the plan", shardsFor([...st(3, 10), { range: "src/b.ts:1-9", seconds: 4000 }]).length === 2);
   check("and does not make the others longer", shardsFor([...st(600, 20), { range: "src/b.ts:1-9", seconds: 400 }]).filter((s) => s.seconds > SHARD_S).length === 1);
@@ -211,6 +211,15 @@ console.log("the costs file");
   const c = costsOf({ "src/a.ts": { mutants: [m(1, "Killed", false), m(2, "Survived", true), m(2, "Survived", true)] } }, () => text, "run 1");
   const seen = (status) => costsOf({ "src/a.ts": { mutants: [{ ...m(1, status, false), coveredBy: Array(300).fill("t") }] } }, () => text, "run 1").files["src/a.ts"].perNode;
   check("a mutant nobody detects costs more than one the first test kills: all its tests run to their end", seen("Survived") > 4 * seen("Killed"));
+  {
+    const three = "export const a = (x) => x + 1;\nexport const b = (x) => x + 2;\nexport const c = (x) => x + 3;\n";
+    const lived = (l) => ({ ...m(l, "Survived", false), coveredBy: Array(900).fill("t") });
+    const part = (at, planned) => costsOf({ "src/a.ts": { mutants: at.map(lived) } }, () => three, "run 1", { planned: () => planned, before: { "src/a.ts": 71.5 } });
+    const cut = part([1, 1, 2], [1, 1, 2, 2, 3, 3]);
+    check("a statement the report does not hold never costs nothing: it has its file's rate", !("src/a.ts#c" in cut.statements) && cut.files["src/a.ts"].perNode > 0, JSON.stringify(cut));
+    check("one it holds in part counts whole", Math.abs(cut.files["src/a.ts"].perNode - part([1, 1, 2, 2, 3, 3], [1, 1, 2, 2, 3, 3]).files["src/a.ts"].perNode) < 0.001);
+    check("and its file keeps the score of the last whole run", cut.files["src/a.ts"].score === 71.5 && part([1, 2, 3], [1, 2, 3]).files["src/a.ts"].score === 0);
+  }
   check("a static mutant that lives is dear, and the file keeps its score", c.statements["src/a.ts#b"] === 48 && c.files["src/a.ts"].score === 33.33, JSON.stringify(c));
 }
 

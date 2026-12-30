@@ -1,7 +1,7 @@
 {
  "_about": "Seconds of the mutants of a statement, per syntax node of a file, and each file's score, from one full run (scripts/mutation-costs.mjs).",
  "measuredIn": "mutation.yml run 52750438366",
- "perNode": 0.1962,
+ "perNode": 0.2009,
  "files": {
   "src/api/client.ts": {
    "perNode": 0.4774,
@@ -16,8 +16,8 @@
    "score": 74.14
   },
   "src/client-ip.ts": {
-   "perNode": 0.5214,
-   "score": 77.23
+   "perNode": 0.5619,
+   "score": 77.57
   },
   "src/deps.ts": {
    "perNode": 0.0455,
@@ -52,28 +52,28 @@
    "score": 96.15
   },
   "src/presentation.ts": {
-   "perNode": 0.499,
-   "score": 84.02
+   "perNode": 0.4997,
+   "score": 82.95
   },
   "src/prompts/arguments.ts": {
-   "perNode": 0.3383,
+   "perNode": 0.3497,
    "score": 60
   },
   "src/prompts/index.ts": {
-   "perNode": 0.2778,
+   "perNode": 0.2913,
    "score": 95.83
   },
   "src/prompts/places.ts": {
    "perNode": 0.4454,
-   "score": 100
+   "score": 88.24
   },
   "src/prompts/travel.ts": {
    "perNode": 0.5554,
-   "score": 99.22
+   "score": 84.81
   },
   "src/prompts/types.ts": {
-   "perNode": 0.466,
-   "score": 100
+   "perNode": 0.4681,
+   "score": 98.63
   },
   "src/readiness.ts": {
    "perNode": 0.1129,
@@ -92,11 +92,11 @@
    "score": 100
   },
   "src/rules/lorry-ban-calendar.ts": {
-   "perNode": 0.1588,
-   "score": 64.42
+   "perNode": 0.1613,
+   "score": 63.14
   },
   "src/server-card.ts": {
-   "perNode": 0.5568,
+   "perNode": 0.6092,
    "score": 74
   },
   "src/server.ts": {
@@ -112,8 +112,8 @@
    "score": 95.83
   },
   "src/sources.ts": {
-   "perNode": 0.2932,
-   "score": 90.65
+   "perNode": 0.296,
+   "score": 91.37
   },
   "src/stdio.ts": {
    "perNode": 0,
@@ -140,8 +140,8 @@
    "score": 99.18
   },
   "src/tools/charging.ts": {
-   "perNode": 0.1617,
-   "score": 69.93
+   "perNode": 0.1636,
+   "score": 68.78
   },
   "src/tools/city-list-words.ts": {
    "perNode": 0.6076,
@@ -164,12 +164,12 @@
    "score": 96
   },
   "src/tools/context.ts": {
-   "perNode": 0.5794,
-   "score": 70.26
+   "perNode": 0.5861,
+   "score": 73.55
   },
   "src/tools/departure-words.ts": {
-   "perNode": 0.1854,
-   "score": 63.91
+   "perNode": 0.3456,
+   "score": 61.57
   },
   "src/tools/departures-input.ts": {
    "perNode": 0.2025,
@@ -188,24 +188,24 @@
    "score": 79.77
   },
   "src/tools/find-place.ts": {
-   "perNode": 0.2656,
-   "score": 64.95
+   "perNode": 0.2857,
+   "score": 67
   },
   "src/tools/fuel-words.ts": {
    "perNode": 0.3473,
    "score": 70.52
   },
   "src/tools/fuel.ts": {
-   "perNode": 0.141,
-   "score": 57.75
+   "perNode": 0.1423,
+   "score": 57.22
   },
   "src/tools/handlers.ts": {
-   "perNode": 0.1734,
-   "score": 76.31
+   "perNode": 0.1757,
+   "score": 69.66
   },
   "src/tools/hydrogen.ts": {
-   "perNode": 0.0925,
-   "score": 59.73
+   "perNode": 0.0929,
+   "score": 59.64
   },
   "src/tools/location.ts": {
    "perNode": 0.1143,
@@ -224,7 +224,7 @@
    "score": 94.56
   },
   "src/tools/parking-bays.ts": {
-   "perNode": 0.1596,
+   "perNode": 0.162,
    "score": 57.73
   },
   "src/tools/parking-gaps.ts": {
@@ -232,8 +232,8 @@
    "score": 90.41
   },
   "src/tools/parking-words.ts": {
-   "perNode": 0.1979,
-   "score": 83.19
+   "perNode": 0.1986,
+   "score": 81.98
   },
   "src/tools/place-words.ts": {
    "perNode": 0.1413,
@@ -252,11 +252,11 @@
    "score": 94.64
   },
   "src/tools/road-context.ts": {
-   "perNode": 0.1607,
-   "score": 89.79
+   "perNode": 0.1717,
+   "score": 90.4
   },
   "src/tools/road-forecast.ts": {
-   "perNode": 0.1177,
+   "perNode": 0.1181,
    "score": 53.05
   },
   "src/tools/road-gaps.ts": {
@@ -268,19 +268,19 @@
    "score": 64.15
   },
   "src/tools/sharing.ts": {
-   "perNode": 0.0436,
-   "score": 87.04
+   "perNode": 0.046,
+   "score": 87.61
   },
   "src/tools/speed-cameras.ts": {
-   "perNode": 0.1009,
-   "score": 82.89
+   "perNode": 0.1012,
+   "score": 79.35
   },
   "src/tools/speed-facts.ts": {
-   "perNode": 0.1041,
-   "score": 100
+   "perNode": 0.1421,
+   "score": null
   },
   "src/tools/station-page.ts": {
-   "perNode": 0.1014,
+   "perNode": 0.1044,
    "score": 67.89
   },
   "src/tools/station-sections.ts": {
@@ -288,12 +288,12 @@
    "score": 89.19
   },
   "src/tools/stop-watch.ts": {
-   "perNode": 0.1425,
+   "perNode": 0.1431,
    "score": 72.22
   },
   "src/tools/trains.ts": {
    "perNode": 0.0978,
-   "score": 77.22
+   "score": 76.6
   },
   "src/tools/transit-words.ts": {
    "perNode": 0.1077,
@@ -320,12 +320,12 @@
    "score": 74.01
   },
   "src/tools/words-phase.ts": {
-   "perNode": 0.1821,
-   "score": 99.49
+   "perNode": 0.1843,
+   "score": null
   },
   "src/tools/work-facts.ts": {
-   "perNode": 0.1538,
-   "score": 92.21
+   "perNode": 0.1567,
+   "score": null
   },
   "src/usage-names.ts": {
    "perNode": 0.6034,
@@ -382,7 +382,6 @@
   "src/client-ip.ts#parseTrustedProxies": 290.4,
   "src/client-ip.ts#clientIp": 47.7,
   "src/client-ip.ts#ipv6Groups": 39.7,
-  "src/client-ip.ts#bucketKey": 0,
   "src/env.ts#isHostEntry": 26.7,
   "src/env.ts#hostEntries": 6.5,
   "src/env.ts#refuseBadHost": 5.2,
@@ -449,11 +448,10 @@
   "src/presentation.ts#notAvailable": 4,
   "src/presentation.ts#apiFailure": 97.9,
   "src/presentation.ts#retryWhen": 32.2,
-  "src/prompts/arguments.ts#choicesOf": 0.7,
+  "src/prompts/arguments.ts#choicesOf": 4.7,
   "src/prompts/arguments.ts#LANGUAGE_WORDS": 88.3,
   "src/prompts/arguments.ts#languageCode": 3,
   "src/prompts/arguments.ts#normalisePromptArguments": 22.4,
-  "src/prompts/index.ts#PROMPTS": 0,
   "src/prompts/index.ts#readPromptArgumentsFirst": 47.6,
   "src/prompts/places.ts#findAPlace": 40.4,
   "src/prompts/places.ts#planLocalErrand": 136.5,
@@ -469,7 +467,7 @@
   "src/prompts/travel.ts#planArrivalParking": 162.3,
   "src/prompts/travel.ts#TRAVEL_PROMPTS": 0,
   "src/prompts/types.ts#languageArg": 5.8,
-  "src/prompts/types.ts#languageOf": 2,
+  "src/prompts/types.ts#languageOf": 2.7,
   "src/prompts/types.ts#answerIn": 9.4,
   "src/prompts/types.ts#PRICE_AGGREGATE": 89.9,
   "src/prompts/types.ts#priceAggregateAsk": 2.9,
@@ -481,12 +479,14 @@
   "src/rules/lorry-ban-calendar.ts#lands": 114.7,
   "src/rules/lorry-ban-calendar.ts#holidayName": 28.9,
   "src/rules/lorry-ban-calendar.ts#holidayNamesIn": 0,
+  "src/rules/lorry-ban-calendar.ts#ymd": 8.8,
   "src/rules/lorry-ban-calendar.ts#easterSunday": 26.5,
   "src/rules/lorry-ban-calendar.ts#berlinClock": 12.1,
   "src/rules/lorry-ban-calendar.ts#offsetHours": 10.3,
   "src/rules/lorry-ban-calendar.ts#berlinIso": 3,
   "src/server-card.ts#SERVER_CARD_PATHS": 0,
   "src/server-card.ts#isServerCardPath": 2.3,
+  "src/server-card.ts#STREAMABLE_HTTP_SINCE": 17.4,
   "src/server-card.ts#STREAMABLE_HTTP_PROTOCOL_VERSIONS": 17.4,
   "src/server-card.ts#TAGLINE": 24,
   "src/server-card.ts#PITCH_LEAD": 24,
@@ -561,6 +561,7 @@
   "src/tools/charging.ts#recordLabel": 15.5,
   "src/tools/charging.ts#placeGrouping": 15,
   "src/tools/charging.ts#placeWhollyOutOfOrder": 11.7,
+  "src/tools/charging.ts#lastOne": 13.3,
   "src/tools/charging.ts#chargingNotes": 83,
   "src/tools/charging.ts#findChargingStation": 174,
   "src/tools/city-list-words.ts#cityListWords": 397.8,
@@ -581,7 +582,7 @@
   "src/tools/context.ts#optionalRead": 19,
   "src/tools/context.ts#str": 134.6,
   "src/tools/context.ts#num": 120.8,
-  "src/tools/context.ts#bool": 15.1,
+  "src/tools/context.ts#bool": 30.3,
   "src/tools/context.ts#strs": 31.3,
   "src/tools/context.ts#radiusM": 6.1,
   "src/tools/context.ts#NEED_PLACE": 192,
@@ -608,17 +609,21 @@
   "src/tools/departure-words.ts#modeWord": 33.9,
   "src/tools/departure-words.ts#RAIL_LINE_NAME": 32.7,
   "src/tools/departure-words.ts#REPLACEMENT_WORD": 53.8,
-  "src/tools/departure-words.ts#EV_LINE": 74.9,
+  "src/tools/departure-words.ts#EV_LINE": 599.2,
   "src/tools/departure-words.ts#isBusRouteType": 24,
-  "src/tools/departure-words.ts#bare": 7.5,
+  "src/tools/departure-words.ts#isReplacementRow": 12.1,
   "src/tools/departure-words.ts#lineLabel": 40.8,
+  "src/tools/departure-words.ts#platformWord": 17.7,
   "src/tools/departure-words.ts#lineShown": 17,
+  "src/tools/departure-words.ts#shownDestination": 19.8,
   "src/tools/departure-words.ts#timeBeside": 0.7,
   "src/tools/departure-words.ts#liveSuffix": 51.5,
+  "src/tools/departure-words.ts#alsoNamed": 12.1,
   "src/tools/departure-words.ts#boardLine": 31.1,
   "src/tools/departure-words.ts#BOARD": 0,
   "src/tools/departure-words.ts#berlinStamp": 18.7,
   "src/tools/departure-words.ts#boardNote": 52.1,
+  "src/tools/departure-words.ts#namesList": 16.8,
   "src/tools/departure-words.ts#liveShareAlikeSubject": 14.3,
   "src/tools/driving-rules.ts#overviewHead": 7.5,
   "src/tools/driving-rules.ts#lezGreenPlaque": 7.6,
@@ -652,11 +657,8 @@
   "src/tools/find-place.ts#KIND_WORD": 153.7,
   "src/tools/find-place.ts#LAENDER": 312.2,
   "src/tools/find-place.ts#kreisWord": 28.4,
-  "src/tools/find-place.ts#namesOf": 15,
   "src/tools/find-place.ts#adminContext": 8.2,
   "src/tools/find-place.ts#onePerPlace": 18.7,
-  "src/tools/find-place.ts#landOf": 21.5,
-  "src/tools/find-place.ts#line": 0,
   "src/tools/find-place.ts#findPlace": 120,
   "src/tools/fuel-words.ts#stampTime": 2.9,
   "src/tools/fuel-words.ts#hoursOpenness": 51.8,
@@ -667,7 +669,7 @@
   "src/tools/fuel-words.ts#wholeDayOpen": 17.7,
   "src/tools/fuel-words.ts#WINDOW": 128.7,
   "src/tools/fuel-words.ts#unrankedLine": 34.8,
-  "src/tools/fuel.ts#FUEL_LABEL": 43.7,
+  "src/tools/fuel.ts#FUEL_LABEL": 47,
   "src/tools/fuel.ts#GRADE_ORDER": 32.7,
   "src/tools/fuel.ts#gradeWord": 6.6,
   "src/tools/fuel.ts#FUEL_AREA_TEXT": 65.8,
@@ -686,7 +688,6 @@
   "src/tools/fuel.ts#findCheapestFuel": 223.7,
   "src/tools/fuel.ts#pricesText": 25.3,
   "src/tools/fuel.ts#openness": 20.2,
-  "src/tools/fuel.ts#STATIONS": 0,
   "src/tools/fuel.ts#findFuelStation": 202.8,
   "src/tools/handlers.ts#NOT_KNOWN": 31.7,
   "src/tools/handlers.ts#stopUnknown": 6.1,
@@ -697,7 +698,6 @@
   "src/tools/handlers.ts#situationLine": 79.3,
   "src/tools/handlers.ts#streetOf": 33.6,
   "src/tools/handlers.ts#lorryLayer": 24.6,
-  "src/tools/handlers.ts#lorryKind": 31.2,
   "src/tools/handlers.ts#lorryLine": 40.8,
   "src/tools/handlers.ts#lampWords": 73,
   "src/tools/handlers.ts#REASON": 86.5,
@@ -717,8 +717,7 @@
   "src/tools/handlers.ts#roadWeatherCredits": 26.9,
   "src/tools/handlers.ts#motorwayNo": 24.8,
   "src/tools/handlers.ts#roadStatusBody": 174,
-  "src/tools/handlers.ts#KIND": 0,
-  "src/tools/handlers.ts#isRecommendation": 8.2,
+  "src/tools/handlers.ts#isRecommendation": 27.7,
   "src/tools/handlers.ts#isClosure": 21.8,
   "src/tools/handlers.ts#closureScopeOf": 163,
   "src/tools/handlers.ts#closesCarriageway": 10.1,
@@ -752,7 +751,6 @@
   "src/tools/handlers.ts#factWords": 92.7,
   "src/tools/handlers.ts#autobahnLine": 255,
   "src/tools/handlers.ts#isJam": 37.3,
-  "src/tools/handlers.ts#jamPlace": 28.6,
   "src/tools/handlers.ts#jamHeadline": 147.3,
   "src/tools/handlers.ts#roadKey": 6.7,
   "src/tools/handlers.ts#localEntries": 7.4,
@@ -781,7 +779,6 @@
   "src/tools/handlers.ts#areaRoads": 27.5,
   "src/tools/handlers.ts#areaPages": 38.5,
   "src/tools/handlers.ts#unreadLine": 11.5,
-  "src/tools/handlers.ts#unlistedHere": 0,
   "src/tools/handlers.ts#unreadHere": 5.3,
   "src/tools/handlers.ts#unlistedLine": 10.1,
   "src/tools/handlers.ts#checkRoadStatus": 325.2,
@@ -791,13 +788,10 @@
   "src/tools/handlers.ts#inTurns": 5.4,
   "src/tools/handlers.ts#withClosures": 42.5,
   "src/tools/handlers.ts#sitesOf": 15.2,
-  "src/tools/handlers.ts#restrictionsOf": 48.2,
-  "src/tools/handlers.ts#restrictionsShown": 8.7,
   "src/tools/handlers.ts#restrictionLines": 36.6,
   "src/tools/handlers.ts#roadSitesNear": 12,
   "src/tools/handlers.ts#findRoadworksAhead": 76.8,
   "src/tools/handlers.ts#saysRoom": 28.5,
-  "src/tools/handlers.ts#readsJoined": 0,
   "src/tools/handlers.ts#parkingRead": 236.6,
   "src/tools/handlers.ts#parkKindWord": 30.4,
   "src/tools/handlers.ts#parkingWhereText": 18.4,
@@ -891,7 +885,7 @@
   "src/tools/parking-bays.ts#RESERVED_WHEN_EN": 101.8,
   "src/tools/parking-bays.ts#staticBayText": 17.1,
   "src/tools/parking-bays.ts#bayStateText": 43,
-  "src/tools/parking-bays.ts#grouped": 12.2,
+  "src/tools/parking-bays.ts#grouped": 17.1,
   "src/tools/parking-bays.ts#findDisabledBays": 101.5,
   "src/tools/parking-gaps.ts#parkingGapOf": 18.5,
   "src/tools/parking-gaps.ts#hasFigure": 15.5,
@@ -934,13 +928,13 @@
   "src/tools/road-context-words.ts#romanian": 163.4,
   "src/tools/road-context-words.ts#turkish": 116,
   "src/tools/road-context.ts#isBay": 8.7,
-  "src/tools/road-context.ts#distance": 20.4,
+  "src/tools/road-context.ts#distance": 24.4,
+  "src/tools/road-context.ts#figure": 13.5,
   "src/tools/road-context.ts#short": 12.1,
-  "src/tools/road-context.ts#ownName": 19.5,
+  "src/tools/road-context.ts#ownName": 39,
   "src/tools/road-context.ts#nameOf": 25.5,
-  "src/tools/road-context.ts#sentence": 13.2,
+  "src/tools/road-context.ts#sentence": 24.4,
   "src/tools/road-context.ts#line": 16.9,
-  "src/tools/road-context.ts#factsOf": 54.8,
   "src/tools/road-context.ts#cautions": 51.9,
   "src/tools/road-context.ts#kindHead": 20.3,
   "src/tools/road-context.ts#kindLines": 7.4,
@@ -978,10 +972,9 @@
   "src/tools/sharing.ts#plural": 4.7,
   "src/tools/sharing.ts#SHARING_WORDS": 0,
   "src/tools/sharing.ts#label": 7,
-  "src/tools/sharing.ts#stationLine": 0,
   "src/tools/sharing.ts#coveredSystems": 11.7,
   "src/tools/sharing.ts#findSharing": 120.3,
-  "src/tools/speed-cameras.ts#KIND_WORDS": 37.6,
+  "src/tools/speed-cameras.ts#KIND_WORDS": 38.6,
   "src/tools/speed-cameras.ts#ENFORCES_WORDS": 33,
   "src/tools/speed-cameras.ts#COPY": 0,
   "src/tools/speed-cameras.ts#berlinDay": 7.9,
@@ -989,13 +982,11 @@
   "src/tools/speed-cameras.ts#withSpeedNotice": 17.4,
   "src/tools/speed-cameras.ts#findSpeedCameras": 167.5,
   "src/tools/speed-facts.ts#countWords": 21.3,
-  "src/tools/speed-facts.ts#townPages": 11.6,
-  "src/tools/speed-facts.ts#ofTown": 5.8,
-  "src/tools/speed-facts.ts#speedListNotes": 0,
+  "src/tools/speed-facts.ts#countsText": 12.2,
   "src/tools/station-page.ts#W": 0.6,
   "src/tools/station-page.ts#LAENDER": 30.2,
   "src/tools/station-page.ts#unitTracksOf": 38.5,
-  "src/tools/station-page.ts#KINDS": 4.2,
+  "src/tools/station-page.ts#KINDS": 9.9,
   "src/tools/station-page.ts#rank": 8,
   "src/tools/station-page.ts#departureLine": 25.6,
   "src/tools/station-page.ts#stationPageText": 50.2,
@@ -1071,13 +1062,11 @@
   "src/tools/weather-words.ts#warningsHead": 50.8,
   "src/tools/weather-words.ts#summaryCredit": 11.7,
   "src/tools/weather-words.ts#asSummary": 8.5,
-  "src/tools/words-phase.ts#phaseState": 20.4,
-  "src/tools/words-phase.ts#endReached": 8.3,
+  "src/tools/words-phase.ts#phaseState": 22.2,
   "src/tools/words-phase.ts#phaseIdle": 12.4,
   "src/tools/words-phase.ts#wordsToCome": 14.9,
   "src/tools/words-phase.ts#phaseWords": 53.9,
   "src/tools/words-phase.ts#phaseData": 7.7,
-  "src/tools/work-facts.ts#quote": 8.7,
   "src/tools/work-facts.ts#cut": 9.8,
   "src/tools/work-facts.ts#pathWords": 36.2,
   "src/tools/work-facts.ts#limitsVehicles": 9.2,
@@ -1087,7 +1076,6 @@
   "src/tools/work-facts.ts#lengthOf": 11.9,
   "src/tools/work-facts.ts#factsOf": 10.5,
   "src/tools/work-facts.ts#workFactsText": 102,
-  "src/tools/work-facts.ts#nearestM": 9.7,
   "src/tools/work-facts.ts#sectionsText": 76,
   "src/tools/work-facts.ts#sectionsData": 8.6,
   "src/tools/work-facts.ts#workFactsMachine": 12.2,

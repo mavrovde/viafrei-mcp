@@ -43,7 +43,7 @@ export const PARALLEL_FULL = 8;
  * what an undetected mutant costs: a shard called 107 s took 10 minutes, and on two slower machines more than 15.
  * A change that WAVE_S holds in one wave is judged with its users and tests, a larger one alone.
  */
-export const WAVE_S = 220;
+export const WAVE_S = 240;
 export const SHARD_S = 220;
 /** A statement is cut into pieces of about this many seconds. */
 export const PIECE_S = 120;
