@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 const [, , file, release] = process.argv;
 if (file === undefined || !/^\d+\.\d+\.\d+$/u.test(release ?? "")) throw new Error("next-contract.mjs OPENAPI.json X.Y.Z");
 const contract = JSON.parse(readFileSync(file, "utf8"));
-const OPERATIONS = ["listParkingOptions", "listMotorwayParking", "listNearby", "listPois", "listFuelOptions", "getFuelStation", "getStationPage", "listAddresses", "resolvePlace", "listPlaces", "listChargingOptions"];
+const OPERATIONS = ["listParkingOptions", "listMotorwayParking", "listNearby", "listPois", "listFuelOptions", "getFuelStation", "getStationPage", "listAddresses", "resolvePlace", "listPlaces", "listChargingOptions", "listMotorwayCarParks"];
 
 const schemas = {};
 const plain = (node) => {

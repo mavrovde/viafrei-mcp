@@ -1007,6 +1007,226 @@
         "x-example-request": "/v1/city-traffic?at=48.388,7.521&radius_m=1000&limit=2",
         "x-required-scope": "roads"
       }
+    },
+    "/v1/motorways/{road}/car-parks": {
+      "get": {
+        "x-proposed": true,
+        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes those within 1 km, whoever may park there: whoMayPark and forVehicles say it where OpenStreetMap or the car park's name does. Two of one parking name and one rule within 150 m are one, the one read first (by the junctions' location codes, then as listed). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
+        "operationId": "listMotorwayCarParks",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most entries of the page; default every entry from the cursor on (one page).",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most entries of the page; default every entry from the cursor on (one page).",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+              "maxLength": 14,
+              "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "OpenStreetMap's car parks at a motorway's junctions",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "carParks": [
+                          {
+                            "id": "way/690001",
+                            "name": "Parkplatz Autobahn",
+                            "nearStreet": null,
+                            "street": "Rastweg",
+                            "houseNumber": "1",
+                            "location": {
+                              "lat": 50.840925,
+                              "lon": 12.276215
+                            },
+                            "distanceM": 211,
+                            "extractDate": "2026-03-01",
+                            "junction": {
+                              "id": "58:1:101",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            },
+                            "whoMayPark": null,
+                            "forVehicles": null,
+                            "ruleStatedBy": null,
+                            "openingState": "unknown",
+                            "openUntil": null,
+                            "opensAt": null,
+                            "openingHours": null,
+                            "fee": null,
+                            "maxStay": null,
+                            "capacityTotal": null,
+                            "capacityDisabled": null,
+                            "cuisine": null,
+                            "website": null,
+                            "phone": null,
+                            "wheelchair": null,
+                            "payment": null,
+                            "maxHeight": null,
+                            "moreFacts": null,
+                            "factsStatedOn": null
+                          }
+                        ],
+                        "notListed": 0
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null,
+                            "role": "reference"
+                          },
+                          {
+                            "family": "osm",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null,
+                            "role": "reference"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
+                          },
+                          {
+                            "family": "osm",
+                            "domain": "places",
+                            "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [],
+                        "page": {
+                          "limit": 1,
+                          "hasMore": false,
+                          "nextCursor": null,
+                          "total": 1
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/car-parks"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayCarParksEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2584,6 +2804,774 @@
             "type": "boolean"
           }
         }
+      },
+      "MotorwayCarParksEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayCarParksData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CardMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "MotorwayCarParksData": {
+        "additionalProperties": false,
+        "properties": {
+          "carParks": {
+            "description": "By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, in each part unnamed spaces along a street last, then nearest first. The unnamed spaces along one street of a junction under one rule are one entry of a page, so a page may hold fewer than its limit.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwayCarPark"
+            },
+            "type": "array"
+          },
+          "notListed": {
+            "description": "How many car parks within 1 km of the junctions are left out by the bound per junction (parking.motorway_per_junction).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "road": {
+            "description": "The motorway, as the register names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "carParks",
+          "notListed"
+        ],
+        "type": "object"
+      },
+      "MotorwayCarPark": {
+        "additionalProperties": false,
+        "properties": {
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "description": "Distance from its junction, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "extractDate": {
+            "description": "The date of the OpenStreetMap extract the car park was read from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay < 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "houseNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "OpenStreetMap's element (node/123, way/456).",
+            "type": "string"
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction it is listed at; null when the key may not read the junctions' register.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Null for a car park without a name: nearStreet then says where it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nearStreet",
+          "street",
+          "houseNumber",
+          "location",
+          "distanceM",
+          "extractDate",
+          "junction",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
+        ],
+        "type": "object"
+      },
+      "OpeningException": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "When it begins; null when the exception could not be read: the opening state is then unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "True when it is open then, false when it is closed, null when that could not be read.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "The exception in the publisher's own words, mostly German; null when they hold a mobile number or an e-mail address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "When it ends; null with from.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "open",
+          "text"
+        ],
+        "type": "object"
+      },
+      "OpeningTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "HH:MM, Berlin time.",
+            "type": "string"
+          },
+          "publicHolidays": {
+            "description": "True when these hours hold on public holidays.",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "HH:MM, Berlin time; 24:00 is the end of the day, and a time no later than from is on the next day.",
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "publicHolidays",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "CardMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "page": {
+            "$ref": "#/components/schemas/CardPage"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
+        ],
+        "type": "object"
+      },
+      "CardPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "True when entries follow the page.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "The limit applied; the entries on the page when none was asked.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "nextCursor": {
+            "description": "The cursor of the next page; null on the last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many entries the whole list holds.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "hasMore",
+          "nextCursor",
+          "total"
+        ],
+        "type": "object"
       }
     }
   },

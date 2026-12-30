@@ -5,6 +5,8 @@
  * readable value, else the family word.
  */
 import { pick, type Language, type Words } from "../presentation.js";
+import { wordOf } from "./closed-list.js";
+import { FACT_WORDS } from "./fact-words.js";
 
 
 /**
@@ -405,17 +407,19 @@ function readable(value: string): string {
  * German never shows an OSM token: a value outside the catalogue is its family
  * word. English shows the catalogue's word, else the readable value (it is
  * English), else the family word. An unknown family is said as nothing more
- * specific than "Ort" / "place". The five other languages say the family word and the catalogue's German word
+ * specific than "Ort" / "place". The five other languages say the kind's word (fact-words.json), else the family word and the catalogue's German word
  * in parentheses ("магазин (Bäckerei)"), the way English keeps a German term beside its own. The database constrains the family, so that
  * branch is a future migration's, not today's data.
  */
 export function poiCategoryWord(category: string, value: string, language: Language): string {
-  const family = familyWords()[category]?.[language] ?? pick(language, { de: "Ort", en: "place", ru: "место", bg: "място", uk: "місце", ro: "loc", tr: "yer" });
+  const family = wordOf(familyWords(), category)?.[language] ?? pick(language, { de: "Ort", en: "place", ru: "место", bg: "място", uk: "місце", ro: "loc", tr: "yer" });
   const v = value.trim();
   if (v === "" || v === "yes") return family;
-  const entry = valueWords()[category]?.[v];
+  const entry = wordOf(wordOf(valueWords(), category) ?? {}, v);
   if (language === "de") return entry === undefined ? family : entry[0];
   if (language === "en") return entry === undefined ? readable(v) : (entry[1] ?? readable(v));
-  // The five other languages: the family word, with the catalogue's German word beside it (never an OSM token).
+  const own = wordOf(FACT_WORDS.kinds, `${category}=${v}`)?.[language];
+  if (own !== undefined) return own;
+  // A kind without a word in the five other languages: the family word, with the catalogue's German word beside it (never an OSM token).
   return entry === undefined ? family : `${family} (${entry[0]})`;
 }

@@ -710,6 +710,22 @@ export const OPERATIONS = {
       "at"
     ],
     "proposed": true
+  },
+  "listMotorwayCarParks": {
+    "method": "GET",
+    "path": "/v1/motorways/{road}/car-parks",
+    "pathParams": [
+      "road"
+    ],
+    "query": [
+      "limit",
+      "cursor",
+      "lang"
+    ],
+    "required": [
+      "road"
+    ],
+    "proposed": true
   }
 } as const;
 export type OperationId = keyof typeof OPERATIONS;

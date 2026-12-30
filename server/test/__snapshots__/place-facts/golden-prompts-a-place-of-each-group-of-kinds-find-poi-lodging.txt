@@ -1,6 +1,6 @@
 "Text" in Musterstadt:
 1. Hotel am See — Hotel, Marktweg 1, 10001 Kansilkamp, 0,2 km von Musterstadt, 50.00000, 10.00000
-   Sterne: 4; Internet (WLAN); Hunde erlaubt: angeleint; Zimmer: 32; Website: https://gamma.example
+   Sterne: 4; Internet: WLAN; Hunde erlaubt: angeleint; Zimmer: 32; Website: https://gamma.example
 
 Stand der OpenStreetMap-Daten: 2026-02-26
 
@@ -8,7 +8,7 @@ Quelle: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.o
 
 "Text" in Musterstadt:
 1. Hotel am See — hotel, Marktweg 1, 10001 Kansilkamp, 0.2 km from Musterstadt, 50.00000, 10.00000
-   Stars: 4; internet (Wi-Fi); dogs allowed: on a lead; Rooms: 32; Website: https://gamma.example
+   Stars: 4; internet: Wi-Fi; dogs allowed: on a lead; Rooms: 32; Website: https://gamma.example
 
 OpenStreetMap data as of 2026-02-26
 

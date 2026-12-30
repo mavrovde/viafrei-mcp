@@ -50,6 +50,7 @@ import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking
 import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { factsNotKnown, rulesNote, withRule } from "./car-park-words.js";
+import { exitCarParkLines, exitCarParks, exitCarParksData } from "./exit-car-parks.js";
 import { factsData, nearStreetName, poiData, poiFacts } from "./place-facts.js";
 import { addressAnswer, normalizeName, objectsAt, objectsData } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
@@ -2332,6 +2333,14 @@ function parkingCursor(osm: string | null, sites: string | null): string | null 
   return osm === null && sites === null ? null : `${osm ?? ""}${sites === null ? "" : `-${sites}`}`;
 }
 
+/** No publisher's site on a motorway whose exits have car parks. */
+function noSiteOnRoad(road: string, language: Language): string {
+  return pick(language, {
+    de: `Auf der ${road} selbst führen wir keinen passenden Parkplatz.`, en: `On the ${road} itself we hold no such car park.`, ru: `На самой ${road} подходящих парковок у нас нет.`, bg: `На самата ${road} нямаме данни за такъв паркинг.`,
+    uk: `На самій ${road} відповідних парковок у нас немає.`, ro: `Pe ${road} propriu-zisă nu avem o astfel de parcare.`, tr: `${road} üzerinde böyle bir otopark verimiz yok.`,
+  });
+}
+
 /** The publishers hold more sites there than the page lists. */
 function moreSites(cursor: string, language: Language): string {
   return pick(language, {
@@ -2428,7 +2437,7 @@ const findParking: Handler = async (args, ctx) => {
   const bays = parkingContextLines(around?.roadContext ?? [], loading?.data, language);
   const bayLines = bays.length === 0 ? [] : ["", ...bays];
   const bayStructured = parkingContextStructured(around?.roadContext ?? [], loading, language);
-  const metas = loading === undefined ? [r.meta] : [r.meta, loading.meta];
+  const metas: DataMeta[] = loading === undefined ? [r.meta] : [r.meta, loading.meta];
   const dated = loading === undefined ? {} : { asOf: r.meta.asOf ?? r.meta.generatedAt };
   const osmAsOf = around?.osmDataAsOf ?? null;
   const notJudged = common.free_min !== undefined ? "free" : common.facilities !== undefined ? "amenities" : null;
@@ -2453,6 +2462,16 @@ const findParking: Handler = async (args, ctx) => {
       nextCursor, ...(sites.length === 0 ? {} : { note: notFullNote(language, sites), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }), ...(read.sid && (read.conditionNote !== undefined || sites.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}) }),
       structured: { ...(sites.length === 0 ? { place: "place" in where ? where.place : null, kind: kind ?? "any" } : { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, at), ...withheldStructured }), ...osmStructured },
     });
+  }
+  // A road asked without a filter: the car parks at its exits too, which are no sites of the motorway.
+  const roadCode = "road" in where ? where.road : "";
+  const exits = "road" in where && (kind === undefined || kind === "car_park") && common.free_min === undefined && common.facilities === undefined
+    ? await exitCarParks(where.road, r.data, common.limit, ctx) : undefined;
+  const exitLines = exits === undefined ? [] : ["", ...exitCarParkLines(exits, roadCode, language, new Date())];
+  const exitStructured = exits === undefined ? {} : exitCarParksData(exits);
+  if (exits !== undefined) metas.push(exits.meta);
+  if (r.data.length === 0 && exits !== undefined) {
+    return toolResult([noSiteOnRoad(roadCode, language), ...withheld, ...exitLines].join("\n"), metas, language, { ...dated, structured: { ...withheldStructured, place: null, road: roadCode, kind: kind ?? "any", facilities: [], ...exitStructured } });
   }
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
@@ -2481,13 +2500,13 @@ const findParking: Handler = async (args, ctx) => {
     return gapFirst(none(language, [r.meta], pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), undefined, "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined), gap, language);
   }
   const now = new Date();
-  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now, r.data.length === 1 && osm.length === 0)), ...moreLines, ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...factLines, ...bayLines];
+  const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now, r.data.length === 1 && osm.length === 0)), ...moreLines, ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...factLines, ...bayLines, ...exitLines];
   return toolResult(lines.join("\n"), metas, language, {
     ...dated, nextCursor,
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
-    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured },
+    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured, ...exitStructured },
   });
 };
 

@@ -52,7 +52,7 @@ export async function ask(tool: string, args: Record<string, unknown>, answers: 
     if (answers[op] === undefined) throw new ApiError("not_offered", `${op} has no answer here`, 404);
     return answers[op];
   };
-  const client = { get, config: {}, takes: async (op: string, p: string) => takes.includes(`${op}?${p}`) };
+  const client = { get, config: {}, takes: async (op: string, p: string) => takes.includes(`${op}?${p}`), offers: async (op: string) => answers[op] !== undefined };
   const r = await HANDLERS[tool]!({ ...args, language }, { tool, language, api: { ...client, within: () => client } } as never);
   const text = (r.content[0] as { text: string }).text;
   return { text, lines: text.split("\n"), r, asked };

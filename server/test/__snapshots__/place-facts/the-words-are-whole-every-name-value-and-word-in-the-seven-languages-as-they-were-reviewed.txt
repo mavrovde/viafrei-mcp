@@ -45,7 +45,7 @@
   "toilets_wheelchair": {"de": "Rollstuhltoilette", "en": "wheelchair-accessible toilet", "ru": "туалет для кресла-коляски", "bg": "тоалетна за инвалидна количка", "uk": "туалет для крісла колісного", "ro": "toaletă pentru scaun rulant", "tr": "tekerlekli sandalyeye uygun tuvalet"},
   "changing_table": {"de": "Wickeltisch", "en": "baby changing table", "ru": "пеленальный столик", "bg": "маса за повиване", "uk": "сповивальний столик", "ro": "masă de înfășat", "tr": "bebek bakım masası"},
   "dogs": {"de": "Hunde erlaubt", "en": "dogs allowed", "ru": "можно с собаками", "bg": "допускат се кучета", "uk": "можна із собаками", "ro": "câini admiși", "tr": "köpek kabul edilir"},
-  "internet_access": {"de": "Internet (WLAN)", "en": "internet (Wi-Fi)", "ru": "интернет (Wi-Fi)", "bg": "интернет (Wi-Fi)", "uk": "інтернет (Wi-Fi)", "ro": "internet (Wi-Fi)", "tr": "internet (Wi-Fi)"},
+  "internet_access": {"de": "Internet", "en": "internet", "ru": "интернет", "bg": "интернет", "uk": "інтернет", "ro": "internet", "tr": "internet"},
   "internet_access_fee": {"de": "Gebühr für Internet", "en": "fee for internet", "ru": "плата за интернет", "bg": "такса за интернет", "uk": "плата за інтернет", "ro": "taxă pentru internet", "tr": "internet ücreti"},
   "level": {"de": "Ebene (0 = Erdgeschoss)", "en": "Level (0 = ground floor)", "ru": "Уровень (0 = нижний этаж)", "bg": "Ниво (0 = партер)", "uk": "Рівень (0 = перший поверх)", "ro": "Nivel (0 = parter)", "tr": "Kat (0 = zemin kat)"},
   "speciality": {"de": "Fachgebiet", "en": "Speciality", "ru": "Специализация", "bg": "Специалност", "uk": "Спеціалізація", "ro": "Specialitate", "tr": "Uzmanlık"},
@@ -67,7 +67,11 @@
   "fuels": {"de": "Kraftstoffe", "en": "Fuels", "ru": "Топливо", "bg": "Горива", "uk": "Пальне", "ro": "Carburanți", "tr": "Yakıtlar"},
   "network": {"de": "Netz", "en": "Network", "ru": "Сеть", "bg": "Мрежа", "uk": "Мережа", "ro": "Rețea", "tr": "Ağ"},
   "operator": {"de": "Betreiber", "en": "Operator", "ru": "Оператор", "bg": "Оператор", "uk": "Оператор", "ro": "Operator", "tr": "İşletmeci"},
-  "park_ride": {"de": "P+R", "en": "P+R", "ru": "P+R", "bg": "P+R", "uk": "P+R", "ro": "P+R", "tr": "P+R"}
+  "park_ride": {"de": "P+R", "en": "P+R", "ru": "P+R", "bg": "P+R", "uk": "P+R", "ro": "P+R", "tr": "P+R"},
+  "hgv": {"de": "Lkw", "en": "lorries", "ru": "грузовики", "bg": "камиони", "uk": "вантажівки", "ro": "camioane", "tr": "kamyonlar"},
+  "bus": {"de": "Reisebusse", "en": "coaches", "ru": "туристические автобусы", "bg": "туристически автобуси", "uk": "туристичні автобуси", "ro": "autocare", "tr": "tur otobüsleri"},
+  "motorcar": {"de": "Pkw", "en": "cars", "ru": "легковые автомобили", "bg": "леки автомобили", "uk": "легкові автомобілі", "ro": "autoturisme", "tr": "otomobiller"},
+  "motorhome": {"de": "Wohnmobile", "en": "motorhomes", "ru": "автодома", "bg": "кемпери", "uk": "автодоми", "ro": "autorulote", "tr": "motokaravanlar"}
  },
  "values": {
   "yes": {"de": "ja", "en": "yes", "ru": "да", "bg": "да", "uk": "так", "ro": "da", "tr": "evet"},
@@ -147,7 +151,16 @@
    "juice": {"de": "Säfte", "en": "juices", "ru": "соки", "bg": "сокове", "uk": "соки", "ro": "sucuri", "tr": "meyve suyu"},
    "falafel": {"de": "Falafel", "en": "falafel", "ru": "фалафель", "bg": "фалафел", "uk": "фалафель", "ro": "falafel", "tr": "falafel"},
    "tapas": {"de": "Tapas", "en": "tapas", "ru": "тапас", "bg": "тапас", "uk": "тапас", "ro": "tapas", "tr": "tapas"},
-   "sushi": {"de": "Sushi", "en": "sushi", "ru": "суши", "bg": "суши", "uk": "суші", "ro": "sushi", "tr": "suşi"}
+   "sushi": {"de": "Sushi", "en": "sushi", "ru": "суши", "bg": "суши", "uk": "суші", "ro": "sushi", "tr": "suşi"},
+   "fish_and_chips": {"de": "Fish and Chips", "en": "fish and chips", "ru": "рыба с картофелем фри", "bg": "риба с картофки", "uk": "риба з картоплею фрі", "ro": "pește cu cartofi prăjiți", "tr": "balık ve patates kızartması"},
+   "pastry": {"de": "Gebäck", "en": "pastries", "ru": "выпечка", "bg": "сладкиши", "uk": "випічка", "ro": "patiserie", "tr": "hamur işleri"},
+   "dessert": {"de": "Desserts", "en": "desserts", "ru": "десерты", "bg": "десерти", "uk": "десерти", "ro": "deserturi", "tr": "tatlılar"},
+   "wings": {"de": "Chicken Wings", "en": "chicken wings", "ru": "куриные крылышки", "bg": "пилешки крилца", "uk": "курячі крильця", "ro": "aripioare de pui", "tr": "tavuk kanadı"},
+   "brunch": {"de": "Brunch", "en": "brunch", "ru": "бранч", "bg": "брънч", "uk": "бранч", "ro": "brunch", "tr": "brunch"},
+   "ramen": {"de": "Ramen", "en": "ramen", "ru": "рамен", "bg": "рамен", "uk": "рамен", "ro": "ramen", "tr": "ramen"},
+   "hot_dog": {"de": "Hotdogs", "en": "hot dogs", "ru": "хот-доги", "bg": "хотдог", "uk": "хот-доги", "ro": "hot dog", "tr": "sosisli sandviç"},
+   "pancake": {"de": "Pfannkuchen", "en": "pancakes", "ru": "блины", "bg": "палачинки", "uk": "млинці", "ro": "clătite", "tr": "pankek"},
+   "bubble_tea": {"de": "Bubble Tea", "en": "bubble tea", "ru": "бабл-ти", "bg": "бабъл чай", "uk": "бабл-ті", "ro": "bubble tea", "tr": "bubble tea"}
   },
   "speciality": {
    "general": {"de": "Allgemeinmedizin", "en": "general medicine", "ru": "общая медицина", "bg": "обща медицина", "uk": "загальна медицина", "ro": "medicină generală", "tr": "genel tıp"},
@@ -177,7 +190,10 @@
    "oncology": {"de": "Onkologie", "en": "oncology", "ru": "онкология", "bg": "онкология", "uk": "онкологія", "ro": "oncologie", "tr": "onkoloji"},
    "homeopathy": {"de": "Homöopathie", "en": "homeopathy", "ru": "гомеопатия", "bg": "хомеопатия", "uk": "гомеопатія", "ro": "homeopatie", "tr": "homeopati"},
    "nephrology": {"de": "Nierenheilkunde", "en": "nephrology", "ru": "нефрология", "bg": "нефрология", "uk": "нефрологія", "ro": "nefrologie", "tr": "nefroloji"},
-   "psychotherapy": {"de": "Psychotherapie", "en": "psychotherapy", "ru": "психотерапия", "bg": "психотерапия", "uk": "психотерапія", "ro": "psihoterapie", "tr": "psikoterapi"}
+   "psychotherapy": {"de": "Psychotherapie", "en": "psychotherapy", "ru": "психотерапия", "bg": "психотерапия", "uk": "психотерапія", "ro": "psihoterapie", "tr": "psikoterapi"},
+   "dental_oral_maxillo_facial_surgery": {"de": "Mund-, Kiefer- und Gesichtschirurgie", "en": "oral and facial surgery", "ru": "челюстно-лицевая хирургия", "bg": "лицево-челюстна хирургия", "uk": "щелепно-лицева хірургія", "ro": "chirurgie orală și maxilo-facială", "tr": "ağız, çene ve yüz cerrahisi"},
+   "plastic_surgery": {"de": "plastische Chirurgie", "en": "plastic surgery", "ru": "пластическая хирургия", "bg": "пластична хирургия", "uk": "пластична хірургія", "ro": "chirurgie plastică", "tr": "plastik cerrahi"},
+   "child_psychiatry": {"de": "Kinder- und Jugendpsychiatrie", "en": "child psychiatry", "ru": "детская психиатрия", "bg": "детска психиатрия", "uk": "дитяча психіатрія", "ro": "psihiatrie infantilă", "tr": "çocuk psikiyatrisi"}
   },
   "sport": {
    "multi": {"de": "mehrere Sportarten", "en": "several sports", "ru": "несколько видов спорта", "bg": "няколко вида спорт", "uk": "кілька видів спорту", "ro": "mai multe sporturi", "tr": "birden çok spor"},
@@ -209,7 +225,10 @@
    "billiards": {"de": "Billard", "en": "billiards", "ru": "бильярд", "bg": "билярд", "uk": "більярд", "ro": "biliard", "tr": "bilardo"},
    "volleyball": {"de": "Volleyball", "en": "volleyball", "ru": "волейбол", "bg": "волейбол", "uk": "волейбол", "ro": "volei", "tr": "voleybol"},
    "running": {"de": "Laufen", "en": "running", "ru": "бег", "bg": "бягане", "uk": "біг", "ro": "alergare", "tr": "koşu"},
-   "minigolf": {"de": "Minigolf", "en": "minigolf", "ru": "мини-гольф", "bg": "миниголф", "uk": "мінігольф", "ro": "minigolf", "tr": "minigolf"}
+   "minigolf": {"de": "Minigolf", "en": "minigolf", "ru": "мини-гольф", "bg": "миниголф", "uk": "мінігольф", "ro": "minigolf", "tr": "minigolf"},
+   "9pin": {"de": "Kegeln", "en": "ninepin bowling", "ru": "кегли", "bg": "кегли", "uk": "кеглі", "ro": "popice", "tr": "dokuz kuka"},
+   "beachvolleyball": {"de": "Beachvolleyball", "en": "beach volleyball", "ru": "пляжный волейбол", "bg": "плажен волейбол", "uk": "пляжний волейбол", "ro": "volei pe plajă", "tr": "plaj voleybolu"},
+   "climbing_adventure": {"de": "Kletterpark", "en": "high ropes course", "ru": "верёвочный парк", "bg": "въжен парк", "uk": "мотузковий парк", "ro": "parc de aventură", "tr": "macera parkı"}
   },
   "religion": {
    "christian": {"de": "christlich", "en": "Christian", "ru": "христианство", "bg": "християнство", "uk": "християнство", "ro": "creștinism", "tr": "Hristiyanlık"},
@@ -237,7 +256,10 @@
    "sunni": {"de": "sunnitisch", "en": "Sunni", "ru": "суннизм", "bg": "сунизъм", "uk": "сунізм", "ro": "sunnit", "tr": "Sünni"},
    "shia": {"de": "schiitisch", "en": "Shia", "ru": "шиизм", "bg": "шиизъм", "uk": "шиїзм", "ro": "șiit", "tr": "Şii"},
    "alevi": {"de": "alevitisch", "en": "Alevi", "ru": "алевизм", "bg": "алевизъм", "uk": "алевізм", "ro": "alevit", "tr": "Alevi"},
-   "old_catholic": {"de": "altkatholisch", "en": "Old Catholic", "ru": "старокатолическая церковь", "bg": "старокатолическа църква", "uk": "старокатолицька церква", "ro": "vechi-catolic", "tr": "Eski Katolik"}
+   "old_catholic": {"de": "altkatholisch", "en": "Old Catholic", "ru": "старокатолическая церковь", "bg": "старокатолическа църква", "uk": "старокатолицька церква", "ro": "vechi-catolic", "tr": "Eski Katolik"},
+   "catholic": {"de": "katholisch", "en": "Catholic", "ru": "католическая", "bg": "католическа", "uk": "католицька", "ro": "catolic", "tr": "Katolik"},
+   "russian_orthodox": {"de": "russisch-orthodox", "en": "Russian Orthodox", "ru": "русская православная", "bg": "руска православна", "uk": "російська православна", "ro": "ortodox rus", "tr": "Rus Ortodoks"},
+   "greek_orthodox": {"de": "griechisch-orthodox", "en": "Greek Orthodox", "ru": "греческая православная", "bg": "гръцка православна", "uk": "грецька православна", "ro": "ortodox grec", "tr": "Rum Ortodoks"}
   },
   "social_facility": {
    "group_home": {"de": "Wohngruppe", "en": "group home", "ru": "группа совместного проживания", "bg": "група за съвместно живеене", "uk": "група спільного проживання", "ro": "locuință de grup", "tr": "grup evi"},
@@ -271,6 +293,11 @@
    "HGV_diesel": {"de": "Lkw-Diesel", "en": "lorry diesel", "ru": "дизель для грузовиков", "bg": "дизел за камиони", "uk": "дизель для вантажівок", "ro": "motorină pentru camioane", "tr": "kamyon dizeli"},
    "biodiesel": {"de": "Biodiesel", "en": "biodiesel", "ru": "биодизель", "bg": "биодизел", "uk": "біодизель", "ro": "biodiesel", "tr": "biyodizel"},
    "h2": {"de": "Wasserstoff", "en": "hydrogen", "ru": "водород", "bg": "водород", "uk": "водень", "ro": "hidrogen", "tr": "hidrojen"}
+  },
+  "internet_access": {
+   "wlan": {"de": "WLAN", "en": "Wi-Fi", "ru": "Wi-Fi", "bg": "Wi-Fi", "uk": "Wi-Fi", "ro": "Wi-Fi", "tr": "Wi-Fi"},
+   "terminal": {"de": "Computer vor Ort", "en": "computer on site", "ru": "компьютер на месте", "bg": "компютър на място", "uk": "комп’ютер на місці", "ro": "calculator la fața locului", "tr": "yerinde bilgisayar"},
+   "wired": {"de": "per Kabel", "en": "by cable", "ru": "по кабелю", "bg": "с кабел", "uk": "через кабель", "ro": "prin cablu", "tr": "kabloyla"}
   }
  },
  "phrases": {
@@ -284,13 +311,13 @@
  "same": {
   "parking": {"street_side": "roadside", "lane": "roadside", "half_on_kerb": "roadside", "on_kerb": "roadside", "shoulder": "roadside", "sheds": "garages", "garage_boxes": "garages"},
   "surface": {"concrete:plates": "concrete", "paving_stones": "paving", "sett": "paving", "cobblestone": "paving", "grass_paver": "paving", "fine_gravel": "gravel", "pebblestone": "gravel", "compacted": "unpaved", "ground": "unpaved", "dirt": "unpaved", "sand": "unpaved", "clay": "unpaved"},
-  "cuisine": {"coffee_shop": "coffee", "italian_pizza": "pizza", "local": "regional", "fish_and_chips": "fish", "pastry": "cake", "dessert": "cake", "steak_house": "steak", "wings": "chicken", "brunch": "breakfast", "ramen": "noodle", "friture": "fries", "fried_food": "fries", "hot_dog": "sausage", "pancake": "crepe", "arab": "oriental", "middle_eastern": "oriental", "grill": "barbecue", "bubble_tea": "tea", "doner": "kebab"},
-  "speciality": {"dental_oral_maxillo_facial_surgery": "dentist", "stomatology": "dentist", "plastic_surgery": "surgery", "child_psychiatry": "psychiatry"},
-  "sport": {"10pin": "bowling", "9pin": "bowling", "beachvolleyball": "volleyball", "climbing_adventure": "climbing"},
-  "denomination": {"evangelical_lutheran": "lutheran", "catholic": "roman_catholic", "russian_orthodox": "orthodox", "greek_orthodox": "orthodox"},
+  "cuisine": {"coffee_shop": "coffee", "local": "regional", "steak_house": "steak", "friture": "fries", "fried_food": "fries", "arab": "oriental", "middle_eastern": "oriental", "grill": "barbecue", "doner": "kebab"},
+  "speciality": {"stomatology": "dentist"},
+  "sport": {"10pin": "bowling"},
+  "denomination": {"evangelical_lutheran": "lutheran"},
   "social_facility_for": {"refugee": "migrant", "refugees": "migrant", "children": "child", "youth": "juvenile"},
-  "internet_access": {"wlan": "yes", "terminal": "yes", "wired": "yes", "service": "yes"},
-  "park_ride": {"bus": "yes", "train": "yes", "tram": "yes", "subway": "yes", "hov": "yes"},
+  "internet_access": {"service": "yes"},
+  "park_ride": {"bus": "yes", "train": "yes", "tram": "yes", "subway": "yes"},
   "smoking": {"isolated": "separated"}
  },
  "countries": {"italian": "IT", "german": "DE", "greek": "GR", "turkish": "TR", "chinese": "CN", "indian": "IN", "vietnamese": "VN", "american": "US", "thai": "TH", "spanish": "ES", "japanese": "JP", "french": "FR", "mexican": "MX", "korean": "KR", "croatian": "HR", "portuguese": "PT", "syrian": "SY", "afghan": "AF", "persian": "IR", "iranian": "IR", "georgian": "GE", "polish": "PL", "brazilian": "BR", "lebanese": "LB", "sri_lankan": "LK", "ethiopian": "ET", "eritrean": "ER", "indonesian": "ID", "moroccan": "MA", "argentinian": "AR", "austrian": "AT", "swiss": "CH", "danish": "DK", "russian": "RU", "ukrainian": "UA", "serbian": "RS", "bosnian": "BA", "hungarian": "HU", "romanian": "RO", "bulgarian": "BG", "pakistani": "PK", "peruvian": "PE", "cuban": "CU", "british": "GB", "irish": "IE", "tunisian": "TN", "nepalese": "NP", "egyptian": "EG", "albanian": "AL"},
@@ -302,7 +329,7 @@
  "numbers": ["capacity_women", "capacity_parent", "capacity_charging", "capacity_motorcycle", "stars", "rooms", "beds"],
  "texts": ["kitchen_hours", "level", "network", "access_condition"],
  "groups": {
-  "carPark": {"now": ["open", "fee"], "choose": ["maxStay", "maxHeight", "spaces", "bays"], "kinds": ["parking"]},
+  "carPark": {"now": ["access_condition", "vehicles", "open", "fee"], "choose": ["maxStay", "maxHeight", "spaces", "bays"], "kinds": ["parking"]},
   "shop": {"now": ["open"], "choose": ["wheelchair", "brand", "organic"], "kinds": ["supermarket"], "categories": ["shop"]},
   "food": {"now": ["cuisine", "open"], "choose": ["outdoor_seating", "takeaway", "vegetarian", "wheelchair"], "kinds": ["restaurant", "fast_food", "cafe", "pub", "bar", "biergarten", "ice_cream", "food_court"]},
   "health": {"now": ["speciality", "open"], "choose": ["wheelchair", "level"], "kinds": ["pharmacy", "doctors", "dentist", "clinic", "hospital", "veterinary", "nursing_home"], "categories": ["healthcare"]},
@@ -313,6 +340,68 @@
   "charging": {"now": ["open", "maxHeight"], "choose": ["payment", "wheelchair"], "kinds": ["charging_station"]},
   "toilets": {"now": ["open", "fee"], "choose": ["wheelchair", "changing_table"], "kinds": ["toilets"]},
   "other": {"now": ["open", "fee"], "choose": ["wheelchair"]}
+ },
+ "yesToo": ["internet_access"],
+ "access": {"customers": "customers", "permit": "permit", "delivery": "delivery", "destination": "visitors", "private": "private", "official": "other", "employees": "employees", "residents": "residents"},
+ "kinds": {
+  "amenity=parking": {"ru": "парковка", "bg": "паркинг", "uk": "парковка", "ro": "parcare", "tr": "otopark"},
+  "amenity=fuel": {"ru": "АЗС", "bg": "бензиностанция", "uk": "АЗС", "ro": "benzinărie", "tr": "benzin istasyonu"},
+  "amenity=charging_station": {"ru": "зарядная станция", "bg": "зарядна станция", "uk": "зарядна станція", "ro": "stație de încărcare", "tr": "şarj istasyonu"},
+  "amenity=toilets": {"ru": "туалет", "bg": "тоалетна", "uk": "туалет", "ro": "toaletă", "tr": "tuvalet"},
+  "shop=supermarket": {"ru": "супермаркет", "bg": "супермаркет", "uk": "супермаркет", "ro": "supermarket", "tr": "süpermarket"},
+  "amenity=restaurant": {"ru": "ресторан", "bg": "ресторант", "uk": "ресторан", "ro": "restaurant", "tr": "restoran"},
+  "amenity=fast_food": {"ru": "закусочная", "bg": "заведение за бързо хранене", "uk": "заклад швидкого харчування", "ro": "fast-food", "tr": "fast food restoranı"},
+  "amenity=cafe": {"ru": "кафе", "bg": "кафене", "uk": "кафе", "ro": "cafenea", "tr": "kafe"},
+  "amenity=pub": {"ru": "пивная", "bg": "кръчма", "uk": "паб", "ro": "berărie", "tr": "birahane"},
+  "amenity=bar": {"ru": "бар", "bg": "бар", "uk": "бар", "ro": "bar", "tr": "bar"},
+  "amenity=biergarten": {"ru": "пивной сад", "bg": "бирена градина", "uk": "пивний сад", "ro": "grădină de bere", "tr": "bira bahçesi"},
+  "amenity=ice_cream": {"ru": "кафе-мороженое", "bg": "сладоледен салон", "uk": "кафе-морозиво", "ro": "gelaterie", "tr": "dondurmacı"},
+  "amenity=food_court": {"ru": "фуд-корт", "bg": "кът за хранене", "uk": "фуд-корт", "ro": "zonă de restaurante", "tr": "yemek alanı"},
+  "amenity=pharmacy": {"ru": "аптека", "bg": "аптека", "uk": "аптека", "ro": "farmacie", "tr": "eczane"},
+  "amenity=doctors": {"ru": "врачебная практика", "bg": "лекарски кабинет", "uk": "лікарська практика", "ro": "cabinet medical", "tr": "muayenehane"},
+  "amenity=dentist": {"ru": "стоматология", "bg": "зъболекарски кабинет", "uk": "стоматологія", "ro": "cabinet stomatologic", "tr": "diş hekimi"},
+  "amenity=clinic": {"ru": "клиника", "bg": "клиника", "uk": "клініка", "ro": "clinică", "tr": "klinik"},
+  "amenity=hospital": {"ru": "больница", "bg": "болница", "uk": "лікарня", "ro": "spital", "tr": "hastane"},
+  "amenity=veterinary": {"ru": "ветеринарная клиника", "bg": "ветеринарен кабинет", "uk": "ветеринарна клініка", "ro": "cabinet veterinar", "tr": "veteriner"},
+  "amenity=nursing_home": {"ru": "дом престарелых", "bg": "дом за възрастни хора", "uk": "будинок для літніх людей", "ro": "cămin de bătrâni", "tr": "huzurevi"},
+  "amenity=townhall": {"ru": "ратуша", "bg": "кметство", "uk": "ратуша", "ro": "primărie", "tr": "belediye binası"},
+  "amenity=bank": {"ru": "банк", "bg": "банка", "uk": "банк", "ro": "bancă", "tr": "banka"},
+  "amenity=atm": {"ru": "банкомат", "bg": "банкомат", "uk": "банкомат", "ro": "bancomat", "tr": "para çekme makinesi"},
+  "amenity=post_office": {"ru": "почта", "bg": "поща", "uk": "пошта", "ro": "oficiu poștal", "tr": "postane"},
+  "amenity=police": {"ru": "полиция", "bg": "полиция", "uk": "поліція", "ro": "poliție", "tr": "polis"},
+  "amenity=library": {"ru": "библиотека", "bg": "библиотека", "uk": "бібліотека", "ro": "bibliotecă", "tr": "kütüphane"},
+  "amenity=courthouse": {"ru": "суд", "bg": "съд", "uk": "суд", "ro": "tribunal", "tr": "adliye"},
+  "amenity=fire_station": {"ru": "пожарная часть", "bg": "пожарна", "uk": "пожежна частина", "ro": "stație de pompieri", "tr": "itfaiye"},
+  "amenity=community_centre": {"ru": "общественный центр", "bg": "обществен център", "uk": "громадський центр", "ro": "centru comunitar", "tr": "toplum merkezi"},
+  "amenity=social_facility": {"ru": "социальное учреждение", "bg": "социално заведение", "uk": "соціальний заклад", "ro": "unitate socială", "tr": "sosyal hizmet kurumu"},
+  "amenity=embassy": {"ru": "посольство", "bg": "посолство", "uk": "посольство", "ro": "ambasadă", "tr": "büyükelçilik"},
+  "amenity=bureau_de_change": {"ru": "обмен валюты", "bg": "обмен на валута", "uk": "обмін валют", "ro": "casă de schimb", "tr": "döviz bürosu"},
+  "amenity=theatre": {"ru": "театр", "bg": "театър", "uk": "театр", "ro": "teatru", "tr": "tiyatro"},
+  "amenity=cinema": {"ru": "кинотеатр", "bg": "кино", "uk": "кінотеатр", "ro": "cinematograf", "tr": "sinema"},
+  "amenity=arts_centre": {"ru": "центр искусств", "bg": "арт център", "uk": "мистецький центр", "ro": "centru de artă", "tr": "sanat merkezi"},
+  "amenity=nightclub": {"ru": "ночной клуб", "bg": "нощен клуб", "uk": "нічний клуб", "ro": "club de noapte", "tr": "gece kulübü"},
+  "amenity=place_of_worship": {"ru": "место богослужения", "bg": "храм", "uk": "місце богослужіння", "ro": "lăcaș de cult", "tr": "ibadethane"},
+  "amenity=planetarium": {"ru": "планетарий", "bg": "планетариум", "uk": "планетарій", "ro": "planetariu", "tr": "planetaryum"},
+  "amenity=public_bath": {"ru": "общественная баня", "bg": "обществена баня", "uk": "громадська лазня", "ro": "baie publică", "tr": "halk hamamı"},
+  "tourism=hotel": {"ru": "гостиница", "bg": "хотел", "uk": "готель", "ro": "hotel", "tr": "otel"},
+  "tourism=guest_house": {"ru": "гостевой дом", "bg": "къща за гости", "uk": "гостьовий дім", "ro": "pensiune", "tr": "pansiyon"},
+  "tourism=hostel": {"ru": "хостел", "bg": "хостел", "uk": "хостел", "ro": "hostel", "tr": "hostel"},
+  "tourism=motel": {"ru": "мотель", "bg": "мотел", "uk": "мотель", "ro": "motel", "tr": "motel"},
+  "tourism=apartment": {"ru": "апартаменты для отдыха", "bg": "ваканционен апартамент", "uk": "апартаменти для відпочинку", "ro": "apartament de vacanță", "tr": "tatil dairesi"},
+  "tourism=chalet": {"ru": "дом для отдыха", "bg": "ваканционна къща", "uk": "будинок для відпочинку", "ro": "casă de vacanță", "tr": "tatil evi"},
+  "tourism=camp_site": {"ru": "кемпинг", "bg": "къмпинг", "uk": "кемпінг", "ro": "camping", "tr": "kamp alanı"},
+  "tourism=caravan_site": {"ru": "стоянка автодомов", "bg": "място за кемпери", "uk": "стоянка автодомів", "ro": "loc pentru autorulote", "tr": "karavan parkı"},
+  "tourism=alpine_hut": {"ru": "горный приют", "bg": "планинска хижа", "uk": "гірський притулок", "ro": "cabană montană", "tr": "dağ evi"},
+  "tourism=museum": {"ru": "музей", "bg": "музей", "uk": "музей", "ro": "muzeu", "tr": "müze"},
+  "tourism=attraction": {"ru": "достопримечательность", "bg": "забележителност", "uk": "визначна пам'ятка", "ro": "obiectiv turistic", "tr": "turistik yer"},
+  "tourism=viewpoint": {"ru": "смотровая площадка", "bg": "място с гледка", "uk": "оглядовий майданчик", "ro": "punct de belvedere", "tr": "seyir noktası"},
+  "tourism=information": {"ru": "туристическая информация", "bg": "туристическа информация", "uk": "туристична інформація", "ro": "informații turistice", "tr": "turizm danışma"},
+  "shop=bakery": {"ru": "пекарня", "bg": "пекарна", "uk": "пекарня", "ro": "brutărie", "tr": "fırın"},
+  "shop=butcher": {"ru": "мясной магазин", "bg": "месарница", "uk": "м'ясна крамниця", "ro": "măcelărie", "tr": "kasap"},
+  "shop=kiosk": {"ru": "киоск", "bg": "павилион", "uk": "кіоск", "ro": "chioșc", "tr": "büfe"},
+  "shop=chemist": {"ru": "магазин бытовой химии", "bg": "дрогерия", "uk": "магазин побутової хімії", "ro": "drogherie", "tr": "kişisel bakım mağazası"},
+  "shop=hairdresser": {"ru": "парикмахерская", "bg": "фризьорски салон", "uk": "перукарня", "ro": "frizerie", "tr": "kuaför"},
+  "shop=clothes": {"ru": "магазин одежды", "bg": "магазин за дрехи", "uk": "магазин одягу", "ro": "magazin de haine", "tr": "giyim mağazası"}
  }
 }
 

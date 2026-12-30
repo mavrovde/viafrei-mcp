@@ -143,6 +143,11 @@ export type HydrogenStation = {
 };
 export type HydrogenData = { stations: HydrogenStation[]; nearest: HydrogenStation | null };
 /** ParkingSite */
+/** MotorwayCarParksData: the car parks OpenStreetMap maps within 1 km of a motorway's junctions; `distanceM` from the junction. */
+export type MotorwayCarPark = CarParkRule & PlaceFacts & NearStreet & {
+  id: string; name: string | null; street: string | null; houseNumber: string | null; location: LatLon; distanceM: number; junction: { number: string | null; name: string | null };
+};
+export type MotorwayCarParks = { road: string; carParks: MotorwayCarPark[]; notListed: number };
 /** OSMCarPark (ParkingMeta.around.osmCarParks): an OpenStreetMap car park (ODbL), no capacity, no occupancy. */
 export type OsmCarPark = CarParkRule & PlaceFacts & NearStreet & {
   id: string; name: string | null; operator: string | null; street: string | null; houseNo: string | null; zip: string | null; town: string | null;

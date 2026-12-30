@@ -672,6 +672,129 @@
     }
    }
   },
+  "listMotorwayCarParks": {
+   "schema": {
+    "$ref": "#/components/schemas/MotorwayCarParksEnvelope"
+   },
+   "example": {
+    "data": {
+     "road": "A101",
+     "carParks": [
+      {
+       "id": "way/690001",
+       "name": "Parkplatz Autobahn",
+       "nearStreet": null,
+       "street": "Rastweg",
+       "houseNumber": "1",
+       "location": {
+        "lat": 50.840925,
+        "lon": 12.276215
+       },
+       "distanceM": 211,
+       "extractDate": "2026-03-01",
+       "junction": {
+        "id": "58:1:101",
+        "number": "1",
+        "name": "Sausneskamp",
+        "kind": "junction",
+        "state": null,
+        "lat": 50.840925,
+        "lon": 12.273215
+       },
+       "whoMayPark": null,
+       "forVehicles": null,
+       "ruleStatedBy": null,
+       "openingState": "unknown",
+       "openUntil": null,
+       "opensAt": null,
+       "openingHours": null,
+       "fee": null,
+       "maxStay": null,
+       "capacityTotal": null,
+       "capacityDisabled": null,
+       "cuisine": null,
+       "website": null,
+       "phone": null,
+       "wheelchair": null,
+       "payment": null,
+       "maxHeight": null,
+       "moreFacts": null,
+       "factsStatedOn": null
+      }
+     ],
+     "notListed": 0
+    },
+    "meta": {
+     "requestId": "example-request-0001",
+     "generatedAt": "2026-03-30T00:00:00Z",
+     "language": "en",
+     "asOf": null,
+     "freshness": [
+      {
+       "family": "bast_lcl",
+       "dataAsOf": null,
+       "ageS": null,
+       "staleAfterS": 9007199254740991,
+       "stale": false,
+       "lastCheckedAt": null,
+       "role": "reference"
+      },
+      {
+       "family": "osm",
+       "dataAsOf": null,
+       "ageS": null,
+       "staleAfterS": 9007199254740991,
+       "stale": false,
+       "lastCheckedAt": null,
+       "role": "reference"
+      }
+     ],
+     "attribution": [
+      {
+       "family": "bast_lcl",
+       "domain": "roads",
+       "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+       "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+       "licence": "CC BY 4.0",
+       "licenceUrl": "https://licences.example/cc-by-4-0",
+       "shareAlike": false,
+       "shareAlikeOffer": null,
+       "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+       "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+       "creditPlacement": null
+      },
+      {
+       "family": "osm",
+       "domain": "places",
+       "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+       "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+       "licence": "ODbL 1.0",
+       "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+       "shareAlike": true,
+       "shareAlikeOffer": "https://viafrei.de/impressum",
+       "termsUrl": "https://www.openstreetmap.org/copyright",
+       "sourceUrl": "https://www.openstreetmap.org/copyright",
+       "creditPlacement": null
+      }
+     ],
+     "notes": {
+      "condition": [],
+      "purpose": []
+     },
+     "notesByFamily": {},
+     "warnings": [],
+     "page": {
+      "limit": 1,
+      "hasMore": false,
+      "nextCursor": null,
+      "total": 1
+     }
+    },
+    "links": {
+     "self": "https://api.viafrei.de/v1/motorways/A101/car-parks"
+    }
+   }
+  },
   "listMotorwayParking": {
    "schema": {
     "$ref": "#/components/schemas/MotorwayParkingEnvelope"
@@ -1703,6 +1826,112 @@
      "road",
      "name",
      "distanceM"
+    ],
+    "type": "object"
+   },
+   "CardMeta": {
+    "additionalProperties": false,
+    "properties": {
+     "asOf": {
+      "format": "date-time",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "attribution": {
+      "items": {
+       "$ref": "#/components/schemas/Attribution"
+      },
+      "type": "array"
+     },
+     "freshness": {
+      "items": {
+       "$ref": "#/components/schemas/FreshnessEntry"
+      },
+      "type": "array"
+     },
+     "generatedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "lampFamilies": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "language": {
+      "type": "string"
+     },
+     "notes": {
+      "$ref": "#/components/schemas/Notes"
+     },
+     "notesByFamily": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Notes"
+      },
+      "type": "object"
+     },
+     "page": {
+      "$ref": "#/components/schemas/CardPage"
+     },
+     "requestId": {
+      "type": "string"
+     },
+     "statements": {
+      "items": {
+       "$ref": "#/components/schemas/SourceStatement"
+      },
+      "type": "array"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/DataWarning"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "page",
+     "asOf",
+     "freshness",
+     "attribution",
+     "notes",
+     "notesByFamily",
+     "warnings",
+     "requestId",
+     "generatedAt",
+     "language"
+    ],
+    "type": "object"
+   },
+   "CardPage": {
+    "additionalProperties": false,
+    "properties": {
+     "hasMore": {
+      "type": "boolean"
+     },
+     "limit": {
+      "format": "int64",
+      "type": "integer"
+     },
+     "nextCursor": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "total": {
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "limit",
+     "hasMore",
+     "nextCursor",
+     "total"
     ],
     "type": "object"
    },
@@ -4965,6 +5194,527 @@
      "terms",
      "leftOut",
      "machine"
+    ],
+    "type": "object"
+   },
+   "MotorwayCarPark": {
+    "additionalProperties": false,
+    "properties": {
+     "capacityDisabled": {
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "capacityTotal": {
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "cuisine": {
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "distanceM": {
+      "format": "int64",
+      "type": "integer"
+     },
+     "extractDate": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "factsStatedOn": {
+      "format": "date",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "fee": {
+      "additionalProperties": false,
+      "properties": {
+       "charged": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       },
+       "condition": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "hours": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "text": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "charged",
+       "text",
+       "hours",
+       "condition"
+      ],
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "forVehicles": {
+      "items": {
+       "enum": [
+        "car",
+        "electric_car",
+        "shared_car",
+        "taxi",
+        "service_vehicle",
+        "lorry",
+        "coach",
+        "motorhome",
+        "bicycle"
+       ],
+       "type": "string"
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "houseNumber": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "junction": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "kind": {
+        "enum": [
+         "junction",
+         "interchange",
+         "triangle"
+        ],
+        "type": "string"
+       },
+       "lat": {
+        "format": "double",
+        "type": "number"
+       },
+       "lon": {
+        "format": "double",
+        "type": "number"
+       },
+       "name": {
+        "type": "string"
+       },
+       "number": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "state": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "number",
+       "name",
+       "kind",
+       "state",
+       "lat",
+       "lon"
+      ],
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "location": {
+      "$ref": "#/components/schemas/Position"
+     },
+     "maxHeight": {
+      "additionalProperties": false,
+      "properties": {
+       "centimetres": {
+        "format": "int64",
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unlimited": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "centimetres",
+       "unlimited"
+      ],
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "maxStay": {
+      "additionalProperties": false,
+      "properties": {
+       "minutes": {
+        "format": "int64",
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "text": {
+        "type": "string"
+       },
+       "unlimited": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "minutes",
+       "unlimited",
+       "text"
+      ],
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "moreFacts": {
+      "additionalProperties": {},
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "nearStreet": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "openUntil": {
+      "format": "date-time",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "openingHours": {
+      "additionalProperties": false,
+      "properties": {
+       "alwaysOpen": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       },
+       "exceptions": {
+        "items": {
+         "$ref": "#/components/schemas/OpeningException"
+        },
+        "type": "array"
+       },
+       "publicHolidays": {
+        "enum": [
+         "stated",
+         "closed",
+         "not_stated"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "times": {
+        "items": {
+         "$ref": "#/components/schemas/OpeningTimes"
+        },
+        "type": [
+         "array",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "alwaysOpen",
+       "times",
+       "publicHolidays",
+       "exceptions",
+       "text"
+      ],
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "openingState": {
+      "enum": [
+       "open",
+       "closed",
+       "unknown"
+      ],
+      "type": "string"
+     },
+     "opensAt": {
+      "format": "date-time",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "payment": {
+      "additionalProperties": false,
+      "properties": {
+       "accepted": {
+        "items": {
+         "enum": [
+          "cash",
+          "coins",
+          "notes",
+          "cards",
+          "girocard",
+          "debit_cards",
+          "credit_cards",
+          "visa",
+          "mastercard",
+          "maestro",
+          "american_express",
+          "contactless",
+          "apple_pay",
+          "google_pay",
+          "app",
+          "electronic_purses",
+          "fuel_cards",
+          "account_cards",
+          "invoice",
+          "other"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "refused": {
+        "items": {
+         "enum": [
+          "cash",
+          "coins",
+          "notes",
+          "cards",
+          "girocard",
+          "debit_cards",
+          "credit_cards",
+          "visa",
+          "mastercard",
+          "maestro",
+          "american_express",
+          "contactless",
+          "apple_pay",
+          "google_pay",
+          "app",
+          "electronic_purses",
+          "fuel_cards",
+          "account_cards",
+          "invoice",
+          "other"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "accepted",
+       "refused"
+      ],
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "phone": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "ruleStatedBy": {
+      "items": {
+       "enum": [
+        "access",
+        "name"
+       ],
+       "type": "string"
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "street": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "website": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "wheelchair": {
+      "enum": [
+       "yes",
+       "limited",
+       "no",
+       "designated",
+       null
+      ],
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "whoMayPark": {
+      "items": {
+       "enum": [
+        "public",
+        "visitors",
+        "customers",
+        "permit",
+        "residents",
+        "employees",
+        "disabled",
+        "delivery",
+        "emergency_services",
+        "private",
+        "not_public",
+        "other"
+       ],
+       "type": "string"
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "nearStreet",
+     "street",
+     "houseNumber",
+     "location",
+     "distanceM",
+     "extractDate",
+     "junction",
+     "whoMayPark",
+     "forVehicles",
+     "ruleStatedBy",
+     "fee",
+     "maxStay",
+     "capacityTotal",
+     "capacityDisabled",
+     "cuisine",
+     "openingState",
+     "openUntil",
+     "opensAt",
+     "openingHours",
+     "website",
+     "phone",
+     "wheelchair",
+     "payment",
+     "maxHeight",
+     "moreFacts",
+     "factsStatedOn"
+    ],
+    "type": "object"
+   },
+   "MotorwayCarParksData": {
+    "additionalProperties": false,
+    "properties": {
+     "carParks": {
+      "items": {
+       "$ref": "#/components/schemas/MotorwayCarPark"
+      },
+      "type": "array"
+     },
+     "notListed": {
+      "format": "int64",
+      "type": "integer"
+     },
+     "road": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "road",
+     "carParks",
+     "notListed"
+    ],
+    "type": "object"
+   },
+   "MotorwayCarParksEnvelope": {
+    "additionalProperties": false,
+    "properties": {
+     "data": {
+      "$ref": "#/components/schemas/MotorwayCarParksData"
+     },
+     "links": {
+      "$ref": "#/components/schemas/Links"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/CardMeta"
+     }
+    },
+    "required": [
+     "data",
+     "meta",
+     "links"
     ],
     "type": "object"
    },

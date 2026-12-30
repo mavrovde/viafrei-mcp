@@ -1,0 +1,69 @@
+/**
+ * The car parks OpenStreetMap maps at a motorway's exits (listMotorwayCarParks), beside the publishers' sites of a road: who
+ * may park there beside the name, then the exit, how far, and what the car park states of itself.
+ */
+import type * as T from "../api/types.js";
+import type { DataMeta } from "../api/client.js";
+import { addressLine, pick, type Language } from "../presentation.js";
+import { normalizeName } from "./address-words.js";
+import { factsNotKnown, ruleData, rulesNote, withRule } from "./car-park-words.js";
+import { optionalRead, type ToolContext } from "./context.js";
+import { haversineM } from "./location.js";
+import { kmText } from "./nearby.js";
+import { osmParkName } from "./parking-words.js";
+import { factsData, placeFacts, withFacts } from "./place-facts.js";
+
+export type ExitCarParks = { readonly parks: readonly T.MotorwayCarPark[]; readonly more: boolean; readonly meta: DataMeta };
+
+/** How many an answer lists where the call says no number. */
+const EXIT_PARKS = 10;
+
+/** One of the publishers' sites again: within 75 m of one, or within 200 m under its name (the contract's rule). */
+function isSite(c: T.MotorwayCarPark, sites: readonly T.ParkingSite[]): boolean {
+  return sites.some((s) => {
+    const m = haversineM(c.location.lat, c.location.lon, s.location.lat, s.location.lon);
+    return m <= 75 || (m <= 200 && c.name !== null && s.name !== null && normalizeName(c.name) === normalizeName(s.name));
+  });
+}
+
+/** Those of a road without the sites already listed; undefined where the API does not offer them, does not answer or maps none. */
+export async function exitCarParks(road: string, sites: readonly T.ParkingSite[], limit: number | undefined, ctx: ToolContext): Promise<ExitCarParks | undefined> {
+  if (!(await ctx.api.offers("listMotorwayCarParks").catch(() => false))) return undefined;
+  const read = await optionalRead<T.MotorwayCarParks>(ctx, "listMotorwayCarParks", { road, limit: 100 });
+  const own = (read?.data.carParks ?? []).filter((c) => !isSite(c, sites));
+  const parks = own.slice(0, limit ?? EXIT_PARKS);
+  return read === undefined || parks.length === 0 ? undefined : { parks, more: own.length > parks.length || read.meta.page?.hasMore === true || read.data.notListed > 0, meta: read.meta };
+}
+
+export function exitCarParkLines({ parks, more }: ExitCarParks, road: string, language: Language, now: Date): string[] {
+  // An API that states no rule yet: that is said, for no car park is named without its rule.
+  const note = rulesNote(parks, language) ?? factsNotKnown([], parks, language);
+  const exit = (c: T.MotorwayCarPark): string => {
+    const at = [c.junction.number, c.junction.name].filter((x) => x != null && x !== "").join(" ");
+    return pick(language, { de: `Ausfahrt ${at}`, en: `exit ${at}`, ru: `съезд ${at}`, bg: `изход ${at}`, uk: `з'їзд ${at}`, ro: `ieșirea ${at}`, tr: `${at} çıkışı` }).trim();
+  };
+  return [
+    pick(language, {
+      de: `Parkplätze an den Ausfahrten der ${road}, abseits der Autobahn, laut OpenStreetMap (ODbL, separat geführt), ohne Belegung:`, en: `Car parks at the exits of the ${road}, off the motorway, per OpenStreetMap (ODbL, held separately), with no occupancy:`,
+      ru: `Парковки у съездов с ${road}, вне автомагистрали, по данным OpenStreetMap (ODbL, хранятся отдельно), без занятости:`, bg: `Паркинги при изходите на ${road}, извън магистралата, според OpenStreetMap (ODbL, води се отделно), без заетост:`,
+      uk: `Парковки біля з'їздів з ${road}, поза автомагістраллю, за даними OpenStreetMap (ODbL, зберігаються окремо), без зайнятості:`, ro: `Parcări la ieșirile de pe ${road}, în afara autostrăzii, conform OpenStreetMap (ODbL, ținut separat), fără grad de ocupare:`,
+      tr: `OpenStreetMap'e göre (ODbL, ayrı tutulur) ${road} çıkışlarında, otoyol dışındaki otoparklar, doluluk olmadan:`,
+    }),
+    ...parks.map((c, i) => {
+      const place = [exit(c), kmText(c.distanceM, language), addressLine({ street: c.street, number: c.houseNumber, postcode: null, place: null })].filter((x) => x !== null).join(", ");
+      return `${i + 1}. ${withRule(osmParkName(c, language), c, language)} — ${withFacts(place, placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !more }, language, now))}`;
+    }),
+    ...(note === undefined ? [] : [note]),
+    ...(more ? [pick(language, {
+      de: "An den Ausfahrten sind weitere kartiert; für eine Ausfahrt bitte mit ihrem Ort (place) fragen.", en: "More are mapped at the exits; for one exit please ask with its town (place).", ru: "У съездов отмечены и другие; для одного съезда спросите с его населённым пунктом (place).",
+      bg: "При изходите са отбелязани и други; за един изход попитайте с неговото населено място (place).", uk: "Біля з'їздів позначено й інші; для одного з'їзду запитайте з його населеним пунктом (place).", ro: "La ieșiri sunt cartografiate și altele; pentru o ieșire întrebați cu localitatea ei (place).", tr: "Çıkışlarda başka otoparklar da var; tek bir çıkış için yerini (place) belirterek sorun.",
+    })] : []),
+  ];
+}
+
+export const exitCarParksData = ({ parks }: ExitCarParks): Record<string, unknown> => ({
+  exitCarParks: parks.map((c) => ({
+    id: c.id, name: c.name, exitNumber: c.junction.number, exitName: c.junction.name, distanceFromExitM: c.distanceM, lat: c.location.lat, lon: c.location.lon, street: c.street, houseNumber: c.houseNumber,
+    ...ruleData(c), ...(c.nearStreet == null ? {} : { nearStreet: c.nearStreet }), ...factsData(c),
+  })),
+});

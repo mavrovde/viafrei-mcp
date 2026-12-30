@@ -1,0 +1,7 @@
+free: Parkdauer unter 1 Monat | free: Parkdauer unter 6 Monate
+free: length of stay under 1 month | free: length of stay under 6 months
+free: время стоянки меньше 1 мес. | free: время стоянки меньше 6 мес.
+free: престой под 1 мес. | free: престой под 6 мес.
+free: час стоянки менше 1 міс. | free: час стоянки менше 6 міс.
+free: durata staționării sub 1 lună | free: durata staționării sub 6 luni
+free: park süresi 1 ay altında | free: park süresi 6 ay altında

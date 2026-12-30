@@ -5,21 +5,15 @@
  * what helps to choose; one place alone says all it states. What is not stated is left out, and so is a name or a word not
  * known here: never read as the harmless one, never said as a code. The structured result holds everything (factsData).
  */
-import { readFileSync } from "node:fs";
 import type * as T from "../api/types.js";
 import { addressLine, berlinDay, decimalMark, excerpt, groupedCount, localDay, localeOf, pick, roDe, type Language, type Words } from "../presentation.js";
 import { ruleData, ruleText, vehiclesText } from "./car-park-words.js";
 import { wordOf } from "./closed-list.js";
+import { FACT_WORDS } from "./fact-words.js";
 import { openingNow, openingSaid, publisherWords } from "./opening-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 
-type Table = Readonly<Record<string, Words>>;
-type Same = Readonly<Record<string, string>>;
-type Group = { readonly now: readonly string[]; readonly choose: readonly string[]; readonly kinds?: readonly string[]; readonly categories?: readonly string[] };
-const DATA = JSON.parse(readFileSync(new URL("../../catalogue/fact-words.json", import.meta.url), "utf8")) as {
-  names: Table; values: Table; words: Readonly<Record<string, Table>>; phrases: Table; same: Readonly<Record<string, Same>>; countries: Same; fixed: { fuels: Same; payment: Same };
-  vehicles: Same; numbers: readonly string[]; texts: readonly string[]; groups: Readonly<Record<string, Group>>;
-};
+const DATA = FACT_WORDS;
 
 const nameOf = (fact: string, language: Language): string | undefined => wordOf(DATA.names, fact)?.[language];
 const phrase = (key: string, language: Language): string => DATA.phrases[key]![language];
@@ -60,32 +54,79 @@ function stayCondition(sign: string, span: string, language: Language): string {
   return `${phrase("stay", language)} ${text}`;
 }
 
-/**
- * A condition in OpenStreetMap's notation, "no @ (stay < 2 hours)", with its word and a stated length of stay in ours:
- * "free of charge: length of stay under 2 h". Any other condition stands as stated; the whole does where a word is not known.
- */
-export function conditionText(stated: string, word: (value: string) => string | undefined, language: Language): string | undefined {
-  const text = stated.replace(/\s+/gu, " ").trim();
-  const parts = [...text.matchAll(/([a-z_]+) ?@ ?(?:\(([^()]+)\)|([^;()]+))(?:; ?|$)/gu)];
-  const said = parts.map(([, value = "", inside, plain]) => {
-    const when = (inside ?? plain ?? "").trim();
-    const [, sign = "", n = "", unit = ""] = /^stay ?([<>]=?) ?(\d{1,4}) ?([mhd])[a-z]*$/u.exec(when) ?? [];
-    const name = word(value);
-    return name === undefined ? undefined : `${name}: ${sign === "" ? publisherWords(when, language) ?? "" : stayCondition(sign, spanText(Number(n) * (unit === "m" ? 1 : unit === "h" ? 60 : 1440), language), language)}`;
-  });
-  const whole = parts.length > 0 && parts.map(([p]) => p).join("") === text && !said.includes(undefined);
-  return whole ? said.join(", ") : publisherWords(text, language);
+/** A stated length of stay, "2 hours", "1 month"; undefined for a unit not known here or none at all. */
+function lengthText(n: number, unit: string, language: Language): string | undefined {
+  if (n === 0) return undefined;
+  if (["month", "months"].includes(unit)) return new Intl.NumberFormat(localeOf(language), { style: "unit", unit: "month", unitDisplay: ["ru", "bg", "uk"].includes(language) ? "short" : "long" }).format(n);
+  const minutes = wordOf({ min: 1, minute: 1, minutes: 1, h: 60, hour: 60, hours: 60, day: 1440, days: 1440, week: 10_080, weeks: 10_080 }, unit);
+  return minutes === undefined ? undefined : spanText(n * minutes, language);
 }
 
+/** What holds else (`base`), and what holds when. */
+type Conditions = { readonly base: string | undefined; readonly when: readonly { readonly value: string; readonly text: string }[] };
+
+/**
+ * A condition in OpenStreetMap's notation, "no; yes @ (Mo-Fr 08:00-18:00)": the value that holds else, on either side, and
+ * each other with when it holds, a length of stay in our words and anything else as stated. Undefined where any of it cannot
+ * be read, or two values hold else.
+ */
+function conditionsOf(stated: string, knows: (value: string) => boolean, language: Language): Conditions | undefined {
+  const text = stated.replace(/\s+/gu, " ").trim();
+  const parts = [...text.matchAll(/([a-z_]+)(?: ?@ ?(?:\(([^()]+)\)|([^;()]+)))? ?(?:; ?|$)/gu)];
+  if (parts.length === 0 || parts.map(([p]) => p).join("") !== text || !parts.every(([, value]) => knows(value!))) return undefined;
+  const read = parts.map(([, value, inside, bare]) => ({ value: value!, when: (inside ?? bare)?.trim() }));
+  const base = read.filter((p) => p.when === undefined);
+  if (base.length > 1) return undefined;
+  return {
+    base: base[0]?.value,
+    when: read.flatMap(({ value, when }) => {
+      if (when === undefined) return [];
+      const [, sign = "", n = "", unit = ""] = /^stay ?([<>]=?) ?(\d{1,4}) ?([a-z]+)$/u.exec(when) ?? [];
+      const length = lengthText(Number(n), unit, language);
+      return [{ value, text: length === undefined ? publisherWords(when, language) ?? "" : stayCondition(sign, length, language) }];
+    }),
+  };
+}
+
+/** "free of charge, but a fee is charged: …"; the value that holds else is not said where one of the others says the same. */
+function conditionsText({ base, when }: Conditions, word: (value: string) => string, language: Language, baseSaid = base === undefined ? undefined : word(base)): string | undefined {
+  const others = when.map((w) => `${word(w.value)}: ${w.text}`).join(", ");
+  if (others === "") return baseSaid;
+  if (baseSaid === undefined || when.some((w) => w.value === base)) return others;
+  return `${baseSaid}, ${pick(language, { de: "aber", en: "but", ru: "но", bg: "но", uk: "але", ro: "dar", tr: "ancak" })} ${others}`;
+}
+
+/** A condition in words; the whole as stated where it cannot be read. */
+export function conditionText(stated: string, word: (value: string) => string | undefined, language: Language): string | undefined {
+  const read = conditionsOf(stated, (v) => word(v) !== undefined, language);
+  return read === undefined ? publisherWords(stated, language) : conditionsText(read, (v) => word(v)!, language);
+}
+
+/** A price text that says no more than "free". */
+const saysFree = (text: string): boolean => /^(?:kostenlos|kostenfrei|gebührenfrei|gratis|frei|free|no|nein|0)[.!]?$/iu.test(text.trim());
+
 function feeText(fee: T.ParkingFee, language: Language): string | undefined {
-  const condition = fee.condition == null ? undefined : conditionText(fee.condition, (v) => (v === "yes" ? paidWord(language) : v === "no" ? freeWord(language) : undefined), language);
-  const beside = (said: string | undefined): string | undefined => (condition === undefined ? said : said === undefined ? condition : `${said}, ${condition}`);
-  if (fee.charged === false) return beside(freeWord(language));
-  const words = fee.text === (fee.condition ?? "") ? undefined : publisherWords(fee.text, language);
+  const free = fee.charged === false;
+  const stated = fee.condition ?? "";
+  const read = conditionsOf(stated, (v) => v === "yes" || v === "no", language);
+  const label = (text: string): string => `${pick(language, { de: "Gebühr", en: "fee", ru: "плата", bg: "такса", uk: "плата", ro: "taxă", tr: "ücret" })}: ${text}`;
+  const word = (v: string): string => (v === "no" ? freeWord(language) : paidWord(language));
+  const words = fee.text === stated || (free && saysFree(fee.text ?? "")) ? undefined : publisherWords(fee.text, language);
   const hours = publisherWords(fee.hours, language);
   const due = hours === undefined ? undefined : pick(language, { de: `gebührenpflichtig ${hours}`, en: `a fee is due ${hours}`, ru: `плата взимается ${hours}`, bg: `такса се дължи ${hours}`, uk: `плата стягується ${hours}`, ro: `taxa se plătește ${hours}`, tr: `ücretli saatler ${hours}` });
-  if (words === undefined) return beside(due ?? (fee.charged === true ? paidWord(language) : undefined));
-  return beside(`${pick(language, { de: "Gebühr", en: "fee", ru: "плата", bg: "такса", uk: "плата", ro: "taxă", tr: "ücret" })}: ${words}${due === undefined ? "" : ` (${due})`}`);
+  // What could not be read stands as stated, and says what it is of.
+  const unread = read === undefined ? publisherWords(stated, language) : undefined;
+  const base = read?.base ?? (free ? "no" : fee.charged === true ? "yes" : undefined);
+  const when = read?.when ?? [];
+  const beside = (parts: readonly (string | undefined)[]): string | undefined => { const said = parts.filter((x) => x !== undefined); return said.length === 0 ? undefined : said.join(", "); };
+  if (free) {
+    const more = beside([words, due]);
+    return beside([`${conditionsText({ base, when }, word, language)!}${more === undefined ? "" : ` (${more})`}`, unread === undefined ? undefined : label(unread)]);
+  }
+  if (words !== undefined) return beside([`${label(words)}${due === undefined ? "" : ` (${due})`}`, conditionsText({ base: read?.base, when }, word, language), unread]);
+  // The hours a fee is due in say more than that one is.
+  const said = due !== undefined && base !== "no" ? conditionsText({ base, when }, word, language, due) : beside([conditionsText({ base, when }, word, language), due]);
+  return beside([said, unread === undefined ? undefined : label(unread)]);
 }
 
 function stayText(stay: T.ParkingStay, language: Language): string | undefined {
@@ -125,6 +166,12 @@ type Flag = "yes" | "only" | "limited" | "no";
 type Said = { readonly flag: Flag } | { readonly text: string } | undefined;
 const accessFlag = (word: string): Flag | undefined => (["yes", "designated", "permissive"].includes(word) ? "yes" : word === "no" ? "no" : undefined);
 
+/** Whom words of access let in, as a rule says it; undefined where one is not known here. */
+const accessText = (words: readonly string[], language: Language): string | undefined =>
+  words.every((w) => wordOf(DATA.access, w) !== undefined) ? ruleText({ whoMayPark: words.map((w) => DATA.access[w]!) }, language) ?? undefined : undefined;
+/** A vehicle a place states itself open or closed to. */
+const isVehicle = (fact: string): boolean => fact === "motorcycle" || fact === "caravan" || wordOf(DATA.vehicles, fact) !== undefined;
+
 /** What one of the further facts says; undefined where there is no word for it. */
 function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
@@ -133,26 +180,28 @@ function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (first === undefined) return undefined;
   if (DATA.numbers.includes(fact)) return /^\d{1,5}$/u.test(first) ? { text: groupedCount(Number(first), language) } : undefined;
   if (DATA.texts.includes(fact)) {
-    const text = fact === "access_condition" ? conditionText(String(value), (v) => { const flag = accessFlag(v); return flag === undefined ? undefined : DATA.values[flag]![language]; }, language)
+    const text = fact === "access_condition" ? conditionText(String(value), (v) => { const flag = accessFlag(v); return flag === undefined ? accessText([v], language) : DATA.values[flag]![language]; }, language)
       : fact === "kitchen_hours" ? publisherWords(String(value), language) : excerpt(String(value));
     return text === undefined ? undefined : { text };
   }
-  if (fact === "motorcycle" || fact === "caravan" || wordOf(DATA.vehicles, fact) !== undefined) {
-    const flag = accessFlag(first);
-    return flag === undefined ? undefined : { flag };
+  if (isVehicle(fact)) {
+    const flag = words.length === 1 ? accessFlag(first) : undefined;
+    // A rule with a word not known here is one we do not know, never left out: silence would be read as open.
+    return flag === undefined ? { text: ruleText({ whoMayPark: words.map((w) => wordOf(DATA.access, w) ?? "") }, language)! } : { flag };
   }
   const list = DATA.words[fact];
   if (list !== undefined) {
     const fixed = fact === "fuels" ? DATA.fixed.fuels : {};
     const known = words.flatMap((w) => wordOf(fixed, w) ?? wordOf(list, same(fact, w))?.[language] ?? []);
-    return known.length === 0 ? undefined : { text: listed(known) };
+    if (known.length > 0 || !DATA.yesToo.includes(fact)) return known.length === 0 ? undefined : { text: listed(known) };
   }
   // A shop in a place of another kind is one, whatever it sells.
   const said = fact === "shop" && first !== "no" ? "yes" : same(fact, first);
   if (said === "yes" || said === "only" || said === "limited" || said === "no") return { flag: said };
   // "Made for wheelchairs" is a word of the place's own access alone.
   const word = said === "designated" ? undefined : wordOf(DATA.values, said)?.[language];
-  return word === undefined ? undefined : { text: word };
+  const text = word ?? accessText(words, language);
+  return text === undefined ? undefined : { text };
 }
 
 /** A fact in few words; undefined where it is not stated or there is no word for it. A plain "no" is said only where all is. */
@@ -181,7 +230,7 @@ function factText(p: T.PlaceFacts, fact: string, language: Language, now: Date):
     default: {
       const name = nameOf(fact, language);
       const said = moreSaid(fact, p.moreFacts?.[fact], language);
-      if (said === undefined || name === undefined) return undefined;
+      if (said === undefined || name === undefined || ("flag" in said && isVehicle(fact))) return undefined;
       if ("text" in said) return `${name}: ${said.text}`;
       return said.flag === "yes" ? name : said.flag === "no" ? undefined : `${name}: ${DATA.values[said.flag]![language]}`;
     }
@@ -198,18 +247,31 @@ function oldText(statedOn: string | null | undefined, language: Language, now: D
 }
 
 /** The facts that stand after the ones of a kind's lines, where all is said. */
-const REST = ["open", "fee", "maxStay", "maxHeight", "spaces", "bays", "wheelchair", "payment", "cuisine", "brand", "operator"];
+const REST = ["access_condition", "vehicles", "open", "fee", "maxStay", "maxHeight", "spaces", "bays", "wheelchair", "payment", "cuisine", "brand", "operator"];
 
-/** Every further fact not said yet: those with a value of their own, those there are, the vehicles, then what there is not. */
+const noOf = (fact: string, language: Language): string | undefined => { const name = nameOf(fact, language); return name === undefined ? undefined : `${name}: ${DATA.values["no"]![language]}`; };
+
+/** The vehicles a place is open to (`yes`) or closed to (`no`): in one sentence, and the two the rules have no word for by their names. */
+function vehiclesSaid(p: T.PlaceFacts, flag: "yes" | "no", language: Language): string[] {
+  const facts = Object.entries(p.moreFacts ?? {}).flatMap(([fact, value]) => { const s = isVehicle(fact) ? moreSaid(fact, value, language) : undefined; return s !== undefined && "flag" in s && s.flag === flag ? [fact] : []; });
+  const known = facts.flatMap((fact) => wordOf(DATA.vehicles, fact) ?? []);
+  const named = facts.filter((fact) => wordOf(DATA.vehicles, fact) === undefined);
+  return [...(known.length === 0 ? [] : [vehiclesText(flag === "yes" ? "also" : "not", known, language)]), ...named.flatMap((fact) => (flag === "yes" ? nameOf(fact, language) : noOf(fact, language)) ?? [])];
+}
+
+/** A fact's pieces; "vehicles" stands for those a place is closed to or has a rule for. */
+function factTexts(p: T.PlaceFacts, fact: string, language: Language, now: Date): string[] {
+  if (fact !== "vehicles") return [factText(p, fact, language, now) ?? []].flat();
+  return [...vehiclesSaid(p, "no", language), ...Object.keys(p.moreFacts ?? {}).filter(isVehicle).flatMap((v) => factText(p, v, language, now) ?? [])];
+}
+
+/** Every further fact not said yet: those with a value of their own, those there are, the vehicles it is open to, then what there is not, each by its name. */
 function moreTexts(p: T.PlaceFacts, said: ReadonlySet<string>, language: Language, now: Date): string[] {
-  const facts = Object.entries(p.moreFacts ?? {}).filter(([fact]) => !said.has(fact)).map(([fact, value]) => ({ fact, said: moreSaid(fact, value, language) }));
-  const vehicles = (flag: Flag): string[] => facts.flatMap((f) => { const v = wordOf(DATA.vehicles, f.fact); return v !== undefined && f.said !== undefined && "flag" in f.said && f.said.flag === flag ? [v] : []; });
-  const not = Object.entries(p.moreFacts ?? {}).flatMap(([fact, value]) => { const s = moreSaid(fact, value, language); return s !== undefined && "flag" in s && s.flag === "no" ? nameOf(fact, language) ?? [] : []; });
+  const facts = Object.entries(p.moreFacts ?? {}).filter(([fact]) => !isVehicle(fact));
   return [
-    ...facts.flatMap(({ fact }) => factText(p, fact, language, now) ?? []),
-    ...(vehicles("yes").length === 0 ? [] : [vehiclesText("also", vehicles("yes"), language)]),
-    ...(vehicles("no").length === 0 ? [] : [vehiclesText("not", vehicles("no"), language)]),
-    ...(not.length === 0 ? [] : [`${DATA.values["no"]![language]}: ${listed(not)}`]),
+    ...facts.filter(([fact]) => !said.has(fact)).flatMap(([fact]) => factText(p, fact, language, now) ?? []),
+    ...vehiclesSaid(p, "yes", language),
+    ...facts.flatMap(([fact, value]) => { const s = moreSaid(fact, value, language); return s !== undefined && "flag" in s && s.flag === "no" ? noOf(fact, language) ?? [] : []; }),
   ];
 }
 
@@ -222,12 +284,12 @@ export type Telling = {
   readonly said?: readonly string[];
 };
 
-/** What the place states, a piece each, in the order one asks: can I go now and may I, what helps to choose, then the rest. */
+/** What the place states, a piece each, in the order one asks: may I and can I go now, what helps to choose, then the rest. */
 export function placeFacts(p: T.PlaceFacts, how: Telling, language: Language, now: Date): string[] {
   const { now: first, choose } = DATA.groups[groupOf(how.kind, how.category ?? null)]!;
   const skip = new Set(how.said ?? []);
   const lead = [...new Set([...first, ...choose, ...(how.whole ? REST : [])])].filter((fact) => !skip.has(fact));
-  const texts = lead.flatMap((fact) => (how.whole && fact === "open" ? openingSaid(p, language, now) : factText(p, fact, language, now)) ?? []);
+  const texts = lead.flatMap((fact) => (how.whole && fact === "open" ? openingSaid(p, language, now) ?? [] : factTexts(p, fact, language, now)));
   const rest = !how.whole ? [] : [...moreTexts(p, new Set([...lead, ...skip]), language, now), ...["phone", "website"].flatMap((fact) => factText(p, fact, language, now) ?? [])];
   const all = [...texts, ...rest];
   const old = all.length === 0 ? undefined : oldText(p.factsStatedOn, language, now);
@@ -242,10 +304,10 @@ export function siteFacts(p: T.ParkingFacts, language: Language, now: Date, whol
   const note = publisherWords(p.note, language);
   const lead = ["fee", "maxStay", "maxHeight", "bays", "wheelchair"];
   const facts = [
-    openingSaid(p, language, now), ...lead.map((fact) => factText(p, fact, language, now)),
+    ...["access_condition", "vehicles"].flatMap((fact) => factTexts(p, fact, language, now)), openingSaid(p, language, now), ...lead.map((fact) => factText(p, fact, language, now)),
     addressLine(p.address) ?? excerpt(p.addressText ?? ""),
     note === undefined ? undefined : pick(language, { de: `Hinweis: ${note}`, en: `note: ${note}`, ru: `примечание: ${note}`, bg: `бележка: ${note}`, uk: `примітка: ${note}`, ro: `notă: ${note}`, tr: `not: ${note}` }),
-    ...(whole ? [factText(p, "payment", language, now), ...moreTexts(p, new Set(), language, now), factText(p, "phone", language, now), factText(p, "website", language, now)] : []),
+    ...(whole ? [factText(p, "payment", language, now), ...moreTexts(p, new Set(["access_condition"]), language, now), factText(p, "phone", language, now), factText(p, "website", language, now)] : []),
   ].filter((x): x is string => x !== undefined && x !== "");
   const old = facts.length === 0 ? undefined : oldText(p.factsStatedOn, language, now);
   return facts.length === 0 ? null : [...facts, ...(old === undefined ? [] : [old])].join("; ");
