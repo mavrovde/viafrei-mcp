@@ -15,11 +15,18 @@ History note: on 2026-12-02 this repository's history was rewritten to remove th
 * **places:** a place is taken only when it is the one named ([e55fba5](https://github.com/mavrovde/viafrei-mcp/commit/e55fba58a22b00c898f961adaaca21d118863c9c))
 * **places:** a place is taken only when the text names it ([94fc57f](https://github.com/mavrovde/viafrei-mcp/commit/94fc57f4f4ca4f27938b9e5296af6c252367f884))
 * **places:** viafrei://place/{query} says an honest no, and offered stops carry their ids ([31e3e5f](https://github.com/mavrovde/viafrei-mcp/commit/31e3e5fd3073cdc15c25056b780553614f06b181))
+  - Read differently by a client: where the text names no place, `viafrei://place/{query}` holds an object
+    `{"found": 0, "query": ..., "candidates": [...]}` in place of a list of similar names, with up to three places to
+    choose between, and `ambiguous` or `outsideGermany` set to true where that is the reason. Named places are a list as before.
+  - When a tool asks which place or stop is meant, each entry of `structuredContent.candidates` carries `kreis`, a stop
+    also `stopId` (for `get_departures`), a railway station `evaNo` (for the station tools).
 
 
 ### Fixed
 
 * **places:** a town asked as a station is answered at its main station ([372dec6](https://github.com/mavrovde/viafrei-mcp/commit/372dec64507ddf0ca7c92e7dedf325b87678eaeb))
+  - For who runs the server: `VIAFREI_TOWN_REACH_M` (15000, from 1000 to 50000) is how far from a town's centre its
+    main station may stand.
 * **tools:** a thing is not known only when the API says so ([5a71998](https://github.com/mavrovde/viafrei-mcp/commit/5a71998691dd03f845e50e232b435ab4bb2ff9ca))
 
 
