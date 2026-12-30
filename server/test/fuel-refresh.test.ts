@@ -35,7 +35,7 @@ function refresh(state: string, reused = false): void {
   bodies.length = 0;
   mockServer.use(handlerFor("createRefresh", () => HttpResponse.json({ data: { id: "r1", source: "fuel-prices-de", state, createdAt: NOW.toISOString(), settledAt: null, reason: null, reused, queue: null }, meta: exampleOf<Body>("createRefresh").meta }, { status: 201 })));
   // Registered last, so it is asked first: it records the body and lets the contract handler answer.
-  mockServer.use(http.post(`${API_BASE}/v1/refreshes`, async ({ request }) => { bodies.push(await request.json()); return undefined; }));
+  mockServer.use(http.post(`${API_BASE}/v1/refreshes`, async ({ request }) => { bodies.push(await request.clone().json()); return undefined; }));
 }
 async function ask(tool: string, budget: RefreshBudget | undefined, language: "de" | "en" = "en", where = at): Promise<CallToolResult> {
   const { client, close } = await connect(budget === undefined ? {} : { fuelAsks: budget });

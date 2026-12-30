@@ -155,7 +155,7 @@ describe("tool calls that go wrong", () => {
 
   it("an API failure is worded for the person", async () => {
     mockServer.use(handlerFor("listAddresses", () => problem(400, "invalid-parameter", "q is too short")));
-    const r = await call("find_address", { query: "xyz", language: "en" });
+    const r = await call("find_address", { query: "xyzzy", language: "en" });
     expect(r.isError).toBe(true);
     expect(textOf(r)).toBe("The request does not fit: q is too short");
   });
@@ -163,7 +163,7 @@ describe("tool calls that go wrong", () => {
   it("anything else is one plain sentence, in each language", async () => {
     mockServer.use(handlerFor("listAddresses", () => HttpResponse.json({ data: { addresses: null }, meta: {} })));
     for (const [language, text] of [["de", "Bei dieser Anfrage ist ein Fehler aufgetreten."], ["en", "Something went wrong with this request."]]) {
-      const r = await call("find_address", { query: "xyz", language });
+      const r = await call("find_address", { query: "xyzzy", language });
       expect(r.isError).toBe(true);
       expect(textOf(r)).toBe(text);
     }

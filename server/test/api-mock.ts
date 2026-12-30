@@ -6,6 +6,8 @@
  * that asks an operation the contract lacks shows up at once. A query parameter the operation does not declare
  * is refused with 400, as the API's own parameter check answers it ("unknown parameter"), before any handler runs.
  */
+import { afterEach, expect } from "vitest";
+import { judge, type Contract } from "./contract.js";
 import { readFileSync } from "node:fs";
 import { http, HttpResponse, type RequestHandler } from "msw";
 import { setupServer } from "msw/node";
@@ -26,6 +28,14 @@ const API_SPEC = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", 
 const PROPOSED = JSON.parse(readFileSync(new URL("./fixtures/api-proposed.json", import.meta.url), "utf8")) as Pick<Spec, "paths"> & { parameters: Record<string, Param[]> };
 /** The contract the mock answers: the API's document with the proposed operations merged in, as gen-operations.mjs merges them. */
 export const SPEC: Spec = { ...API_SPEC, paths: { ...API_SPEC.paths, ...PROPOSED.paths } };
+
+/** The contract's word on a request: of the API release api.pin names, which the hosted server asks. The answers' fixture is older. */
+const CONTRACT = judge(JSON.parse(readFileSync(new URL("./fixtures/api-requests.json", import.meta.url), "utf8")) as Contract);
+/** The requests of the test under way that the contract refuses: none may be left when it ends, whatever the test looks at. */
+const refusedRequests: string[] = [];
+/** Those requests, for a test that asks wrongly on purpose. */
+export const takeRefused = (): string[] => refusedRequests.splice(0);
+afterEach(() => expect(takeRefused(), "the server asked the API what its contract does not allow").toEqual([]));
 
 const resolve = (p: Param): Param => (p.$ref === undefined ? p : (SPEC.components?.parameters?.[p.$ref.split("/").pop() ?? ""] ?? p));
 const queryOf = (...lists: (Param[] | undefined)[]): string[] => lists.flatMap((l) => l ?? []).map(resolve).filter((p) => p.in === "query").map((p) => p.name ?? "");
@@ -138,13 +148,17 @@ async function noted(id: string, answer: Response): Promise<Response> {
 export function rawHandlerFor(id: string, respond?: (url: URL) => Response | Promise<Response>, filter: typeof ofKind = async (_id, _url, answer) => answer): RequestHandler {
   const op = opById(id);
   const method = op.method as "get" | "post";
-  return http[method](mswPath(op.path), async ({ request }) => {
+  return http[method](mswPath(op.path), async ({ request, params }) => {
     const url = new URL(request.url);
     calls.push({ operationId: id, url, headers: request.headers });
     const unknown = [...new Set(url.searchParams.keys())].filter((k) => !op.query.includes(k));
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const empty = [...new Set(url.searchParams.keys())].filter((k) => url.searchParams.getAll(k).some((v) => v === ""));
     if (empty.length > 0) return unknownParameters(url.pathname, empty, "empty value");
+    const decoded = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, decodeURIComponent(String(v))]));
+    const faults = CONTRACT.request(id, url.searchParams, decoded, method === "post" ? await request.clone().json() : undefined);
+    // A cursor is the API's own word handed back: a test names its pages as it likes.
+    refusedRequests.push(...faults.filter((f) => f.parameter !== "query.cursor").map((f) => `${id} ${f.parameter}: ${f.detail} (${url.pathname}${url.search})`));
     if (respond !== undefined) return noted(id, await filter(id, url, await respond(url)));
     // A proposed operation is answered as today's API answers it: not offered (404); its document does not list it.
     if (op.proposed) return notOffered(op.path);

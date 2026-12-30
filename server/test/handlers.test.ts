@@ -1212,7 +1212,7 @@ describe("find_place, find_poi, find_address", () => {
   for (const language of LANGS) {
     it(`find_address with nothing found (${language})`, async () => {
       serve("listAddresses", { addresses: [] });
-      expect(body(await call("find_address", { query: "Xyz", language }))).toBe(language === "de" ? "Keine Adressen gefunden." : "No addresses found.");
+      expect(body(await call("find_address", { query: "Xyzzy", language }))).toBe(language === "de" ? "Keine Adressen gefunden." : "No addresses found.");
     });
   }
 
@@ -1227,7 +1227,7 @@ describe("find_place, find_poi, find_address", () => {
     expect(body(en)).toBe('I read "Hauptstraße 1" as a street and house number — the town or postcode is missing. Please add it, e.g. "Hauptstraße 1, Fulda".');
     // With a town or a postcode typed, the refusal is the API's own: it is about something else.
     // A town alone ("Fulda") or any text with no house number is no street and number: the API's own refusal.
-    for (const query of ["Hauptstraße 1, Fulda", "Hauptstraße 1 36037", "Fulda", "xyz"]) {
+    for (const query of ["Hauptstraße 1, Fulda", "Hauptstraße 1 36037", "Fulda", "xyzzy"]) {
       const r = await call("find_address", { query, language: "en" });
       expect(body(r)).toBe("The request does not fit: One or more parameters are invalid.");
       expect(r._meta).not.toHaveProperty("errorReason");
@@ -2521,8 +2521,8 @@ describe("stations", () => {
     });
     it(`check_station_facilities and describe_station, no such station (${language})`, async () => {
       serve("listStations", []);
-      expect(await call("check_station_facilities", { station: "X", language })).toEqual({ content: [{ type: "text", text: language === "de" ? 'Einen Bahnhof oder eine Haltestelle "X" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof oder an der Haltestelle steht, mit der Stadt (z. B. "Köln Hbf", "Stuttgart Charlottenplatz").' : 'I do not know a station or stop called "X". Please give the name as it appears at the station or stop, with the city (e.g. "Köln Hbf", "Stuttgart Charlottenplatz").' }], isError: true, _meta: { errorCode: "not_found" } });
-      expect(await call("describe_station", { station: "X", language })).toEqual({ content: [{ type: "text", text: language === "de" ? 'Den Bahnhof "X" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Köln Hbf").' : 'I do not know a station called "X". Please give the name as it appears at the station (e.g. "Köln Hbf").' }], isError: true, _meta: { errorCode: "not_found" } });
+      expect(await call("check_station_facilities", { station: "Xy", language })).toEqual({ content: [{ type: "text", text: language === "de" ? 'Einen Bahnhof oder eine Haltestelle "Xy" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof oder an der Haltestelle steht, mit der Stadt (z. B. "Köln Hbf", "Stuttgart Charlottenplatz").' : 'I do not know a station or stop called "Xy". Please give the name as it appears at the station or stop, with the city (e.g. "Köln Hbf", "Stuttgart Charlottenplatz").' }], isError: true, _meta: { errorCode: "not_found" } });
+      expect(await call("describe_station", { station: "Xy", language })).toEqual({ content: [{ type: "text", text: language === "de" ? 'Den Bahnhof "Xy" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Köln Hbf").' : 'I do not know a station called "Xy". Please give the name as it appears at the station (e.g. "Köln Hbf").' }], isError: true, _meta: { errorCode: "not_found" } });
       expect(await call("describe_station", { eva_no: "8000207", language })).toEqual({ content: [{ type: "text", text: language === "de" ? "Zu EVA 8000207 halten wir keinen Bahnhofseintrag. Aufzüge: check_station_facilities; Abfahrten: get_train_departures." : "We hold no station record for EVA 8000207. Lifts: check_station_facilities; departures: get_train_departures." }], isError: true, _meta: { errorCode: "not_found" } });
     });
     it(`describe_station (${language}): position, lifts and escalators, the next departures`, async () => {

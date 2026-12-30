@@ -145,20 +145,20 @@ describe("the board's lines", () => {
 describe("a station of several parts", () => {
   it("asks at most four parts, merges their trains in time order, lists a train filed twice once", async () => {
     const list = exampleOf<Body & { data: Record<string, unknown>[] }>("listStations");
-    list.data[0] = { ...list.data[0], evaNumbers: ["1", "2", "3", "4", "5"] };
+    list.data[0] = { ...list.data[0], evaNumbers: ["8001001", "8001002", "8001003", "8001004", "8001005"] };
     mockServer.use(
       handlerFor("listStations", () => HttpResponse.json(list)),
       settled(),
       boards({
-        "1": { departures: [dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z" })], fetchedAt: "2026-03-30T00:00:30Z" },
-        "2": { departures: [dep({ number: "10", plannedAt: "2026-03-30T00:10:00Z", expectedAt: "2026-03-30T00:10:00Z" }), dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z" })], fetchedAt: "2026-03-30T00:00:10Z" },
-        "3": { departures: [dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z", destination: "Kiel" })] },
-        "4": { fresh: false, fetchedAt: "2026-03-29T23:00:00Z", ageSeconds: 3_600, departures: [] },
+        "8001001": { departures: [dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z" })], fetchedAt: "2026-03-30T00:00:30Z" },
+        "8001002": { departures: [dep({ number: "10", plannedAt: "2026-03-30T00:10:00Z", expectedAt: "2026-03-30T00:10:00Z" }), dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z" })], fetchedAt: "2026-03-30T00:00:10Z" },
+        "8001003": { departures: [dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z", destination: "Kiel" })] },
+        "8001004": { fresh: false, fetchedAt: "2026-03-29T23:00:00Z", ageSeconds: 3_600, departures: [] },
       }),
     );
     expect(MAX_BOARD_PARTS).toBe(4);
     const r = await ask({ station: "Schömpingbach Hbf" });
-    expect(calls.filter((c) => c.operationId === "getTrainBoard").map((c) => c.url.pathname.split("/").at(-1)).sort()).toEqual(["1", "2", "3", "4"]);
+    expect(calls.filter((c) => c.operationId === "getTrainBoard").map((c) => c.url.pathname.split("/").at(-1)).sort()).toEqual(["8001001", "8001002", "8001003", "8001004"]);
     expect(body(r)).toBe(
       "Departures from Schömpingbach Hbf (2026-03-30 02:00 to 03:00):\n2026-03-30 02:10 ICE 10 → Hamburg-Altona, platform 4, on time\n" +
         "2026-03-30 02:20 ICE 20 → Hamburg-Altona, platform 4, on time\n2026-03-30 02:20 ICE 20 → Kiel, platform 4, on time",
@@ -171,9 +171,9 @@ describe("a station of several parts", () => {
   it("the answer's asOf is the board's, not the day-old station register read beside it (freshness probe, 2026-11-27)", async () => {
     const list = exampleOf<Body & { data: Record<string, unknown>[] }>("listStations");
     list.meta = { ...list.meta, asOf: "2026-03-29T00:00:00Z" };
-    list.data[0] = { ...list.data[0], evaNumbers: ["1"] };
+    list.data[0] = { ...list.data[0], evaNumbers: ["8001001"] };
     mockServer.use(handlerFor("listStations", () => HttpResponse.json(list)), settled(), boards({
-      "1": { departures: [dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z" })], fetchedAt: "2026-03-30T00:00:30Z" },
+      "8001001": { departures: [dep({ number: "20", plannedAt: "2026-03-30T00:20:00Z", expectedAt: "2026-03-30T00:20:00Z" })], fetchedAt: "2026-03-30T00:00:30Z" },
     }));
     const r = await ask({ station: "Schömpingbach Hbf" });
     expect((r._meta as { asOf: string }).asOf).toBe("2026-03-30T00:00:30Z");
@@ -183,10 +183,10 @@ describe("a station of several parts", () => {
   it("no part fresh, a day-old station register beside it: asOf is the newest board's fetchedAt", async () => {
     const list = exampleOf<Body & { data: Record<string, unknown>[] }>("listStations");
     list.meta = { ...list.meta, asOf: "2026-03-29T00:00:00Z" };
-    list.data[0] = { ...list.data[0], evaNumbers: ["1", "2"] };
+    list.data[0] = { ...list.data[0], evaNumbers: ["8001001", "8001002"] };
     mockServer.use(handlerFor("listStations", () => HttpResponse.json(list)), settled(), boards({
-      "1": { fresh: false, fetchedAt: "2026-03-29T22:00:00Z", ageSeconds: 7_200, departures: [] },
-      "2": { fresh: false, fetchedAt: "2026-03-29T23:30:00Z", ageSeconds: 1_800, departures: [] },
+      "8001001": { fresh: false, fetchedAt: "2026-03-29T22:00:00Z", ageSeconds: 7_200, departures: [] },
+      "8001002": { fresh: false, fetchedAt: "2026-03-29T23:30:00Z", ageSeconds: 1_800, departures: [] },
     }));
     const r = await ask({ station: "Schömpingbach Hbf" });
     expect(r.isError).toBeUndefined();

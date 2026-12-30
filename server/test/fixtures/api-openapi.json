@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "x-source": {
-    "comment": "Copied from the viafrei-api repository, api/openapi.json at the release tag v2.1.4. resolvePlace and the places of listPlaces (PlaceItem) are at the release tag v2.37.0.",
+    "comment": "Copied from the viafrei-api repository, api/openapi.json at the release tag v2.1.4. resolvePlace and the places of listPlaces (PlaceItem) are at the release tag v2.37.0. Their answers' schemas DataWarning and FreshnessEntry.role are too; role is optional here, for the examples of v2.1.4 state none.",
     "commit": "ad65bffe4a6ecdee6246170157734c5bd28a60ec"
   },
   "components": {
@@ -1377,11 +1377,14 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "description": "Stable warning code; clients tolerate codes they do not know.",
+            "description": "Stable warning code; clients tolerate codes they do not know. partial: a source or a part that could answer did not, or its data is unavailable on this instance, so rows may be missing. withheld: a source family that could answer was left out, or its gated values were, under the key's licence terms.",
             "enum": [
               "partial",
+              "withheld",
               "data_stale",
-              "served_stale"
+              "served_stale",
+              "unknown_kind",
+              "kinds_left_out"
             ],
             "type": "string"
           },
@@ -2352,6 +2355,16 @@
             "description": "The family's design threshold: data older than this is stale. A family with no fixed interval, which is never stale, has 9007199254740991 (2^53 - 1, the largest integer every JSON reader holds exactly), which no age passes: its age is shown only.",
             "format": "int64",
             "type": "integer"
+          },
+          "role": {
+            "description": "What the family is in an answer: sweep, the motorway operator's own reading of every motorway; warnings, the official weather warnings; reference, a register or another source with no fixed interval; source, any other. Open enumeration.",
+            "enum": [
+              "sweep",
+              "warnings",
+              "reference",
+              "source"
+            ],
+            "type": "string"
           }
         },
         "required": [

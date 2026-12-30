@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ApiClient, ApiError, apiConfigFromEnv, DEFAULT_API_URL, problemCode, MESSAGE_READS } from "../src/api/client.js";
 import { HttpResponse } from "msw";
 import { OPERATIONS } from "../src/api/operations.js";
-import { API_BASE, calls, handlerFor, mockServer, offering, problem } from "./api-mock.js";
+import { API_BASE, calls, handlerFor, mockServer, offering, problem, takeRefused } from "./api-mock.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -61,6 +61,8 @@ describe("ApiClient", () => {
     ]);
     const all = Object.fromEntries((OPERATIONS.listStations.query as readonly string[]).map((n) => [n, "1"]));
     expect((await fetch(`${API_BASE}/v1/stations?${new URLSearchParams(all).toString()}`)).status).toBe(200);
+    // Declared, and still no value the contract allows: every request of a test is judged by it.
+    expect(takeRefused()).toContainEqual(expect.stringMatching(/^listStations query\.railway: .*must be boolean/u));
   });
 
   it("fills path parameters and keeps only contract query parameters", () => {
@@ -94,7 +96,7 @@ describe("ApiClient", () => {
   it("maps problems to kinds", async () => {
     for (const [status, kind] of [[401, "not_configured"], [403, "refused"], [404, "not_offered"], [410, "not_offered"], [400, "invalid"], [429, "rate_limited"], [503, "unavailable"]] as const) {
       mockServer.use(handlerFor("listPlaces", () => problem(status, "x")));
-      await expect(api.get("listPlaces", { q: "x" })).rejects.toMatchObject({ kind, status });
+      await expect(api.get("listPlaces", { q: "xy" })).rejects.toMatchObject({ kind, status });
     }
     // Not found is the API's own word for a thing that is not there, of its own type; anything else is its own state.
     for (const [answer, kind] of [
@@ -103,7 +105,7 @@ describe("ApiClient", () => {
       [() => problem(400, "invalid-parameter", "x", ["body.subject.eva"]), "invalid"],
     ] as const) {
       mockServer.use(handlerFor("listPlaces", answer));
-      await expect(api.get("listPlaces", { q: "x" })).rejects.toMatchObject({ kind });
+      await expect(api.get("listPlaces", { q: "xy" })).rejects.toMatchObject({ kind });
     }
   });
 
@@ -120,7 +122,7 @@ describe("ApiClient", () => {
       [503, "upstream-unavailable", {}, "unavailable"],
     ] as const) {
       mockServer.use(handlerFor("listPlaces", refusal(status, code, headers)));
-      const err = await api.get("listPlaces", { q: "x" }).catch((e: unknown) => e);
+      const err = await api.get("listPlaces", { q: "xy" }).catch((e: unknown) => e);
       expect(err).toMatchObject({ kind, status });
       expect(problemCode((err as ApiError).problem)).toBe(code);
     }
@@ -128,7 +130,7 @@ describe("ApiClient", () => {
   });
 
   it("makes no request without a key", async () => {
-    await expect(new ApiClient({ baseUrl: API_BASE, key: null }).get("listPlaces", { q: "x" })).rejects.toBeInstanceOf(ApiError);
+    await expect(new ApiClient({ baseUrl: API_BASE, key: null }).get("listPlaces", { q: "xy" })).rejects.toBeInstanceOf(ApiError);
     expect(calls).toHaveLength(0);
   });
 
