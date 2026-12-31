@@ -278,7 +278,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
         name: recordLabel(s, language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw, ...factsData(s),
         ...(s.place === undefined
           ? { siteId: s.id, ...feesData(pricesOfPoints(s.chargePoints ?? [])) }
-          : { siteId: s.id, siteIds: s.place.siteIds, address: s.place.address, connectors: s.place.connectors, price: s.place.price, ...(s.place.furtherFee === undefined ? {} : { furtherFee: s.place.furtherFee }), ...feesData((s.place.priceWithFees ?? null) === null ? null : { prices: s.place.priceWithFees!, from: s.place.pricesDiffer === true, feesDiffer: s.place.feesDiffer === true }), status: s.place.status, fromRegister: s.place.fromRegister }),
+          : { siteId: s.id, address: s.place.address, connectors: s.place.connectors, price: s.place.price, ...(s.place.furtherFee === undefined ? {} : { furtherFee: s.place.furtherFee }), ...feesData((s.place.priceWithFees ?? null) === null ? null : { prices: s.place.priceWithFees!, from: s.place.pricesDiffer === true, feesDiffer: s.place.feesDiffer === true }), status: s.place.status, fromRegister: s.place.fromRegister }),
         ...(publicationOf(s.sourceVersion) === undefined ? {} : { dataPublished: publicationOf(s.sourceVersion) }),
       })),
     },

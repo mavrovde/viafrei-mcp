@@ -2998,6 +2998,18 @@ describe("watch_situation on a charger named by a place: the nearest listed site
     await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
     expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "afir_x:p7" });
   });
+  it("a site id the API does not hold: search the station again, in every language", async () => {
+    mockServer.use(handlerFor("getWatch", () => problem(404, "not-found")));
+    const said = new Set<string>();
+    for (const language of ["de", "en", "ru", "bg", "uk", "ro", "tr"]) {
+      const r = await call("watch_situation", { kind: "charger", key: "828124aa-90f8", language });
+      expect(r).toMatchObject({ isError: true, _meta: { errorCode: "not_found" } });
+      expect(textOf(r)).toContain("find_charging_station");
+      expect(textOf(r)).toContain("828124aa-90f8");
+      said.add(textOf(r));
+    }
+    expect(said.size).toBe(7);
+  });
   it("a site id is the key as given, with no search", async () => {
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "afir_alpha:cs-01-0001", condition: {}, note: null });
     await call("watch_situation", { kind: "charger", key: "afir_alpha:cs-01-0001", language: "en" });

@@ -3304,6 +3304,19 @@ async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promis
   return { target: key };
 }
 
+/** A site id the API does not hold: one of an earlier answer may be out of use, so the way to a present one is said. */
+function chargerIdUnknown(key: string, language: Language): string {
+  return pick(language, {
+    de: `Einen Ladestandort mit der ID „${key}“ kenne ich nicht. Bitte die Station mit find_charging_station neu suchen und die ID von dort nehmen. Es wurde keine Beobachtung geöffnet.`,
+    en: `I know no charging site with the id "${key}". Please search the station again with find_charging_station and take the id from there. No watch was opened.`,
+    ru: `Зарядную станцию с ID «${key}» я не знаю. Найдите станцию снова через find_charging_station и возьмите ID оттуда. Наблюдение не открыто.`,
+    bg: `Не познавам зарядна станция с ID „${key}“. Потърсете станцията отново с find_charging_station и вземете ID оттам. Не е отворено наблюдение.`,
+    uk: `Зарядну станцію з ID «${key}» я не знаю. Знайдіть станцію знову через find_charging_station і візьміть ID звідти. Спостереження не відкрито.`,
+    ro: `Nu cunosc nicio stație de încărcare cu ID-ul „${key}”. Căutați din nou stația cu find_charging_station și luați ID-ul de acolo. Nu a fost deschisă nicio urmărire.`,
+    tr: `"${key}" kimlikli bir şarj istasyonu bilmiyorum. Lütfen istasyonu find_charging_station ile yeniden arayın ve kimliği oradan alın. İzleme açılmadı.`,
+  });
+}
+
 const watchSituation: Handler = async (args, ctx) => {
   const { language } = ctx;
   const kind = str(args["kind"]);
@@ -3323,9 +3336,10 @@ const watchSituation: Handler = async (args, ctx) => {
     condition: condition === undefined ? undefined : JSON.stringify(condition),
   });
   // A place with no DWD warn cell: a fact of the data, answered as today's server answers it, not an error.
-  const r = kind === "weather" && resolved.label !== undefined
+  const r = kind === "charger" || (kind === "weather" && resolved.label !== undefined)
     ? await asked.catch(orUnknown)
     : await asked;
+  if (r === null && kind === "charger") return toolError(chargerIdUnknown(key, language), "not_found");
   if (r === null) return toolResult(WEATHER_NO_CELL[language](resolved.label!), [], language, { structured: { watchOpened: false, reason: "no_warn_cell" } });
   const id = ctx.watches.add({ watchId: r.data.watchId, uri: r.data.uri, kind: r.data.kind, key: r.data.key }, key);
   // A place is said by its name, as it was asked; a station named in words by the station's own name, never its id
