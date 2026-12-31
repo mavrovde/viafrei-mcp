@@ -2352,6 +2352,7 @@ describe("check_weather_warnings", () => {
   });
   it("a place is said by its name; a lone advance notice says so", async () => {
     serve("getWeatherRisk", { warnings: [{ ...w(), level: 0 }] });
+    aTown();
     expect(body(await call("check_weather_warnings", { place: "Leipzig", language: "de" })).split("\n")[0]).toBe("Eine amtliche Meldung für Matfienland, nur eine Vorabinformation:");
   });
 });

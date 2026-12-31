@@ -34,12 +34,13 @@ import { forVehicle, limitsUnsaid, nearestM, sectionsData, sectionsText, worksNo
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
-import { aroundText, asSummary, byLevel, isArea, landEventWords, landHead, landHidden, landNote, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, onePointOf, outsideCoverage, summaryCredit, warningsHead } from "./weather-words.js";
+import { aroundText, asSummary, byLevel, coverageUnchecked, isArea, landEventWords, landHead, landHidden, landNote, LOOKAHEAD_HOURS, maybeMore, MIN_LEVEL, noneShown, noWarning, onePointOf, outsideCoverage, summaryCredit, warningsHead } from "./weather-words.js";
 import { findSpeedCameras } from "./speed-cameras.js";
 import { getTrainDepartures } from "./trains.js";
-import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
+import { isKreis, lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
 import { abroadAnswer, lookUp, stationNamed, townIn, type NamedStation } from "./named-place.js";
-import { landOf, regionOf, type Region } from "./region.js";
+import { landOf, landOfPlace, regionOf, type Region } from "./region.js";
+import { doubtOf, whereabouts } from "./certainty.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
 import { findCityParking } from "./city-lists.js";
@@ -53,7 +54,7 @@ import { factsNotKnown, rulesNote, withRule } from "./car-park-words.js";
 import { exitCarParkLines, exitCarParks, exitCarParksData, readExitCarParks } from "./exit-car-parks.js";
 import { factsData, nearStreetName, poiData, poiFacts } from "./place-facts.js";
 import { addressAnswer, normalizeName, objectsAt, objectsData } from "./address-words.js";
-import { hasEnglish, hazardLabel, levelLabel, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
+import { hasEnglish, hazardLabel, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
 import { notKnown, wordOf } from "./closed-list.js";
 import { dateFormat } from "../formatters.js";
@@ -2736,7 +2737,7 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
   // The search knows a Land by other names too ("NRW").
-  const land = named ?? (pos.kind === "state" && pos.name !== undefined ? landOf(pos.name, language) : undefined);
+  const land = named ?? landOfPlace(pos, language);
   if (land !== undefined && !land.town) return landWarnings(land, args, ctx);
   // Every warning the API holds for now and the look-ahead; the level is applied here, so the ones it
   // hides are counted and said, as today's server says them.
@@ -2744,19 +2745,15 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   const minLevel = num(args["min_level"]) ?? MIN_LEVEL;
   const around = aroundText(pos.label, pos.at);
   const { shown, hidden } = byLevel(r.data.warnings, minLevel);
-  if (r.data.warnings.length === 0) {
-    // "No warning" is an answer only where warnings are given: in Germany. A place with an official key lies in it.
-    if (pos.code === undefined || pos.code === null) {
-      const there = await ctx.api.get<T.LocationData>("describeLocation", { at: atParam(pos.at) });
-      if (there.data.mayLieOutsideGermany) return toolResult(outsideCoverage(language, around), [there.meta], language, { structured: { place: around, available: false, mayLieOutsideGermany: true } });
-    }
-    // A city that is a Land: what is in force elsewhere in it.
-    if (land !== undefined) {
-      const whole = await landWarnings(land, args, ctx, true);
-      if (whole !== undefined) return whole;
-    }
+  // "No warning" is an answer only where warnings are given: in Germany. A place with an official key lies in it.
+  const place = r.data.warnings.length === 0 && (pos.code === undefined || pos.code === null) ? await whereabouts(pos.at, ctx) : undefined;
+  if (place?.lies === "maybe_outside") return toolResult(outsideCoverage(language, around), [place.meta], language, { structured: { place: around, available: false, mayLieOutsideGermany: true } });
+  // A city that is a Land: what is in force elsewhere in it, at the level asked.
+  if (land !== undefined && shown.length === 0) {
+    const whole = await landWarnings(land, args, ctx, true);
+    if (whole !== undefined) return whole;
   }
-  const onePoint = isArea(pos.kind) ? [onePointOf(language, pos.name ?? around)] : [];
+  const notes = [...(isArea(pos.kind) ? [onePointOf(language, pos.name ?? around)] : []), ...(place?.lies === "unknown" ? [coverageUnchecked(language)] : [])];
   const now = new Date();
   // The road-surface forecast beside the warnings, as its own last block; a run older than 24 h is one sentence
   // and credits nothing of it.
@@ -2774,10 +2771,11 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   // Today's stamp (stampOf): the last fetch of the warnings, and the newest publication shown.
   const newest = shown.map((w) => w.published ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null;
   const checked = checkedStamp(r.meta, feeds, newest, language, now);
-  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, r.meta, feeds) };
-  if (shown.length === 0) return toolResult([noWarning(language, around, minLevel, hidden), ...onePoint, ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
+  const doubt = doubtOf(r.meta, feeds);
+  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, doubt !== undefined) };
+  if (shown.length === 0) return toolResult([...noneShown(language, around, hidden, doubt, () => noWarning(language, around, minLevel, hidden)), ...notes, ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
   // Each warning as today's block; one not yet in force says when it starts, so it is never read as in force now.
-  const head = [warningsHead(language, around, shown), ...onePoint].join("\n");
+  const head = [warningsHead(language, around, shown), ...(doubt === undefined ? [] : [maybeMore(language, doubt)]), ...notes].join("\n");
   const asOf = newest ?? checked?.asOf ?? r.meta.asOf ?? undefined;
   const list = warningsList(language, shown, now, { forecastSlippery: road.anySlippery, budgetChars: VERBATIM_BUDGET_CHARS - head.length - (road.text?.length ?? 0), ...(asOf === undefined ? {} : { asOf }) });
   // A source of warnings is credited only when its words are shown: the issuer's English one only where they are said in it.
@@ -2795,11 +2793,11 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
 
 /**
  * check_weather_warnings' structured result, from the warnings the text says (shown, highest level first) and the
- * ones the level hid. `degraded`: the API marks a feed of the warnings (`feeds`) stale, so "no warning" is no all-clear.
+ * ones the level hid. `degraded`: the warnings' data is old or was read in part, so "no warning" is no all-clear.
  */
-function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hidden: number, minLevel: number, meta: DataMeta, feeds: ReadonlySet<string>): Record<string, unknown> {
+function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hidden: number, minLevel: number, degraded: boolean): Record<string, unknown> {
   return {
-    place, available: true, degraded: meta.freshness?.some((f) => feeds.has(f.family) && f.stale === true) === true,
+    place, available: true, degraded,
     lookaheadHours: LOOKAHEAD_HOURS, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
     warnings: shown.map((w) => ({
       event: w.event ?? w.headline, headline: w.headline, level: w.level, levelName: w.levelName, hazard: w.hazard,
@@ -2823,11 +2821,14 @@ async function landWarnings(land: { code: string; name: string }, args: Args, ct
   if (shown.length === 0 && onlySome) return undefined;
   const now = new Date();
   const families = new Set((meta.attribution ?? []).map((a) => a.family));
-  const lines = shown.map((e) => `• ${levelLabel(language, e.level)} — ${landEventWords(language, hazardLabel(language, e.event), e, e.until === null ? null : standTime(e.until, language, now))}`);
-  return toolResult([landHead(language, land.name, shown.length, minLevel), ...lines, ...(hidden === 0 ? [] : [landHidden(language, hidden, minLevel)]), landNote(language)].join("\n"), asSummary([meta], families), language, {
+  const doubt = doubtOf(meta);
+  const lines = shown.map((e) => `• ${landEventWords(language, hazardLabel(language, e.event), e, e.until === null ? null : standTime(e.until, language, now))}`);
+  const head = shown.length > 0 ? [landHead(language, land.name, shown.length, minLevel), ...(doubt === undefined ? [] : [maybeMore(language, doubt)])]
+    : noneShown(language, land.name, hidden, doubt, () => landHead(language, land.name, 0, minLevel));
+  return toolResult([...head, ...lines, ...(hidden === 0 ? [] : [landHidden(language, hidden, minLevel)]), landNote(language)].join("\n"), asSummary([meta], families), language, {
     ...checkedStamp(meta, families, null, language, now),
     structured: {
-      place: land.name, state: land.code, available: true, degraded: meta.freshness?.some((f) => f.stale === true) === true, lookaheadHours: 0, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
+      place: land.name, state: land.code, available: true, degraded: doubt !== undefined, lookaheadHours: 0, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
       warnings: shown.map((e) => ({ event: e.event, level: e.level, notices: e.notices, cells: e.cells, validUntil: e.until, inForce: true, area: land.name })),
     },
   });
@@ -3233,7 +3234,7 @@ async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promis
     const pos = await position({ place: key }, ctx);
     if (isResult(pos)) return pos;
     // A watch waits on one warn cell: the one in the middle of a Land or a Kreis would be silent about all the others.
-    if (kind === "weather" && (pos.kind === "state" || pos.kind === "region" || (pos.kind === "district" && /\bLK\b|kreis/iu.test(key)))) return manyCells(key, ctx.language);
+    if (kind === "weather" && (pos.kind === "state" || pos.kind === "region" || isKreis(pos))) return manyCells(key, ctx.language);
     return { target: atParam(pos.at), label: pos.label ?? key };
   }
   if (kind === "place" || kind === "weather") return { target: key.replace(/\s/g, "") };

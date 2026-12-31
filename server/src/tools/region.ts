@@ -54,6 +54,13 @@ export function LANDS(): readonly ({ readonly code: string; readonly town?: true
   ];
 }
 
+/** The Land a place found by the search is: by its official key of two digits, else, as a Land without one, by its name. */
+export function landOfPlace(pos: { readonly kind?: string; readonly code?: string | null | undefined; readonly name?: string }, language: Language): ReturnType<typeof landOf> {
+  if (pos.kind !== "state") return undefined;
+  const land = LANDS().find((l) => l.code === pos.code);
+  return land === undefined ? landOf(pos.name ?? "", language) : { code: land.code, name: land[language], town: land.town === true };
+}
+
 /** The Land a name is, in any of the languages, named in the answer's language, and whether it is a town; undefined when it names none. */
 export function landOf(name: string, language: Language): { code: string; name: string; town: boolean } | undefined {
   const asked = foldLand(name);
