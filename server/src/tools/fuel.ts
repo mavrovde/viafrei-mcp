@@ -20,6 +20,7 @@ import { atParam, bool, isResult, num, position, str, type Args, type Handler, t
 import { kmText } from "./nearby.js";
 import { openingNow } from "./opening-words.js";
 import { FUEL_REFRESH_WINDOW_MS, RefreshBudget } from "../refresh-budget.js";
+import { dateFormat } from "../formatters.js";
 
 /** The provider's radius ceiling (MAX_RADIUS_KM) and the default radius of a fuel question. */
 export const FUEL_MAX_RADIUS_KM = 25;
@@ -118,7 +119,7 @@ const fmtPrice = (eur: number, language: Language): string => `${pick(language, 
 /** "2026-11-23T02:00+01:00": a Berlin wall-clock instant with its offset (format.ts berlinIso). */
 function berlinIso(iso: string): string {
   const d = new Date(iso);
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "longOffset" }).formatToParts(d).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "longOffset" }).formatToParts(d).map((p) => [p.type, p.value]));
   const offset = (parts["timeZoneName"] ?? "GMT+00:00").replace("GMT", "") || "+00:00";
   return `${parts["year"]}-${parts["month"]}-${parts["day"]}T${parts["hour"] === "24" ? "00" : parts["hour"]}:${parts["minute"]}${offset}`;
 }

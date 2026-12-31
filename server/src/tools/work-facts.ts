@@ -9,6 +9,7 @@ import { localeOf, pick, type Language } from "../presentation.js";
 import { byMachine, translated } from "./translations.js";
 import { phaseIdle, wordsToCome, type Phased } from "./words-phase.js";
 import { wordOf } from "./closed-list.js";
+import { numberFormat } from "../formatters.js";
 
 /** The explanation is said to this length in a line; the structured data holds it whole. */
 const EXPLAINED_CHARS = 200;
@@ -85,7 +86,7 @@ export function worksNow(s: Phased, now: Date): WorksState {
 /** A published length in words; none where it is not published. */
 function lengthOf(s: { lengthM: number | null }, language: Language): string[] {
   if (s.lengthM === null || s.lengthM <= 0) return [];
-  const v = new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(s.lengthM);
+  const v = numberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(s.lengthM);
   return [pick(language, { de: `${v} m lang`, en: `${v} m long`, ru: `длина ${v} м`, bg: `дължина ${v} м`, uk: `довжина ${v} м`, ro: `lungime ${v} m`, tr: `${v} m uzunluğunda` })];
 }
 
@@ -102,7 +103,7 @@ const factsOf = (s: Pick<T.RoadSituation, "workFacts" | "lanes">): T.WorkFacts |
 export function workFactsText(s: Pick<T.RoadSituation, "workFacts" | "lanes" | "lengthM">, language: Language, state: WorksState = "now"): string[] {
   const f = factsOf(s);
   if (f === null) return [];
-  const n = (x: number): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(x);
+  const n = (x: number): string => numberFormat(localeOf(language), { maximumFractionDigits: 2 }).format(x);
   const figure = (x: number | null | undefined, say: (v: string) => string): string[] => (typeof x === "number" && x > 0 ? [say(n(x))] : []);
   const total = s.lanes?.total ?? null;
   const paths = pathWords(language, state === "to_come");

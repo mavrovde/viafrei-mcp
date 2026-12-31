@@ -10,6 +10,7 @@ import type { LatLon } from "../api/client.js";
 import type { WeatherWarning } from "../api/types.js";
 import type { DataMeta } from "../api/client.js";
 import type { Language } from "../presentation.js";
+import { pluralRules } from "../formatters.js";
 
 /** Today's look-ahead: warnings in force now and those starting within these hours. */
 export const LOOKAHEAD_HOURS = 24;
@@ -22,7 +23,7 @@ export function aroundText(label: string | null, at: LatLon): string {
 }
 
 const warningsWord = (n: number, language: Language): string =>
-  `${n} ${pick(language, { de: (n === 1 ? "Warnung" : "Warnungen"), en: n === 1 ? "warning" : "warnings", ru: ({ one: "предупреждение", few: "предупреждения", many: "предупреждений", other: "предупреждения" } as Record<string, string>)[new Intl.PluralRules("ru").select(n)], bg: (n === 1 ? "предупреждение" : "предупреждения"), uk: ({ one: "попередження", few: "попередження", many: "попереджень", other: "попередження" } as Record<string, string>)[new Intl.PluralRules("uk").select(n)], ro: (n === 1 ? "avertizare" : `${roDe(n)}avertizări`), tr: "uyarı" })}`;
+  `${n} ${pick(language, { de: (n === 1 ? "Warnung" : "Warnungen"), en: n === 1 ? "warning" : "warnings", ru: ({ one: "предупреждение", few: "предупреждения", many: "предупреждений", other: "предупреждения" } as Record<string, string>)[pluralRules("ru").select(n)], bg: (n === 1 ? "предупреждение" : "предупреждения"), uk: ({ one: "попередження", few: "попередження", many: "попереджень", other: "попередження" } as Record<string, string>)[pluralRules("uk").select(n)], ro: (n === 1 ? "avertizare" : `${roDe(n)}avertizări`), tr: "uyarı" })}`;
 
 /** The warnings at or above the level asked, highest level first, and how many the level hid. */
 export function byLevel(all: readonly WeatherWarning[], minLevel: number): { shown: WeatherWarning[]; hidden: number } {

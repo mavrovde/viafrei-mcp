@@ -13,6 +13,7 @@ import { oneWayHere, readCityLists } from "./city-lists.js";
 import { atParam, num, type Handler } from "./context.js";
 import { kmText } from "./nearby.js";
 import { LANDS } from "./region.js";
+import { dateFormat } from "../formatters.js";
 
 
 /** Verbatim from today's server (describe_location.ts COPY, KIND_LABEL, LAND_LABEL). */
@@ -149,7 +150,7 @@ export function gemeindeLines(g: NonNullable<T.LocationData["gemeinde"]>, langua
 
 /** A calendar day in Berlin: "2026-11-18" / "18.11.2026" (lez-answer-text.ts lezDay). */
 function zoneDay(iso: string, language: Language): string {
-  const day = /^\d{4}-\d{2}-\d{2}$/u.test(iso) ? iso : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+  const day = /^\d{4}-\d{2}-\d{2}$/u.test(iso) ? iso : dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
   if (language === "en") return day;
   const [y, m, d] = day.split("-");
   return `${d ?? ""}.${m ?? ""}.${y ?? ""}`;

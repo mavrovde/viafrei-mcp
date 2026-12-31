@@ -14,6 +14,7 @@ import { cityTrafficWords, type CityTrafficWords } from "./city-traffic-words.js
 import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { counted, creditedBy, distance, fill, line, number } from "./road-context.js";
 import { roadContextWords } from "./road-context-words.js";
+import { numberFormat } from "../formatters.js";
 
 /** The most sections that do not flow an answer names per source; the counts cover every one. */
 const SECTIONS = 5;
@@ -70,7 +71,7 @@ function usualText(c: T.CityCount, w: CityTrafficWords["counts"], language: Lang
   // A monthly profile's month is its age.
   const month = u.month === null ? [] : [u.month.split("-").reverse().join("/")];
   if (c.vehicles === null || c.percentOfUsual === null) return `${w.usually} ${usual} (${[w.days[u.dayKind], `${u.fromTime}–${u.toTime}`, ...month].filter((x) => x !== undefined).join(", ")})`;
-  return fill(w.share, { p: new Intl.NumberFormat(localeOf(language), { style: "percent" }).format(c.percentOfUsual / 100), u: [usual, ...month].join(", ") });
+  return fill(w.share, { p: numberFormat(localeOf(language), { style: "percent" }).format(c.percentOfUsual / 100), u: [usual, ...month].join(", ") });
 }
 
 function directionsText(c: T.CityCount, w: CityTrafficWords["counts"], language: Language): string | null {

@@ -6,6 +6,7 @@
 import type * as T from "../api/types.js";
 import { localeOf, type Language } from "../presentation.js";
 import { timeBeside } from "./departure-words.js";
+import { numberFormat } from "../formatters.js";
 
 /** How far around the place its stops are read, and how many departures are listed. */
 export const COACH_RADIUS_M = 5000;
@@ -72,6 +73,6 @@ export function coachBlock(data: Pick<T.CoachesData, "radiusM" | "departures"> |
   if (data === undefined || data.departures.length === 0) return [];
   const c = COPY()[language];
   const live = data.departures.some((d) => d.predictedAt !== null);
-  const km = new Intl.NumberFormat(localeOf(language)).format(data.radiusM / 1000);
+  const km = numberFormat(localeOf(language)).format(data.radiusM / 1000);
   return [c.head(data.departures.length, km), ...data.departures.map((d) => coachLine(d, live, now, language)), live ? c.note : c.noRealtime];
 }

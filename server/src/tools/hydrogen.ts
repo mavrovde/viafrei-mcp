@@ -14,6 +14,7 @@ import { atParam, isResult, num, position, str, type Handler } from "./context.j
 import { kmText } from "./nearby.js";
 import { weekText, type DayHours } from "./opening-words.js";
 import { aroundText } from "./weather-words.js";
+import { dateFormat, relativeTime } from "../formatters.js";
 
 /** Today's default and largest radius, and default list length. */
 const H2_RADIUS_KM = 50;
@@ -40,7 +41,7 @@ function pumpsText(refill: readonly Refill[], language: Language): string {
 }
 
 /** The Berlin calendar day, as YYYY-MM-DD. */
-const berlinYmd = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const berlinYmd = (d: Date): string => dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
 /** "vor 40 Tagen", "gestern", "vor 10 Monaten" (main relativeDayLabel), counted in Berlin calendar days. */
 function recordAge(at: Date, now: Date, language: Language): string {
@@ -62,12 +63,12 @@ function recordAge(at: Date, now: Date, language: Language): string {
 
 /** The same age in the five other languages: Intl's own words for today, yesterday and "N days ago", same cut-offs. */
 function relativeIn(delta: number, language: Language): string {
-  const rtf = new Intl.RelativeTimeFormat(localeOf(language), { numeric: "auto" });
+  const rtf = relativeTime(localeOf(language), { numeric: "auto" });
   const n = Math.abs(delta);
   if (n < 60) return rtf.format(delta, "day");
   const months = Math.floor(n / 30.44);
   // Counted, never "last month": 60 days ago is one counted month and two in the calendar.
-  if (months < 24) return new Intl.RelativeTimeFormat(localeOf(language)).format(Math.sign(delta) * months, "month");
+  if (months < 24) return relativeTime(localeOf(language)).format(Math.sign(delta) * months, "month");
   return rtf.format(Math.sign(delta) * Math.floor(n / 365.25), "year");
 }
 

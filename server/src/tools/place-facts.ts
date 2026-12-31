@@ -12,6 +12,7 @@ import { wordOf } from "./closed-list.js";
 import { FACT_WORDS } from "./fact-words.js";
 import { openingNow, openingSaid, publisherWords } from "./opening-words.js";
 import { poiCategoryWord } from "./osm-words.js";
+import { displayNames, numberFormat } from "../formatters.js";
 
 const DATA = FACT_WORDS;
 
@@ -57,7 +58,7 @@ function stayCondition(sign: string, span: string, language: Language): string {
 /** A stated length of stay, "2 hours", "1 month"; undefined for a unit not known here or none at all. */
 function lengthText(n: number, unit: string, language: Language): string | undefined {
   if (n === 0) return undefined;
-  if (["month", "months"].includes(unit)) return new Intl.NumberFormat(localeOf(language), { style: "unit", unit: "month", unitDisplay: ["ru", "bg", "uk"].includes(language) ? "short" : "long" }).format(n);
+  if (["month", "months"].includes(unit)) return numberFormat(localeOf(language), { style: "unit", unit: "month", unitDisplay: ["ru", "bg", "uk"].includes(language) ? "short" : "long" }).format(n);
   const minutes = wordOf({ min: 1, minute: 1, minutes: 1, h: 60, hour: 60, hours: 60, day: 1440, days: 1440, week: 10_080, weeks: 10_080 }, unit);
   return minutes === undefined ? undefined : spanText(n * minutes, language);
 }
@@ -172,7 +173,7 @@ function websiteText(stated: string): string {
 function cuisineText(values: readonly string[], language: Language): string | undefined {
   const words = values.flatMap((v) => {
     const country = wordOf(DATA.countries, v);
-    return (country === undefined ? wordOf(DATA.words["cuisine"]!, same("cuisine", v))?.[language] : new Intl.DisplayNames([localeOf(language)], { type: "region" }).of(country)) ?? [];
+    return (country === undefined ? wordOf(DATA.words["cuisine"]!, same("cuisine", v))?.[language] : displayNames(localeOf(language), { type: "region" }).of(country)) ?? [];
     // "" where a language's word says something narrower ("oriental" in English).
   }).filter((word) => word !== "");
   return words.length === 0 ? undefined : listed(words);

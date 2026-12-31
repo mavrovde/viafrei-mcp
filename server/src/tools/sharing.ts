@@ -13,6 +13,7 @@ import { publisherIn, sourceList } from "../sources.js";
 import { atParam, bool, isResult, num, position, type Handler, type ToolContext } from "./context.js";
 import { namesList } from "./departure-words.js";
 import { kmText } from "./nearby.js";
+import { collator, pluralRules } from "../formatters.js";
 
 /** Today's default radius and its ceiling, in kilometres (find_sharing.schema.ts). */
 export const DEFAULT_RADIUS_KM = 1;
@@ -20,7 +21,7 @@ export const MAX_RADIUS_KM = 5;
 
 const kmWord = (km: number, language: Language): string => String(km).replace(".", decimalMark(language));
 /** The count word by the language's plural rule (Intl): one, few, many; other where a form is not given. */
-const pl = (language: Language, n: number, forms: Readonly<Record<string, string>>): string => forms[new Intl.PluralRules(localeOf(language)).select(n)] ?? forms["other"]!;
+const pl = (language: Language, n: number, forms: Readonly<Record<string, string>>): string => forms[pluralRules(localeOf(language)).select(n)] ?? forms["other"]!;
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 /** Verbatim from today's server (find_sharing.ts COPY). */
@@ -147,7 +148,7 @@ function stationLine(s: T.SharingStation, language: Language): string {
 async function coveredSystems(ctx: ToolContext): Promise<string[]> {
   const rows = (await sourceList(ctx.api)) ?? [];
   const names = rows.filter((x) => /^[\p{L}-]*sharing: /iu.test(x.attribution)).map((x) => publisherIn(x.attribution).replace(/ (?:GmbH|AG|SE|UG|e\. ?V\.)$/u, ""));
-  return [...new Set(names)].sort((a, b) => b.localeCompare(a, "de"));
+  return [...new Set(names)].sort((a, b) => collator("de").compare(b, a));
 }
 
 const MOBILITY = "mobility_station";

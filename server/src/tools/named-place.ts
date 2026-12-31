@@ -14,6 +14,7 @@ import { optionalRead, type Position, type ToolContext } from "./context.js";
 import { KIND_WORD, kreisWord, LAENDER } from "./find-place.js";
 import { haversineM } from "./location.js";
 import { poiData, poiSaid } from "./place-facts.js";
+import { displayNames } from "../formatters.js";
 
 /** Whether a row of the place search is one the text names: an API before 2.37.0 does not say; a word not known here is no yes. */
 export const isNamed = (p: Pick<T.PlaceItem, "match">): boolean => p.match === undefined || p.match === "exact";
@@ -261,7 +262,7 @@ function countryParts(q: string): string[] {
  * written as the register does not hold it ("USA"); the text itself, which the answer quotes, then says it.
  */
 export function countryIn(q: string, language: Language): string | undefined {
-  const names = (l: string): Intl.DisplayNames => new Intl.DisplayNames([l], { type: "region", fallback: "none" });
+  const names = (l: string): Intl.DisplayNames => displayNames(l, { type: "region", fallback: "none" });
   const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
   const codes = letters.flatMap((a) => letters.map((b) => a + b));
   const byName = new Map<string, string>();

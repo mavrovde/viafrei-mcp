@@ -13,6 +13,7 @@ import { creditOf } from "../sources.js";
 import { localDay, standTime, type Language, pick, roDe } from "../presentation.js";
 import { TRANSIT_WORDS } from "./transit.js";
 import { byMachine, machineNote, translated } from "./translations.js";
+import { dateFormat } from "../formatters.js";
 
 const count = (language: Language, n: number): string => Math.trunc(n).toString().replace(/\B(?=(\d{3})+(?!\d))/gu, pick(language, { de: ".", en: ",", ru: " ", bg: " ", uk: " ", ro: ".", tr: "." }));
 const percent = (language: Language, f: number): string => `${Math.round(f * 100)}${pick(language, { de: " %", en: "%", ru: " %", bg: " %", uk: " %", ro: " %", tr: "%" })}`;
@@ -200,7 +201,7 @@ export function noAlertBlock(language: Language, label: string, data: T.Disrupti
   if (cov !== null && !cov.covered) {
     const times = cov.lands.map((l) => l.newestAlertSeenAt).filter((t): t is string => t !== null).sort();
     const newest = times.at(-1);
-    const day = newest === undefined ? null : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(newest));
+    const day = newest === undefined ? null : dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(newest));
     // Never seen says no more than that: a nationwide source may cover the area and have had nothing to say of it.
     const said = day === null
       ? pick(language, { de: "Keine der Meldungsquellen, die ich lese, hat je eine Störung für dieses Gebiet gemeldet", en: "no alert source I read has ever reported a disruption for this area", ru: "ни один из читаемых мной источников ещё ни разу не сообщал о сбое для этой местности", bg: "нито един от източниците, които чета, никога не е съобщавал за смущение за този район", uk: "жодне з джерел, які я читаю, ще ніколи не повідомляло про збій для цієї місцевості", ro: "niciuna dintre sursele pe care le citesc nu a raportat vreodată o perturbare pentru această zonă", tr: "okuduğum kaynakların hiçbiri bu bölge için şimdiye kadar hiç aksaklık bildirmedi" })

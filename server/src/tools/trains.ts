@@ -20,6 +20,7 @@ import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Langu
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
 import { alsoNamed } from "./departure-words.js";
 import { stationNamed } from "./named-place.js";
+import { dateFormat } from "../formatters.js";
 
 /** The live source of the API's refresher that fetches DB Timetables boards. */
 export const TRAIN_BOARD_SOURCE = "train-board-de";
@@ -104,7 +105,7 @@ const departureStructured = (d: T.TrainBoardDeparture): Record<string, unknown> 
   platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }),
 });
 
-const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const berlinDay = (d: Date): string => dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
 /** Always with the day: "18.09. 08:05" / "2026-09-18 08:05" (main presentation/format.ts berlinDatedTime). */
 function datedClock(iso: string, language: Language): string {

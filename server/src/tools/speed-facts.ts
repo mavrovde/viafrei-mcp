@@ -6,6 +6,7 @@
 import type * as T from "../api/types.js";
 import { localeOf, pick, type Language } from "../presentation.js";
 import { calendarDay } from "./calendar-day.js";
+import { numberFormat } from "../formatters.js";
 
 type Counts = NonNullable<T.SpeedCamera["counts"]>;
 
@@ -32,7 +33,7 @@ function period(c: Counts, language: Language): string {
 export function countsText(counts: T.SpeedCamera["counts"], language: Language): string | null {
   if (counts === undefined || counts === null) return null;
   const words = countWords(language);
-  const n = new Intl.NumberFormat(localeOf(language));
+  const n = numberFormat(localeOf(language));
   const said = (["checks", "vehicles", "violations", "cases"] as const).flatMap((k) => (counts[k] === null ? [] : [`${words[k]}: ${n.format(counts[k])}`]));
   return said.length === 0 ? null : `${said.join(", ")} (${period(counts, language)})`;
 }

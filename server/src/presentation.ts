@@ -10,6 +10,7 @@ import type { Attribution, DataMeta } from "./api/client.js";
 import { ApiError, problemCode, refusesValue } from "./api/client.js";
 import { registerIdOf } from "./sources.js";
 import type { ToolErrorCode, ToolErrorReason } from "./usage-names.js";
+import { dateFormat, numberFormat, pluralRules, relativeTime } from "./formatters.js";
 
 /**
  * The seven languages an answer is given in: German, English, and the five more the site first spoke with them
@@ -40,14 +41,14 @@ export const localeOf = (language: Language): string =>
 
 /** The decimal mark of a language, as Intl writes it: "." in English, "," in the six others. */
 export const decimalMark = (language: Language): string =>
-  new Intl.NumberFormat(localeOf(language)).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+  numberFormat(localeOf(language)).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
 
 /** A whole number with the language's digit grouping (Intl): 12.345, 12,345, 12 345. */
-export const groupedCount = (n: number, language: Language): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 0 }).format(Math.trunc(n));
+export const groupedCount = (n: number, language: Language): string => numberFormat(localeOf(language), { maximumFractionDigits: 0 }).format(Math.trunc(n));
 
 /** A Berlin calendar day in a language's own numeric form (Intl), with the year or without: "18.09.2026", "18.09", "18/09". */
 export function localDay(iso: string, language: Language, withYear: boolean): string {
-  return new Intl.DateTimeFormat(localeOf(language), { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", ...(withYear ? { year: "numeric" } : {}) }).format(new Date(iso));
+  return dateFormat(localeOf(language), { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", ...(withYear ? { year: "numeric" } : {}) }).format(new Date(iso));
 }
 
 const BERLIN = "Europe/Berlin";
@@ -57,7 +58,7 @@ export function berlinTime(iso: string | null | undefined): string {
   if (iso === null || iso === undefined) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return new Intl.DateTimeFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return dateFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
 
 /** `DD.MM.YYYY, HH:MM` in Europe/Berlin. */
@@ -65,11 +66,11 @@ export function berlinDateTime(iso: string | null | undefined, language: Languag
   if (iso === null || iso === undefined) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return new Intl.DateTimeFormat(localeOf(language), { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return dateFormat(localeOf(language), { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
 
 /** `YYYY-MM-DD`, the calendar day in Europe/Berlin. */
-export const berlinDay = (d: Date): string => new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+export const berlinDay = (d: Date): string => dateFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
 /**
  * When the data stood, as today's server says it (presentation/format.ts): "08:05" on the same Berlin
@@ -122,14 +123,14 @@ export function refreshedText(iso: string | null | undefined, language: Language
   const locale = localeOf(language);
   const seconds = Math.floor((now.getTime() - at.getTime()) / 1000);
   if (seconds < 3600) {
-    const ago = new Intl.RelativeTimeFormat(locale);
+    const ago = relativeTime(locale);
     const words = seconds < 1 ? w.now : seconds < 60 ? ago.format(-seconds, "second") : ago.format(-Math.floor(seconds / 60), "minute");
     return `${w.head} ${words} (${berlinTime(at.toISOString())})`;
   }
   const day = berlinDay(at);
   const today = berlinDay(now);
   const daysAgo = (Date.parse(day) - Date.parse(today)) / 86_400_000;
-  const parts = new Intl.DateTimeFormat(locale, {
+  const parts = dateFormat(locale, {
     timeZone: BERLIN, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     ...(daysAgo >= -1 || day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
   }).formatToParts(at).map((p) => ({ ...p, value: p.value.replace(/[\u00a0\u202f]/gu, " ") })); // which space stands before "г." differs from one Node to the next
@@ -139,7 +140,7 @@ export function refreshedText(iso: string | null | undefined, language: Language
   if (daysAgo < -1) return `${w.head} ${w.date}${parts.map((p) => p.value).join("")}`;
   // " at 09:15" as the language joins a date and a time.
   const time = parts.slice(hour - 1).map((p) => p.value).join("");
-  return `${w.head} ${new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(daysAgo, "day")}${time}`;
+  return `${w.head} ${relativeTime(locale, { numeric: "auto" }).format(daysAgo, "day")}${time}`;
 }
 
 /**
@@ -209,7 +210,7 @@ export function asOfDayLabel(iso: string, language: Language): string {
 
 /** Romanian puts "de" between a number from 20 on and its noun ("43 de șantiere", but "19", "101 șantiere"). */
 export function roDe(n: number): string {
-  return new Intl.PluralRules("ro").select(n) === "other" ? "de " : "";
+  return pluralRules("ro").select(n) === "other" ? "de " : "";
 }
 
 export const km = (m: number | null | undefined, language: Language): string =>

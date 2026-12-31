@@ -12,13 +12,14 @@ import { translated, translatedQuote, translator } from "./translations.js";
 import { phaseData, withPhase } from "./words-phase.js";
 import type { DataMeta } from "../api/client.js";
 import { wordOf } from "./closed-list.js";
+import { dateFormat } from "../formatters.js";
 
 /** Today's MAX_LIMIT: one answer holds at most this many entries. */
 export const ROAD_STATUS_MAX = 11;
 
 /** Today's dayText: the Berlin day ("2026-11-26", "26.11.2026"). */
 export function dayText(iso: string, language: Language): string {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+  const day = dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
   if (language === "de") return `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
   return language === "en" ? day : localDay(`${day}T12:00:00Z`, language, true);
 }
