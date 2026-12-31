@@ -62,35 +62,42 @@ function lengthText(n: number, unit: string, language: Language): string | undef
   return minutes === undefined ? undefined : spanText(n * minutes, language);
 }
 
-/** What holds else (`base`), and what holds when. */
-type Conditions = { readonly base: string | undefined; readonly when: readonly { readonly value: string; readonly text: string }[] };
+/** Whether a time is all the time: "24/7", every day from midnight to midnight. */
+const isAlways = (when: string | null | undefined): boolean => /^(?:24\/7|(?:Mo-Su(?:, ?PH)? ?)?00:00 ?- ?24:00)$/u.test(when?.trim() ?? "");
+/** Whether a condition is made of days and times alone: "Mo-Fr 08:00-18:00", "PH". */
+const isTimes = (when: string): boolean => /^(?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{1,2}(?::\d{2})?)(?:[ ,-]+|$))+$/u.test(when);
+
+/** What holds else (`base`), and what holds when; `times`: at days and times alone. */
+type Conditions = { readonly base: string | undefined; readonly when: readonly { readonly value: string; readonly text: string; readonly times: boolean }[] };
+type ValueWord = (value: string, underConditions?: boolean) => string;
 
 /**
  * A condition in OpenStreetMap's notation, "no; yes @ (Mo-Fr 08:00-18:00)": the value that holds else, on either side, and
- * each other with when it holds, a length of stay in our words and anything else as stated. Undefined where any of it cannot
- * be read, or two values hold else.
+ * each other with when it holds, a length of stay in our words and anything else as stated; what holds all the time holds
+ * else. Undefined where any of it cannot be read, or two values hold else.
  */
 function conditionsOf(stated: string, knows: (value: string) => boolean, language: Language): Conditions | undefined {
   const text = stated.replace(/\s+/gu, " ").trim();
   const parts = [...text.matchAll(/([a-z_]+)(?: ?@ ?(?:\(([^()]+)\)|([^;()]+)))? ?(?:; ?|$)/gu)];
   if (parts.length === 0 || parts.map(([p]) => p).join("") !== text || !parts.every(([, value]) => knows(value!))) return undefined;
   const read = parts.map(([, value, inside, bare]) => ({ value: value!, when: (inside ?? bare)?.trim() }));
-  const base = read.filter((p) => p.when === undefined);
+  const always = read.filter((p) => isAlways(p.when));
+  const base = always.length > 0 ? always : read.filter((p) => p.when === undefined);
   if (base.length > 1) return undefined;
   return {
     base: base[0]?.value,
     when: read.flatMap(({ value, when }) => {
-      if (when === undefined) return [];
+      if (when === undefined || isAlways(when)) return [];
       const [, sign = "", n = "", unit = ""] = /^stay ?([<>]=?) ?(\d{1,4}) ?([a-z]+)$/u.exec(when) ?? [];
       const length = lengthText(Number(n), unit, language);
-      return [{ value, text: length === undefined ? publisherWords(when, language) ?? "" : stayCondition(sign, length, language) }];
+      return [{ value, times: isTimes(when), text: length === undefined ? publisherWords(when, language) ?? "" : stayCondition(sign, length, language) }];
     }),
   };
 }
 
 /** "free of charge, but a fee is charged: …"; the value that holds else is not said where one of the others says the same. */
-function conditionsText({ base, when }: Conditions, word: (value: string) => string, language: Language, baseSaid = base === undefined ? undefined : word(base)): string | undefined {
-  const others = when.map((w) => `${word(w.value)}: ${w.text}`).join(", ");
+function conditionsText({ base, when }: Conditions, word: ValueWord, language: Language, baseSaid = base === undefined ? undefined : word(base)): string | undefined {
+  const others = when.map((w) => `${word(w.value, !w.times)}: ${w.text}`).join(", ");
   if (others === "") return baseSaid;
   if (baseSaid === undefined || when.some((w) => w.value === base)) return others;
   return `${baseSaid}, ${pick(language, { de: "aber", en: "but", ru: "но", bg: "но", uk: "але", ro: "dar", tr: "ancak" })} ${others}`;
@@ -110,13 +117,15 @@ function feeText(fee: T.ParkingFee, language: Language): string | undefined {
   const stated = fee.condition ?? "";
   const read = conditionsOf(stated, (v) => v === "yes" || v === "no", language);
   const label = (text: string): string => `${pick(language, { de: "Gebühr", en: "fee", ru: "плата", bg: "такса", uk: "плата", ro: "taxă", tr: "ücret" })}: ${text}`;
-  const word = (v: string): string => (v === "no" ? freeWord(language) : paidWord(language));
+  const word: ValueWord = (v, underConditions = false) => (v === "no" ? freeWord(language) : underConditions ? phrase("paidUnderConditions", language) : paidWord(language));
   const words = fee.text === stated || (free && saysFree(fee.text ?? "")) ? undefined : publisherWords(fee.text, language);
-  const hours = publisherWords(fee.hours, language);
+  // A fee of the whole week is plainly one.
+  const always = isAlways(fee.hours);
+  const hours = always ? undefined : publisherWords(fee.hours, language);
   const due = hours === undefined ? undefined : pick(language, { de: `gebührenpflichtig ${hours}`, en: `a fee is due ${hours}`, ru: `плата взимается ${hours}`, bg: `такса се дължи ${hours}`, uk: `плата стягується ${hours}`, ro: `taxa se plătește ${hours}`, tr: `ücretli saatler ${hours}` });
   // What could not be read stands as stated, and says what it is of.
   const unread = read === undefined ? publisherWords(stated, language) : undefined;
-  const base = read?.base ?? (free ? "no" : fee.charged === true ? "yes" : undefined);
+  const base = always && !free ? "yes" : read?.base ?? (free ? "no" : fee.charged === true ? "yes" : undefined);
   const when = read?.when ?? [];
   const beside = (parts: readonly (string | undefined)[]): string | undefined => { const said = parts.filter((x) => x !== undefined); return said.length === 0 ? undefined : said.join(", "); };
   if (free) {
@@ -143,12 +152,19 @@ function disabledText(n: number, language: Language): string {
 const listed = (words: readonly string[]): string => [...new Set(words)].join(", ");
 const same = (fact: string, word: string): string => wordOf(DATA.same[fact] ?? {}, word) ?? word;
 
+/** The web pages stated, one or several; of what is no address as a whole ("https://alpha.example;gamma.example") the first. */
+function websiteText(stated: string): string {
+  const whole = (address: string): boolean => URL.canParse(address) && /^[a-z\d.-]+$/u.test(new URL(address).hostname);
+  return listed(stated.split(/;\s*(?=https?:)/iu).map((t) => (whole(t.trim()) ? t : t.split(";")[0]!).trim()).filter((t) => t !== ""));
+}
+
 /** The kitchen: a country's by the country's name, any other by its word. */
 function cuisineText(values: readonly string[], language: Language): string | undefined {
   const words = values.flatMap((v) => {
     const country = wordOf(DATA.countries, v);
     return (country === undefined ? wordOf(DATA.words["cuisine"]!, same("cuisine", v))?.[language] : new Intl.DisplayNames([localeOf(language)], { type: "region" }).of(country)) ?? [];
-  });
+    // "" where a language's word says something narrower ("oriental" in English).
+  }).filter((word) => word !== "");
   return words.length === 0 ? undefined : listed(words);
 }
 
@@ -168,7 +184,7 @@ const accessFlag = (word: string): Flag | undefined => (["yes", "designated", "p
 
 /** Whom words of access let in, as a rule says it; undefined where one is not known here. */
 const accessText = (words: readonly string[], language: Language): string | undefined =>
-  words.every((w) => wordOf(DATA.access, w) !== undefined) ? ruleText({ whoMayPark: words.map((w) => DATA.access[w]!) }, language) ?? undefined : undefined;
+  words.every((w) => wordOf(DATA.access, w) !== undefined) ? ruleText({ whoMayPark: words.map((w) => DATA.access[w]!), ruleStatedBy: ["access"] }, language) ?? undefined : undefined;
 /** A vehicle a place states itself open or closed to. */
 const isVehicle = (fact: string): boolean => fact === "motorcycle" || fact === "caravan" || wordOf(DATA.vehicles, fact) !== undefined;
 
@@ -187,7 +203,7 @@ function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (isVehicle(fact)) {
     const flag = words.length === 1 ? accessFlag(first) : undefined;
     // A rule with a word not known here is one we do not know, never left out: silence would be read as open.
-    return flag === undefined ? { text: ruleText({ whoMayPark: words.map((w) => wordOf(DATA.access, w) ?? "") }, language)! } : { flag };
+    return flag === undefined ? { text: ruleText({ whoMayPark: words.map((w) => wordOf(DATA.access, w) ?? ""), ruleStatedBy: ["access"] }, language)! } : { flag };
   }
   const list = DATA.words[fact];
   if (list !== undefined) {
@@ -200,8 +216,11 @@ function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (said === "yes" || said === "only" || said === "limited" || said === "no") return { flag: said };
   // "Made for wheelchairs" is a word of the place's own access alone.
   const word = said === "designated" ? undefined : wordOf(DATA.values, said)?.[language];
-  const text = word ?? accessText(words, language);
-  return text === undefined ? undefined : { text };
+  if (word !== undefined && said !== "permit") return { text: word };
+  // The permit of a rule is one for parking: of anything else it is one to use it.
+  const others = words.filter((w) => w !== "permit");
+  const rule = others.length === 0 ? "" : accessText(others, language);
+  return rule === undefined ? undefined : { text: [rule, others.length < words.length ? DATA.values["permit"]![language] : ""].filter((t) => t !== "").join(", ") };
 }
 
 /** A fact in few words; undefined where it is not stated or there is no word for it. A plain "no" is said only where all is. */
@@ -224,7 +243,8 @@ function factText(p: T.PlaceFacts, fact: string, language: Language, now: Date):
       return kitchens === undefined ? undefined : `${nameOf(fact, language)!}: ${kitchens}`;
     }
     case "brand": case "operator": case "phone": case "website": {
-      const text = excerpt(p[fact] ?? "", 200);
+      const stated = p[fact] ?? "";
+      const text = excerpt(fact === "website" ? websiteText(stated) : stated, 200);
       return text === "" ? undefined : `${nameOf(fact, language)!}: ${text}`;
     }
     default: {

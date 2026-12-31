@@ -8,13 +8,13 @@ ro: pentru toți
 tr: herkese açık
 
 visitors
-de: nur für Besucher
-en: only for visitors
-ru: только для посетителей
-bg: само за посетители
-uk: лише для відвідувачів
-ro: numai pentru vizitatori
-tr: yalnızca ziyaretçiler için
+de: nur für Anlieger
+en: only for residents, visitors and deliveries of the place
+ru: только для тех, кто едет в это место (жители, посетители, доставка)
+bg: само за хора, които отиват на това място (жители, посетители, доставки)
+uk: лише для тих, хто їде до цього місця (мешканці, відвідувачі, доставка)
+ro: numai pentru cei care merg în acel loc (locatari, vizitatori, livrări)
+tr: yalnızca oraya gidenler (sakinler, ziyaretçiler, teslimat) için
 
 customers
 de: nur für Kunden

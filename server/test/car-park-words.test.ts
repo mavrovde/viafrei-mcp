@@ -40,10 +40,19 @@ describe("who may park on a car park, and with what", () => {
   it("in German and English, as they are read aloud", () => {
     expect(ruleText(who("customers", "employees"), "de")).toBe("nur für Kunden und Beschäftigte");
     expect(ruleText(who("customers", "employees"), "en")).toBe("only for customers and staff");
-    expect(ruleText(who("visitors", "private"), "en")).toBe("only for visitors, on private ground");
+    expect(ruleText(who("visitors", "private"), "en")).toBe("only for residents, visitors and deliveries of the place, on private ground");
     expect(ruleText(who("public", "private"), "en")).toBe("public, private, only with the owner's permission");
-    expect(ruleText(who("public", "visitors"), "en")).toBe("public, also for visitors");
+    expect(ruleText(who("public", "visitors"), "en")).toBe("public, also for residents, visitors and deliveries of the place");
     expect(ruleText({ whoMayPark: ["customers"], forVehicles: ["bicycle"], ruleStatedBy: ["name"] }, "de")).toBe("nur für Kunden, nur für Fahrräder, dem Namen nach");
+  });
+  it("who has business there only where the access alone states it; visitors where a name has a part in it or nobody is named for it", async () => {
+    const by = (ruleStatedBy: string[] | null | undefined, l: Language = "de", ...more: string[]) => ruleText({ whoMayPark: ["visitors", ...more], forVehicles: null, ...(ruleStatedBy === undefined ? {} : { ruleStatedBy }) }, l);
+    expect(by(["access"])).toBe("nur für Anlieger");
+    expect(by(["name"])).toBe("nur für Besucher, dem Namen nach");
+    for (const source of [["access", "name"], ["name", "access"], [], null, undefined, [NEW], ["access", NEW]]) expect(by(source), String(source)).toBe("nur für Besucher");
+    expect([by(["access", "name"], "de", "customers"), by(["access", "name"], "de", "private"), by(["access", "name"], "de", "public")]).toEqual(["nur für Besucher und Kunden", "nur für Besucher, auf Privatgrund", "öffentlich, auch für Besucher"]);
+    expect(ruleText({ whoMayPark: ["customers"], ruleStatedBy: ["access"] }, "de")).toBe("nur für Kunden");
+    await pinned("car-parks", [["access"], ["name"], ["access", "name"]].map((source) => inEach((l) => by(source, l))).join("\n\n"));
   });
   it("a value not known here is never said as public, nor by its code", () => {
     for (const l of LANGUAGES) {

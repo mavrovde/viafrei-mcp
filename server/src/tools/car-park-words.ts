@@ -26,6 +26,9 @@ function GROUPS(): Record<Exclude<T.WhoMayPark, Unnamed>, Words> {
   };
 }
 
+/** Who has business at a place, as a road's access word "destination" lets in: wider than its visitors. */
+const DESTINATION = (): Words => ({ de: "Anlieger", en: "residents, visitors and deliveries of the place", ru: "тех, кто едет в это место (жители, посетители, доставка)", bg: "хора, които отиват на това място (жители, посетители, доставки)", uk: "тих, хто їде до цього місця (мешканці, відвідувачі, доставка)", ro: "cei care merg în acel loc (locatari, vizitatori, livrări)", tr: "oraya gidenler (sakinler, ziyaretçiler, teslimat)" });
+
 function RULES(): Record<Unnamed, Words> {
   return {
     public: { de: "öffentlich", en: "public", ru: "для всех", bg: "за всички", uk: "для всіх", ro: "pentru toți", tr: "herkese açık" },
@@ -73,12 +76,16 @@ const saidOf = (values: readonly string[], words: Readonly<Record<string, Words>
 
 /**
  * Who may park and with what: "only for customers, by its name". A rule read from the car park's name alone is said as
- * that, not as its operator's. Null where nothing is stated, which is not that everybody may (rulesNote says so).
+ * that, not as its operator's. The API's "visitors" are those with business there where the access alone states it; where a
+ * name has a part in it ("Besucherparkplatz"), or nothing says who stated it, they are
+ * visitors. Null where nothing is stated, which is not that everybody may (rulesNote says so).
  */
 export function ruleText(r: T.CarParkRule, language: Language): string | null {
   const who = r.whoMayPark ?? [];
   const vehicles = r.forVehicles ?? [];
-  const groups = saidOf(who, GROUPS(), language);
+  const by = r.ruleStatedBy ?? [];
+  const allBy = (source: string): boolean => by.length > 0 && by.every((v) => v === source);
+  const groups = saidOf(who, allBy("access") ? { ...GROUPS(), visitors: DESTINATION() } : GROUPS(), language);
   const unknown = saidOf(who, { ...GROUPS(), ...RULES() }, language).length < who.length;
   // Beside a rule not known here "public" would promise too much.
   const everybody = who.includes("public") && !unknown;
@@ -94,9 +101,7 @@ export function ruleText(r: T.CarParkRule, language: Language): string | null {
     ...(kinds.length === vehicles.length ? [] : [pick(language, { de: "für eine Fahrzeugart, die wir nicht kennen", en: "for a kind of vehicle we do not know", ru: "для вида транспорта, который нам неизвестен", bg: "за вид превозно средство, който не познаваме", uk: "для виду транспорту, який нам невідомий", ro: "pentru un tip de vehicul pe care nu îl cunoaștem", tr: "bilmediğimiz bir araç türü için" })]),
   ];
   if (parts.length === 0) return null;
-  const by = r.ruleStatedBy ?? [];
-  const fromName = by.length > 0 && by.every((v) => v === "name");
-  return [...parts, ...(fromName ? [pick(language, { de: "dem Namen nach", en: "by its name", ru: "судя по названию", bg: "според името", uk: "судячи з назви", ro: "după nume", tr: "adına göre" })] : [])].join(", ");
+  return [...parts, ...(allBy("name") ? [pick(language, { de: "dem Namen nach", en: "by its name", ru: "судя по названию", bg: "според името", uk: "судячи з назви", ro: "după nume", tr: "adına göre" })] : [])].join(", ");
 }
 
 /** A car park's name with its rule beside it: "Rewe, only for customers"; the name alone where nothing is stated. */

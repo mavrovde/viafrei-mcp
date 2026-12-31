@@ -51,7 +51,9 @@ describe("the words", () => {
     const tables = { names: DATA.names, values: DATA.values, phrases: DATA.phrases, ...DATA.words };
     for (const [name, table] of Object.entries(tables)) for (const [key, words] of Object.entries(table as Record<string, Record<string, string>>)) {
       expect(Object.keys(words), `${name}.${key}`).toEqual(["de", "en", "ru", "bg", "uk", "ro", "tr"]);
-      for (const w of Object.values(words)) expect(w.trim(), `${name}.${key}`).not.toBe("");
+      // The one word three languages leave out: theirs says something narrower.
+      if (`${name}.${key}` === "cuisine.oriental") expect(Object.entries(words).flatMap(([l, w]) => (w === "" ? [l] : []))).toEqual(["en", "bg", "tr"]);
+      else for (const w of Object.values(words)) expect(w.trim(), `${name}.${key}`).not.toBe("");
     }
     await pinned("place-facts", readFileSync(new URL("../catalogue/fact-words.json", import.meta.url), "utf8"));
   });
@@ -118,12 +120,13 @@ describe("a fact", () => {
   it("vehicles by the words of the rule; one with a group of its own by that rule, one with a word not known here as a rule we do not know", async () => {
     expect(more({ hgv: "yes", bus: "designated", motorcar: "no", motorhome: "permissive" })).toEqual([vehiclesText("not", ["car"], "en"), vehiclesText("also", ["lorry", "coach", "motorhome"], "en")]);
     expect(more({ hgv: "customers", bus: "permit", motorhome: "private", motorcar: "destination", caravan: "employees;residents" })).toEqual([
-      "lorries: only for customers", "coaches: only for permit holders", "motorhomes: private, only with the owner's permission", "cars: only for visitors", "caravans: only for staff and residents",
+      "lorries: only for customers", "coaches: only for permit holders", "motorhomes: private, only with the owner's permission", "cars: only for residents, visitors and deliveries of the place", "caravans: only for staff and residents",
     ]);
     expect(more({ hgv: "a_later_word", bus: "customers;a_later_word", motorcycle: "yes;no", caravan: "official" })).toEqual([
       "lorries: has a rule we do not know", "coaches: only for customers, has a rule we do not know", "motorcycles: has a rule we do not know", "caravans: only for another group",
     ]);
     expect(more({ toilets: "customers", internet_access: "customers" })).toEqual(["toilets: only for customers", "internet: only for customers"]);
+    expect(more({ motorcar: "destination", toilets: "destination", access_condition: "destination @ (Su)" }, "de")).toEqual(["Zugang: nur für Anlieger: Su", "Pkw: nur für Anlieger", "Toiletten: nur für Anlieger"]);
     await pinned("place-facts", LANGUAGES.map((l) => more({ hgv: "customers", bus: "a_later_word", motorcar: "private", motorhome: "permit", toilets: "customers", dogs: "no" }, l).join("; ")).join("\n"));
   });
   it("a list of car parks says first who and what may not go there", () => {
@@ -159,6 +162,34 @@ describe("a fact", () => {
     for (const l of LANGUAGES) for (const [fact, narrow, wide] of pairs) expect(more({ [fact]: narrow }, l), `${l} ${narrow}`).not.toEqual(more({ [fact]: wide }, l));
     for (const [a, b] of [["brunch", "breakfast"], ["dessert", "cake"], ["pastry", "cake"], ["fried_food", "fries"]]) expect(say({ cuisine: [a] }), a).not.toEqual(say({ cuisine: [b] }));
     expect(more({ speciality: "child_psychiatry" }, "de")).toEqual(["Fachgebiet: Kinder- und Jugendpsychiatrie"]);
+  });
+  it("a permit of toilets or a shower is none for parking; one of vehicles is", () => {
+    expect([more({ toilets: "permit" }, "de"), more({ shower: "permit" }, "de"), more({ shower: "permit;customers" }), more({ toilets: "customers;permit" }), more({ toilets: "permit;a_later_word" })])
+      .toEqual([["Toiletten: nur mit Berechtigung"], ["Dusche: nur mit Berechtigung"], ["shower: only for customers, with a permit only"], ["toilets: only for customers, with a permit only"], []]);
+    expect(more({ hgv: "permit" }, "de")).toEqual(["Lkw: nur für Inhaber einer Parkberechtigung"]);
+  });
+  it("a word never says more, or something else, than is stated", () => {
+    const de = (fact: string, v: string) => more({ [fact]: v }, "de")[0]?.replace(/^[^:]+: /u, "");
+    const kitchen = (v: string, l: Language = "de") => say({ cuisine: [v] }, l)[0]?.replace(/^[^:]+: /u, "");
+    expect(["catholic", "roman_catholic"].map((v) => de("denomination", v))).toEqual(["katholisch", "römisch-katholisch"]);
+    expect(["9pin", "10pin", "bowling"].map((v) => de("sport", v))).toEqual(["Kegeln", "Bowling", "Bowling"]);
+    expect([de("parking", "sheds"), de("parking", "garage_boxes"), de("surface", "grass_paver"), de("surface", "sett")]).toEqual(["Unterstände", "Garagen", "Rasengittersteine", "Pflaster"]);
+    expect([de("social_facility_for", "migrant"), de("social_facility_for", "refugee"), de("social_facility_for", "refugees"), de("social_facility", "food_bank")]).toEqual(["Migranten", "Geflüchtete", "Geflüchtete", "Lebensmittelausgabe"]);
+    expect(["pancake", "crepe", "bubble_tea", "arab", "middle_eastern", "oriental", "kebab", "doner"].map((v) => kitchen(v))).toEqual(["Pfannkuchen", "Crêpes", "Bubble Tea", "arabisch", "aus dem Nahen Osten", "orientalisch", "Kebab", "Döner"]);
+    expect(kitchen("friture")).toBe(kitchen("fried_food"));
+    expect(kitchen("friture")).not.toBe(kitchen("fries"));
+    for (const l of LANGUAGES) expect(new Set(["tea", "bubble_tea", "kebab", "doner", "arab", "middle_eastern"].map((v) => kitchen(v, l))).size, l).toBe(6);
+  });
+  it("a kitchen a language has no true word for is left out, and what stands beside it is said", () => {
+    for (const l of ["en", "bg", "tr"] as const) expect(say({ cuisine: ["oriental"] }, l), l).toEqual([]);
+    expect(say({ cuisine: ["oriental", "pizza"] })).toEqual([expect.stringMatching(/: pizza$/u)]);
+  });
+  it("web pages: each that is one, and the first of a pair that is no address as a whole", () => {
+    const page = (website: string) => say({ website })[0];
+    expect(["https://alpha.example;gamma.example", "https://alpha.example; https://gamma.example/x", "alpha.example; gamma.example", "https://alpha.example/x;y=1", "https://alpha.example/;https://alpha.example/", "alpha.example"].map(page)).toEqual([
+      "Website: https://alpha.example", "Website: https://alpha.example, https://gamma.example/x", "Website: alpha.example", "Website: https://alpha.example/x;y=1", "Website: https://alpha.example/", "Website: alpha.example",
+    ]);
+    expect(page(" ; ")).toBeUndefined();
   });
   it("vehicles, open and closed, in the seven languages", async () => {
     await pinned("place-facts", LANGUAGES.map((l) => `${vehiclesText("also", ["lorry", "coach"], l)} | ${vehiclesText("not", ["lorry", "coach"], l)}`).join("\n"));
@@ -235,6 +266,23 @@ describe("a condition", () => {
     expect(fee("no", { hours: "8-18" })).toEqual(['free of charge, a fee is due "8-18"']);
     expect([fee(" "), fee(null)]).toEqual([[], []]);
     await pinned("place-facts", LANGUAGES.map((l) => `${fee("no; yes @ (Mo-Fr 08:00-18:00)", {}, l)[0]!} | ${fee("siehe Aushang", {}, l)[0]!}`).join("\n"));
+  });
+  it("a fee at days and times, one under conditions, and one of the whole week", async () => {
+    const fee = (o: Row, l: Language = "en") => say({ fee: { charged: null, text: null, hours: null, condition: null, ...o } }, l)[0];
+    const due = (when: string) => fee({ condition: `yes @ (${when})` });
+    for (const when of ["Mo-Fr 08:00-18:00", "PH", "Sa,Su 10:00-12:00, PH", "Apr-Oct", "Mo-Fr 8-18"]) expect(due(when), when).toBe(`a fee is charged: "${when}"`);
+    for (const when of ["customers", "Mo-Fr AND weight > 3.5", "sunset-sunrise", "Mon"]) expect(due(when), when).toBe(`a fee is charged under conditions: "${when}"`);
+    expect(fee({ condition: "no; yes @ (stay > 2 h)" }, "de")).toBe("kostenlos, aber unter Bedingungen gebührenpflichtig: Parkdauer über 2 h");
+    expect(fee({ condition: "no @ (customers)" })).toBe('free of charge: "customers"');
+    for (const whole of ["24/7", "00:00-24:00", "Mo-Su 00:00-24:00", "Mo-Su,PH 00:00 - 24:00"]) {
+      expect([due(whole), fee({ condition: `no; yes @ (${whole})` }), fee({ hours: whole }), fee({ hours: whole, charged: true })], whole).toEqual(Array<string>(4).fill("a fee is charged"));
+      expect([fee({ condition: `no @ (${whole})` }), fee({ hours: whole, charged: false })], whole).toEqual(["free of charge", "free of charge"]);
+    }
+    expect(fee({ hours: "24/7", condition: "no @ (stay < 2 h)" })).toBe("a fee is charged, but free of charge: length of stay under 2 h");
+    expect(fee({ hours: "24/7", text: "2 EUR" })).toBe('fee: "2 EUR"');
+    expect(fee({ condition: "yes @ (24/7); no @ (00:00-24:00)" })).toBe('fee: "yes @ (24/7); no @ (00:00-24:00)"');
+    expect(fee({ hours: "Mo-Fr 00:00-24:00" })).toBe('a fee is due "Mo-Fr 00:00-24:00"');
+    await pinned("place-facts", LANGUAGES.map((l) => fee({ condition: "no; yes @ (stay > 2 h)" }, l)).join("\n"));
   });
   it("free, with what the price text says beside it; free is said once", () => {
     const free = (text: string | null, o: Row = {}) => say({ fee: { charged: false, text, hours: null, condition: null, ...o } });

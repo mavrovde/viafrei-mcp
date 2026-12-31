@@ -8,22 +8,22 @@ ro: numai pentru clienți și angajați
 tr: yalnızca müşteriler ve çalışanlar için
 
 a group on private ground
-de: nur für Besucher, auf Privatgrund
-en: only for visitors, on private ground
-ru: только для посетителей, на частной территории
-bg: само за посетители, на частен терен
-uk: лише для відвідувачів, на приватній території
-ro: numai pentru vizitatori, pe teren privat
-tr: yalnızca ziyaretçiler için, özel arazide
+de: nur für Anlieger, auf Privatgrund
+en: only for residents, visitors and deliveries of the place, on private ground
+ru: только для тех, кто едет в это место (жители, посетители, доставка), на частной территории
+bg: само за хора, които отиват на това място (жители, посетители, доставки), на частен терен
+uk: лише для тих, хто їде до цього місця (мешканці, відвідувачі, доставка), на приватній території
+ro: numai pentru cei care merg în acel loc (locatari, vizitatori, livrări), pe teren privat
+tr: yalnızca oraya gidenler (sakinler, ziyaretçiler, teslimat) için, özel arazide
 
 public and a group
-de: öffentlich, auch für Besucher
-en: public, also for visitors
-ru: для всех, также для посетителей
-bg: за всички, също за посетители
-uk: для всіх, також для відвідувачів
-ro: pentru toți, și pentru vizitatori
-tr: herkese açık, ziyaretçiler için de
+de: öffentlich, auch für Anlieger
+en: public, also for residents, visitors and deliveries of the place
+ru: для всех, также для тех, кто едет в это место (жители, посетители, доставка)
+bg: за всички, също за хора, които отиват на това място (жители, посетители, доставки)
+uk: для всіх, також для тих, хто їде до цього місця (мешканці, відвідувачі, доставка)
+ro: pentru toți, și pentru cei care merg în acel loc (locatari, vizitatori, livrări)
+tr: herkese açık, oraya gidenler (sakinler, ziyaretçiler, teslimat) için de
 
 group and vehicle
 de: nur für Kunden, nur für Fahrräder

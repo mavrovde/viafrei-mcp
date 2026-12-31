@@ -85,6 +85,7 @@
   "outside": {"de": "im Freien", "en": "outdoors", "ru": "на улице", "bg": "на открито", "uk": "надворі", "ro": "în aer liber", "tr": "açık havada"},
   "separated": {"de": "in getrennten Räumen", "en": "in separate rooms", "ru": "в отдельных помещениях", "bg": "в отделни помещения", "uk": "в окремих приміщеннях", "ro": "în încăperi separate", "tr": "ayrı odalarda"},
   "dedicated": {"de": "im Raucherbereich", "en": "in a smoking area", "ru": "в зоне для курения", "bg": "в зона за пушачи", "uk": "у зоні для куріння", "ro": "în zona pentru fumători", "tr": "sigara içme alanında"},
+  "permit": {"de": "nur mit Berechtigung", "en": "with a permit only", "ru": "только по разрешению", "bg": "само с разрешение", "uk": "лише за дозволом", "ro": "numai cu permis", "tr": "yalnızca izinle"},
   "leashed": {"de": "angeleint", "en": "on a lead", "ru": "на поводке", "bg": "на повод", "uk": "на повідку", "ro": "în lesă", "tr": "tasmalı"}
  },
  "words": {
@@ -95,7 +96,8 @@
    "rooftop": {"de": "Dachparkplatz", "en": "rooftop", "ru": "на крыше", "bg": "на покрива", "uk": "на даху", "ro": "pe acoperiș", "tr": "çatıda"},
    "roadside": {"de": "am Straßenrand", "en": "at the roadside", "ru": "вдоль дороги", "bg": "край пътя", "uk": "уздовж дороги", "ro": "la marginea drumului", "tr": "yol kenarında"},
    "carports": {"de": "Carports", "en": "carports", "ru": "навесы", "bg": "навеси", "uk": "навіси", "ro": "copertine", "tr": "sundurmalar"},
-   "garages": {"de": "Garagen", "en": "garages", "ru": "гаражи", "bg": "гаражи", "uk": "гаражі", "ro": "garaje", "tr": "garajlar"}
+   "garages": {"de": "Garagen", "en": "garages", "ru": "гаражи", "bg": "гаражи", "uk": "гаражі", "ro": "garaje", "tr": "garajlar"},
+   "sheds": {"de": "Unterstände", "en": "rows of shelters", "ru": "ряды навесов", "bg": "редове от заслони", "uk": "ряди навісів", "ro": "șiruri de adăposturi", "tr": "sıralı sundurmalar"}
   },
   "surface": {
    "asphalt": {"de": "Asphalt", "en": "asphalt", "ru": "асфальт", "bg": "асфалт", "uk": "асфальт", "ro": "asfalt", "tr": "asfalt"},
@@ -104,7 +106,8 @@
    "gravel": {"de": "Kies", "en": "gravel", "ru": "гравий", "bg": "чакъл", "uk": "гравій", "ro": "pietriș", "tr": "çakıl"},
    "unpaved": {"de": "unbefestigt", "en": "unpaved", "ru": "без покрытия", "bg": "без настилка", "uk": "без покриття", "ro": "neasfaltat", "tr": "kaplamasız"},
    "grass": {"de": "Gras", "en": "grass", "ru": "трава", "bg": "трева", "uk": "трава", "ro": "iarbă", "tr": "çim"},
-   "paved": {"de": "befestigt", "en": "paved", "ru": "твёрдое покрытие", "bg": "твърда настилка", "uk": "тверде покриття", "ro": "pavat", "tr": "kaplamalı"}
+   "paved": {"de": "befestigt", "en": "paved", "ru": "твёрдое покрытие", "bg": "твърда настилка", "uk": "тверде покриття", "ro": "pavat", "tr": "kaplamalı"},
+   "grass_paver": {"de": "Rasengittersteine", "en": "grass pavers", "ru": "газонная решётка", "bg": "тревни решетъчни плочи", "uk": "газонна решітка", "ro": "dale înierbate", "tr": "çim taşı"}
   },
   "payment": {
    "cash": {"de": "bar", "en": "cash", "ru": "наличные", "bg": "в брой", "uk": "готівка", "ro": "numerar", "tr": "nakit"},
@@ -124,7 +127,8 @@
   "cuisine": {
    "pizza": {"de": "Pizza", "en": "pizza", "ru": "пицца", "bg": "пица", "uk": "піца", "ro": "pizza", "tr": "pizza"},
    "regional": {"de": "regional", "en": "regional", "ru": "региональная", "bg": "регионална", "uk": "регіональна", "ro": "regională", "tr": "yöresel"},
-   "kebab": {"de": "Döner und Kebab", "en": "kebab", "ru": "кебаб", "bg": "дюнер и кебап", "uk": "кебаб", "ro": "kebab", "tr": "kebap"},
+   "kebab": {"de": "Kebab", "en": "kebab", "ru": "кебаб", "bg": "кебап", "uk": "кебаб", "ro": "kebab", "tr": "kebap"},
+   "doner": {"de": "Döner", "en": "doner", "ru": "дёнер", "bg": "дюнер", "uk": "донер", "ro": "döner", "tr": "döner"},
    "burger": {"de": "Burger", "en": "burgers", "ru": "бургеры", "bg": "бургери", "uk": "бургери", "ro": "burgeri", "tr": "burger"},
    "asian": {"de": "asiatisch", "en": "Asian", "ru": "азиатская", "bg": "азиатска", "uk": "азійська", "ro": "asiatică", "tr": "Asya mutfağı"},
    "coffee": {"de": "Kaffee", "en": "coffee", "ru": "кофе", "bg": "кафе", "uk": "кава", "ro": "cafea", "tr": "kahve"},
@@ -144,9 +148,13 @@
    "salad": {"de": "Salate", "en": "salads", "ru": "салаты", "bg": "салати", "uk": "салати", "ro": "salate", "tr": "salata"},
    "fries": {"de": "Pommes frites", "en": "chips", "ru": "картофель фри", "bg": "пържени картофи", "uk": "картопля фрі", "ro": "cartofi prăjiți", "tr": "patates kızartması"},
    "sausage": {"de": "Würste", "en": "sausages", "ru": "колбаски", "bg": "наденици", "uk": "ковбаски", "ro": "cârnați", "tr": "sosis"},
-   "crepe": {"de": "Crêpes", "en": "crêpes", "ru": "блины", "bg": "палачинки", "uk": "млинці", "ro": "clătite", "tr": "krep"},
+   "crepe": {"de": "Crêpes", "en": "crêpes", "ru": "блины", "bg": "френски крепове", "uk": "млинці", "ro": "clătite", "tr": "krep"},
+   "pancake": {"de": "Pfannkuchen", "en": "pancakes", "ru": "панкейки", "bg": "палачинки", "uk": "панкейки", "ro": "clătite americane", "tr": "pankek"},
    "balkan": {"de": "Balkanküche", "en": "Balkan", "ru": "балканская", "bg": "балканска", "uk": "балканська", "ro": "balcanică", "tr": "Balkan mutfağı"},
-   "oriental": {"de": "orientalisch", "en": "Middle Eastern", "ru": "восточная", "bg": "ориенталска", "uk": "східна", "ro": "orientală", "tr": "Orta Doğu mutfağı"},
+   "oriental": {"de": "orientalisch", "en": "", "ru": "восточная", "bg": "", "uk": "східна", "ro": "orientală", "tr": ""},
+   "arab": {"de": "arabisch", "en": "Arab", "ru": "арабская", "bg": "арабска", "uk": "арабська", "ro": "arabă", "tr": "Arap mutfağı"},
+   "middle_eastern": {"de": "aus dem Nahen Osten", "en": "Middle Eastern", "ru": "ближневосточная", "bg": "близкоизточна", "uk": "близькосхідна", "ro": "din Orientul Mijlociu", "tr": "Orta Doğu mutfağı"},
+   "bubble_tea": {"de": "Bubble Tea", "en": "bubble tea", "ru": "бабл-ти", "bg": "бъбъл чай", "uk": "бабл-ті", "ro": "bubble tea", "tr": "bubble tea"},
    "barbecue": {"de": "Grillgerichte", "en": "barbecue", "ru": "гриль", "bg": "барбекю", "uk": "гриль", "ro": "grătar", "tr": "ızgara"},
    "tea": {"de": "Tee", "en": "tea", "ru": "чай", "bg": "чай", "uk": "чай", "ro": "ceai", "tr": "çay"},
    "soup": {"de": "Suppen", "en": "soups", "ru": "супы", "bg": "супи", "uk": "супи", "ro": "supe", "tr": "çorba"},
@@ -207,7 +215,8 @@
    "canoe": {"de": "Kanu", "en": "canoeing", "ru": "каноэ", "bg": "кану", "uk": "каное", "ro": "canoe", "tr": "kano"},
    "rowing": {"de": "Rudern", "en": "rowing", "ru": "гребля", "bg": "гребане", "uk": "веслування", "ro": "canotaj", "tr": "kürek"},
    "basketball": {"de": "Basketball", "en": "basketball", "ru": "баскетбол", "bg": "баскетбол", "uk": "баскетбол", "ro": "baschet", "tr": "basketbol"},
-   "bowling": {"de": "Bowling und Kegeln", "en": "bowling", "ru": "боулинг и кегли", "bg": "боулинг и кегли", "uk": "боулінг і кеглі", "ro": "bowling și popice", "tr": "bowling"},
+   "bowling": {"de": "Bowling", "en": "bowling", "ru": "боулинг", "bg": "боулинг", "uk": "боулінг", "ro": "bowling", "tr": "bowling"},
+   "ninepins": {"de": "Kegeln", "en": "ninepins", "ru": "кегли", "bg": "кегли", "uk": "кеглі", "ro": "popice", "tr": "dokuz kukalı bowling"},
    "climbing": {"de": "Klettern", "en": "climbing", "ru": "скалолазание", "bg": "катерене", "uk": "скелелазіння", "ro": "escaladă", "tr": "tırmanış"},
    "athletics": {"de": "Leichtathletik", "en": "athletics", "ru": "лёгкая атлетика", "bg": "лека атлетика", "uk": "легка атлетика", "ro": "atletism", "tr": "atletizm"},
    "table_tennis": {"de": "Tischtennis", "en": "table tennis", "ru": "настольный теннис", "bg": "тенис на маса", "uk": "настільний теніс", "ro": "tenis de masă", "tr": "masa tenisi"},
@@ -237,6 +246,7 @@
    "lutheran": {"de": "lutherisch", "en": "Lutheran", "ru": "лютеранство", "bg": "лутеранство", "uk": "лютеранство", "ro": "luteran", "tr": "Lutherci"},
    "protestant": {"de": "evangelisch", "en": "Protestant", "ru": "протестантизм", "bg": "протестантство", "uk": "протестантизм", "ro": "protestant", "tr": "Protestan"},
    "roman_catholic": {"de": "römisch-katholisch", "en": "Roman Catholic", "ru": "римско-католическая церковь", "bg": "римокатолицизъм", "uk": "римо-католицька церква", "ro": "romano-catolic", "tr": "Roma Katolik"},
+   "catholic": {"de": "katholisch", "en": "Catholic", "ru": "католичество", "bg": "католицизъм", "uk": "католицтво", "ro": "catolic", "tr": "Katolik"},
    "new_apostolic": {"de": "neuapostolisch", "en": "New Apostolic", "ru": "новоапостольская церковь", "bg": "новоапостолска църква", "uk": "новоапостольська церква", "ro": "neo-apostolic", "tr": "Yeni Apostolik"},
    "jehovahs_witness": {"de": "Zeugen Jehovas", "en": "Jehovah's Witnesses", "ru": "Свидетели Иеговы", "bg": "Свидетели на Йехова", "uk": "Свідки Єгови", "ro": "Martorii lui Iehova", "tr": "Yehova'nın Şahitleri"},
    "baptist": {"de": "baptistisch", "en": "Baptist", "ru": "баптизм", "bg": "баптизъм", "uk": "баптизм", "ro": "baptist", "tr": "Baptist"},
@@ -257,7 +267,7 @@
    "outreach": {"de": "Beratung und Hilfe", "en": "advice and help", "ru": "консультации и помощь", "bg": "съвети и помощ", "uk": "консультації та допомога", "ro": "consiliere și ajutor", "tr": "danışma ve yardım"},
    "assisted_living": {"de": "betreutes Wohnen", "en": "assisted living", "ru": "проживание с поддержкой", "bg": "защитено жилище", "uk": "проживання з підтримкою", "ro": "locuire asistată", "tr": "destekli yaşam"},
    "ambulatory_care": {"de": "ambulante Pflege", "en": "home care", "ru": "уход на дому", "bg": "домашни грижи", "uk": "догляд удома", "ro": "îngrijire la domiciliu", "tr": "evde bakım"},
-   "food_bank": {"de": "Tafel", "en": "food bank", "ru": "раздача продуктов", "bg": "хранителна банка", "uk": "роздача продуктів", "ro": "bancă de alimente", "tr": "gıda bankası"},
+   "food_bank": {"de": "Lebensmittelausgabe", "en": "food bank", "ru": "раздача продуктов", "bg": "хранителна банка", "uk": "роздача продуктів", "ro": "bancă de alimente", "tr": "gıda bankası"},
    "workshop": {"de": "Werkstatt", "en": "workshop", "ru": "мастерская", "bg": "работилница", "uk": "майстерня", "ro": "atelier", "tr": "atölye"},
    "day_care": {"de": "Tagespflege", "en": "day care", "ru": "дневной уход", "bg": "дневни грижи", "uk": "денний догляд", "ro": "îngrijire de zi", "tr": "gündüz bakımı"},
    "shelter": {"de": "Unterkunft", "en": "shelter", "ru": "приют", "bg": "приют", "uk": "притулок", "ro": "adăpost", "tr": "barınak"},
@@ -274,7 +284,8 @@
    "drug_addicted": {"de": "Suchtkranke", "en": "people with addiction", "ru": "люди с зависимостью", "bg": "хора със зависимости", "uk": "люди із залежністю", "ro": "persoane cu dependențe", "tr": "bağımlılığı olanlar"},
    "family": {"de": "Familien", "en": "families", "ru": "семьи", "bg": "семейства", "uk": "сім’ї", "ro": "familii", "tr": "aileler"},
    "homeless": {"de": "Wohnungslose", "en": "homeless people", "ru": "бездомные", "bg": "бездомни", "uk": "бездомні", "ro": "persoane fără adăpost", "tr": "evsizler"},
-   "migrant": {"de": "Migranten und Geflüchtete", "en": "migrants and refugees", "ru": "мигранты и беженцы", "bg": "мигранти и бежанци", "uk": "мігранти та біженці", "ro": "migranți și refugiați", "tr": "göçmenler ve mülteciler"},
+   "migrant": {"de": "Migranten", "en": "migrants", "ru": "мигранты", "bg": "мигранти", "uk": "мігранти", "ro": "migranți", "tr": "göçmenler"},
+   "refugee": {"de": "Geflüchtete", "en": "refugees", "ru": "беженцы", "bg": "бежанци", "uk": "біженці", "ro": "refugiați", "tr": "mülteciler"},
    "woman": {"de": "Frauen", "en": "women", "ru": "женщины", "bg": "жени", "uk": "жінки", "ro": "femei", "tr": "kadınlar"},
    "terminally_ill": {"de": "unheilbar Kranke", "en": "terminally ill people", "ru": "неизлечимо больные", "bg": "неизлечимо болни", "uk": "невиліковно хворі", "ro": "bolnavi incurabili", "tr": "ölümcül hastalar"}
   },
@@ -296,16 +307,17 @@
   "refused": {"de": "nicht: {list}", "en": "not: {list}", "ru": "не принимают: {list}", "bg": "не се приемат: {list}", "uk": "не приймають: {list}", "ro": "nu: {list}", "tr": "geçersiz: {list}"},
   "updated": {"de": "Stand der Angaben", "en": "Details as of", "ru": "Сведения на дату", "bg": "Данни към", "uk": "Відомості станом на", "ro": "Date valabile la", "tr": "Bilgilerin tarihi"},
   "spaces": {"de": "Plätze", "en": "Spaces", "ru": "Места", "bg": "Места", "uk": "Місця", "ro": "Locuri", "tr": "Park yerleri"},
-  "unlimited": {"de": "unbegrenzt", "en": "unlimited", "ru": "без ограничения", "bg": "без ограничение", "uk": "без обмеження", "ro": "nelimitată", "tr": "sınırsız"}
+  "unlimited": {"de": "unbegrenzt", "en": "unlimited", "ru": "без ограничения", "bg": "без ограничение", "uk": "без обмеження", "ro": "nelimitată", "tr": "sınırsız"},
+  "paidUnderConditions": {"de": "unter Bedingungen gebührenpflichtig", "en": "a fee is charged under conditions", "ru": "платно при определённых условиях", "bg": "платено при определени условия", "uk": "платно за певних умов", "ro": "cu plată în anumite condiții", "tr": "belirli koşullarla ücretli"}
  },
  "same": {
-  "parking": {"street_side": "roadside", "lane": "roadside", "half_on_kerb": "roadside", "on_kerb": "roadside", "shoulder": "roadside", "sheds": "garages", "garage_boxes": "garages"},
-  "surface": {"concrete:plates": "concrete", "paving_stones": "paving", "sett": "paving", "cobblestone": "paving", "grass_paver": "paving", "fine_gravel": "gravel", "pebblestone": "gravel", "compacted": "unpaved", "ground": "unpaved", "dirt": "unpaved", "sand": "unpaved", "clay": "unpaved"},
-  "cuisine": {"coffee_shop": "coffee", "italian_pizza": "pizza", "local": "regional", "fish_and_chips": "fish", "steak_house": "steak", "wings": "chicken", "ramen": "noodle", "friture": "fries", "hot_dog": "sausage", "pancake": "crepe", "arab": "oriental", "middle_eastern": "oriental", "grill": "barbecue", "bubble_tea": "tea", "doner": "kebab"},
+  "parking": {"street_side": "roadside", "lane": "roadside", "half_on_kerb": "roadside", "on_kerb": "roadside", "shoulder": "roadside", "garage_boxes": "garages"},
+  "surface": {"concrete:plates": "concrete", "paving_stones": "paving", "sett": "paving", "cobblestone": "paving", "fine_gravel": "gravel", "pebblestone": "gravel", "compacted": "unpaved", "ground": "unpaved", "dirt": "unpaved", "sand": "unpaved", "clay": "unpaved"},
+  "cuisine": {"coffee_shop": "coffee", "italian_pizza": "pizza", "local": "regional", "fish_and_chips": "fish", "steak_house": "steak", "wings": "chicken", "ramen": "noodle", "friture": "fried_food", "hot_dog": "sausage", "grill": "barbecue"},
   "speciality": {"dental_oral_maxillo_facial_surgery": "oral_surgery", "stomatology": "dentist"},
-  "sport": {"10pin": "bowling", "9pin": "bowling", "beachvolleyball": "volleyball", "climbing_adventure": "climbing"},
-  "denomination": {"evangelical_lutheran": "lutheran", "catholic": "roman_catholic", "russian_orthodox": "orthodox", "greek_orthodox": "orthodox"},
-  "social_facility_for": {"refugee": "migrant", "refugees": "migrant", "children": "child", "youth": "juvenile"},
+  "sport": {"10pin": "bowling", "9pin": "ninepins", "beachvolleyball": "volleyball", "climbing_adventure": "climbing"},
+  "denomination": {"evangelical_lutheran": "lutheran", "russian_orthodox": "orthodox", "greek_orthodox": "orthodox"},
+  "social_facility_for": {"refugees": "refugee", "children": "child", "youth": "juvenile"},
   "internet_access": {"service": "yes"},
   "park_ride": {"bus": "yes", "train": "yes", "tram": "yes", "subway": "yes"},
   "toilets_wheelchair": {"designated": "yes"},
