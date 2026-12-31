@@ -136,7 +136,19 @@ describe("a fact", () => {
     expect([net("wlan"), net("yes"), net("service"), net("no"), net("terminal"), net("wired"), net("wlan;terminal")]).toEqual([["internet: Wi-Fi"], ["internet"], ["internet"], ["internet: no"], ["internet: computer on site"], ["internet: by cable"], ["internet: Wi-Fi, computer on site"]]);
     await pinned("place-facts", LANGUAGES.map((l) => ["yes", "wlan", "terminal", "wired"].map((v) => net(v, l)[0]).join(" | ")).join("\n"));
   });
+  it("all of a place whose kind leads with other facts, each once, may I go there first", () => {
+    const row = { ...OPEN, fee: { charged: true, text: null, hours: null, condition: null }, maxStay: { minutes: 60, unlimited: false, text: "1 h" }, maxHeight: { centimetres: 200, unlimited: false }, capacityTotal: 9, capacityDisabled: 1, brand: "Kette", moreFacts: { access_condition: "no @ (Su)", hgv: "no", fuels: "diesel", lit: "yes" } };
+    expect(factsOf({ category: "tourism", kind: "hotel", row }, true, "en")).toEqual([
+      'Access: no: "Su"', "not for lorries", expect.stringMatching(/^open until 20:00/u), "a fee is charged", "longest stay 1 h", "Height limit: 2.00 m", "Spaces: 9", "spaces for disabled people: 1", "Brand: Kette", "Fuels: diesel", "lit",
+    ]);
+    const site = { ...NOTHING, website: "https://alpha.example", moreFacts: { access_condition: "no @ (Su)", lit: "yes" } } as T.ParkingFacts;
+    expect(siteFacts(site, "en", NOW, true)).toBe('Access: no: "Su"; lit; Website: https://alpha.example');
+    expect(siteFacts({ ...NOTHING, factsStatedOn: "2010-01-01" } as T.ParkingFacts, "en", NOW)).toBeNull();
+    expect(more({ surface: "e10", a_later_fact: "no" })).toEqual([]);
+    expect(more({ vegan: "only;yes", halal: "limited" })).toEqual(["vegan: only", "halal: limited"]);
+  });
   it("a meeting point of car pools is said as that, never as P+R", async () => {
+    expect(more({ park_ride: "hov;bus;train" })).toEqual(["P+R", "spaces for car sharing trips"]);
     expect([more({ park_ride: "hov" }), more({ park_ride: "bus; hov" }), more({ park_ride: "bus" }), more({ park_ride: "no" })]).toEqual([["spaces for car sharing trips"], ["P+R", "spaces for car sharing trips"], ["P+R"], ["P+R: no"]]);
     expect(siteFacts({ ...NOTHING, moreFacts: { park_ride: "hov" } } as T.ParkingFacts, "en", NOW, true)).toBe("spaces for car sharing trips");
     expect(more({ toilets_wheelchair: "designated" })).toEqual(more({ toilets_wheelchair: "yes" }));
@@ -202,6 +214,14 @@ describe("a condition", () => {
     for (const x of ["1 m", "1 mon", "1 year", "2 d", "2 hrs", "0 h", "1.5 hours", "toString"]) expect(stay(x), x).toBe(`free: "stay < ${x}"`);
     await pinned("place-facts", LANGUAGES.map((l) => `${stay("1 month", l)!} | ${stay("6 months", l)!}`).join("\n"));
   });
+  it("however it is spaced; a length with more beside it stands as stated", () => {
+    const said = (c: string) => conditionText(c, word, "en");
+    for (const c of ["no@(stay<2h)", "no @(stay < 2h)", " no  @  ( stay  <  2 h ) ", "no@ (stay <2 h);"]) expect(said(c), c).toBe("free: length of stay under 2 h");
+    expect(said("no @ (Su);yes")).toBe('paid, but free: "Su"');
+    expect(said("yes @ (Su); no @ (Mo); yes")).toBe('paid: "Su", free: "Mo"');
+    for (const when of ["Su AND stay < 2 h", "stay < 2 h AND Su", "stay < 2 h 30"]) expect(said(`no @ (${when})`), when).toBe(`free: "${when}"`);
+    for (const c of ["? no @ (Su)", "no @ (Su", "No", "1"]) expect(said(c), c).toBe(`"${c}"`);
+  });
   it("what holds else, on either side, in the seven languages; what cannot be read is said to be the fee", async () => {
     const fee = (condition: string | null, o: Row = {}, l: Language = "en") => say({ fee: { charged: null, text: null, hours: null, condition, ...o } }, l);
     const both = 'free of charge, but a fee is charged: "Mo-Fr 08:00-18:00"';
@@ -219,6 +239,7 @@ describe("a condition", () => {
   it("free, with what the price text says beside it; free is said once", () => {
     const free = (text: string | null, o: Row = {}) => say({ fee: { charged: false, text, hours: null, condition: null, ...o } });
     expect(free("kostenlos nur bis 1 h")).toEqual(['free of charge ("kostenlos nur bis 1 h")']);
+    for (const text of ["Sonntag kostenlos", "no fee on Sunday"]) expect(free(text)).toEqual([`free of charge ("${text}")`]);
     for (const text of ["kostenlos", "Gebührenfrei.", " no ", null, " "]) expect(free(text)).toEqual(["free of charge"]);
     expect(free(null, { hours: "Sa 8-14" })).toEqual(['free of charge (a fee is due "Sa 8-14")']);
     expect([free(null, { condition: "no" }), free("no", { condition: "no" }), free(null, { condition: "no @ (Su)" })]).toEqual([["free of charge"], ["free of charge"], ['free of charge: "Su"']]);
@@ -544,6 +565,18 @@ describe("the car parks at a motorway's exits", () => {
     const count = async (rows: Row[], args: Row = {}, o = {}) => { const { r, text } = await run(exits(rows, o), sites(1), args); return [(r.structuredContent!["exitCarParks"] as Row[]).length, text.includes("More are mapped")]; };
     expect([await count(many), await count(many, { limit: 3 }), await count(many.slice(0, 10)), await count(many.slice(0, 2), {}, { notListed: 4 })]).toEqual([[10, true], [3, true], [10, false], [2, true]]);
     expect((await run(exits(many.slice(0, 1), { notListed: 1 }))).text).not.toContain("; lit");
+    expect((await run(exits(many.slice(0, 2)))).text).not.toContain("; lit");
+    const { lines } = await run(exits(many.slice(0, 1)));
+    const from = lines.findIndex((x) => x.startsWith("Car parks at the exits"));
+    expect(lines.slice(from + 1, from + 3)).toEqual([expect.stringMatching(/^1\. Hof A, only for customers — .*; lit$/u), ""]);
+  });
+  it("an exit by what is known of it", async () => {
+    const at = async (number: string | null, name: string) => {
+      const { r, lines } = await run(exits([exit({ junction: { ...(exit()["junction"] as Row), number, name } })]));
+      expect((r.structuredContent!["exitCarParks"] as Row[])[0]).not.toHaveProperty("nearStreet");
+      return /— (.*?), 0\.4 km/u.exec(lines.find((x) => x.startsWith("1. Rasthof Nord,"))!)![1];
+    };
+    expect([await at("5", "Aachen"), await at(null, "Aachen"), await at("5", ""), await at("", "")]).toEqual(["exit 5 Aachen", "exit Aachen", "exit 5", "exit"]);
   });
   it("of an API that states no rule of them, that it is not known; none where none is offered, answered or asked for", async () => {
     const { whoMayPark: _, forVehicles: __, ruleStatedBy: ___, ...old } = exit();
