@@ -1,0 +1,161 @@
+/**
+ * check_weather_warnings for what one point does not speak for: a whole Land, a town or a Kreis with several warn
+ * areas, a point abroad. "No warning" for the middle point of a Land was read as one for all of it.
+ */
+import { HttpResponse } from "msw";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { LANGUAGES } from "../src/presentation.js";
+import { landOf, LANDS } from "../src/tools/region.js";
+import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
+import { connect, textOf } from "./harness.js";
+
+beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
+afterEach(() => mockServer.resetHandlers());
+afterAll(() => mockServer.close());
+type Row = Record<string, unknown>;
+const at = { lat: 48.8566, lon: 2.3522 };
+const event = (o: Row = {}): Row => ({ event: "STURMBÖEN", level: 2, notices: 3, cells: 41, until: "2099-01-05T19:00:00Z", ...o });
+const serve = (op: string, data: unknown): void => mockServer.use(handlerFor(op, () => HttpResponse.json({ ...exampleOf<Row>(op), data })));
+const land = (events: Row[]): void => serve("listStateWeatherWarnings", { state: "09", events });
+const risk = (warnings: Row[]): void => serve("getWeatherRisk", { ...(exampleOf<{ data: Row }>("getWeatherRisk").data), warnings, roadForecast: [] });
+const place = (name: string, kind: string, code: string | null): void => mockServer.use(handlerFor("resolvePlace", () => HttpResponse.json({ data: { name, label: name, kind, location: { lat: 50.9, lon: 11.5 }, districtCode: code, state: null, kreis: null, alternatives: [] }, meta: { ...exampleOf<{ meta: object }>("resolvePlace").meta } })));
+const ask = async (args: Row, tool = "check_weather_warnings") => {
+  const { client, close } = await connect();
+  try {
+    calls.length = 0;
+    const r = await client.callTool({ name: tool, arguments: args });
+    expect(r.isError ?? false, textOf(r)).toBe(false);
+    return { text: textOf(r), s: r.structuredContent as Row & { warnings: Row[] }, ops: calls.map((c) => c.operationId) };
+  } finally { await close(); }
+};
+const warning = (): Row => exampleOf<{ data: { warnings: Row[] } }>("getWeatherRisk").data.warnings[0]!;
+
+describe("a whole Land", () => {
+  beforeEach(() => { land([event({ level: 3 }), event({ event: "FROST", level: 1, notices: 1, cells: 7, until: null })]); });
+  it("is asked as a whole, each event with its level, warnings, cells and end; what the read leaves out is said", async () => {
+    const { text, s, ops } = await ask({ place: "Bayern", language: "en" });
+    expect(ops).toEqual(["listStateWeatherWarnings"]);
+    const lines = text.split("\n");
+    expect(lines[0]).toBe("Bavaria, the whole Land: the official DWD weather warnings in force now, by event:");
+    expect(lines[1]).toMatch(/^• Level 3 of 4 — .*Storm gusts \(STURMBÖEN\): warnings: 3, warn cells \(municipalities, city districts\): 41, at the latest until 2099-01-05 20:00$/u);
+    expect(lines[2]).toMatch(/Frost \(FROST\): warnings: 1, warn cells \(municipalities, city districts\): 7$/u);
+    expect(lines[3]).toMatch(/^Not included: advance notices \(level 0\) and warnings that begin later\. This is not an all-clear/u);
+    expect(text).toContain("zusammengefasst");
+    expect(s).toMatchObject({ place: "Bavaria", state: "09", available: true, highestLevel: 3, lookaheadHours: 0, hiddenBelowLevel: 0 });
+    expect(s.warnings).toHaveLength(2);
+    expect(s.warnings[0]).toEqual({ event: "STURMBÖEN", level: 3, notices: 3, cells: 41, validUntil: "2099-01-05T19:00:00Z", inForce: true, area: "Bavaria" });
+  });
+  it("the level asked is applied and what it hides is counted; none is said of the level asked", async () => {
+    const some = await ask({ place: "Bayern", min_level: 2, language: "en" });
+    expect(some.text).not.toContain("FROST");
+    expect(some.text).toContain("Events below level 2, not shown here: 1.");
+    expect(some.s).toMatchObject({ hiddenBelowLevel: 1, minLevel: 2 });
+    const none = await ask({ place: "Bayern", min_level: 4, language: "en" });
+    expect(none.text.split("\n").slice(0, 2)).toEqual(["Bavaria, the whole Land: no official DWD weather warning at level 4 or above is in force at present.", "Events below level 4, not shown here: 2."]);
+    expect(none.s).toMatchObject({ highestLevel: null, warnings: [] });
+    land([]);
+    expect((await ask({ place: "Bayern", language: "de" })).text).toMatch(/^Bayern, das ganze Land: Zurzeit gilt keine amtliche Wetterwarnung des DWD ab Stufe 1\.\nNicht enthalten/u);
+  });
+  it("a warning that names no event is said so, in every language", async () => {
+    land([event({ event: null })]);
+    const said = await Promise.all(LANGUAGES.map(async (language) => (await ask({ place: "Hessen", language })).text.split("\n")[1]!));
+    expect(said[1]).toContain("event not named");
+    expect(new Set(said).size).toBe(LANGUAGES.length);
+    for (const x of said) expect(x).not.toMatch(/null|undefined/u);
+  });
+  it("by its name in every language, whichever dash; a name the search alone knows too", async () => {
+    for (const l of LANDS()) for (const x of LANGUAGES) expect(landOf(l[x].replace(/[—-]/u, "–"), "de")?.name).toBe(l.de);
+    expect(landOf("Bayernland", "de")).toBeUndefined();
+    place("Nordrhein-Westfalen", "state", null);
+    const { ops } = await ask({ place: "NRW", language: "de" });
+    expect(ops.at(-1)).toBe("listStateWeatherWarnings");
+    expect(ops).not.toContain("getWeatherRisk");
+  });
+  it("given beside a point, the point is asked", async () => {
+    risk([warning()]);
+    expect((await ask({ ...at, place: "Bayern", language: "en" })).ops).toEqual(["getWeatherRisk"]);
+  });
+});
+
+describe("a city that is a Land", () => {
+  beforeEach(() => { place("Hamburg", "municipality", "02000"); land([event()]); });
+  it("has the full answer for its middle, or, with nothing there, what is in force elsewhere in it", async () => {
+    risk([warning()]);
+    const full = await ask({ place: "Hamburg", language: "en" });
+    expect(full.ops).not.toContain("listStateWeatherWarnings");
+    expect(full.text).toContain("Checked at one point of Hamburg");
+    risk([]);
+    expect((await ask({ place: "Hamburg", language: "en" })).text).toMatch(/^Hamburg, the whole Land: the official DWD/u);
+    land([]);
+    expect((await ask({ place: "Hamburg", language: "en" })).text).toMatch(/^No official DWD weather warning is currently in force for Hamburg .*\nChecked at one point of Hamburg/u);
+  });
+});
+
+describe("an area asked at one point", () => {
+  it.each(["municipality", "district", "region", "island"])("%s: said, with a warning and without", async (kind) => {
+    place("Musterland", kind, "02000");
+    for (const language of LANGUAGES) for (const warnings of [[warning()], []]) {
+      risk(warnings);
+      const lines = (await ask({ place: "Musterland", language })).text.split("\n");
+      expect(lines[1], `${language} ${String(warnings.length)}`).toMatch(/DWD.*(?:Gemeinde|municipality|общинам|общини|громадами|comune|belediyelere)/u);
+    }
+  });
+  it("a station, an address or a point is one place", async () => {
+    risk([warning()]);
+    place("Musterstadt Hbf", "station_area", null);
+    expect((await ask({ place: "Musterstadt Hbf", language: "en" })).text).not.toContain("Checked at one point");
+    expect((await ask({ ...at, language: "en" })).text).not.toContain("Checked at one point");
+  });
+});
+
+describe("a point abroad", () => {
+  const where = (mayLieOutsideGermany: boolean): void => serve("describeLocation", { ...exampleOf<{ data: Row }>("describeLocation").data, mayLieOutsideGermany });
+  it("no warning there is no answer: the coverage ends at the border, in every language", async () => {
+    risk([]);
+    where(true);
+    for (const language of LANGUAGES) {
+      const { text, s } = await ask({ ...at, language });
+      expect(text.split("\n")[0]).toMatch(/^48\.857, 2\.352.*(?:Deutschland|Germany|Германии|Германия|Німеччини|Germania|Almanya)/u);
+      expect(text).not.toContain("Entwarnung für die weitere");
+      expect(s).toMatchObject({ available: false, mayLieOutsideGermany: true });
+      expect(s.warnings).toBeUndefined();
+    }
+  });
+  it("a point in Germany and a warning held there are answered as before; a place with an official key is not asked for", async () => {
+    risk([]);
+    where(false);
+    expect((await ask({ ...at, language: "en" })).text).toMatch(/^No official DWD weather warning is currently in force/u);
+    where(true);
+    risk([warning()]);
+    expect((await ask({ ...at, language: "en" })).ops).toEqual(["getWeatherRisk"]);
+    risk([]);
+    place("Musterstadt", "municipality", "05315000");
+    expect((await ask({ place: "Musterstadt", language: "en" })).ops).not.toContain("describeLocation");
+  });
+});
+
+describe("a weather watch waits on one warn cell", () => {
+  const watch = async (key: string, language = "en") => ask({ kind: "weather", key, language }, "watch_situation");
+  it("a Land, a Kreis and a region open none and ask for a town, in every language", async () => {
+    for (const language of LANGUAGES) {
+      const { text, s, ops } = await watch("Bayern", language);
+      expect(text).toMatch(/Bayern.*DWD.*check_weather_warnings/u);
+      expect(s).toMatchObject({ watchOpened: false, reason: "area_of_many_cells" });
+      expect(ops).toEqual([]);
+    }
+    for (const [key, name, kind] of [["NRW", "Nordrhein-Westfalen", "state"], ["Landkreis Muster", "Muster", "district"], ["LK Muster", "Muster", "district"], ["Oberbayern", "Oberbayern", "region"]] as const) {
+      place(name, kind, null);
+      const { s, ops } = await watch(key);
+      expect(s, key).toMatchObject({ watchOpened: false });
+      expect(ops).not.toContain("getWatch");
+    }
+  });
+  it("a town does, also one that is a Land or a Kreis of its own; a place watch may stand anywhere", async () => {
+    for (const [name, kind] of [["Hamburg", "municipality"], ["Musterstadt", "district"]] as const) {
+      place(name, kind, null);
+      expect((await watch(name)).ops, name).toContain("getWatch");
+    }
+    place("Muster", "district", null);
+    expect((await ask({ kind: "place", key: "Landkreis Muster", language: "en" }, "watch_situation")).ops).toContain("getWatch");
+  });
+});
