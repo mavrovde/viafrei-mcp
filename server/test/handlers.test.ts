@@ -2963,16 +2963,16 @@ describe("watch_situation on a charger named by a place: the nearest listed site
       expect(textOf(r).split("\n")[0]).toContain(`the nearest charging site with live occupancy, ${said} (0.5 km away), site id bnetza_lsr:52.52,13.40:1a6a`);
     }
   });
-  // #292 (round Q39 Würzburg): the finder's place grouping; a place is live by its status, its watch id is its siteId.
-  const place = (siteId: string, status: unknown, distanceM: number, sourceEnded = false) => ({ ...site(`rec-${siteId}`, null, distanceM), name: `Platz ${siteId}`,
+  // #292 (round Q39 Würzburg): the finder's place grouping; a place is live by its status, its watch id is its id.
+  const place = (siteId: string, status: unknown, distanceM: number, sourceEnded = false) => ({ ...site(`afir_x:${siteId}`, null, distanceM), name: `Platz ${siteId}`,
     place: { ...(ex<{ place?: Record<string, unknown> }[]>("listChargingOptions")[0]!.place ?? {}), siteId, siteIds: [siteId], status, sourceEnded } });
   const live = { free: 3, occupied: 2, outOfOrder: 0, total: 5, stale: false, observedAt: "2026-11-27T11:00:00Z" };
-  it("a place the finder shows live is watched by its siteId, though no record summary is live", async () => {
+  it("a place the finder shows live is watched by its id, though no record summary is live", async () => {
     serve("listChargingOptions", [place("p1", null, 300), place("p2", live, 900, true), place("p3", live, 1500)]);
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "p3", condition: {}, note: null });
     const r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
-    expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "p3" });
-    expect(textOf(r).split("\n")[0]).toContain("Platz p3 (1.5 km away), site id p3");
+    expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "afir_x:p3" });
+    expect(textOf(r).split("\n")[0]).toContain("Platz p3 (1.5 km away), site id afir_x:p3");
   });
   it("sites but none live: the refusal counts them (one, several, the API's count in radius)", async () => {
     serve("listChargingOptions", [place("p1", null, 300)]);
@@ -2996,7 +2996,19 @@ describe("watch_situation on a charger named by a place: the nearest listed site
     serve("listChargingOptions", [...[1, 2, 3, 4, 5, 6].map((i) => place(`d${i}`, null, i * 100)), place("p7", live, 900)]);
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "p7", condition: {}, note: null });
     await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
-    expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "p7" });
+    expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "afir_x:p7" });
+  });
+  it("a site id the API does not hold: search the station again, in every language", async () => {
+    mockServer.use(handlerFor("getWatch", () => problem(404, "not-found")));
+    const said = new Set<string>();
+    for (const language of ["de", "en", "ru", "bg", "uk", "ro", "tr"]) {
+      const r = await call("watch_situation", { kind: "charger", key: "828124aa-90f8", language });
+      expect(r).toMatchObject({ isError: true, _meta: { errorCode: "not_found" } });
+      expect(textOf(r)).toContain("find_charging_station");
+      expect(textOf(r)).toContain("828124aa-90f8");
+      said.add(textOf(r));
+    }
+    expect(said.size).toBe(7);
   });
   it("a site id is the key as given, with no search", async () => {
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "afir_alpha:cs-01-0001", condition: {}, note: null });
@@ -3021,10 +3033,18 @@ describe("watch_situation: the target is the platform's key, resolved from the p
     expect(await target("place", "51.34, 12.37")).toBe("51.34,12.37");
     expect(query("listPlaces")).toEqual([]);
   });
-  it("a station on the station the search finds, a station id as given; a region on its official key, a key as given", async () => {
+  it("a station on the station the search finds, a station code on its station; a region on its official key, a key as given", async () => {
     expect(await target("station", "Leipzig Hbf")).toBe("1:de:01002:9001");
     expect(query("listStations")).toEqual([{ q: "Leipzig Hbf", limit: "20", lang: "de" }]);
-    expect(await target("station", "8010205")).toBe("8010205");
+    // Production, 2026-12-31: a DHID as the board gives it was no key of a watch, though the board itself names it for one.
+    for (const code of ["8010205", "de:14612:28"]) {
+      calls.length = 0;
+      expect(await target("station", code)).toBe("1:de:01002:9001");
+      expect(query("listStations")).toEqual([{ code, limit: "1", lang: "de" }]);
+    }
+    calls.length = 0;
+    expect(await target("station", "1:de:14612:28")).toBe("1:de:14612:28");
+    expect(query("listStations")).toEqual([]);
     expect(await target("region", "Sachsen")).toBe("14");
     expect(await target("region", "14")).toBe("14");
     expect(await target("charger", "site-7")).toBe("site-7");
@@ -3034,6 +3054,9 @@ describe("watch_situation: the target is the platform's key, resolved from the p
     calls.length = 0;
     const r = await call("watch_situation", { kind: "station", key: "Nirgendwo", language: "de" });
     expect(r).toMatchObject({ isError: true, content: [{ type: "text", text: 'Die Haltestelle "Nirgendwo" kenne ich nicht. Bitte den Namen so nennen, wie er am Schild steht, am besten mit Ort (z. B. "Fulda Bahnhof", "München, Marienplatz"). Es wurde keine Beobachtung geöffnet.' }] });
+    expect(query("getWatch")).toEqual([]);
+    const code = await call("watch_situation", { kind: "station", key: "de:1:2", language: "en" });
+    expect(textOf(code)).toContain('stop called "de:1:2"');
     expect(query("getWatch")).toEqual([]);
     // A name that carries a town (get_departures' rule): no such stop in that town.
     mockServer.use(handlerFor("listPlaces", (url) => Response.json({ ...exampleOf("listPlaces"), data: url.searchParams.get("q") === "Berlin" ? [{ ...exampleOf<{ data: object[] }>("listPlaces").data[0], name: "Berlin", kind: "municipality" }] : [] })));

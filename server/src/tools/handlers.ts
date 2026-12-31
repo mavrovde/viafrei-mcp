@@ -3201,7 +3201,7 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
   const pos = await position({ place: key }, ctx);
   if (isResult(pos)) return pos;
   // The finder's read (#292, round Q39 Würzburg: the finder showed three live sites, the watch refused): its place
-  // grouping and its limit (the API's default page), where a place's live counts are its status and its watch id is its siteId, as its "Site id" line says.
+  // grouping and its limit (the API's default page), where a place's live counts are its status and its watch id is its id, as its "Site id" line says.
   const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: CHARGER_RADIUS_KM * 1000, group: "place" });
   const label = pos.label ?? key;
   const site = r.data.find(chargerLive);
@@ -3221,7 +3221,8 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
   for (const a of r.meta.attribution ?? []) creditPlace([a]);
   const name = site.name?.trim() || site.operator?.trim() || pick(language, { de: "Ladestandort", en: "charging site", ru: `зарядная станция`, bg: `зарядна станция`, uk: `зарядна станція`, ro: `stație de încărcare`, tr: `şarj istasyonu` });
   const away = kmText(site.distanceM ?? 0, language);
-  const id = site.place?.siteId ?? site.id;
+  // The record's whole id (family:key), which the watch is found by; the place's own key alone is not.
+  const id = site.id;
   return { target: id, resolved: { from: key, label: name, what: {
     de: `nächster Ladestandort mit Live-Belegung, ${name} (${away} entfernt), Standort-ID ${id}`,
     en: `the nearest charging site with live occupancy, ${name} (${away} away), site id ${id}`, ru: `ближайшая зарядная станция с занятостью в реальном времени, ${name} (в ${away}), ID станции ${id}`, bg: `най-близката зарядна станция със заетост в реално време, ${name} (на ${away}), ID на станцията ${id}`, uk: `найближча зарядна станція із зайнятістю в реальному часі, ${name} (за ${away}), ID станції ${id}`, ro: `cea mai apropiată stație de încărcare cu grad de ocupare în timp real, ${name} (la ${away}), ID stație ${id}`, tr: `anlık doluluk bildiren en yakın şarj istasyonu, ${name} (${away} uzaklıkta), istasyon kimliği ${id}`,
@@ -3262,6 +3263,10 @@ function manyCells(key: string, language: Language): CallToolResult {
   return toolResult(`${why} ${notOpenedLines()[language]}`, [], language, { structured: { watchOpened: false, reason: "area_of_many_cells" } });
 }
 
+function stopResolved(key: string, stop: T.Station): Resolved {
+  return { from: key, label: stop.name, what: { de: `Haltestelle ${stop.name}`, en: `the stop ${stop.name}`, ru: `остановка ${stop.name}`, bg: `спирка ${stop.name}`, uk: `зупинка ${stop.name}`, ro: `stația ${stop.name}`, tr: `${stop.name} durağı` } };
+}
+
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */
 async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promise<{ target: string; resolved?: Resolved; label?: string } | CallToolResult> {
   if (kind === "road") return { target: key.replace(/\s/g, "").toUpperCase() };
@@ -3279,7 +3284,13 @@ async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promis
   if (kind === "station" && !/^[\w:-]*\d[\w:-]*$/u.test(key)) {
     const { station: first, refusal } = await stationNamed(key, ctx, false);
     if (first === undefined) return refusal ?? stopNotFound(key, ctx);
-    return { target: first.id, resolved: { from: key, label: first.name, what: { de: `Haltestelle ${first.name}`, en: `the stop ${first.name}`, ru: `остановка ${first.name}`, bg: `спирка ${first.name}`, uk: `зупинка ${first.name}`, ro: `stația ${first.name}`, tr: `${first.name} durağı` } } };
+    return { target: first.id, resolved: stopResolved(key, first) };
+  }
+  if (kind === "station") {
+    // A code of the outside (DHID, EVA number) is looked up; the API's own id, as a listing gives it ("1:de:14612:28"), stands.
+    if (/^\d+:/u.test(key)) return { target: key };
+    const { station: coded } = await stationOf({ stop_id: key }, ctx);
+    return coded === undefined ? stopNotFound(key, ctx) : { target: coded.id, resolved: stopResolved(key, coded) };
   }
   if (kind === "charger" && !(/\d/u.test(key) && !/\s/u.test(key))) return chargerByPlace(key, ctx);
   if (kind === "region") {
@@ -3291,6 +3302,19 @@ async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promis
     return { target: code, resolved: { from: key, label: key, what: { de: `Region ${key}, AGS ${code}`, en: `the region ${key}, AGS ${code}`, ru: `регион ${key}, AGS ${code}`, bg: `регионът ${key}, AGS ${code}`, uk: `регіон ${key}, AGS ${code}`, ro: `regiunea ${key}, AGS ${code}`, tr: `${key} bölgesi, AGS ${code}` } } };
   }
   return { target: key };
+}
+
+/** A site id the API does not hold: one of an earlier answer may be out of use, so the way to a present one is said. */
+function chargerIdUnknown(key: string, language: Language): string {
+  return pick(language, {
+    de: `Einen Ladestandort mit der ID „${key}“ kenne ich nicht. Bitte die Station mit find_charging_station neu suchen und die ID von dort nehmen. Es wurde keine Beobachtung geöffnet.`,
+    en: `I know no charging site with the id "${key}". Please search the station again with find_charging_station and take the id from there. No watch was opened.`,
+    ru: `Зарядную станцию с ID «${key}» я не знаю. Найдите станцию снова через find_charging_station и возьмите ID оттуда. Наблюдение не открыто.`,
+    bg: `Не познавам зарядна станция с ID „${key}“. Потърсете станцията отново с find_charging_station и вземете ID оттам. Не е отворено наблюдение.`,
+    uk: `Зарядну станцію з ID «${key}» я не знаю. Знайдіть станцію знову через find_charging_station і візьміть ID звідти. Спостереження не відкрито.`,
+    ro: `Nu cunosc nicio stație de încărcare cu ID-ul „${key}”. Căutați din nou stația cu find_charging_station și luați ID-ul de acolo. Nu a fost deschisă nicio urmărire.`,
+    tr: `"${key}" kimlikli bir şarj istasyonu bilmiyorum. Lütfen istasyonu find_charging_station ile yeniden arayın ve kimliği oradan alın. İzleme açılmadı.`,
+  });
 }
 
 const watchSituation: Handler = async (args, ctx) => {
@@ -3312,9 +3336,10 @@ const watchSituation: Handler = async (args, ctx) => {
     condition: condition === undefined ? undefined : JSON.stringify(condition),
   });
   // A place with no DWD warn cell: a fact of the data, answered as today's server answers it, not an error.
-  const r = kind === "weather" && resolved.label !== undefined
+  const r = kind === "charger" || (kind === "weather" && resolved.label !== undefined)
     ? await asked.catch(orUnknown)
     : await asked;
+  if (r === null && kind === "charger") return toolError(chargerIdUnknown(key, language), "not_found");
   if (r === null) return toolResult(WEATHER_NO_CELL[language](resolved.label!), [], language, { structured: { watchOpened: false, reason: "no_warn_cell" } });
   const id = ctx.watches.add({ watchId: r.data.watchId, uri: r.data.uri, kind: r.data.kind, key: r.data.key }, key);
   // A place is said by its name, as it was asked; a station named in words by the station's own name, never its id

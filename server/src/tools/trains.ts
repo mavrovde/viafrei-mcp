@@ -19,7 +19,7 @@ import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
 import { alsoNamed, beyondTimetable, noTimetable } from "./departure-words.js";
-import { onlyStationWords, stationNamed } from "./named-place.js";
+import { stationNamed } from "./named-place.js";
 import { dateFormat } from "../formatters.js";
 
 /** The live source of the API's refresher that fetches DB Timetables boards. */
@@ -319,9 +319,6 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   const eva = str(args["eva_no"]);
   const name = str(args["station"]);
   if (eva === undefined && name === undefined) return toolError(COPY()[language].needStation, "invalid_input");
-  if (eva === undefined && name !== undefined && onlyStationWords(name)) {
-    return toolError(pick(language, { de: `„${name}“ nennt keine Stadt, und fast jede Stadt hat einen. Welcher Bahnhof ist gemeint? Bitte die Person fragen und mit der Stadt erneut aufrufen, zum Beispiel {"station": "Köln Hbf"}.`, en: `"${name}" names no town, and almost every town has one. Which station is meant? Please ask the person and call again with the town, for example {"station": "Köln Hbf"}.`, ru: `«${name}» не называет города, а такой есть почти в каждом. Какой вокзал имеется в виду? Спросите человека и вызовите снова с городом, например {"station": "Köln Hbf"}.`, bg: `„${name}“ не посочва град, а почти всеки град има такава. Коя гара се има предвид? Попитайте човека и извикайте отново с града, например {"station": "Köln Hbf"}.`, uk: `«${name}» не називає міста, а такий є майже в кожному. Який вокзал мається на увазі? Запитайте людину й викличте знову з містом, наприклад {"station": "Köln Hbf"}.`, ro: `„${name}” nu numește un oraș, și aproape fiecare oraș are una. Care gară este? Întrebați persoana și apelați din nou cu orașul, de exemplu {"station": "Köln Hbf"}.`, tr: `"${name}" bir şehir adı içermiyor ve neredeyse her şehirde bir tane var. Hangi istasyon kastediliyor? Kişiye sorun ve şehirle yeniden çağırın, örneğin {"station": "Köln Hbf"}.` }), "invalid_input");
-  }
   // Only the DB stations of a name, as today's server resolves a train station (the API's railway).
   if (eva !== undefined) {
     const known = await ctx.api.get<T.Station[]>("listStations", { code: eva, limit: 1, railway: "true" });

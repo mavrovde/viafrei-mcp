@@ -138,13 +138,21 @@ describe("N5: the register's places say so, and its release once", () => {
 
 describe("N6: the site ids a charger watch takes, for the numbered places that report a status", () => {
   it("one line, by line number; a place with no status is not offered", async () => {
-    const { text } = await run([site("A", place({ siteId: "afir_alpha:cs-1" })), site("B", place({ siteId: "x", status: null })), site("C", place({ siteId: "afir_beta:cs-3" }))]);
+    // Production, 2026-12-31: a place's own key has no family, and the API finds no site to watch by it.
+    const named = (name: string, id: string, p: object): object => ({ ...(site(name, place(p)) as object), id });
+    const { text } = await run([named("A", "afir_alpha:cs-1", { siteId: "cs-1" }), named("B", "x", { status: null }), named("C", "afir_beta:cs-3", { siteId: "cs-3" })] as never);
     expect(text).toContain('Site id for watch_situation (kind "charger"): 1 = afir_alpha:cs-1; 3 = afir_beta:cs-3');
-    expect((await run([site("A", place({ siteId: "s" }))], {}, {}, "de")).text).toContain('Standort-ID für watch_situation (kind "charger"): 1 = s');
+    expect((await run([named("A", "s", {})] as never, {}, {}, "de")).text).toContain('Standort-ID für watch_situation (kind "charger"): 1 = s');
     expect((await run([site("B", place({ status: null }))])).text).not.toContain("watch_situation");
   });
+  it("structuredContent gives no id a watch does not take", async () => {
+    const { r } = await run([{ ...(site("A", place({ siteId: "cs-1", siteIds: ["cs-1", "cs-2"] })) as object), id: "afir_alpha:cs-1" } as never]);
+    const row = (r.structuredContent as { sites: Record<string, unknown>[] }).sites[0]!;
+    expect(row["siteId"]).toBe("afir_alpha:cs-1");
+    expect(row).not.toHaveProperty("siteIds");
+  });
   it("structuredContent gives each place its id, address, plugs, price and status", async () => {
-    const { r } = await run([site("A", place())]);
+    const { r } = await run([{ ...(site("A", place()) as object), id: "afir_alpha:cs-01-0001" } as never]);
     expect((r.structuredContent as { sites: Record<string, unknown>[] }).sites[0]).toMatchObject({ name: "A", siteId: "afir_alpha:cs-01-0001", address: { street: "Herborner Str." }, price: { amount: 0.57 }, status: { free: 2 }, fromRegister: false });
   });
 });
