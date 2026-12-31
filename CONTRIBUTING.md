@@ -113,10 +113,16 @@ viafrei-database 00:37, viafrei-mcp 02:47, viafrei-api 05:17.
   (`scripts/mutation-repeat.sh`).
 - A red night opens one issue, "The night is red: Mutation nightly", or comments
   it while it is open. The next green run closes it.
-- **A red night stops every release**, and so does one that did not run for 48
-  hours or never ran. There is no exception. Repair it on `main`, repeat its red
-  parts there, and release then:
-  `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
+- **A release goes out when it is ready; the nights are its insurance.** It waits
+  for no night. Only a fault a night found stops it, because a known fault is not
+  ready: repair it on `main`, repeat the red parts there, and release then:
+  `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`. That holds
+  until a later run is green, however old the finding is and whatever was cut or
+  cancelled since.
+- **Everything else is a notice** in the summary of the release's job, and the
+  release goes on: a night that never ran, is still running, was cut, was cancelled
+  or lost its machine, a last green night older than 48 hours, an answer GitHub
+  does not give.
 - A finding is not repeated away: on its own commit the repeat is refused. (A whole
   night by hand, and GitHub's own "Re-run", judge everything or the failed jobs
   anew and are not refused.) On any
@@ -124,8 +130,8 @@ viafrei-database 00:37, viafrei-mcp 02:47, viafrei-api 05:17.
   may have moved.
 
 A green night speaks for the commit it ran on. A release may hold changes merged
-since, which no night has seen yet; the next one judges them, and a finding then
-stops the release after.
+since, which no night has seen yet; the next one judges them, and what it finds
+then stops the release after.
 
 ## Running it
 
@@ -190,13 +196,13 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
    this: its test only proves that the generated town lists were not edited by
    hand, not that the register has not moved on. Where it fails, rerun the script
    as its header says and merge that change first. Then merge the release pull
-   request with a merge commit once CI is green **and no night is red** (no issue
-   "The night is red" is open, and the newest night on `main` is younger than 48
-   hours): the `tag` job refuses otherwise, and the release commit is on `main`
+   request with a merge commit once CI is green **and no night has an open
+   fault** (an open issue "The night is red" says whether it found one): the `tag`
+   job refuses otherwise, and the release commit is on `main`
    by then.
 3. **Tag.** On that merge's CI success, release-please writes a draft release,
    and the `tag` job checks CI passed on the release commit
-   (`scripts/ci-gate.mjs`) and no night is red (`scripts/night.sh clear`), pushes the annotated tag `vX.Y.Z` on it, and
+   (`scripts/ci-gate.mjs`) and no night has an open fault (`scripts/night.sh clear`), pushes the annotated tag `vX.Y.Z` on it, and
    dispatches `publish.yml` **on the tag**. A tag pushed with
    `GITHUB_TOKEN` starts no workflow, so the dispatch is what starts the release;
    it runs on the tag (viafrei-api dispatches on `main`) so npm provenance and the
@@ -206,7 +212,7 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
 4. **Release** (`publish.yml`, named `Release`; the file name stays because npm's
    trusted publisher is bound to it). The gate first: an annotated tag of `main`,
    both versions equal to it, CI green on its commit (`scripts/release-gate.sh`),
-   no night red (`scripts/night.sh clear`).
+   no night with an open fault (`scripts/night.sh clear`).
    CI has tested exactly these files, so its
    tests are not repeated. Then the server against the real API. Only when that has
    succeeded, side by side:
@@ -249,11 +255,12 @@ reports it and judges only the newest tag.
   `gh workflow run publish.yml --ref vX.Y.Z`.
 - *Image or release page failed*: `gh workflow run image.yml --ref vX.Y.Z`, or
   `gh workflow run release-page.yml -f tag=vX.Y.Z`.
-- *A night is red* (the `tag` job refuses and names the run, before the tag
-  exists). What was at fault decides:
-  - *Only a test, or the machine.* Repair the test on `main`, repeat the red parts
-    there ("What runs at night"), and once that is green re-run the failed job: the
-    program of the release commit is the one the night passed.
+- *A night found a fault* (the `tag` job refuses and names the run, before the tag
+  exists; a night that was only cut stops nothing). What was at fault decides:
+  - *Only a test.* Repair the test on `main`, repeat the red parts
+    there ("What runs at night"), and once that is green re-run the failed job, as
+    long as only the test was repaired since: then the program of the release commit
+    is the one the night passed.
   - *The program.* Do not re-run the job: it would tag the old commit, with the
     fault in it, behind a green gate. A pull request repairs the program and
     reverts the release commit (the versions, `CHANGELOG.md`, the manifest,

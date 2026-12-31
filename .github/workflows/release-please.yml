@@ -4,7 +4,7 @@
 #                 writes a DRAFT release (a draft creates no tag); otherwise
 #                 it does nothing.
 #   tag           scripts/ci-gate.mjs checks the release commit's CI result
-#                 again and scripts/night.sh that no night is red, the annotated tag vX.Y.Z is created on the release
+#                 again and scripts/night.sh that no night has an open fault, the annotated tag vX.Y.Z is created on the release
 #                 commit and pushed, and publish.yml is started on that tag
 #                 as a run of its own (workflow_dispatch, --ref vX.Y.Z). That run
 #                 is the release: the e2e against the real API before anything is
@@ -98,7 +98,7 @@ jobs:
         run: |
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.mjs "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
-      - name: No night is red
+      - name: No night has an open fault
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

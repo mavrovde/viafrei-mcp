@@ -67,6 +67,28 @@ function outOfOrder(text, texts) {
     return undefined;
 }
 const CHECKED = ['gate', 'server-e2e-api'];
+/** The steps of the night that judge the code: one of them red is a finding, which stops a release. */
+const JUDGING = ['The mutants of the shard', 'Mutation testing', '5 days later', '70 days later', '400 days later'];
+
+/** Each step of a night is a judging one, or has a name that scripts/night.sh knows as no finding (its BROKEN, read from it). */
+export function stepFaults(texts, script) {
+    const reportStep = /^REPORT_STEP='(.+)'$/mu.exec(script)?.[1];
+    const pattern = /^BROKEN="(.+)"$/mu.exec(script)?.[1];
+    if (reportStep === undefined || pattern === undefined) return ['scripts/night.sh does not say which steps are no finding'];
+    const broken = new RegExp(pattern.replace('$REPORT_STEP', () => reportStep).replaceAll('\\$', () => '$'), 'u');
+    const out = [];
+    const judged = new Set();
+    for (const step of texts.flatMap((t) => t.split(/^ {6}- /mu).slice(1))) {
+        const uses = /^(?: {8})?uses: (\S+)/mu.exec(step)?.[1];
+        // GitHub calls an action without a name "Run <action>"; a command without one is never known.
+        const name = /^(?: {8})?name: (.+)$/mu.exec(step)?.[1] ?? (uses === undefined ? '' : `Run ${uses}`);
+        if (JUDGING.includes(name) && uses === undefined) judged.add(name);
+        else if (!broken.test(name)) out.push(`the step '${name}' neither judges nor says that it does not`);
+    }
+    for (const name of JUDGING) if (!judged.has(name)) out.push(`no step '${name}' judges`);
+    return out;
+}
+
 /** The commands of a heavy test: a night's alone (scripts/night.sh). */
 const HEAVY = ['scripts/mutation.mjs', 'npm run mutation', 'shifted-clock.mjs', 'workflows/mutation.yml'];
 
@@ -151,6 +173,7 @@ function faults(files) {
     if ((night.match(/: write/gu) ?? []).length !== 2 || !red.includes('      issues: write ') || !red.includes('      actions: write ')) out.push('mutation-nightly.yml: more than the report may write');
     // GitHub calls a command without a name "Run <its first line>", and night.sh would read "Run scripts/x" as an action.
     for (const name of ['mutation-nightly.yml', 'mutation.yml']) if (/^ {6}- run:/mu.test(files[name] ?? '')) out.push(`${name}: a command has no name`);
+    out.push(...stepFaults([night, files['mutation.yml'] ?? ''], read('scripts/night.sh')));
     for (const [name, text] of Object.entries(files)) if (/gh workflow run mutation/u.test(text.replace(/^ *#.*$/gmu, ''))) out.push(`${name} starts the run of every mutant`);
     return out;
 }
@@ -191,6 +214,9 @@ console.log('the wiring of CI and the release');
         ['a red later day nobody hears of', 'opens no issue', plant('mutation-nightly.yml', ' later-days=${{ needs.later-days.result }}', '')],
         ['a second right to write', 'more than the report', plant('mutation-nightly.yml', '  actions: read # the earlier', '  actions: write # the earlier')],
         ['a command without a name', 'a command has no name', plant('mutation-nightly.yml', '      - name: 5 days later\n        run:', '      - run:')],
+        ['a plan that reads as a finding', "'The plan, every mutant or", plant('mutation.yml', '- name: Prepare the plan,', '- name: The plan,')],
+        ['a named upload that reads as a finding', "'The shard' neither judges", plant('mutation.yml', '      - uses: actions/upload-artifact', '      - name: The shard\n        uses: actions/upload-artifact')],
+        ['a judging step that is no finding', "no step 'The mutants of the shard' judges", plant('mutation.yml', '- name: The mutants of the shard\n', '- name: Prepare the mutants of the shard\n')],
         ['a night that does not judge the change by itself', 'missing or out of order', plant('mutation.yml', 'mutation-plan.json "" "$SINCE"', 'mutation-plan.json')],
         ['a shard whose folder is lost', 'lose its folder', plant('mutation.yml', '"mutation-shard/mutation-shard-$SHARD"', 'mutation-shard')],
         ['a repeat that forgets what passed', 'missing or out of order', plant('mutation.yml', 'cp -R "$RUNNER_TEMP/kept/." mutation/', 'true')],
