@@ -11,6 +11,7 @@ import type { WeatherWarning } from "../api/types.js";
 import type { DataMeta } from "../api/client.js";
 import type { Language } from "../presentation.js";
 import { pluralRules } from "../formatters.js";
+import { doubtWords, type Doubt } from "./certainty.js";
 
 /** Today's look-ahead: warnings in force now and those starting within these hours. */
 export const LOOKAHEAD_HOURS = 24;
@@ -38,6 +39,118 @@ export function noWarning(language: Language, around: string, minLevel: number, 
   }
   return pick(language, { de: `Für ${around} liegt derzeit keine amtliche Wetterwarnung des DWD vor (geprüft für jetzt und die nächsten ${LOOKAHEAD_HOURS} Stunden). Das ist keine Entwarnung für die weitere Strecke: Warnungen gelten je Gebiet und können kurzfristig neu herausgegeben werden.`, en: `No official DWD weather warning is currently in force for ${around} (checked for now and the next ${LOOKAHEAD_HOURS} hours). That is not an all-clear for the rest of the route: warnings are issued per area and can be published at short notice.`, ru: `Для ${around} сейчас нет официального предупреждения DWD о погоде (проверено на сейчас и следующие ${LOOKAHEAD_HOURS} ч). Это не отбой для остального маршрута: предупреждения действуют по территориям и могут быть выпущены в короткий срок.`, bg: `За ${around} в момента няма официално метеорологично предупреждение на DWD (проверено за сега и следващите ${LOOKAHEAD_HOURS} часа). Това не е отбой за останалата част от маршрута: предупрежденията важат по райони и могат да бъдат издадени в кратък срок.`, uk: `Для ${around} зараз немає офіційного погодного попередження DWD (перевірено на зараз і наступні ${LOOKAHEAD_HOURS} год). Це не відбій для решти маршруту: попередження діють за територіями й можуть бути видані за короткий час.`, ro: `Pentru ${around} nu este în vigoare acum nicio avertizare meteo oficială DWD (verificat pentru acum și următoarele ${LOOKAHEAD_HOURS} ${roDe(LOOKAHEAD_HOURS)}ore). Aceasta nu înseamnă că restul traseului este sigur: avertizările se emit pe zone și pot fi publicate cu puțin timp înainte.`, tr: `${around} için şu anda resmî bir DWD hava uyarısı yok (şu an ve sonraki ${LOOKAHEAD_HOURS} saat için kontrol edildi). Bu, güzergâhın geri kalanı için bir tehlike yok anlamına gelmez: uyarılar bölge bazında verilir ve kısa sürede yayımlanabilir.` });
 }
+
+/** Whether a place's kind is an area: the DWD warns by municipality and coast, a large city by its parts, so one point does not speak for it. */
+export const isArea = (kind: string | undefined): boolean => ["municipality", "district", "region", "island", "state"].includes(kind ?? "");
+
+/** What an answer about an area asked at one point says of the rest of it. */
+export const onePointOf = (language: Language, name: string): string => pick(language, {
+  de: `Geprüft an einem Punkt von ${name}: Der DWD warnt je Gemeinde, in großen Städten je Stadtteil. Anderswo in ${name} können andere Warnungen gelten; eine genaue Adresse oder ein Ortsteil gibt die Antwort dafür.`,
+  en: `Checked at one point of ${name}: the DWD warns by municipality, in large cities by city district. Elsewhere in ${name} other warnings may be in force; an exact address or a district gives the answer for it.`,
+  ru: `Проверено в одной точке (${name}): DWD предупреждает по общинам, в больших городах — по районам. В других частях могут действовать другие предупреждения; для них назовите точный адрес или часть города.`,
+  bg: `Проверено в една точка (${name}): DWD предупреждава по общини, в големите градове — по квартали. На други места там може да са в сила други предупреждения; за тях посочете точен адрес или квартал.`,
+  uk: `Перевірено в одній точці (${name}): DWD попереджає за громадами, у великих містах — за районами. В інших частинах можуть діяти інші попередження; для них назвіть точну адресу або частину міста.`,
+  ro: `Verificat într-un singur punct (${name}): DWD avertizează pe comune, iar în orașele mari pe cartiere. În alte părți pot fi în vigoare alte avertizări; pentru ele indicați o adresă exactă sau un cartier.`,
+  tr: `Tek bir noktada kontrol edildi (${name}): DWD belediyelere, büyük şehirlerde semtlere göre uyarı verir. Diğer yerlerinde başka uyarılar geçerli olabilir; onlar için tam bir adres ya da semt belirtin.`,
+});
+
+/** A point that may lie outside Germany: the warnings held are Germany's, and none there says nothing. */
+export const outsideCoverage = (language: Language, around: string): string => pick(language, {
+  de: `${around} liegt möglicherweise außerhalb Deutschlands. Die amtlichen Warnungen des DWD gelten nur für Deutschland; ob dort eine Wetterwarnung gilt, kann ich nicht sagen. Das ist keine Entwarnung: Bitte den Wetterdienst des Landes fragen.`,
+  en: `${around} may lie outside Germany. The DWD's official warnings cover Germany only, so I cannot say whether a weather warning is in force there. This is not an all-clear: please ask that country's weather service.`,
+  ru: `${around}: эта точка, возможно, находится за пределами Германии. Официальные предупреждения DWD действуют только для Германии, поэтому я не могу сказать, есть ли там предупреждение о погоде. Это не означает, что опасности нет: спросите метеослужбу той страны.`,
+  bg: `${around}: тази точка може да е извън Германия. Официалните предупреждения на DWD важат само за Германия, затова не мога да кажа дали там е в сила предупреждение за времето. Това не означава, че няма опасност: попитайте метеорологичната служба на съответната страна.`,
+  uk: `${around}: ця точка, можливо, лежить за межами Німеччини. Офіційні попередження DWD діють лише для Німеччини, тому я не можу сказати, чи є там попередження про погоду. Це не означає, що небезпеки немає: запитайте метеослужбу тієї країни.`,
+  ro: `${around}: acest punct se poate afla în afara Germaniei. Avertizările oficiale DWD sunt valabile numai pentru Germania, așa că nu pot spune dacă acolo este în vigoare o avertizare meteo. Aceasta nu înseamnă că nu există pericol: întrebați serviciul meteorologic al țării respective.`,
+  tr: `${around}: bu nokta Almanya dışında olabilir. DWD'nin resmî uyarıları yalnızca Almanya için geçerlidir; bu yüzden orada bir hava uyarısı olup olmadığını söyleyemem. Bu, tehlike yok demek değildir: lütfen o ülkenin meteoroloji servisine sorun.`,
+});
+
+/** Beside the warnings shown, where the data behind them is old or was read in part. */
+export const maybeMore = (language: Language, doubt: Doubt): string => {
+  const why = doubtWords(doubt, language);
+  return pick(language, {
+    de: `Es kann weitere Warnungen geben: ${why}.`, en: `There may be more warnings: ${why}.`, ru: `Предупреждений может быть больше: ${why}.`, bg: `Възможно е да има още предупреждения: ${why}.`,
+    uk: `Попереджень може бути більше: ${why}.`, ro: `Pot exista și alte avertizări: ${why}.`, tr: `Başka uyarılar da olabilir: ${why}.`,
+  });
+};
+
+/** What an answer that shows no warning says: `none` where the data is current and whole, else that the present state is not known; `below` is the line for what the level asked hides. */
+export function noneShown(language: Language, around: string, minLevel: number, doubt: Doubt | undefined, none: string, below: string | null): string[] {
+  if (doubt === undefined) return [none];
+  const why = doubtWords(doubt, language);
+  const least = minLevel > 1 ? pick(language, { de: ` ab Stufe ${minLevel}`, en: ` at level ${minLevel} or above`, ru: ` уровня ${minLevel} и выше`, bg: ` от ниво ${minLevel} нагоре`, uk: ` рівня ${minLevel} і вище`, ro: ` de la nivelul ${minLevel} în sus`, tr: ` (${minLevel}. seviye ve üzeri)` }) : "";
+  return [pick(language, {
+    de: `Ob für ${around} gerade eine amtliche Wetterwarnung des DWD${least} gilt, kann ich nicht sagen: ${why}. Das ist keine Entwarnung; den aktuellen Stand zeigt der DWD selbst (dwd.de).`,
+    en: `I cannot say whether an official DWD weather warning${least} is in force for ${around} at present: ${why}. This is not an all-clear; the DWD itself shows the current state (dwd.de).`,
+    ru: `Я не могу сказать, действует ли сейчас официальное предупреждение DWD о погоде${least} (${around}): ${why}. Это не означает, что опасности нет; текущее состояние показывает сама DWD (dwd.de).`,
+    bg: `Не мога да кажа дали в момента е в сила официално предупреждение на DWD за времето${least} (${around}): ${why}. Това не означава, че няма опасност; актуалното състояние показва самата DWD (dwd.de).`,
+    uk: `Я не можу сказати, чи діє зараз офіційне попередження DWD про погоду${least} (${around}): ${why}. Це не означає, що небезпеки немає; поточний стан показує сама DWD (dwd.de).`,
+    ro: `Nu pot spune dacă în prezent este în vigoare o avertizare meteo oficială DWD${least} (${around}): ${why}. Aceasta nu înseamnă că nu există pericol; starea actuală o arată DWD (dwd.de).`,
+    tr: `Şu anda resmî bir DWD hava uyarısı${least} olup olmadığını söyleyemem (${around}): ${why}. Bu, tehlike yok demek değildir; güncel durumu DWD'nin kendisi gösterir (dwd.de).`,
+  }), ...(below === null ? [] : [below])];
+}
+
+/** How many warnings of a point the level asked hides, where the rest is not known. */
+export const belowLevel = (language: Language, hidden: number, minLevel: number): string => pick(language, {
+  de: `Bekannte Warnungen unterhalb der Stufe ${minLevel}, hier nicht gezeigt: ${hidden}.`, en: `Warnings known below level ${minLevel}, not shown here: ${hidden}.`, ru: `Известных предупреждений ниже уровня ${minLevel}, здесь не показано: ${hidden}.`,
+  bg: `Известни предупреждения под ниво ${minLevel}, непоказани тук: ${hidden}.`, uk: `Відомих попереджень нижче рівня ${minLevel}, тут не показано: ${hidden}.`, ro: `Avertizări cunoscute sub nivelul ${minLevel}, neafișate aici: ${hidden}.`,
+  tr: `${minLevel}. seviyenin altında bilinen, burada gösterilmeyen uyarılar: ${hidden}.`,
+});
+
+/** The head of a whole Land's answer. */
+export const landHead = (language: Language, land: string, events: number, minLevel: number): string => {
+  const least = Math.max(minLevel, 1);
+  return events === 0 ? pick(language, {
+    de: `${land}, das ganze Land: Zurzeit gilt keine amtliche Wetterwarnung des DWD ab Stufe ${least}.`,
+    en: `${land}, the whole Land: no official DWD weather warning at level ${least} or above is in force at present.`,
+    ru: `${land}, вся земля: сейчас не действует ни одно официальное предупреждение DWD о погоде уровня ${least} и выше.`,
+    bg: `${land}, цялата провинция: в момента не е в сила официално предупреждение на DWD за времето от ниво ${least} нагоре.`,
+    uk: `${land}, уся земля: зараз не діє жодне офіційне попередження DWD про погоду рівня ${least} і вище.`,
+    ro: `${land}, întregul land: în prezent nu este în vigoare nicio avertizare meteo oficială DWD de la nivelul ${least} în sus.`,
+    tr: `${land}, eyaletin tamamı: şu anda ${least}. seviye ve üzerinde resmî bir DWD hava uyarısı yürürlükte değil.`,
+  }) : pick(language, {
+    de: `${land}, das ganze Land: amtliche Wetterwarnungen des DWD, die jetzt gelten, nach Ereignis:`,
+    en: `${land}, the whole Land: the official DWD weather warnings in force now, by event:`,
+    ru: `${land}, вся земля: официальные предупреждения DWD о погоде, действующие сейчас, по видам:`,
+    bg: `${land}, цялата провинция: официалните предупреждения на DWD за времето, които са в сила сега, по вид:`,
+    uk: `${land}, уся земля: офіційні попередження DWD про погоду, що діють зараз, за видами:`,
+    ro: `${land}, întregul land: avertizările meteo oficiale DWD în vigoare acum, pe fenomene:`,
+    tr: `${land}, eyaletin tamamı: şu anda yürürlükte olan resmî DWD hava uyarıları, olaya göre:`,
+  });
+};
+
+/** One event of a Land: its name, the highest level of its warnings, how many of them and warn cells, whatever their level, and the latest end. */
+export const landEventWords = (language: Language, event: string | null, e: { level: number; notices: number; cells: number }, until: string | null): string => {
+  const name = event ?? pick(language, { de: "ohne Angabe des Ereignisses", en: "event not named", ru: "вид не указан", bg: "видът не е посочен", uk: "вид не вказано", ro: "fenomen nespecificat", tr: "olay belirtilmemiş" });
+  const end = until === null ? "" : pick(language, { de: `, längstens bis ${until}`, en: `, at the latest until ${until}`, ru: `, самое позднее до ${until}`, bg: `, най-късно до ${until}`, uk: `, щонайпізніше до ${until}`, ro: `, cel târziu până la ${until}`, tr: `, en geç ${until} saatine kadar` });
+  return `${name}: ${pick(language, {
+    de: `höchste Stufe ${e.level} von 4; Warnungen aller Stufen: ${e.notices}, Warnzellen (Gemeinden, Stadtteile): ${e.cells}`,
+    en: `highest level ${e.level} of 4; warnings of every level: ${e.notices}, warn cells (municipalities, city districts): ${e.cells}`,
+    ru: `наивысший уровень ${e.level} из 4; предупреждений всех уровней: ${e.notices}, ячеек предупреждений (общин, районов города): ${e.cells}`,
+    bg: `най-високо ниво ${e.level} от 4; предупреждения от всички нива: ${e.notices}, клетки за предупреждения (общини, квартали): ${e.cells}`,
+    uk: `найвищий рівень ${e.level} з 4; попереджень усіх рівнів: ${e.notices}, комірок попереджень (громад, районів міста): ${e.cells}`,
+    ro: `cel mai înalt nivel ${e.level} din 4; avertizări de toate nivelurile: ${e.notices}, celule de avertizare (comune, cartiere): ${e.cells}`,
+    tr: `en yüksek seviye ${e.level}/4; tüm seviyelerdeki uyarılar: ${e.notices}, uyarı hücreleri (belediye, semt): ${e.cells}`,
+  })}${end}`;
+};
+
+/** How many events the level asked hides: those whose highest level lies below it. */
+export const landHidden = (language: Language, hidden: number, minLevel: number): string => pick(language, {
+  de: `Ereignisse, deren höchste Stufe unter ${minLevel} liegt, hier nicht gezeigt: ${hidden}.`, en: `Events whose highest level is below ${minLevel}, not shown here: ${hidden}.`, ru: `Видов, наивысший уровень которых ниже ${minLevel}, здесь не показано: ${hidden}.`,
+  bg: `Видове, чието най-високо ниво е под ${minLevel}, непоказани тук: ${hidden}.`, uk: `Видів, найвищий рівень яких нижчий за ${minLevel}, тут не показано: ${hidden}.`,
+  ro: `Fenomene al căror nivel maxim este sub ${minLevel}, neafișate aici: ${hidden}.`, tr: `En yüksek seviyesi ${minLevel} altında kalan, burada gösterilmeyen olaylar: ${hidden}.`,
+});
+
+/** What a Land's answer does not hold, and where the detail is. */
+export const landNote = (language: Language): string => pick(language, {
+  de: "Nicht enthalten: Vorabinformationen (Stufe 0) und Warnungen, die erst später beginnen. Das ist keine Entwarnung; eine Frage nach einem Ort zeigt, was dort gilt und in den nächsten 24 Stunden beginnt.",
+  en: "Not included: advance notices (level 0) and warnings that begin later. This is not an all-clear; a question about one town shows what is in force there and what begins in the next 24 hours.",
+  ru: "Не включены предварительные сообщения (уровень 0) и предупреждения, которые начнутся позже. Это не означает, что опасности нет; вопрос об одном городе покажет, что действует там и что начнётся в ближайшие 24 часа.",
+  bg: "Не са включени предварителните съобщения (ниво 0) и предупрежденията, които започват по-късно. Това не означава, че няма опасност; въпрос за един град показва какво е в сила там и какво започва в следващите 24 часа.",
+  uk: "Не враховано попередні повідомлення (рівень 0) і попередження, які почнуться пізніше. Це не означає, що небезпеки немає; запитання про одне місто покаже, що діє там і що почнеться в найближчі 24 години.",
+  ro: "Nu sunt incluse informările prealabile (nivelul 0) și avertizările care încep mai târziu. Aceasta nu înseamnă că nu există pericol; o întrebare despre o localitate arată ce este în vigoare acolo și ce începe în următoarele 24 de ore.",
+  tr: "Ön bilgiler (0. seviye) ve daha sonra başlayacak uyarılar dahil değildir. Bu, tehlike yok demek değildir; tek bir yer sorulursa orada neyin geçerli olduğu ve önümüzdeki 24 saatte neyin başlayacağı görülür.",
+});
 
 /** "2 amtliche Meldungen für Dresden, höchste Stufe 3 von 4:"; a level 0 alone is an advance notice. */
 export function warningsHead(language: Language, around: string, shown: readonly WeatherWarning[]): string {

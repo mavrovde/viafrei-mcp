@@ -34,12 +34,13 @@ import { forVehicle, limitsUnsaid, nearestM, sectionsData, sectionsText, worksNo
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
-import { aroundText, asSummary, byLevel, LOOKAHEAD_HOURS, MIN_LEVEL, noWarning, summaryCredit, warningsHead } from "./weather-words.js";
+import { aroundText, asSummary, belowLevel, byLevel, isArea, landEventWords, landHead, landHidden, landNote, LOOKAHEAD_HOURS, maybeMore, MIN_LEVEL, noneShown, noWarning, onePointOf, outsideCoverage, summaryCredit, warningsHead } from "./weather-words.js";
 import { findSpeedCameras } from "./speed-cameras.js";
 import { getTrainDepartures } from "./trains.js";
-import { lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
+import { isKreis, lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
 import { abroadAnswer, lookUp, stationNamed, townIn, type NamedStation } from "./named-place.js";
-import { landOf, regionOf, type Region } from "./region.js";
+import { landOf, landOfPlace, regionOf, type Region } from "./region.js";
+import { doubtOf, whereabouts, type Doubt } from "./certainty.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
 import { findCityParking } from "./city-lists.js";
@@ -53,7 +54,7 @@ import { factsNotKnown, rulesNote, withRule } from "./car-park-words.js";
 import { exitCarParkLines, exitCarParks, exitCarParksData, readExitCarParks } from "./exit-car-parks.js";
 import { factsData, nearStreetName, poiData, poiFacts } from "./place-facts.js";
 import { addressAnswer, normalizeName, objectsAt, objectsData } from "./address-words.js";
-import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
+import { hasEnglish, hazardLabel, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
 import { notKnown, wordOf } from "./closed-list.js";
 import { dateFormat } from "../formatters.js";
@@ -2729,14 +2730,30 @@ async function areaCode(args: Args, ctx: ToolContext): Promise<Pick<Region, "cod
  */
 const checkWeatherWarnings: Handler = async (args, ctx) => {
   const { language } = ctx;
+  const asked = num(args["lat"]) === undefined || num(args["lon"]) === undefined ? str(args["place"]) : undefined;
+  // A Land is asked as a whole: its middle point says nothing of its other places.
+  const named = asked === undefined ? undefined : landOf(asked, language);
+  if (named !== undefined && !named.town) return landWarnings(named, args, ctx);
   const pos = await position(args, ctx);
   if (isResult(pos)) return pos;
+  // The search knows a Land by other names too ("NRW").
+  const land = named ?? landOfPlace(pos, language);
+  if (land !== undefined && !land.town) return landWarnings(land, args, ctx);
   // Every warning the API holds for now and the look-ahead; the level is applied here, so the ones it
   // hides are counted and said, as today's server says them.
   const r = await ctx.api.get<T.WeatherRiskData>("getWeatherRisk", { at: atParam(pos.at) });
   const minLevel = num(args["min_level"]) ?? MIN_LEVEL;
   const around = aroundText(pos.label, pos.at);
   const { shown, hidden } = byLevel(r.data.warnings, minLevel);
+  // "No warning" is an answer only where warnings are given: in Germany. A place with an official key lies in it.
+  const place = r.data.warnings.length === 0 && (pos.code === undefined || pos.code === null) ? await whereabouts(pos.at, ctx) : undefined;
+  if (place?.lies === "maybe_outside") return toolResult(outsideCoverage(language, around), [place.meta], language, { structured: { place: around, available: false, mayLieOutsideGermany: true } });
+  // A city that is a Land: what is in force elsewhere in it, at the level asked.
+  if (land !== undefined && shown.length === 0) {
+    const whole = await landWarnings(land, args, ctx, true);
+    if (whole !== undefined) return whole;
+  }
+  const notes = isArea(pos.kind) ? [onePointOf(language, pos.name ?? around)] : [];
   const now = new Date();
   // The road-surface forecast beside the warnings, as its own last block; a run older than 24 h is one sentence
   // and credits nothing of it.
@@ -2746,26 +2763,27 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   // The sources of the warnings: the ones the shown ones name and any other feed credited in the same line, else every
   // source of the read but the road forecast's and other domains'.
   const credits = r.meta.attribution ?? [];
-  const named = new Set(shown.flatMap((w) => credits.filter((a) => a.family === w.sourceFamily).map((a) => a.family)));
-  const sameLine = new Set(credits.filter((a) => named.has(a.family)).map((a) => a.text));
+  const sources = new Set(shown.flatMap((w) => credits.filter((a) => a.family === w.sourceFamily).map((a) => a.family)));
+  const sameLine = new Set(credits.filter((a) => sources.has(a.family)).map((a) => a.text));
   const other = new Set([...roadFamilies(r.data.roadForecast), ...credits.filter((a) => a.domain !== undefined && a.domain !== "weather").map((a) => a.family)]);
-  const warned = new Set(credits.filter((a) => (named.size === 0 ? !other.has(a.family) : named.has(a.family) || sameLine.has(a.text))).map((a) => a.family));
-  const feeds = named.size > 0 ? named : new Set((r.meta.freshness ?? []).map((f) => f.family).filter((f) => !other.has(f)));
+  const warned = new Set(credits.filter((a) => (sources.size === 0 ? !other.has(a.family) : sources.has(a.family) || sameLine.has(a.text))).map((a) => a.family));
+  const feeds = sources.size > 0 ? sources : new Set((r.meta.freshness ?? []).map((f) => f.family).filter((f) => !other.has(f)));
   // Today's stamp (stampOf): the last fetch of the warnings, and the newest publication shown.
   const newest = shown.map((w) => w.published ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null;
   const checked = checkedStamp(r.meta, feeds, newest, language, now);
-  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, r.meta, feeds) };
-  if (shown.length === 0) return toolResult([noWarning(language, around, minLevel, hidden), ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
+  const doubt: Doubt | undefined = doubtOf(r.meta, feeds, r.data.truncated === true) ?? (place?.lies === "unknown" ? { why: "place" } : undefined);
+  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, doubt !== undefined) };
+  if (shown.length === 0) return toolResult([...noneShown(language, around, minLevel, doubt, noWarning(language, around, minLevel, hidden), hidden === 0 ? null : belowLevel(language, hidden, minLevel)), ...notes, ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
   // Each warning as today's block; one not yet in force says when it starts, so it is never read as in force now.
-  const head = warningsHead(language, around, shown);
+  const head = [warningsHead(language, around, shown), ...(doubt === undefined ? [] : [maybeMore(language, doubt)]), ...notes].join("\n");
   const asOf = newest ?? checked?.asOf ?? r.meta.asOf ?? undefined;
   const list = warningsList(language, shown, now, { forecastSlippery: road.anySlippery, budgetChars: VERBATIM_BUDGET_CHARS - head.length - (road.text?.length ?? 0), ...(asOf === undefined ? {} : { asOf }) });
   // A source of warnings is credited only when its words are shown: the issuer's English one only where they are said in it.
   const english = shown.flatMap((w) => (w.english ? [w.english.sourceFamily] : []));
-  if (list.mode === "verbatim" && language === "en" && shown.some(hasEnglish)) for (const f of english) named.add(f);
+  if (list.mode === "verbatim" && language === "en" && shown.some(hasEnglish)) for (const f of english) sources.add(f);
   else for (const f of english) unused.add(f);
   // Nor another feed under the very line of one that is said.
-  if (named.size > 0) for (const f of warned) if (!named.has(f)) unused.add(f);
+  if (sources.size > 0) for (const f of warned) if (!sources.has(f)) unused.add(f);
   // The head counts the warnings and names the highest level, and each block words the level, the hazard and the drive:
   // our words, so the summary credit stands in place of the source note, also where the official text is quoted below.
   const metas = withoutFamilies(asSummary([r.meta], warned), unused);
@@ -2775,17 +2793,45 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
 
 /**
  * check_weather_warnings' structured result, from the warnings the text says (shown, highest level first) and the
- * ones the level hid. `degraded`: the API marks a feed of the warnings (`feeds`) stale, so "no warning" is no all-clear.
+ * ones the level hid. `degraded`: the warnings' data is old or was read in part, so "no warning" is no all-clear.
  */
-function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hidden: number, minLevel: number, meta: DataMeta, feeds: ReadonlySet<string>): Record<string, unknown> {
+function weatherStructured(place: string, shown: readonly T.WeatherWarning[], hidden: number, minLevel: number, degraded: boolean): Record<string, unknown> {
   return {
-    place, available: true, degraded: meta.freshness?.some((f) => feeds.has(f.family) && f.stale === true) === true,
+    place, available: true, degraded,
     lookaheadHours: LOOKAHEAD_HOURS, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
     warnings: shown.map((w) => ({
       event: w.event ?? w.headline, headline: w.headline, level: w.level, levelName: w.levelName, hazard: w.hazard,
       validFrom: w.validity.from, validUntil: w.validity.until, inForce: w.inForce ?? null, area: w.area?.name ?? null,
     })),
   };
+}
+
+/**
+ * The warnings in force in a whole Land, one line an event. The API gives them from level 1 and without those that begin
+ * later, and the answer says so. `onlySome`: undefined where none stands at the level asked.
+ */
+async function landWarnings(land: { code: string; name: string }, args: Args, ctx: ToolContext): Promise<CallToolResult>;
+async function landWarnings(land: { code: string; name: string }, args: Args, ctx: ToolContext, onlySome: true): Promise<CallToolResult | undefined>;
+async function landWarnings(land: { code: string; name: string }, args: Args, ctx: ToolContext, onlySome = false): Promise<CallToolResult | undefined> {
+  const { language } = ctx;
+  const { data, meta } = await ctx.api.get<T.StateWarningsData>("listStateWeatherWarnings", { state: land.code });
+  const minLevel = num(args["min_level"]) ?? MIN_LEVEL;
+  const shown = data.events.filter((e) => e.level >= minLevel);
+  const hidden = data.events.length - shown.length;
+  if (shown.length === 0 && onlySome) return undefined;
+  const now = new Date();
+  const families = new Set((meta.attribution ?? []).map((a) => a.family));
+  const doubt = doubtOf(meta);
+  const lines = shown.map((e) => `• ${landEventWords(language, hazardLabel(language, e.event), e, e.until === null ? null : standTime(e.until, language, now))}`);
+  const head = shown.length > 0 ? [landHead(language, land.name, shown.length, minLevel), ...(doubt === undefined ? [] : [maybeMore(language, doubt)])]
+    : noneShown(language, land.name, minLevel, doubt, landHead(language, land.name, 0, minLevel), null);
+  return toolResult([...head, ...lines, ...(hidden === 0 ? [] : [landHidden(language, hidden, minLevel)]), landNote(language)].join("\n"), asSummary([meta], families), language, {
+    ...checkedStamp(meta, families, null, language, now),
+    structured: {
+      place: land.name, state: land.code, available: true, degraded: doubt !== undefined, lookaheadHours: 0, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
+      warnings: shown.map((e) => ({ event: e.event, level: e.level, notices: e.notices, cells: e.cells, validUntil: e.until, inForce: true, area: land.name })),
+    },
+  });
 }
 
 /** The metas without the credits of families the answer does not show. */
@@ -3166,12 +3212,30 @@ async function stopNotFound(key: string, ctx: ToolContext): Promise<CallToolResu
   return toolError(`${town === undefined ? stopUnknown(key, ctx.language) : STOP_IN_TOWN[ctx.language](key, town.name)} ${notOpenedLines()[ctx.language]}`, "not_found");
 }
 
+/** A weather watch on an area with many warn cells: none is opened, and a town is asked for. */
+function manyCells(key: string, language: Language): CallToolResult {
+  const why = pick(language, {
+    de: `„${key}“ ist ein Gebiet mit vielen Warnzellen des DWD, eine Wetter-Beobachtung wartet aber auf eine einzige. Bitte einen Ort darin nennen; was jetzt in einem ganzen Land gilt, zeigt check_weather_warnings.`,
+    en: `"${key}" is an area with many DWD warn cells, and a weather watch waits on a single one. Name a town in it; check_weather_warnings shows what is in force now in a whole Land.`,
+    ru: `«${key}» — территория со множеством ячеек предупреждений DWD, а наблюдение за погодой ждёт только одну. Назовите город в ней; что действует сейчас во всей земле, показывает check_weather_warnings.`,
+    bg: `„${key}“ е територия с много клетки за предупреждения на DWD, а наблюдението за времето следи само една. Посочете град в нея; какво е в сила сега в цялата провинция, показва check_weather_warnings.`,
+    uk: `«${key}» — територія з багатьма комірками попереджень DWD, а спостереження за погодою чекає лише на одну. Назвіть місто в ній; що діє зараз у всій землі, показує check_weather_warnings.`,
+    ro: `„${key}” este o zonă cu multe celule de avertizare DWD, iar o urmărire meteo așteaptă una singură. Indicați o localitate din ea; ce este în vigoare acum în întregul land arată check_weather_warnings.`,
+    tr: `"${key}" birçok DWD uyarı hücresi olan bir bölgedir; hava izlemesi ise tek bir hücreyi bekler. İçinden bir yer adı verin; eyaletin tamamında şu anda neyin geçerli olduğunu check_weather_warnings gösterir.`,
+  });
+  return toolResult(`${why} ${notOpenedLines()[language]}`, [], language, { structured: { watchOpened: false, reason: "area_of_many_cells" } });
+}
+
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */
 async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promise<{ target: string; resolved?: Resolved; label?: string } | CallToolResult> {
   if (kind === "road") return { target: key.replace(/\s/g, "").toUpperCase() };
   if ((kind === "place" || kind === "weather") && !LAT_LON.test(key)) {
+    if (kind === "weather" && landOf(key, ctx.language)?.town === false) return manyCells(key, ctx.language);
     const pos = await position({ place: key }, ctx);
-    return isResult(pos) ? pos : { target: atParam(pos.at), label: pos.label ?? key };
+    if (isResult(pos)) return pos;
+    // A watch waits on one warn cell: the one in the middle of a Land or a Kreis would be silent about all the others.
+    if (kind === "weather" && (pos.kind === "state" || pos.kind === "region" || isKreis(pos))) return manyCells(key, ctx.language);
+    return { target: atParam(pos.at), label: pos.label ?? key };
   }
   if (kind === "place" || kind === "weather") return { target: key.replace(/\s/g, "") };
   if (kind === "station" && !/^[\w:-]*\d[\w:-]*$/u.test(key)) {

@@ -63,9 +63,21 @@ export const mswPath = (p: string): string => `${API_BASE}${p.replace(/\{([^}]+)
 /** Today's API on a path it does not offer: 404, a problem body. */
 export const notOffered = (path: string) => HttpResponse.json({ type: "about:blank", status: 404, title: "Not Found", detail: `no operation at ${path}` }, { status: 404, headers: { "content-type": "application/problem+json" } });
 
+/**
+ * The reads whose `withheld` says that the answer was not judged in full: the contract's examples carry it (their key
+ * holds no licence), the test world's key holds every source.
+ */
+const JUDGED: readonly string[] = ["getWeatherRisk", "listStateWeatherWarnings", "describeLocation"];
+/** A copy of an operation's example, as the test world's key is answered. */
+function heldExample(op: Op): unknown {
+  const ex = structuredClone(op.example) as { meta?: { warnings?: { code: string }[] } };
+  if (JUDGED.includes(op.operationId) && ex.meta !== undefined) ex.meta.warnings = (ex.meta.warnings ?? []).filter((w) => w.code !== "withheld");
+  return ex;
+}
+
 /** The example body of an operation, deep-copied so a test may change it. */
 export const exampleOf = <T = { data: unknown; meta: Record<string, unknown> }>(id: string): T => {
-  const ex = structuredClone(opById(id).example) as { data: unknown[] };
+  const ex = heldExample(opById(id)) as { data: unknown[] };
   return (id === "listStations" ? { ...ex, data: [structuredClone(DB_STATION), ...ex.data.slice(1)] } : ex) as T;
 };
 
@@ -106,7 +118,7 @@ export function apiDocument(offered: readonly string[]): Response {
  */
 export function speaking(): RequestHandler[] {
   return OPS.filter((op) => op.example !== undefined && !op.proposed && !BESIDE.includes(op.operationId)).map((op) => handlerFor(op.operationId, (url) => {
-    const body = structuredClone(op.example) as { meta?: Record<string, unknown> };
+    const body = heldExample(op) as { meta?: Record<string, unknown> };
     const language = ["de", null].includes(url.searchParams.get("lang")) ? "de" : "en";
     const families = ((body.meta?.["attribution"] ?? []) as { family: string }[]).map((a) => a.family);
     const of = (f: string, kind: string) => (language === "de" ? `<${f}> ${kind} auf Deutsch.` : `<${f}> ${kind} in English.`);
@@ -171,7 +183,7 @@ export function rawHandlerFor(id: string, respond?: (url: URL, request: Request)
     // A proposed operation is answered as today's API answers it: not offered (404); its document does not list it.
     if (op.proposed || beside) return notOffered(op.path);
     if (op.example === undefined) return HttpResponse.json({ status: 500, title: "no example" }, { status: 500 });
-    return filter(id, url, HttpResponse.json(structuredClone(op.example) as Record<string, unknown>, { status: op.status }));
+    return filter(id, url, HttpResponse.json(heldExample(op) as Record<string, unknown>, { status: op.status }));
   });
 }
 

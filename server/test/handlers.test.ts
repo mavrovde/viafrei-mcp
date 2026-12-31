@@ -2276,6 +2276,11 @@ describe("parity of four answers with today's server", () => {
   });
 });
 
+/** The example's place as a town: it is a Land, which a weather watch does not take. */
+const aTown = (): void => serve("listPlaces", exampleOf<{ data: object[] }>("listPlaces").data.map((p) => ({ ...p, kind: "municipality" })));
+/** A point in Germany, which "no warning" is an answer for. */
+const inGermany = (): void => serve("describeLocation", { ...ex<Record<string, unknown>>("describeLocation"), mayLieOutsideGermany: false });
+
 describe("check_weather_warnings", () => {
   const w = () => legacyWarning(ex<{ warnings: Record<string, unknown>[] }>("getWeatherRisk").warnings[0]!);
   for (const language of LANGS) {
@@ -2293,6 +2298,7 @@ describe("check_weather_warnings", () => {
     });
     it(`none (${language}): no all-clear, the look-ahead said`, async () => {
       serve("getWeatherRisk", { warnings: [] });
+      inGermany();
       expect(body(await call("check_weather_warnings", { ...at, language }))).toBe(language === "de"
         ? "Für 52.520, 13.405 liegt derzeit keine amtliche Wetterwarnung des DWD vor (geprüft für jetzt und die nächsten 24 Stunden). Das ist keine Entwarnung für die weitere Strecke: Warnungen gelten je Gebiet und können kurzfristig neu herausgegeben werden."
         : "No official DWD weather warning is currently in force for 52.520, 13.405 (checked for now and the next 24 hours). That is not an all-clear for the rest of the route: warnings are issued per area and can be published at short notice.");
@@ -2307,6 +2313,7 @@ describe("check_weather_warnings", () => {
   it("a DWD warnings credit is given in its summary form, once: the official text is never shown, so its Quellvermerk is not either", async () => {
     const dwd = (family: string) => ({ family, domain: "weather", text: "Quelle: Deutscher Wetterdienst", licence: "CC BY 4.0" });
     const other = { family: "dwd_road_forecast", domain: "weather", text: "Quelle: Deutscher Wetterdienst. Datenquelle: BMVBS und Straßenbauverwaltungen der Länder", licence: "CC BY 4.0" };
+    inGermany();
     for (const warnings of [[w()], []]) {
       serve("getWeatherRisk", { warnings, roadForecast: [{ sourceFamily: "dwd_road_forecast", forecastFamily: "dwd_road_forecast", id: "s", name: "S", distanceM: 1, segmentType: null, positionSource: null, location: at, hours: [{ validAt: new Date(Date.now() + 3_600_000).toISOString(), runAt: new Date().toISOString(), roadCondition: 1, surfaceTempC: 3 }] }] }, { attribution: [dwd("dwd_warnings"), dwd("dwd_warnings_en"), other] });
       const r = await call("check_weather_warnings", { ...at, language: "de" });
@@ -2345,6 +2352,7 @@ describe("check_weather_warnings", () => {
   });
   it("a place is said by its name; a lone advance notice says so", async () => {
     serve("getWeatherRisk", { warnings: [{ ...w(), level: 0 }] });
+    aTown();
     expect(body(await call("check_weather_warnings", { place: "Leipzig", language: "de" })).split("\n")[0]).toBe("Eine amtliche Meldung für Matfienland, nur eine Vorabinformation:");
   });
 });
@@ -2452,6 +2460,7 @@ describe("check_weather_warnings with the next API release's text, English and r
 
   it("a forecast run older than 24 h: one sentence, no value, and the road sources not credited; older than 4 h: the caution first", async () => {
     const old = station({ hours: [hour("2026-11-24T22:00:00Z", 1, 3.5, "2026-11-23T20:00:00Z")] });
+    inGermany();
     serve("getWeatherRisk", { lamp: "green", warnings: [], truncated: false, roadWeather: [], roadForecast: [old] }, { attribution: credits.filter((a) => a.family !== "dwd_warnings_en") });
     const r = await call("check_weather_warnings", { ...at, language: "en" });
     expect(body(r).split("\n").at(-1)).toBe("DWD road-surface forecast currently unavailable: the latest forecast run held is more than 24 hours old.");
@@ -2842,6 +2851,7 @@ describe("stop_watch in today's words: by number, uri or subject, among this ses
       expect(road.structuredContent).toMatchObject({ watchId: 1, stopped: true, matched: 1, matchedBy: "subject" });
       const place = await stop(client, { key: "fulda", language: "en" });
       expect(first(place)).toBe("Watch ended: place 48.24375,7.01625 (viafrei://watch/2). You will hear nothing further about it.");
+      aTown();
       await open(client, "weather", "Dresden", "805083000");
       expect(first(await stop(client, { key: "dresden", language: "de" }))).toBe("Beobachtung für die Wetterlage für 805083000 beendet (viafrei://watch/3). Ich melde mich dazu nicht mehr.");
     } finally {
@@ -3001,6 +3011,7 @@ describe("watch_situation: the target is the platform's key, resolved from the p
     expect(await target("road", "a 8")).toBe("A8");
     expect(await target("place", "Leipzig")).toBe("48.24375,7.01625");
     expect(query("resolvePlace")).toEqual([{ q: "Leipzig", lang: "de" }]);
+    aTown();
     expect(await target("weather", "Dresden")).toBe("48.24375,7.01625");
     expect(await target("place", "51.34, 12.37")).toBe("51.34,12.37");
     expect(query("listPlaces")).toEqual([]);
@@ -3053,6 +3064,7 @@ describe("a weather watch where the DWD holds no warn cell", () => {
     it(`today's answer, no watch opened, not an error (${language})`, async () => {
       mockServer.use(handlerFor("getWatch", () => problem(404, "not-found")));
       const name = ex<{ name: string }[]>("listPlaces")[0]!.name;
+      aTown();
       const r = await call("watch_situation", { kind: "weather", key: "Hamburg", language });
       expect(r.isError).toBeUndefined();
       expect(body(r)).toBe(language === "de"

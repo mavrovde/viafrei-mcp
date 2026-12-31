@@ -24,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { normaliseLikeCapture } from "../../src/catalogue.js";
 import { TOOL_CASES } from "../tool-cases.js";
 import { ApiClient, apiConfigFromEnv } from "../../src/api/client.js";
+import type { DataMeta } from "../../src/api/client.js";
 import type { PlaceItem, Station } from "../../src/api/types.js";
 
 type MotorwayItem = { road: string; situations: number };
@@ -199,6 +200,28 @@ describe("MCP over Streamable HTTP against the API", () => {
   it("tools/call stop_watch", async () => {
     const r = await rpc("tools/call", { name: "stop_watch", arguments: { watch_id: 1, language: "en" } });
     expect((r.body.result as { isError?: boolean }).isError).not.toBe(true);
+  });
+
+  /**
+   * The real-API run only. An empty weather answer is given as "not known" where the API says its data was left out or
+   * read in part (tools/certainty.ts). A code that stands there on every answer would make every such answer "not known":
+   * then the key or the API is to be repaired, not the sentence. Prints the codes alone.
+   */
+  it.runIf(process.env["E2E_FACTS"] === "1")("key facts: the weather's reads say no doubt about data that is current", async () => {
+    const api = new ApiClient(apiConfigFromEnv({ VIAFREI_API_URL: process.env["E2E_API_URL"], VIAFREI_API_KEY: process.env["E2E_API_KEY"] }));
+    const town = { lat: 50.8747, lon: 6.1622 };
+    const at = `${String(town.lat)},${String(town.lon)}`;
+    const reads: [string, DataMeta][] = [
+      ["getWeatherRisk", (await api.get("getWeatherRisk", { at })).meta], ["listStateWeatherWarnings", (await api.get("listStateWeatherWarnings", { state: "09" })).meta],
+      ["describeLocation (in Germany)", (await api.get("describeLocation", { at })).meta], ["describeLocation (abroad)", (await api.get("describeLocation", { at: "48.8566,2.3522" })).meta],
+    ];
+    for (const [name, meta] of reads) process.stdout.write(`meta.warnings of ${name}: ${(meta.warnings ?? []).map((w) => w.code).join(", ") || "none"}\n`);
+    const r = await rpc("tools/call", { name: "check_weather_warnings", arguments: { ...town, language: "en" } });
+    const text = (r.body.result as { content: { text: string }[] }).content[0]?.text ?? "";
+    // The licence conditions of the data stand before the answer.
+    const unknown = text.split("\n").some((l) => l.startsWith("I cannot say"));
+    const current = [reads[0]![1], reads[2]![1]].every((m) => (m.freshness ?? []).every((f) => f.stale !== true));
+    expect(unknown && current, "a weather answer is \"not known\" though its data is current").toBe(false);
   });
 
   // The real-API run only: the answer carries the API's own first result, asked directly.

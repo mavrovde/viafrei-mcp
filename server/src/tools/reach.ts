@@ -15,6 +15,9 @@ export const REACH_MAX_KM = 50;
 /** The cities with a status of their own inside a Kreis or Region, whose keys do not end in 000: Göttingen, Hannover, Aachen, Saarbrücken. */
 const CITY_KEYS = /^(?:\d{5}000|03159016|03241001|05334002|10041100)$/u;
 
+/** A Kreis: a district with a key of five digits; a town's district has none of its own. */
+export const isKreis = (pos: Pick<Position, "kind" | "code">): boolean => pos.kind === "district" && /^\d{5}$/u.test(pos.code ?? "");
+
 /** The kilometres around a place a road question reads: by its kind and official key, a position of no known kind as a town. */
 export function roadReachKm(pos: Pick<Position, "kind" | "code">, set: Partial<RoadReach> = {}): number {
   const km = { ...ROAD_REACH, ...set };
@@ -23,8 +26,7 @@ export function roadReachKm(pos: Pick<Position, "kind" | "code">, set: Partial<R
     case undefined: return km.town;
     case "municipality": return CITY_KEYS.test(code) ? km.city : km.town;
     case "locality": return km.town;
-    // The Kreis has a key of five digits; a town's district has none of its own.
-    case "district": return code.length === 5 ? km.area : km.town;
+    case "district": return isKreis(pos) ? km.area : km.town;
     case "region": case "island": return km.area;
     case "state": return REACH_MAX_KM;
     default: return km.point;

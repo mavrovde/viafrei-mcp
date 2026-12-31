@@ -8,7 +8,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { pick, toolError, type Language, type Words } from "../presentation.js";
+import { LANGUAGES, pick, toolError, type Language, type Words } from "../presentation.js";
 import { atParam, num, str, type Args, type ToolContext } from "./context.js";
 import { kreisWord } from "./find-place.js";
 import { haversineM } from "./location.js";
@@ -32,6 +32,8 @@ export type Region = {
 };
 
 const fold = (s: string): string => s.normalize("NFC").toLocaleLowerCase("de").replace(/\s+/gu, " ").trim();
+/** The same, whichever dash a Land's name is written with, and whether blanks stand around it. */
+const foldLand = (s: string): string => fold(s.replace(/\s*[-\u2010-\u2015]\s*/gu, "-"));
 
 /**
  * The 16 Länder: the official two-digit key, the German name and the English one, as today's server holds
@@ -52,9 +54,17 @@ export function LANDS(): readonly ({ readonly code: string; readonly town?: true
   ];
 }
 
-/** The Land a name is, in either language, named in the answer's language, and whether it is a town; undefined when it names none. */
+/** The Land a place found by the search is: by its official key of two digits, else, as a Land without one, by its name. */
+export function landOfPlace(pos: { readonly kind?: string; readonly code?: string | null | undefined; readonly name?: string }, language: Language): ReturnType<typeof landOf> {
+  if (pos.kind !== "state") return undefined;
+  const land = LANDS().find((l) => l.code === pos.code);
+  return land === undefined ? landOf(pos.name ?? "", language) : { code: land.code, name: land[language], town: land.town === true };
+}
+
+/** The Land a name is, in any of the languages, named in the answer's language, and whether it is a town; undefined when it names none. */
 export function landOf(name: string, language: Language): { code: string; name: string; town: boolean } | undefined {
-  const land = LANDS().find((l) => fold(l.de) === fold(name) || fold(l.en) === fold(name));
+  const asked = foldLand(name);
+  const land = LANDS().find((l) => LANGUAGES.some((x) => foldLand(l[x]) === asked));
   return land === undefined ? undefined : { code: land.code, name: land[language], town: land.town === true };
 }
 

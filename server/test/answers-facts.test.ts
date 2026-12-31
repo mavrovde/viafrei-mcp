@@ -563,6 +563,7 @@ describe("a DWD warning in our words is credited as our summary", () => {
     it(`check_weather_warnings (${language}): quoted, summarised, two of them, hidden below the level, or none`, async () => {
       for (const [warnings, args] of [[[warning], {}], [[warning, { ...warning, id: "2", level: 3 }], {}], [[{ ...warning, unaltered: false, english: null }], {}], [[{ ...warning, level: 1 }], { min_level: 4 }], [[], {}]] as const) {
         serve("getWeatherRisk", { lamp: "amber", warnings, truncated: false, roadWeather: [], roadForecast: [] }, { attribution });
+        serve("describeLocation", { ...exampleOf<Body>("describeLocation").data as object, mayLieOutsideGermany: false });
         const a = await ask("check_weather_warnings", { ...at, language, ...args });
         summarised({ text: a.text, attribution: a.structured["attribution"] });
       }
@@ -586,6 +587,7 @@ describe("a DWD warning in our words is credited as our summary", () => {
         const { text } = (await client.readResource({ uri: (r.structuredContent as { uri: string }).uri })).contents[0] as { text: string };
         return { text, report: JSON.parse(text) as Record<string, unknown> };
       };
+      serve("listPlaces", exampleOf<{ data: object[] }>("listPlaces").data.map((p) => ({ ...p, kind: "municipality" })));
       const weather = await open({ kind: "weather", key: "803241001" }, { kind: "weather", key: "803241001", warnings: [warning] }, attribution);
       summarised({ text: weather.text, attribution: weather.report["attribution"] });
       expect(weather.report).toMatchObject({ conditionNote: "Nur unverändert.", license: "CC BY 4.0" });
