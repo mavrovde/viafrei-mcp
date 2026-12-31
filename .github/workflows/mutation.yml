@@ -161,11 +161,11 @@ jobs:
           # What a repeat did not judge again: the reports of the night it repeats.
           if [[ -d $RUNNER_TEMP/kept ]]; then cp -R "$RUNNER_TEMP/kept/." mutation/; fi
           node server/scripts/mutation.mjs gather "$RUNNER_TEMP/mutation-plan.json" mutation mutation-report.md
-      - name: Report in the job summary
+      - name: Prepare the job summary
         if: ${{ !cancelled() }}
         run: if [[ -f mutation-report.md ]]; then cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"; fi
       # The next server/scripts/mutation-costs.json, by which the shards are dealt.
-      - name: The next costs file
+      - name: Prepare the next costs file
         if: ${{ !cancelled() }}
         run: if [[ -f mutation/mutation.json ]]; then node server/scripts/mutation-costs.mjs mutation/mutation.json "$GITHUB_RUN_ID" > mutation-costs.json; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

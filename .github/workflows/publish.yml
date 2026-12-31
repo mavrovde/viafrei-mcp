@@ -3,7 +3,7 @@
 # pushes starts it too, and so does gh workflow run publish.yml --ref vX.Y.Z.
 #
 #   1. gate: an annotated tag of main, both versions equal to it, CI green on its
-#      commit (scripts/release-gate.sh), and no night is red (scripts/night.sh
+#      commit (scripts/release-gate.sh), and no night has an open fault (scripts/night.sh
 #      clear). CI has tested exactly these files, the image included, so nothing
 #      of it is repeated here;
 #   2. server-e2e-api: the server against the real API;
@@ -80,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: scripts/release-gate.sh
-      - name: No night is red
+      - name: No night has an open fault
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
