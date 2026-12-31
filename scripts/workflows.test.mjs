@@ -218,6 +218,13 @@ console.log('the wiring of CI and the release');
         && !at('mavrovde/viafrei-mcp/.github/workflows/ci.yml', 'refs/tags/v2.7.0') && !at('mavrovde/viafrei-mcp/.github/workflows/image.yml', 'refs/heads/main') && !at('someone/viafrei-mcp/.github/workflows/image.yml', 'refs/tags/v2.7.0'), identity);
 }
 
+console.log('the repeat of a night takes as many machines as the night');
+{
+    const night = /^export const PARALLEL_FULL = (\d+);$/mu.exec(read('server/scripts/mutation.mjs'))?.[1];
+    const repeat = /^ {2}echo "parallel=(\d+)"$/mu.exec(read('scripts/mutation-repeat.sh'))?.[1];
+    check('mutation-repeat.sh writes PARALLEL_FULL of mutation.mjs', night !== undefined && night === repeat, `${String(repeat)} and ${String(night)}`);
+}
+
 console.log('ci-gate.mjs: green only on a completed success of a trusted run on exactly the commit');
 {
     const sha = 'a'.repeat(40);

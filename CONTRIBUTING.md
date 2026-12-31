@@ -117,7 +117,9 @@ viafrei-database 00:37, viafrei-mcp 02:47, viafrei-api 05:17.
   hours or never ran. There is no exception. Repair it on `main`, repeat its red
   parts there, and release then:
   `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
-- A finding is not repeated away: on its own commit the repeat is refused. On any
+- A finding is not repeated away: on its own commit the repeat is refused. (A whole
+  night by hand, and GitHub's own "Re-run", judge everything or the failed jobs
+  anew and are not refused.) On any
   other commit the part `mutation` judges every mutant again, for lines and tests
   may have moved.
 
@@ -188,7 +190,10 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
    this: its test only proves that the generated town lists were not edited by
    hand, not that the register has not moved on. Where it fails, rerun the script
    as its header says and merge that change first. Then merge the release pull
-   request with a merge commit once CI is green. Nothing else is needed by hand.
+   request with a merge commit once CI is green **and no night is red** (no issue
+   "The night is red" is open, and the newest night on `main` is younger than 48
+   hours): the `tag` job refuses otherwise, and the release commit is on `main`
+   by then.
 3. **Tag.** On that merge's CI success, release-please writes a draft release,
    and the `tag` job checks CI passed on the release commit
    (`scripts/ci-gate.mjs`) and no night is red (`scripts/night.sh clear`), pushes the annotated tag `vX.Y.Z` on it, and
@@ -244,9 +249,18 @@ reports it and judges only the newest tag.
   `gh workflow run publish.yml --ref vX.Y.Z`.
 - *Image or release page failed*: `gh workflow run image.yml --ref vX.Y.Z`, or
   `gh workflow run release-page.yml -f tag=vX.Y.Z`.
-- *A night is red*: the gate refuses and names the run. Repair it on `main`,
-  repeat its red parts there ("What runs at night"), and once that is green
-  re-run the failed job.
+- *A night is red* (the `tag` job refuses and names the run, before the tag
+  exists). What was at fault decides:
+  - *Only a test, or the machine.* Repair the test on `main`, repeat the red parts
+    there ("What runs at night"), and once that is green re-run the failed job: the
+    program of the release commit is the one the night passed.
+  - *The program.* Do not re-run the job: it would tag the old commit, with the
+    fault in it, behind a green gate. A pull request repairs the program and
+    reverts the release commit (the versions, `CHANGELOG.md`, the manifest,
+    `API.md` and `README.md`), and the draft release is deleted by hand: without
+    the tag of the manifest's version, release-please reads the whole history and
+    proposes a wrong version. After the merge repeat the red parts. The next
+    proposal is the same version again, with the repair in it.
 - *A listing failed*: dispatch it with `version`, or dispatch Version sync again.
 - *Version sync red, STUCK*: the newest tag is not on npm; the message names the
   command above.
