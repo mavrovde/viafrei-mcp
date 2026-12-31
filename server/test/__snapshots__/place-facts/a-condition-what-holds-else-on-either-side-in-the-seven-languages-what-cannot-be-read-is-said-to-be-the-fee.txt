@@ -1,0 +1,7 @@
+kostenlos, aber gebührenpflichtig: Mo-Fr 08:00-18:00 | Gebühr: siehe Aushang
+free of charge, but a fee is charged: "Mo-Fr 08:00-18:00" | fee: "siehe Aushang"
+бесплатно, но платно: "Mo-Fr 08:00-18:00" | плата: "siehe Aushang"
+безплатно, но платено: "Mo-Fr 08:00-18:00" | такса: "siehe Aushang"
+безкоштовно, але платно: "Mo-Fr 08:00-18:00" | плата: "siehe Aushang"
+gratuit, dar cu plată: "Mo-Fr 08:00-18:00" | taxă: "siehe Aushang"
+ücretsiz, ancak ücretli: "Mo-Fr 08:00-18:00" | ücret: "siehe Aushang"

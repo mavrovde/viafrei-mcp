@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
-import { addressAnswer, foldAddresses, sameDoor } from "../src/tools/address-words.js";
+import { addressAnswer, foldAddresses, objectsData, objectsLines, sameDoor } from "../src/tools/address-words.js";
 
 const a = (o: Partial<T.Address> = {}): T.Address => ({
   street: "Unter den Linden", number: "1", postcode: "10117", place: "Berlin", land: "Berlin", location: { lat: 52.5172781, lon: 13.3978248 }, dataAsOf: "2026-10-27", ...o,
@@ -72,9 +72,9 @@ describe("find_address, as today's answer", () => {
 });
 
 describe("find_address with the proposed object types and objects at the address", () => {
-  const obj = (o: Partial<T.AddressObject> = {}): T.AddressObject => ({ name: "Bertelsmann Stiftung", alsoNamed: [], kinds: [{ category: "office", categoryValue: "ngo" }], distanceM: 0, ownAddress: true, ...o });
+  const obj = (o: Partial<T.AddressObject> = {}): T.AddressObject => ({ name: "Bertelsmann Stiftung", alsoNamed: [], kinds: ["office=ngo"], distanceM: 0, ownAddress: true, ...o });
   it("says what each folded point was and lists the named objects, as today's answer", () => {
-    expect(addressAnswer("q", [a({ osmType: "node" }), { ...way, osmType: "way" }], "en", [obj({ name: "Kommandantenhaus", kinds: [{ category: "historic", categoryValue: "house" }] }), obj()])).toBe([
+    expect(addressAnswer("q", [a({ osmType: "node", objects: [obj({ name: "Kommandantenhaus", kinds: ["historic=house"] }), obj()] }), { ...way, osmType: "way", objects: [obj()] }], "en")).toBe([
       "\"q\":",
       "Unter den Linden 1, 10117 Berlin, Berlin",
       "52.51728, 13.39782",
@@ -90,11 +90,24 @@ describe("find_address with the proposed object types and objects at the address
   it("one type said once; an object without its own address, other names, more than eight, and none", () => {
     expect(addressAnswer("q", [a({ osmType: "way" }), { ...way, osmType: "way" }], "de").split("\n")[3]).toBe("(2 OpenStreetMap-Objekte dieser Adresse, bis 9 m auseinander, als ein Punkt gezeigt: Umriss, meist das Gebäude (OSM-Weg; Punkt = Mitte))");
     expect(addressAnswer("q", [a({ osmType: "relation" }), { ...way, osmType: null }], "en").split("\n")[3]).toBe("(2 OpenStreetMap objects of this address, up to 9 m apart, shown as one point: multipart outline (OSM relation; point = its centre))");
-    expect(addressAnswer("q", [a()], "en", [obj({ ownAddress: false, distanceM: 12, alsoNamed: ["BS"] })]).split("\n")).toContain("- Bertelsmann Stiftung — NGO (no address of its own, 12 m away; also mapped as \"BS\")");
+    expect(addressAnswer("q", [a({ objects: [obj({ ownAddress: false, distanceM: 12, alsoNamed: ["BS"] })] })], "en").split("\n")).toContain("- Bertelsmann Stiftung — NGO (no address of its own, 12 m away; also mapped as \"BS\")");
     const nine = Array.from({ length: 9 }, (_, i) => obj({ name: `O${i}` }));
-    expect(addressAnswer("q", [a()], "de", nine).split("\n")).toContain("… und 1 weitere (9 Objekte an dieser Adresse kartiert)");
-    expect(addressAnswer("q", [a()], "de", nine).split("\n")).not.toContain("- O8 — NGO");
-    expect(addressAnswer("q", [a()], "en", []).split("\n")).toContain("OpenStreetMap maps no named object at this address — none carries this address, and none without an address of its own lies within 30 m.");
+    expect(addressAnswer("q", [a({ objects: nine })], "de").split("\n")).toContain("… und 1 weitere (9 Objekte an dieser Adresse kartiert)");
+    expect(addressAnswer("q", [a({ objects: nine })], "de").split("\n")).not.toContain("- O8 — NGO");
+    expect(addressAnswer("q", [a({ objects: [] })], "en").split("\n")).toContain("OpenStreetMap maps no named object at this address — none carries this address, and none without an address of its own lies within 30 m.");
     expect(addressAnswer("q", [a()], "en")).not.toContain("Mapped at");
+    expect(objectsData("q", [obj()])).toEqual({});
+    expect(objectsData("q", undefined)).toEqual({});
+  });
+  it("of several addresses, what stands at each beneath it, and nothing where nothing named does", () => {
+    const far = a({ street: "Ring", number: "9", location: { lat: 53, lon: 14 } });
+    const lines = addressAnswer("q", [a({ objects: [obj()] }), { ...far, objects: [] }], "en").split("\n");
+    expect(lines.slice(1, 5)).toEqual([expect.stringMatching(/^1\. /u), "   Mapped at this address in OpenStreetMap:", "   - Bertelsmann Stiftung — NGO", expect.stringMatching(/^2\. /u)]);
+    expect(lines.join()).not.toContain("no named object");
+    expect(addressAnswer("q", [a(), far], "en")).not.toContain("Mapped at");
+  });
+  it("a thing of a building and a shop leads with the shop's facts", () => {
+    const said = objectsLines([obj({ kinds: ["building=retail", "shop=bakery"], openingState: "closed", brand: "Kette" }), obj()], "en");
+    expect(said[1]).toMatch(/: Kette/u);
   });
 });

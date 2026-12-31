@@ -3,4 +3,4 @@
 2. Kansilkamp Laden (Raungul Strom) — 3,6 km, до 50 kW, вільно 1 з 1, 3 без статусу (станом на 01:52)
 Лише небагато операторів публікують зайнятість у реальному часі; «немає даних про статус» означає «невідомо», а не «вільно».
 
-Джерело: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/afir_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 01:55
+Джерело: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/charge_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 01:55

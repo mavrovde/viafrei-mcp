@@ -3,7 +3,7 @@ import type { RefreshBudget } from "../refresh-budget.js";
 import type { ApiClient, Attribution, DataMeta, Envelope, LatLon, Params, TermsOffer } from "../api/client.js";
 import { ApiError, atParam } from "../api/client.js";
 import type { OperationId } from "../api/operations.js";
-import type { PlaceItem, PlacesCoverageData, SuggestedPlace } from "../api/types.js";
+import type { PlaceItem, PlacesCoverageData, Poi as PoiRow, SuggestedPlace } from "../api/types.js";
 import { toolError, type Language } from "../presentation.js";
 import { LAENDER, onePerPlace } from "./find-place.js";
 import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne, type Named, type Offered } from "./named-place.js";
@@ -62,9 +62,9 @@ export type Handler = (args: Args, ctx: ToolContext) => Promise<CallToolResult>;
 export const OPTIONAL_READ_MS = 2_500;
 
 /** A read the answer can do without: undefined where the API does not offer it, refuses it or is not done in time. */
-export async function optionalRead<D>(ctx: ToolContext, op: OperationId, params: Params): Promise<Envelope<D> | undefined> {
+export async function optionalRead<D>(ctx: ToolContext, op: OperationId, params: Params, ms = ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS): Promise<Envelope<D> | undefined> {
   try {
-    return await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).get<D>(op, params);
+    return await ctx.api.within(ms).get<D>(op, params);
   } catch (err) {
     if (err instanceof ApiError) return undefined;
     throw err;
@@ -78,7 +78,7 @@ export const strs = (v: unknown): string[] | undefined => (Array.isArray(v) && v
 export const radiusM = (km: unknown): number | undefined => (num(km) === undefined ? undefined : Math.round(num(km)! * 1000));
 
 /** Where a tool asks about, what the answer calls it, and the place's own name, official key and kind where the search names them. */
-export type Position = { at: LatLon; label: string | null; name?: string; code?: string | null | undefined; kind?: string };
+export type Position = { at: LatLon; label: string | null; name?: string; code?: string | null | undefined; kind?: string; /** What the place of interest named is and states. */ poi?: PoiRow };
 
 const NEED_PLACE: Record<Language, string> = {
   de: "Bitte einen Ort (place) oder Koordinaten (lat und lon) angeben.",

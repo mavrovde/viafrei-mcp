@@ -1,8 +1,16 @@
 Schömpingbach Hbf — İstasyon sayfası: https://viafrei.de/en/station/seed-ijaijceeccig
-EVA 8001001
+istasyon kategorisi 2 (Bahnhofskategorie) · EVA 8001001
 
 Demiryolu lambası (Bahn-Ampel): Gri — Değerlendirme için çok az sefer (Veri zamanı 02:00)
 
 Basamaksız erişim (Veri zamanı 02:00):
+
+Park ve şarj:
+- DB'ye göre: otopark, Wi-Fi
+- DB'ye göre yok: araç kiralama
+- hizmet telefonu: 030/5550100
+- biniş ve iniş yardımı: "Nur nach Voranmeldung"
+- biniş ve iniş yardımı: çalışma saatleri Pzt 06:00–22:00, Cum 06:00–22:00, şu anda açık olup olmadığı bilinmiyor; personel istasyonda; buluşma noktası: "Bahnsteig 1"
+- Yakındaki otoparklar ve şarj noktaları: lat 54.31498, lon 10.13198 ile find_parking veya find_charging_station.
 
 Kaynak: Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 02:00

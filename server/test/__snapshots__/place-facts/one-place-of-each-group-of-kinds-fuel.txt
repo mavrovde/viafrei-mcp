@@ -1,0 +1,27 @@
+de
+in a list: offen bis 20:00; Laden; Druckluft
+alone: offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); Laden; Druckluft; Kraftstoffe: Diesel, E10, 98; Waschanlage: nein
+
+en
+in a list: open until 20:00; shop; compressed air
+alone: open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); shop; compressed air; Fuels: diesel, E10, 98; car wash: no
+
+ru
+in a list: открыто до 20:00; магазин; сжатый воздух
+alone: открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); магазин; сжатый воздух; Топливо: дизель, E10, 98; мойка: нет
+
+bg
+in a list: отворено до 20:00; магазин; сгъстен въздух
+alone: отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); магазин; сгъстен въздух; Горива: дизел, E10, 98; автомивка: не
+
+uk
+in a list: відчинено до 20:00; магазин; стиснене повітря
+alone: відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); магазин; стиснене повітря; Пальне: дизель, E10, 98; мийка: ні
+
+ro
+in a list: deschis până la 20:00; magazin; aer comprimat
+alone: deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); magazin; aer comprimat; Carburanți: motorină, E10, 98; spălătorie auto: nu
+
+tr
+in a list: 20:00 saatine kadar açık; mağaza; basınçlı hava
+alone: 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); mağaza; basınçlı hava; Yakıtlar: dizel, E10, 98; araç yıkama: hayır

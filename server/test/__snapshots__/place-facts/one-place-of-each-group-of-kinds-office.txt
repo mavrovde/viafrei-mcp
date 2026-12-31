@@ -1,0 +1,27 @@
+de
+in a list: offen bis 20:00; Geldautomat
+alone: offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); Geldautomat; Betreiber: Ring eG
+
+en
+in a list: open until 20:00; cash machine
+alone: open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); cash machine; Operator: Ring eG
+
+ru
+in a list: открыто до 20:00; банкомат
+alone: открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); банкомат; Оператор: Ring eG
+
+bg
+in a list: отворено до 20:00; банкомат
+alone: отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); банкомат; Оператор: Ring eG
+
+uk
+in a list: відчинено до 20:00; банкомат
+alone: відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); банкомат; Оператор: Ring eG
+
+ro
+in a list: deschis până la 20:00; bancomat
+alone: deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); bancomat; Operator: Ring eG
+
+tr
+in a list: 20:00 saatine kadar açık; bankamatik
+alone: 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); bankamatik; İşletmeci: Ring eG

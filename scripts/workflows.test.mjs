@@ -262,7 +262,7 @@ console.log('server/Dockerfile: pinned, non-root, runtime only');
     check('the runtime runs as uid 10001', /^USER 10001:10001$/mu.test(df) && df.lastIndexOf('USER 10001:10001') > df.lastIndexOf('FROM '));
     check('npm and npx are removed from the runtime', df.includes('rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx'));
     check('dev dependencies are pruned before the copy', df.includes('npm prune --omit=dev'));
-    check('the runtime copies only node_modules, dist, package.json and the catalogue', [...df.slice(df.lastIndexOf('FROM ')).matchAll(/^COPY (.+)$/gmu)].map((m) => m[1]).join(' | ') === '--from=build /src/node_modules ./node_modules | --from=build /src/dist ./dist | package.json ./ | catalogue/catalogue.json ./catalogue/catalogue.json');
+    check('the runtime copies only node_modules, dist, package.json, the catalogue and the words of the facts', [...df.slice(df.lastIndexOf('FROM ')).matchAll(/^COPY (.+)$/gmu)].map((m) => m[1]).join(' | ') === '--from=build /src/node_modules ./node_modules | --from=build /src/dist ./dist | package.json ./ | catalogue/catalogue.json catalogue/fact-words.json ./catalogue/');
     check('a HEALTHCHECK on /healthz', /HEALTHCHECK[\s\S]*\/healthz/u.test(df));
     check('the HEALTHCHECK asks the configured port (MCP_PORT, then PORT), not a fixed one', /HEALTHCHECK[\s\S]*process\.env\.MCP_PORT\|\|process\.env\.PORT\|\|'8787'[\s\S]*'http:\/\/127\.0\.0\.1:'\+p\+'\/healthz'/u.test(df));
     const ignore = read('server/.dockerignore').split('\n').filter((l) => l && !l.startsWith('#'));

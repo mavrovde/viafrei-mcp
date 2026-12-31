@@ -6,21 +6,20 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetDiscovery } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { oneWayHere } from "../src/tools/city-lists.js";
 import { cityListName, cityListWords } from "../src/tools/city-list-words.js";
 import { headlineWords, KIND, rowsLamp, situationLine } from "../src/tools/handlers.js";
 import { kindLines, parkingContextLines } from "../src/tools/road-context.js";
-import { calls, exampleOf, handlerFor, mockServer, offering, problem } from "./api-mock.js";
+import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect } from "./harness.js";
 
 const NOW = new Date("2026-03-30T08:20:00Z");
 beforeAll(() => { mockServer.listen({ onUnhandledRequest: "error" }); });
 afterAll(() => { mockServer.close(); });
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); calls.length = 0; });
-afterEach(() => { mockServer.resetHandlers(); forgetDiscovery(); vi.useRealTimers(); });
+afterEach(() => { mockServer.resetHandlers(); vi.useRealTimers(); });
 
 type Envelope = { data: Record<string, unknown>; meta: Record<string, unknown> };
 const at = { lat: 53.55, lon: 9.99 };
@@ -44,12 +43,12 @@ const serve = (...kinds: T.RoadContextKind[]): void => { serveWith({}, ...kinds)
 const leftOut = (...kinds: string[]) => ({ warnings: [{ code: "kinds_left_out", detail: `Not read, because one answer reads no more kinds: ${kinds.join(", ")}. Ask for them by name with kinds.` }] });
 const serveWith = (o: { warnings?: { code: string; detail?: string }[]; cameras?: typeof cameras }, ...kinds: T.RoadContextKind[]): void => {
   const ex = exampleOf<Envelope>("listRoadContext");
-  mockServer.use(offering(["listRoadContext"]), handlerFor("listRoadContext", (url) => {
+  mockServer.use(handlerFor("listRoadContext", (url) => {
     const asked = url.searchParams.get("kinds")?.split(",");
     return HttpResponse.json({ ...ex, data: { location: at, kinds: kinds.filter((k) => asked?.includes(k.kind) ?? true), cameras: o.cameras ?? cameras }, meta: { ...ex.meta, asOf: "2026-03-30T08:15:00Z", attribution: credits, ...(o.warnings === undefined ? {} : { warnings: o.warnings }) } });
   }));
 };
-const refuse = (): void => { mockServer.use(offering(["listRoadContext"]), handlerFor("listRoadContext", () => problem(503, "unavailable"))); };
+const refuse = (): void => { mockServer.use(handlerFor("listRoadContext", () => problem(503, "unavailable"))); };
 
 const KINDS = ["residents_parking", "parking_zone", "parking_ticket", "motorhome_parking", "bike_parking", "bike_service", "taxi_rank", "mobility_station", "one_way_street", "traffic_sign", "cycle_route", "cycle_junction", "cycle_path", "ticket_machine", "ticket_office"];
 

@@ -1,0 +1,27 @@
+de
+in a list: offen bis 20:00; kostenlos; Stand der Angaben: 01.03.2015
+alone: offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); kostenlos; Toiletten; Rollstuhltoilette; Stand der Angaben: 01.03.2015
+
+en
+in a list: open until 20:00; free of charge; Details as of: 2015-03-01
+alone: open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); free of charge; toilets; wheelchair-accessible toilet; Details as of: 2015-03-01
+
+ru
+in a list: открыто до 20:00; бесплатно; Сведения на дату: 01.03.2015
+alone: открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); бесплатно; туалет; туалет для кресла-коляски; Сведения на дату: 01.03.2015
+
+bg
+in a list: отворено до 20:00; безплатно; Данни към: 01.03.2015 г.
+alone: отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); безплатно; тоалетна; тоалетна за инвалидна количка; Данни към: 01.03.2015 г.
+
+uk
+in a list: відчинено до 20:00; безкоштовно; Відомості станом на: 01.03.2015
+alone: відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); безкоштовно; туалет; туалет для крісла колісного; Відомості станом на: 01.03.2015
+
+ro
+in a list: deschis până la 20:00; gratuit; Date valabile la: 01.03.2015
+alone: deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); gratuit; toalete; toaletă pentru scaun rulant; Date valabile la: 01.03.2015
+
+tr
+in a list: 20:00 saatine kadar açık; ücretsiz; Bilgilerin tarihi: 01.03.2015
+alone: 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); ücretsiz; tuvalet; tekerlekli sandalyeye uygun tuvalet; Bilgilerin tarihi: 01.03.2015

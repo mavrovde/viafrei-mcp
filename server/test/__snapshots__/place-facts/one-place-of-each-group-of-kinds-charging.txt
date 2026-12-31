@@ -1,0 +1,27 @@
+de
+in a list: durchgehend offen; Höchste Einfahrt: unbegrenzt; Zahlung: App, Tankkarten
+alone: durchgehend offen; Höchste Einfahrt: unbegrenzt; Zahlung: App, Tankkarten; überdacht
+
+en
+in a list: open 24 h; Height limit: unlimited; Payment: app, fuel cards
+alone: open 24 h; Height limit: unlimited; Payment: app, fuel cards; covered
+
+ru
+in a list: круглосуточно; Ограничение высоты: без ограничения; Оплата: приложение, топливные карты
+alone: круглосуточно; Ограничение высоты: без ограничения; Оплата: приложение, топливные карты; крытая
+
+bg
+in a list: денонощно; Ограничение на височината: без ограничение; Плащане: приложение, карти за гориво
+alone: денонощно; Ограничение на височината: без ограничение; Плащане: приложение, карти за гориво; покрит
+
+uk
+in a list: цілодобово; Обмеження висоти: без обмеження; Оплата: застосунок, паливні картки
+alone: цілодобово; Обмеження висоти: без обмеження; Оплата: застосунок, паливні картки; критий
+
+ro
+in a list: deschis non-stop; Înălțime maximă: nelimitată; Plată: aplicație, carduri de carburant
+alone: deschis non-stop; Înălțime maximă: nelimitată; Plată: aplicație, carduri de carburant; acoperit
+
+tr
+in a list: 24 saat açık; Yükseklik sınırı: sınırsız; Ödeme: uygulama, yakıt kartları
+alone: 24 saat açık; Yükseklik sınırı: sınırsız; Ödeme: uygulama, yakıt kartları; kapalı

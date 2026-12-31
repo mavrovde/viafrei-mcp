@@ -11,7 +11,8 @@
  */
 import type * as T from "../api/types.js";
 import { addressLine, berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
-import { ruleData, rulesNote, siteFacts, withRule } from "./car-park-words.js";
+import { ruleData, rulesNote, withRule } from "./car-park-words.js";
+import { factsData, nearStreetName, placeFacts, siteFacts } from "./place-facts.js";
 import { kmText } from "./nearby.js";
 import { fill } from "./road-context.js";
 import { NOT_KNOWN, wordOf } from "./closed-list.js";
@@ -181,8 +182,8 @@ export function forecastLine(f: T.ParkingForecast | null | undefined, language: 
   return fill(w.line, { band: `${here.from}–${here.to}`, cls: `${cls(here.class)!}${later}`, stand: localDay(`${f!.validFrom}T12:00:00Z`, language, true) });
 }
 
-/** One site, and on lines of their own what its publisher states of it and forecasts: "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
-export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date()): string {
+/** One site, and on lines of their own what its publisher states of it and forecasts (`whole`: it is the only one, and all is said): "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
+export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date(), whole = false): string {
   const de = language === "de";
   const name = p.name ?? p.operator ?? null;
   const kind = parkingKindText(p.kind, language);
@@ -198,7 +199,7 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
     spaces,
     p.termsRequired && p.occupancy === null ? occupancyHeldBack(language) : parkingOccupancyText(p.occupancy, language, now),
   ].filter((x): x is string => x !== null);
-  const more = [siteFacts(p, language, now), forecastLine(p.forecast, language, now)].filter((x) => x !== null);
+  const more = [siteFacts(p, language, now, whole), forecastLine(p.forecast, language, now)].filter((x) => x !== null);
   return [`${i + 1}. ${name ?? kind} — ${parts.join(", ")}`, ...more].join("\n   ");
 }
 
@@ -238,8 +239,18 @@ function OSM_PARK() {
 } as const;
 }
 
-/** A mapped car park's name, or the word for one without. */
-export const osmParkName = (name: string | null, language: Language): string => name?.trim() || OSM_PARK()[language].unnamed;
+/** A mapped car park's name; one without is said near its street, or by the word for one. */
+export const osmParkName = (c: { readonly name: string | null } & T.NearStreet, language: Language): string => c.name?.trim() || (nearStreetName(c, language) ?? OSM_PARK()[language].unnamed);
+
+/** The words "no capacity and no occupancy" for an API that states the capacity: no occupancy alone. */
+export function withCapacity(text: string, parks: readonly T.PlaceFacts[], language: Language): string {
+  if (!parks.some((c) => c.capacityTotal !== undefined)) return text;
+  const [both, alone] = pick(language, {
+    de: [/ohne Platzzahl und (?:ohne )?/u, "ohne "], en: [/no capacity (?:and no|or) /u, "no "], ru: [/без числа мест и (?:без )?/u, "без "], bg: [/без брой места и (?:без )?/u, "без "],
+    uk: [/без кількості місць і (?:без )?/u, "без "], ro: [/fără capacitate (?:și fără|sau) /u, "fără "], tr: [/kapasite (?:ve|veya) /u, ""],
+  } satisfies Record<Language, [RegExp, string]>);
+  return text.replace(both, alone);
+}
 
 /** As much of a mapped car park's address as OpenStreetMap maps. */
 const osmCarParkAddress = (c: T.OsmCarPark): string | null => addressLine({ street: c.street, number: c.houseNo, postcode: c.zip, place: c.town });
@@ -261,17 +272,18 @@ const osmMore = (total: number, cursor: string, language: Language): string => p
  * day; who may park there stands beside the name (car-park-words.ts). `where` is "around X (within N km)"; `before`: how many the pages before listed, for the numbers to go on; `held` says the publishers' list is above, so the block is "also".
  * "" when the API lists none.
  */
-export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged, page?: NonNullable<T.ParkingAround>["osmPage"], before = 0): string {
+export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark[], asOf: string | null, where: string, held: boolean, notJudged: OsmNotJudged, page?: NonNullable<T.ParkingAround>["osmPage"], before = 0, now: Date = new Date()): string {
   if (parks.length === 0) return "";
   const w = OSM_PARK()[language];
-  const lead = notJudged !== null ? `${w[notJudged]} ${held ? w.also : w.alone}` : held ? w.also : `${w.notHeld(`${where.charAt(0).toUpperCase()}${where.slice(1)}`)} ${w.alone}`;
+  const lead = withCapacity(notJudged !== null ? `${w[notJudged]} ${held ? w.also : w.alone}` : held ? w.also : `${w.notHeld(`${where.charAt(0).toUpperCase()}${where.slice(1)}`)} ${w.alone}`, parks, language);
   const lines = parks.map((c, i) => {
-    const name = osmParkName(c.name, language);
+    const name = osmParkName(c, language);
     const op = c.operator?.trim() ?? "";
     const operator = op !== "" && op !== name ? ` (${op})` : "";
     const called = withRule(`${name}${operator}`, c, language);
     const address = osmCarParkAddress(c);
-    return `${before + i + 1}. ${called} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`;
+    const facts = placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !held, said: ["operator"] }, language, now);
+    return [`${before + i + 1}. ${called} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`, ...(facts.length === 0 ? [] : [facts.join("; ")])].join("\n   ");
   });
   const note = rulesNote(parks, language);
   const next = page?.nextCursor ?? null;
@@ -282,6 +294,6 @@ export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark
 export function osmCarParkFacility(c: T.OsmCarPark, asOf: string | null, licence: string | null): Record<string, unknown> {
   return {
     id: c.id, name: c.name, operator: c.operator, address: osmCarParkAddress(c), lat: c.location.lat, lon: c.location.lon,
-    distanceM: Math.round(c.distanceM), distanceKm: Math.round(c.distanceM / 100) / 10, capacityTotal: null, spacesFree: null, ...ruleData(c), extractDate: asOf, license: licence,
+    distanceM: Math.round(c.distanceM), distanceKm: Math.round(c.distanceM / 100) / 10, capacityTotal: null, spacesFree: null, ...ruleData(c), ...(c.nearStreet == null ? {} : { nearStreet: c.nearStreet }), ...factsData(c), extractDate: asOf, license: licence,
   };
 }

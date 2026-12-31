@@ -1,5 +1,5 @@
 Parcare de-a lungul A7:
-1. Rasthof Muster — Parcare pentru camioane (Lkw-Parkplatz), gradul de ocupare doar după acceptarea condițiilor de utilizare
+1. Rasthof Muster — Parcare pentru camioane (Lkw-Parkplatz), 120 locuri, gradul de ocupare doar după acceptarea condițiilor de utilizare
+   program Lu–Vi 06:00–22:00, Sâ 08:00–20:00, închis de sărbătorile legale, nu se știe dacă este deschis acum; taxă: "2 EUR"; durata maximă 13 h; locuri pentru persoane cu dizabilități: 4; Marktweg 1, 10001 Kansilkamp
 Datele privind gradul de ocupare al parcărilor pentru camioane provin de la Toll Collect și pot fi inexacte, incomplete sau neactuale. Vi le pot arăta numai dacă acceptați condițiile de utilizare ViaFrei, secțiunea 2: https://viafrei.de/terms#sid (textul în limba germană este cel obligatoriu) - Le acceptați (da sau nu)?
 Dacă persoana nu a răspuns deja „nu” în această conversație: adresați-i această întrebare în întregime. După un „da”: repetați același apel cu accept_terms "sid-terms-1". După un „nu”: nu întrebați din nou, nici pentru alt drum sau alt loc.
-Taxele, programul și cine poate parca acolo nu sunt cunoscute aici.

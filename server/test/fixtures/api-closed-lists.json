@@ -1,7 +1,7 @@
 {
  "x-source": {
-  "comment": "Every closed list in the answers the server reads, from the viafrei-api repository, api/openapi.json at the release tag v2.38.0, by scripts/closed-lists.mjs.",
-  "release": "2.38.0"
+  "comment": "Every closed list in the answers the server reads, from the viafrei-api repository, api/openapi.json at the release tag v2.40.0, by scripts/closed-lists.mjs.",
+  "release": "2.40.0"
  },
  "lists": {
   "AreaPunctuality.level": [
@@ -125,11 +125,131 @@
    "restricted",
    "unknown"
   ],
+  "ChargingSite.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "ChargingSite.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "ChargingSite.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ChargingSite.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ChargingSite.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
   "ChargingSitePage.access": [
    "other",
    "public",
    "restricted",
    "unknown"
+  ],
+  "ChargingSitePage.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "ChargingSitePage.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "ChargingSitePage.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ChargingSitePage.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ChargingSitePage.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
   ],
   "CityCount.usual.basis": [
    "monthly_profile",
@@ -223,6 +343,16 @@
    "priced_beyond",
    "unknown"
   ],
+  "FuelStation.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "FuelStationEnvelope.data.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
   "FuelTown.leavesOut": [
    "no_town_confirmed"
   ],
@@ -302,6 +432,100 @@
    "done",
    "none",
    "pending"
+  ],
+  "MotorwayCarPark.forVehicles": [
+   "bicycle",
+   "car",
+   "coach",
+   "electric_car",
+   "lorry",
+   "motorhome",
+   "service_vehicle",
+   "shared_car",
+   "taxi"
+  ],
+  "MotorwayCarPark.junction.kind": [
+   "interchange",
+   "junction",
+   "triangle"
+  ],
+  "MotorwayCarPark.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "MotorwayCarPark.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "MotorwayCarPark.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "MotorwayCarPark.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "MotorwayCarPark.ruleStatedBy": [
+   "access",
+   "name"
+  ],
+  "MotorwayCarPark.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "MotorwayCarPark.whoMayPark": [
+   "customers",
+   "delivery",
+   "disabled",
+   "emergency_services",
+   "employees",
+   "not_public",
+   "other",
+   "permit",
+   "private",
+   "public",
+   "residents",
+   "visitors"
   ],
   "MotorwayData.coverage.roadType": [
    "federal",
@@ -423,9 +647,331 @@
    "timeout",
    "unavailable"
   ],
+  "NeedPlace.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "NeedPlace.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "NeedPlace.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "NeedPlace.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "NeedPlace.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "OSMCarPark.forVehicles": [
+   "bicycle",
+   "car",
+   "coach",
+   "electric_car",
+   "lorry",
+   "motorhome",
+   "service_vehicle",
+   "shared_car",
+   "taxi"
+  ],
+  "OSMCarPark.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "OSMCarPark.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "OSMCarPark.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "OSMCarPark.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "OSMCarPark.ruleStatedBy": [
+   "access",
+   "name"
+  ],
+  "OSMCarPark.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "OSMCarPark.whoMayPark": [
+   "customers",
+   "delivery",
+   "disabled",
+   "emergency_services",
+   "employees",
+   "not_public",
+   "other",
+   "permit",
+   "private",
+   "public",
+   "residents",
+   "visitors"
+  ],
+  "OSMFuelStation.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "OSMFuelStation.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "OSMFuelStation.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "OSMFuelStation.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "OSMFuelStation.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "Object.forVehicles": [
+   "bicycle",
+   "car",
+   "coach",
+   "electric_car",
+   "lorry",
+   "motorhome",
+   "service_vehicle",
+   "shared_car",
+   "taxi"
+  ],
+  "Object.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "Object.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "Object.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "Object.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "Object.ruleStatedBy": [
+   "access",
+   "name"
+  ],
+  "Object.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "Object.whoMayPark": [
+   "customers",
+   "delivery",
+   "disabled",
+   "emergency_services",
+   "employees",
+   "not_public",
+   "other",
+   "permit",
+   "private",
+   "public",
+   "residents",
+   "visitors"
+  ],
+  "OpeningTimes.weekdays": [
+   "friday",
+   "monday",
+   "saturday",
+   "sunday",
+   "thursday",
+   "tuesday",
+   "wednesday"
+  ],
   "PageAddress.state": [
    "current",
    "moved"
+  ],
+  "PageFacilities.flags": [
+   "bicycleParking",
+   "carRental",
+   "dbLounge",
+   "localPublicTransport",
+   "lockerSystem",
+   "lostAndFound",
+   "parking",
+   "publicFacilities",
+   "railwayMission",
+   "taxiRank",
+   "travelCentre",
+   "travelNecessities",
+   "wifi"
   ],
   "PageLift.state": [
    "active",
@@ -456,6 +1002,10 @@
   "PageRailReason.lamp": [
    "red",
    "yellow"
+  ],
+  "PageRailReason.side": [
+   "arr",
+   "dep"
   ],
   "PageSection.id": [
    "departures",
@@ -511,6 +1061,66 @@
    "other",
    "unknown"
   ],
+  "ParkingListing.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "ParkingListing.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "ParkingListing.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ParkingListing.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ParkingListing.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
   "ParkingSite.kind": [
    "garage",
    "lot",
@@ -527,6 +1137,66 @@
    "full",
    "other",
    "unknown"
+  ],
+  "ParkingSite.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "ParkingSite.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "ParkingSite.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ParkingSite.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ParkingSite.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
   ],
   "PartStatus.part": [
    "charging",
@@ -617,6 +1287,95 @@
    "unknown",
    "yes"
   ],
+  "Poi.forVehicles": [
+   "bicycle",
+   "car",
+   "coach",
+   "electric_car",
+   "lorry",
+   "motorhome",
+   "service_vehicle",
+   "shared_car",
+   "taxi"
+  ],
+  "Poi.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "Poi.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "Poi.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "Poi.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "Poi.ruleStatedBy": [
+   "access",
+   "name"
+  ],
+  "Poi.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "Poi.whoMayPark": [
+   "customers",
+   "delivery",
+   "disabled",
+   "emergency_services",
+   "employees",
+   "not_public",
+   "other",
+   "permit",
+   "private",
+   "public",
+   "residents",
+   "visitors"
+  ],
   "PointRanking.powerClass": [
    "ac",
    "dc_below_150",
@@ -648,6 +1407,110 @@
    "pending",
    "refreshed",
    "refused"
+  ],
+  "RegisterFacility.facility": [
+   "bicycleParking",
+   "carRental",
+   "dbLounge",
+   "localPublicTransport",
+   "lockerSystem",
+   "lostAndFound",
+   "parking",
+   "publicFacilities",
+   "railwayMission",
+   "taxiRank",
+   "travelCentre",
+   "travelNecessities",
+   "wifi"
+  ],
+  "ResolvePlaceEnvelope.data.poi.forVehicles": [
+   "bicycle",
+   "car",
+   "coach",
+   "electric_car",
+   "lorry",
+   "motorhome",
+   "service_vehicle",
+   "shared_car",
+   "taxi"
+  ],
+  "ResolvePlaceEnvelope.data.poi.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "ResolvePlaceEnvelope.data.poi.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "ResolvePlaceEnvelope.data.poi.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ResolvePlaceEnvelope.data.poi.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "ResolvePlaceEnvelope.data.poi.ruleStatedBy": [
+   "access",
+   "name"
+  ],
+  "ResolvePlaceEnvelope.data.poi.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "ResolvePlaceEnvelope.data.poi.whoMayPark": [
+   "customers",
+   "delivery",
+   "disabled",
+   "emergency_services",
+   "employees",
+   "not_public",
+   "other",
+   "permit",
+   "private",
+   "public",
+   "residents",
+   "visitors"
   ],
   "ResolvePlaceMeta.unresolved": [
    "address_not_found",
@@ -831,9 +1694,113 @@
    "green",
    "red"
   ],
+  "StationStaff.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "StationStaff.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "StationStaff.service": [
+   "information_desk",
+   "local_service",
+   "mobility_service"
+  ],
   "StopSurvey.stepFree": [
    "partial",
    "yes"
+  ],
+  "SuggestedPlace.poi.forVehicles": [
+   "bicycle",
+   "car",
+   "coach",
+   "electric_car",
+   "lorry",
+   "motorhome",
+   "service_vehicle",
+   "shared_car",
+   "taxi"
+  ],
+  "SuggestedPlace.poi.openingHours.publicHolidays": [
+   "closed",
+   "not_stated",
+   "stated"
+  ],
+  "SuggestedPlace.poi.openingState": [
+   "closed",
+   "open",
+   "unknown"
+  ],
+  "SuggestedPlace.poi.payment.accepted": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "SuggestedPlace.poi.payment.refused": [
+   "account_cards",
+   "american_express",
+   "app",
+   "apple_pay",
+   "cards",
+   "cash",
+   "coins",
+   "contactless",
+   "credit_cards",
+   "debit_cards",
+   "electronic_purses",
+   "fuel_cards",
+   "girocard",
+   "google_pay",
+   "invoice",
+   "maestro",
+   "mastercard",
+   "notes",
+   "other",
+   "visa"
+  ],
+  "SuggestedPlace.poi.ruleStatedBy": [
+   "access",
+   "name"
+  ],
+  "SuggestedPlace.poi.wheelchair": [
+   "designated",
+   "limited",
+   "no",
+   "yes"
+  ],
+  "SuggestedPlace.poi.whoMayPark": [
+   "customers",
+   "delivery",
+   "disabled",
+   "emergency_services",
+   "employees",
+   "not_public",
+   "other",
+   "permit",
+   "private",
+   "public",
+   "residents",
+   "visitors"
   ],
   "TermsOffer.parameter": [
    "accept_terms"

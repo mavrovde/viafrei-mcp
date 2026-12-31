@@ -1,4 +1,4 @@
 52.520, 13.405 çevresinde park (yarıçap 10 km), en yakını önce:
 1. Möniltal Parken — Dinlenme tesisi (Rastanlage), 39,0 km, 231 yer, son bildirilen 106 boş, doluluk %54, işletmeci durumu: boş yer var (veri zamanı 29/03 21:53, 4 h 7 min önce)
+   kapalı, açılış 06:00 (Pzt–Cum 06:00–22:00, Cmt 08:00–20:00, resmî tatillerde kapalı); ücret: "2 EUR"; en uzun park süresi 13 sa; engelliler için yer: 4; Marktweg 1, 10001 Kansilkamp
    Veri yayımcısının 20:00–06:00 için tahmini: genellikle boş – ölçüm değildir, sürüm: 01.02.2026
-Ücretler, çalışma saatleri ve orada kimin park edebileceği burada bilinmiyor.

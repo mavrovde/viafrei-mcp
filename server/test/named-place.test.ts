@@ -573,8 +573,25 @@ describe("a town that is a Kreis too (\"Fulda, Rathaus\" was answered at Bad Sal
   });
   it("the search is asked once more around the town's centre, with what the text says beside the town", async () => {
     await asked([away]);
-    const search = calls.filter((c) => c.operationId === "listStations").at(-1)!.url.searchParams;
-    expect([search.get("q"), search.get("at"), search.get("radius_m"), search.get("limit")]).toEqual(["Rathaus", "50.5558,9.6808", "15000", "20"]);
+    const searches = calls.filter((c) => c.operationId === "listStations").slice(-2).map(({ url: { searchParams: s } }) => [s.get("q"), s.get("at"), s.get("radius_m"), s.get("limit")]);
+    // Then the stops nearest to the thing itself, by no name.
+    expect(searches).toEqual([["Rathaus", "50.5558,9.6808", "15000", "20"], [null, "50.54262,9.70855", "1000", "3"]]);
+  });
+  it("the town has none of the name: the stops nearest to the thing are offered before another town's, in the seven languages", async () => {
+    const beside = station("Stadtschloss", 50.5428, 9.7084, null);
+    const said: string[] = [];
+    for (const language of LANGUAGES) {
+      const r = await asked([away, beside], language, { ...WHERE, "50.5428": placed("06631009", "Fulda") });
+      expect(boards(), language).toEqual([]);
+      expect(names(r), language).toEqual(["Stadtschloss"]);
+      said.push(textOf(r).split("\n")[0]!);
+    }
+    expect(said[1]).toBe('I find no stop "Fulda, Rathaus". Nearest to Fulda, Rathaus are the following, and I do not guess. Which one is meant? Please ask again with its exact name:');
+    await pinned("next", said.join("\n"));
+  });
+  it("a thing that stands outside the town's reach lends it no stops", async () => {
+    const r = await asked([away, station("Weit", 51.5428, 9.7084, null)], "en", WHERE, [TOWN, row("Fulda, Rathaus", "landmark", 51.54262, 9.70855)]);
+    expect(names(r)).toEqual(["Bad Salzschlirf Rathaus"]);
   });
   it("asked which is meant, in the seven languages", async () => {
     const said: string[] = [];

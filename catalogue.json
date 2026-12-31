@@ -332,7 +332,7 @@
     },
     {
       "name": "find_parking",
-      "description": "Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with who may park, spaces, amenities (WC), published free spaces and forecast, hours and fee where published. Use when asked where to park or leave the car for the train (\"Parkhaus in Köln\", \"Rastplatz A3\", \"P+R\"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA apart. No \"free now\" means no published count, not full. Show each source's attribution.",
+      "description": "Parking near a place/coordinate or along one motorway: lorry, coach, motorhome, bicycle and car parks, P+R, disabled-badge and loading bays, residents'/ticket zones, with who may park, spaces, published free spaces and forecast, hours, fee, stay and height limit where stated. Use when asked where to park or leave the car for the train (\"Parkhaus in Köln\", \"Rastplatz A3\", \"P+R\"). Do NOT use for fuel (find_cheapest_fuel) or EV charging (find_charging_station). Radius ≤ 25 km, ≤ 10 sites a list; ODbL/CC BY-SA apart. No \"free now\" means no published count, not full. Show each source's attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -444,9 +444,9 @@
             "maximum": 10
           },
           "cursor": {
-            "description": "The next page of OpenStreetMap's car parks: _meta.nextCursor of the previous result, with the same place and filters. Omit for the first page.",
+            "description": "The next page of car parks around a place: _meta.nextCursor of the previous result, passed on unchanged (for example 25, -10 or 25-10), with the same place and filters. Omit for the first page.",
             "type": "string",
-            "pattern": "^[0-9]{1,4}$"
+            "pattern": "^(?:[0-9]{1,4}(?:-[0-9]{1,3})?|-[0-9]{1,3})$"
           }
         }
       },
@@ -602,7 +602,7 @@
     },
     {
       "name": "find_charging_station",
-      "description": "Returns EV charging sites near a place or coordinate: operator, plugs, max power, price per kWh where published, and points free now where live status is published. Filters: plug, power (min/max kW), operator, free now, conditions (24/7, card, free of charge, public). Use when an EV driver asks where to charge (\"Wo kann ich laden?\", \"CCS 150 kW near Leipzig\", \"ist gerade eine Säule frei?\"). Do NOT use for petrol or diesel (find_cheapest_fuel) or E-Kennzeichen rules (get_driving_rules). Radius ≤ 25 km, ≤ 10 sites; missing availability is unknown, never free. Show the attribution line.",
+      "description": "Returns EV charging sites near a place or coordinate: operator, plugs, max power, opening hours, payment, price per kWh and points free now where published. Filters: plug, power (min/max kW), operator, free now, conditions (24/7, card, free of charge, public). Use when an EV driver asks where to charge (\"Wo kann ich laden?\", \"CCS 150 kW near Leipzig\", \"ist gerade eine Säule frei?\"). Do NOT use for petrol or diesel (find_cheapest_fuel) or E-Kennzeichen rules (get_driving_rules). Radius ≤ 25 km, ≤ 10 sites; missing availability is unknown, never free. Show the attribution line.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -943,7 +943,7 @@
     },
     {
       "name": "find_poi",
-      "description": "Finds a business or landmark by name or kind — company, shop, clinic, hotel, hostel — with address, category and coordinate. Use when the person names a THING rather than a town: \"the adesso office in Dortmund\", \"the nearest Aldi\", \"a hotel in Weimar\". The coordinate passes to any other tool as lat/lon. Do NOT use for a town, district or station (every tool's `place` resolves those), nor for fuel, charging or parking (own tools). Give \"in\" (a town) when you can: far faster than nationwide. 25 per page, 50 via cursor; radius <= 50 km. OpenStreetMap under ODbL 1.0; show the attribution line.",
+      "description": "Finds a business or landmark by name or kind (company, shop, clinic, hotel) with address, coordinate and what is stated of it: hours, phone, website, payment, wheelchair access. Use when the person names a THING rather than a town: \"the adesso office in Dortmund\", \"the nearest Aldi\". Its coordinate fits any tool as lat/lon. Do NOT use for a town, district or station (every tool's `place` resolves those), nor fuel, charging or parking (own tools). Give \"in\" (a town) when you can: far faster. 25 per page, 50 via cursor; radius <= 50 km. OpenStreetMap under ODbL 1.0; show the attribution line.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1042,7 +1042,7 @@
     },
     {
       "name": "find_address",
-      "description": "Looks up a street address: its coordinate, and the named OpenStreetMap objects at it (company, shop, office) or that none are. Use when the person gives a STREET AND NUMBER — \"Bahnhofstraße 12, Fulda\" — for the point or the business there, never who lives there. The coordinate passes to any other tool as lat/lon. Do NOT use for a town/district/station name alone (find_place) or a company/shop/landmark by name (find_poi). At most 5 points; a door mapped twice is folded, points far apart say how far; several towns are a question. OpenStreetMap ODbL 1.0; show the attribution line.",
+      "description": "Looks up a street address: its coordinate, and the named OpenStreetMap objects at it (shop, office) with hours and phone, or that none are. Use when the person gives a STREET AND NUMBER — \"Bahnhofstraße 12, Fulda\" — for the point or the business there, never who lives there. The coordinate passes to any other tool as lat/lon. Do NOT use for a town/district/station name alone (find_place) or a company/shop/landmark by name (find_poi). At most 5 points; a door mapped twice is folded, points far apart say how far; several towns are a question. OpenStreetMap ODbL 1.0; show the attribution line.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1140,7 +1140,7 @@
     },
     {
       "name": "find_nearby",
-      "description": "What is around a place or coordinate: fuel, EV charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. Use when asked \"what is around me\". Do NOT use for a fuel grade's price (find_cheapest_fuel), charger status (find_charging_station), parking occupancy (find_parking), a NAME lookup (find_place/find_poi/find_address), or a coordinate's address (describe_location). Radius ≤ 15 km, up to 3 per category (5 per need). Show attribution.",
+      "description": "What is around a place or coordinate: fuel, EV charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. Hours and access where stated. Use when asked \"what is around me\". Do NOT use for a fuel grade's price (find_cheapest_fuel), charger status (find_charging_station), parking occupancy (find_parking), a NAME lookup (find_place/find_poi/find_address), or an address (describe_location). Radius ≤ 15 km, 3 per category (5 per need). Show attribution.",
       "inputSchema": {
         "type": "object",
         "properties": {

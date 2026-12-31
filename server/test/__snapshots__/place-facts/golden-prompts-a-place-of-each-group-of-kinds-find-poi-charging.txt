@@ -1,0 +1,15 @@
+"Text" in Musterstadt:
+1. Ladepark — Ladestation, Marktweg 1, 10001 Kansilkamp, 0,2 km von Musterstadt, 50.00000, 10.00000
+   durchgehend offen; Höchste Einfahrt: unbegrenzt; Zahlung: App, Tankkarten; überdacht
+
+Stand der OpenStreetMap-Daten: 2026-02-26
+
+Quelle: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · Stand 30.03. 02:00
+
+"Text" in Musterstadt:
+1. Ladepark — charging station, Marktweg 1, 10001 Kansilkamp, 0.2 km from Musterstadt, 50.00000, 10.00000
+   open 24 h; Height limit: unlimited; Payment: app, fuel cards; covered
+
+OpenStreetMap data as of 2026-02-26
+
+Source: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · As of 2026-03-30 02:00

@@ -99,10 +99,9 @@ describe("the contract", () => {
   type Schema = { type?: string | string[]; enum?: (string | null)[]; required?: string[]; properties?: Record<string, Schema> };
   const read = (f: string) => (JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8")) as { components: { schemas: Record<string, Schema> } }).components.schemas;
   it("the members read here are the API's: headline stays a string, who worded it, the word in the language asked", () => {
-    const next = read("api-proposed.json");
+    const next = read("api-openapi.json");
     const p = next["RoadSituation"]!.properties!;
     expect(p["headline"]!.type).toBe("string");
-    expect(p["headline"]!.type).toBe(read("api-openapi.json")["RoadSituation"]!.properties!["headline"]!.type);
     expect(p["headlineBy"]!.enum).toEqual(expect.arrayContaining(["publisher", "viafrei"]));
     expect(p["headlineTranslation"]).toMatchObject({ $ref: "#/components/schemas/HeadlineWord" });
     expect(Object.keys(next["HeadlineWord"]!.properties!).sort()).toEqual(expect.arrayContaining(["language", "text"]));

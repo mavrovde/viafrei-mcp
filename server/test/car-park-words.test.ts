@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { addressLine, LANGUAGES, type Language } from "../src/presentation.js";
 import { objectsLines } from "../src/tools/address-words.js";
-import { ruleData, rulesNote, ruleText, siteFacts, siteFactsData, withRule } from "../src/tools/car-park-words.js";
-import { listOf } from "./next-contract.js";
+import { ruleData, rulesNote, ruleText, withRule } from "../src/tools/car-park-words.js";
+import { factsData, siteFacts } from "../src/tools/place-facts.js";
+import { listOf } from "./released.js";
 import { pinned } from "./pinned.js";
 
 const NOW = new Date("2026-12-30T12:00:00Z");
@@ -16,7 +17,7 @@ const VEHICLES = listOf("OSMCarPark", "forVehicles");
 const inEach = (say: (l: Language) => string | null | undefined): string => LANGUAGES.map((l) => `${l}: ${say(l) ?? "-"}`).join("\n");
 
 describe("who may park on a car park, and with what", () => {
-  it("every value of the coming contract has its words in the seven languages", async () => {
+  it("every value of the contract has its words in the seven languages", async () => {
     await pinned("car-parks", [...GROUPS.map((v) => `${v}\n${inEach((l) => ruleText(who(v), l))}`), ...VEHICLES.map((v) => `${v}\n${inEach((l) => ruleText(vehicles(v), l))}`)].join("\n\n"));
     expect(GROUPS).toHaveLength(12);
     expect(VEHICLES).toHaveLength(9);
@@ -39,10 +40,19 @@ describe("who may park on a car park, and with what", () => {
   it("in German and English, as they are read aloud", () => {
     expect(ruleText(who("customers", "employees"), "de")).toBe("nur für Kunden und Beschäftigte");
     expect(ruleText(who("customers", "employees"), "en")).toBe("only for customers and staff");
-    expect(ruleText(who("visitors", "private"), "en")).toBe("only for visitors, on private ground");
+    expect(ruleText(who("visitors", "private"), "en")).toBe("only for residents, visitors and deliveries of the place, on private ground");
     expect(ruleText(who("public", "private"), "en")).toBe("public, private, only with the owner's permission");
-    expect(ruleText(who("public", "visitors"), "en")).toBe("public, also for visitors");
+    expect(ruleText(who("public", "visitors"), "en")).toBe("public, also for residents, visitors and deliveries of the place");
     expect(ruleText({ whoMayPark: ["customers"], forVehicles: ["bicycle"], ruleStatedBy: ["name"] }, "de")).toBe("nur für Kunden, nur für Fahrräder, dem Namen nach");
+  });
+  it("who has business there only where the access alone states it; visitors where a name has a part in it or nobody is named for it", async () => {
+    const by = (ruleStatedBy: string[] | null | undefined, l: Language = "de", ...more: string[]) => ruleText({ whoMayPark: ["visitors", ...more], forVehicles: null, ...(ruleStatedBy === undefined ? {} : { ruleStatedBy }) }, l);
+    expect(by(["access"])).toBe("nur für Anlieger");
+    expect(by(["name"])).toBe("nur für Besucher, dem Namen nach");
+    for (const source of [["access", "name"], ["name", "access"], [], null, undefined, [NEW], ["access", NEW]]) expect(by(source), String(source)).toBe("nur für Besucher");
+    expect([by(["access", "name"], "de", "customers"), by(["access", "name"], "de", "private"), by(["access", "name"], "de", "public")]).toEqual(["nur für Besucher und Kunden", "nur für Besucher, auf Privatgrund", "öffentlich, auch für Besucher"]);
+    expect(ruleText({ whoMayPark: ["customers"], ruleStatedBy: ["access"] }, "de")).toBe("nur für Kunden");
+    await pinned("car-parks", [["access"], ["name"], ["access", "name"]].map((source) => inEach((l) => by(source, l))).join("\n\n"));
   });
   it("a value not known here is never said as public, nor by its code", () => {
     for (const l of LANGUAGES) {
@@ -118,13 +128,13 @@ describe("what a car park's publisher states of it", () => {
       .toEqual([null, null, null, "10001", "5, 10001 Hooge", "Hooge", "Weg", "Weg 5a, Ulm", "10001"]);
   });
   it("as data: every fact as the API states it, and none before it states them", () => {
-    expect(siteFactsData({})).toEqual({});
-    expect(siteFactsData(FULL)).toEqual(FULL);
+    expect(factsData({})).toEqual({});
+    expect(factsData(FULL)).toEqual(FULL);
   });
 });
 
 describe("a car park at an address, which the API names without any rule", () => {
-  const object = (categoryValue: string, category = "amenity"): T.AddressObject => ({ name: "Rewe Parkplatz", alsoNamed: [], kinds: [{ category, categoryValue }], distanceM: 0, ownAddress: true });
+  const object = (categoryValue: string, category = "amenity"): T.AddressObject => ({ name: "Rewe Parkplatz", alsoNamed: [], kinds: [`${category}=${categoryValue}`], distanceM: 0, ownAddress: true });
   it("says beside it that who may park there is not known, in the seven languages", async () => {
     await pinned("car-parks", inEach((l) => objectsLines([object("parking")], l)[1]));
     expect(objectsLines([{ ...object("parking"), ownAddress: false, distanceM: 12 }], "en")[1]).toMatch(/\(no address of its own, .*12 m.*; who may park there is not known here\)$/u);

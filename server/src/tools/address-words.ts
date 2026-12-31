@@ -8,10 +8,11 @@
  */
 import type * as T from "../api/types.js";
 import type { Language } from "../presentation.js";
-import { whoNotKnown } from "./car-park-words.js";
+import { ruleData, rulesNote, ruleText, severalRules, whoNotKnown } from "./car-park-words.js";
 import { landOf } from "./region.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { wordOf } from "./closed-list.js";
+import { factsData, groupOf, placeFacts } from "./place-facts.js";
 
 /** Today's fold: two points of one street and number, no contradicting postcode or town, this close are one door. */
 export const SAME_OBJECT_M = 150;
@@ -133,18 +134,40 @@ const AT_ADDRESS = {
   },
 } as const;
 
+const isCarPark = (o: T.AddressObject): boolean => o.kinds.includes("amenity=parking");
+/** Who may park on a car park at the address; nothing beside any other object. */
+function parkingRule(o: T.AddressObject, language: Language): (string | null)[] {
+  if (!isCarPark(o)) return [];
+  if (o.hasSeveralRules === true) return [severalRules(language)];
+  return [o.whoMayPark === undefined ? whoNotKnown(language) : ruleText(o, language)];
+}
+
+/** What stands at an address, each thing once however many of its points name it; undefined where the API lists none of any. */
+export function objectsAt(points: readonly T.Address[]): T.AddressObject[] | undefined {
+  if (points.every((p) => p.objects === undefined)) return undefined;
+  const key = (o: T.AddressObject): string => JSON.stringify([o.name, o.kinds]);
+  return [...new Map(points.flatMap((p) => p.objects ?? []).reverse().map((o) => [key(o), o])).values()].reverse();
+}
+
+/** The objects as data, once the API states what they state of themselves; else nothing, as before. */
+export function objectsData(query: string, objects: readonly T.AddressObject[] | undefined): { structured?: Record<string, unknown> } {
+  if (!(objects ?? []).some((o) => o.openingState !== undefined)) return {};
+  return { structured: { query, objects: objects!.map((o) => ({ name: o.name, kinds: o.kinds, distanceM: o.distanceM, ...(isCarPark(o) ? { ...ruleData(o), hasSeveralRules: o.hasSeveralRules === true } : {}), ...factsData(o) })) } };
+}
+
 /** Today's objectsLines: a line per object (AT_ADDRESS_SHOWN at most), or the sentence that none is mapped; nothing while the API does not list them. */
-export function objectsLines(objects: readonly T.AddressObject[] | undefined, language: Language): string[] {
+export function objectsLines(objects: readonly T.AddressObject[] | undefined, language: Language, now: Date = new Date()): string[] {
   if (objects === undefined) return [];
   const c = AT_ADDRESS[language];
   if (objects.length === 0) return [c.none];
   const lines = objects.slice(0, AT_ADDRESS_SHOWN).map((o) => {
-    const extra = [o.ownAddress ? null : c.loose(o.distanceM), o.alsoNamed.length === 0 ? null : c.also(o.alsoNamed.map((n) => `"${n}"`).join(", ")), o.kinds.some((k) => k.category === "amenity" && k.categoryValue === "parking") ? whoNotKnown(language) : null].filter((x): x is string => x !== null);
-    const kinds = [...new Set(o.kinds.map((k) => poiCategoryWord(k.category, k.categoryValue, language)))].join(" / ");
+    const extra = [o.ownAddress ? null : c.loose(o.distanceM), o.alsoNamed.length === 0 ? null : c.also(o.alsoNamed.map((n) => `"${n}"`).join(", ")), ...parkingRule(o, language), ...placeFacts(o, { kind: o.kinds.find((k) => groupOf(k) !== "other") ?? null, whole: objects.length === 1 }, language, now)].filter((x): x is string => x !== null);
+    const kinds = [...new Set(o.kinds.map((k) => poiCategoryWord(k.split("=")[0]!, k.split("=").slice(1).join("="), language)))].join(" / ");
     return `- ${o.name} — ${kinds}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
   });
   if (objects.length > AT_ADDRESS_SHOWN) lines.push(c.more(objects.length - AT_ADDRESS_SHOWN, objects.length));
-  return [c.head, ...lines];
+  const unstated = rulesNote(objects.slice(0, AT_ADDRESS_SHOWN).filter((o) => isCarPark(o) && o.hasSeveralRules !== true), language);
+  return [c.head, ...lines, ...(unstated === undefined ? [] : [unstated])];
 }
 
 /** Today's distance (connectors/osm/same-object.ts `metres`): haversine on a 6 371 km sphere. */
@@ -201,19 +224,21 @@ export function addressText(a: T.Address, language: Language): string {
 const point = (a: T.Address): string => `${a.location.lat.toFixed(5)}, ${a.location.lon.toFixed(5)}`;
 
 /** The whole answer body for the addresses the API found. */
-export function addressAnswer(query: string, rows: readonly T.Address[], language: Language, objects?: readonly T.AddressObject[]): string {
+export function addressAnswer(query: string, rows: readonly T.Address[], language: Language): string {
   const c = WORDS[language];
   const groups = foldAddresses(rows);
   // What each folded point was (today's typesOf): the OSM object types of its members, once each.
   const typesOf = (g: Folded): string => [...new Set(g.members.map((m) => osmTypeWord(m.osmType, language)).filter((w): w is string => w !== null))].join(", ");
   const foldNote = (g: Folded): string[] => (g.members.length < 2 ? [] : [c.folded(g.members.length, Math.round(g.spreadM), typesOf(g))]);
-  const objectLines = objectsLines(objects, language);
   const first = groups[0]!;
+  // At one address, what stands there or that nothing named does; of several, what stands at each.
+  const objectLines = groups.length === 1 ? objectsLines(objectsAt(first.members), language) : [];
   const listed = groups.length === 1
     ? [addressText(first.hit, language), point(first.hit), ...foldNote(first)]
     : groups.flatMap((g, i) => [
       [`${i + 1}. ${addressText(g.hit, language)} — ${point(g.hit)}`, i === 0 ? null : c.fromFirst(Math.round(metres(first.hit, g.hit)))].filter((x): x is string => x !== null).join(" — "),
       ...foldNote(g).map((l) => `   ${l}`),
+      ...((objectsAt(g.members) ?? []).length === 0 ? [] : objectsLines(objectsAt(g.members), language).map((l) => `   ${l}`)),
     ]);
   // Points of one address that stay apart are said with their spread.
   const oneAddress = groups.every((g) => fold(g.hit.street) === fold(first.hit.street) && fold(g.hit.number) === fold(first.hit.number));

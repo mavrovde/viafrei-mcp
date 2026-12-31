@@ -1,0 +1,7 @@
+free: Parkdauer unter 2 h | free: Parkdauer bis 2 h | free: Parkdauer über 2 h | free: Parkdauer ab 2 h
+free: length of stay under 2 h | free: length of stay up to 2 h | free: length of stay over 2 h | free: length of stay from 2 h
+free: время стоянки меньше 2 ч | free: время стоянки до 2 ч | free: время стоянки больше 2 ч | free: время стоянки от 2 ч
+free: престой под 2 ч | free: престой до 2 ч | free: престой над 2 ч | free: престой от 2 ч
+free: час стоянки менше 2 год | free: час стоянки до 2 год | free: час стоянки більше 2 год | free: час стоянки від 2 год
+free: durata staționării sub 2 h | free: durata staționării până la 2 h | free: durata staționării peste 2 h | free: durata staționării de la 2 h
+free: park süresi 2 sa altında | free: park süresi en fazla 2 sa | free: park süresi 2 sa üzerinde | free: park süresi en az 2 sa

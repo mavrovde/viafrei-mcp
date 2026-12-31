@@ -1,8 +1,16 @@
 Schömpingbach Hbf — Сторінка вокзалу: https://viafrei.de/en/station/seed-ijaijceeccig
-EVA 8001001
+категорія вокзалу 2 (Bahnhofskategorie) · EVA 8001001
 
 Світлофор залізниці (Bahn-Ampel): Сірий — Замало поїздок для висновку (Станом на 02:00)
 
 Доступ без сходинок (Станом на 02:00):
+
+Паркування й зарядка:
+- за даними DB: парковка, Wi-Fi
+- за даними DB немає: прокат автомобілів
+- телефон сервісної служби: 030/5550100
+- допомога при посадці та висадці: "Nur nach Voranmeldung"
+- допомога при посадці та висадці: години роботи Пн 06:00–22:00, Пт 06:00–22:00, чи відчинено зараз, невідомо; персонал на вокзалі; місце зустрічі: "Bahnsteig 1"
+- Паркінги й зарядні станції поблизу: find_parking або find_charging_station з lat 54.31498, lon 10.13198.
 
 Джерело: Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Станом на 02:00

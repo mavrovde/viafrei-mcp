@@ -124,6 +124,8 @@ export type DataMeta = {
   readonly [k: string]: unknown;
 };
 export type Envelope<D> = { readonly data: D; readonly meta: DataMeta };
+/** listFuelOptions answers beside its data the stations OpenStreetMap maps without a price. */
+export type FuelEnvelope<D, S> = Envelope<D> & { readonly osmWithoutPrice?: readonly S[] };
 
 export type Problem = {
   readonly type?: string;
@@ -278,14 +280,6 @@ export class ApiClient {
     return (await this.offered()).has(op);
   }
 
-  /**
-   * Whether the API takes a proposed query parameter of an operation (`proposedQuery`): when its own document declares it.
-   * False too while that cannot be read in time (the failure is logged where it is read): the read goes without it.
-   */
-  async takes(op: OperationId, parameter: string): Promise<boolean> {
-    return this.inTime(this.offered(), op).then((offered) => offered.has(`${op}?${parameter}`), () => false);
-  }
-
   private offered(): Promise<ReadonlySet<string>> {
     const now = Date.now();
     const d = discoveries.get(this.config);
@@ -308,7 +302,7 @@ export class ApiClient {
     return pending;
   }
 
-  /** The operation ids the API's own OpenAPI document lists, and `id?name` for each parameter one declares. */
+  /** The operation ids the API's own OpenAPI document lists. */
   private async readOperations(): Promise<ReadonlySet<string>> {
     const res = await this.fetchJson(`${this.config.baseUrl}${OPENAPI_PATH}`, "GET", undefined, "the OpenAPI document");
     const paths = res.json !== null && typeof res.json === "object" ? (res.json as { paths?: unknown }).paths : undefined;
@@ -317,10 +311,8 @@ export class ApiClient {
     for (const item of Object.values(paths as Record<string, unknown>)) {
       if (item === null || typeof item !== "object") continue;
       for (const op of Object.values(item as Record<string, unknown>)) {
-        const { operationId: id, parameters } = (op ?? {}) as { operationId?: unknown; parameters?: unknown };
-        if (typeof id !== "string") continue;
-        ids.add(id);
-        for (const p of Array.isArray(parameters) ? (parameters as { name?: unknown }[]) : []) ids.add(`${id}?${String(p.name)}`);
+        const { operationId: id } = (op ?? {}) as { operationId?: unknown };
+        if (typeof id === "string") ids.add(id);
       }
     }
     return ids;

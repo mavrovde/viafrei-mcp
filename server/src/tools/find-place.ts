@@ -17,6 +17,7 @@ import { byName, isNamed, lookUp, NO_META, taken, unnamedAnswer, whichOne } from
 import { searchedLine } from "./reach.js";
 import { aroundText } from "./weather-words.js";
 import { wordOf } from "./closed-list.js";
+import { poiData, poiSaid } from "./place-facts.js";
 
 const COPY = {
   de: {
@@ -180,8 +181,11 @@ export const findPlace: Handler = async (args, ctx) => {
     // A place known, but farther from `near` than asked, is not found there; nor is one of a similar name what was asked.
     const outside = distanceM !== undefined && radiusKm !== undefined && distanceM > radiusKm * 1000;
     if (found.place !== undefined && kindArg === undefined && !outside) {
-      const { at: point, label, name, kind, code } = taken(found);
-      return toolResult([c.one(query), `1. ${line({ id: "", name: label ?? name ?? query, kind: KIND_WORD()[kind ?? ""] === undefined ? "" : kind!, location: point, districtCode: code ?? null, sourceFamily: "", ...(distanceM === undefined ? {} : { distanceM }) }, language, true)}`].join("\n"), [NO_META], language, { asOf: null });
+      const { at: point, label, name, kind, code, poi } = taken(found);
+      const what = poi === undefined ? [] : poiSaid(poi, true, language, new Date());
+      return toolResult([c.one(query), `1. ${line({ id: "", name: label ?? name ?? query, kind: KIND_WORD()[kind ?? ""] === undefined ? "" : kind!, location: point, districtCode: code ?? null, sourceFamily: "", ...(distanceM === undefined ? {} : { distanceM }) }, language, true)}`, ...(what.length === 0 ? [] : [`   ${what.join("; ")}`])].join("\n"), [NO_META], language, {
+        asOf: null, ...(poi === undefined ? {} : { structured: { found: 1, query, results: [{ name: label ?? name ?? query, kind: poi.kind, category: poi.category, lat: point.lat, lon: point.lon, ...poiData(poi) }] } }),
+      });
     }
     if (found.place === undefined && found.why === "outside_germany") return unnamedAnswer(query, found, language)!;
     if (r.data.length > 0 && !outside) return whichOne(query, onePerPlace(r.data), [r.meta], language, "similar");

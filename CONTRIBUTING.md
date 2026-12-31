@@ -34,8 +34,9 @@ npm test                 # unit tests; the API is mocked (MSW) from its contract
 npm run test:e2e:mock    # MCP over Streamable HTTP against Prism mocking the same contract
 ```
 
-`server/test/fixtures/api-openapi.json` is a byte copy of the API's OpenAPI
-contract, pinned by commit, and is never edited here. The operations this
+`server/test/fixtures/api-openapi.json` is the API's OpenAPI contract at the
+release `server/api.pin` names, cut to the operations the server asks by
+`server/scripts/contract-fixture.mjs`, and is never edited by hand. The operations this
 repository proposes to the API live apart, in
 `server/test/fixtures/api-proposed.json` (each marked `x-proposed`), merged in by
 `server/scripts/gen-operations.mjs` and `server/test/api-mock.ts`; the server asks a proposed

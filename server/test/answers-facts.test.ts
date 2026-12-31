@@ -4,12 +4,11 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { HttpResponse } from "msw";
-import { calls, exampleOf, handlerFor, mockServer, offering, problem } from "./api-mock.js";
+import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import type * as T from "../src/api/types.js";
-import { forgetDiscovery } from "../src/api/client.js";
 import { coachBlock, coachLine } from "../src/tools/coach-words.js";
 import { askedStreet, streetKey } from "../src/tools/asked-street.js";
 import { bayCoverage } from "../src/tools/bay-terms.js";
@@ -101,11 +100,9 @@ describe("long-distance coaches around a place", () => {
   });
   const boards = (stops = [{ id: "1:a", name: "Markt", stopId: "a", distanceM: 5, departures: [] as unknown[] }]) => serve("listStopBoards", { location: at, window: { from: minutes(0), until: minutes(60) }, stops });
   const coaches = (departures: T.CoachDeparture[]) => serve("listCoachDepartures", { location: at, radiusM: 5000, window: { from: minutes(0), until: minutes(360) }, departures });
-  const offered = () => mockServer.use(offering(["listCoachDepartures"]));
   const CREDIT = "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr";
 
   golden("Fährt heute ein Fernbus ab Musterstadt?", "get_departures", at, () => {
-    offered();
     boards();
     coaches([coach(), coach({ planned: "2026-03-30T00:50:00Z", expected: null, delayMinutes: null, cancelled: true }), coach({ line: "X10", vehicle: "train", planned: "2026-03-30T01:20:00Z", expected: null, delayMinutes: null, predictedAt: null })]);
   }, (a) => {
@@ -116,7 +113,6 @@ describe("long-distance coaches around a place", () => {
     expect(a.text).toContain("Open Database License 1.0");
   });
   it("no stop near, a coach within the wider radius: both said", async () => {
-    offered();
     boards([]);
     coaches([coach()]);
     const a = await ask("get_departures", { ...at, language: "de" });
@@ -124,11 +120,9 @@ describe("long-distance coaches around a place", () => {
     expect(a.said).toContain("Fernbusse und Fernzüge im Umkreis von 5 km (1):\n");
     expect(a.text).toContain(CREDIT);
   });
-  it("asked only where the API offers it; none near or a failed read leaves the stops' own answer", async () => {
+  it("none near or a failed read leaves the stops' own answer", async () => {
     boards();
     const plain = await ask("get_departures", { ...at, language: "en" });
-    expect(query("listCoachDepartures")).toEqual([]);
-    offered();
     for (const arrange of [() => coaches([]), () => mockServer.use(handlerFor("listCoachDepartures", () => problem(503, "unavailable")))]) {
       arrange();
       expect((await ask("get_departures", { ...at, language: "en" })).said).toBe(plain.said);
@@ -136,7 +130,6 @@ describe("long-distance coaches around a place", () => {
     expect(query("listCoachDepartures").length).toBeGreaterThanOrEqual(2);
   });
   it("beside one named stop: a walk away, only the kinds asked, only from now; a train its board lists is not said twice", async () => {
-    offered();
     coaches([coach(), coach({ line: "X10", vehicle: "train" }), coach({ line: "X11", vehicle: "train", planned: "2026-03-30T01:20:00Z" })]);
     const row = exampleOf<{ data: T.Board }>("listStationDepartures").data;
     const train: T.Departure = { line: "X10", category: null, destination: "Fernhafen", plannedAt: "2026-03-30T02:20:00+02:00", expectedAt: null, delayMin: null, platform: null, plannedPlatform: null, platformChanged: false, cancelled: false, mode: "rail" };
@@ -199,7 +192,6 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     around: { osmCarParks: null, osmDataAsOf: null, roadContext }, attribution: [credit("park_alpha", "Parken: Stadt A"), credit("town_coaches", "Reisebusse: Stadt A"), credit("town_bays", "Parkraum: Stadt A")],
   });
   const zones = () => {
-    mockServer.use(offering(["listRoadContext"]));
     serve("listRoadContext", { location: at, kinds: [{ kind: "loading_zone", radiusM: 500, total: 7, variants: { load_deliver: 7 }, items: [zone] }], cameras: { radiusM: 5000, total: 1, items: [{ id: "c", label: "Kamera am Tor", distanceM: 9, sourceFamily: "town_cameras" }] } },
       { attribution: [credit("town_loading", "Lieferzonen: Stadt B"), credit("town_cameras", "Kameras: Stadt C")] });
   };
@@ -247,7 +239,6 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
   });
   // A bay's times are what a driver needs of it: said as published, in the text and as data, and never turned into a state.
   const serveOne = (context: Partial<T.ParkingContextItem>[], loading: Record<string, unknown>) => {
-    mockServer.use(offering(["listRoadContext"]));
     serve("listRoadContext", { location: at, kinds: [{ kind: "loading_zone", radiusM: 500, total: 1, variants: null, items: [{ ...zone, ...loading }] }], cameras: { radiusM: 5000, total: 0, items: [] } });
     park([], context.map((o) => (o.kind === "coach_parking" ? item(o) : bay(o))));
   };
@@ -326,7 +317,6 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     expect((await ask("find_parking", { ...at, language: "de" })).said).toContain(`laut Herausgeber: „${long}“`);
   });
   it("check_road_status quotes a loading bay's words too, as data for that kind alone", async () => {
-    mockServer.use(offering(["listRoadContext"]));
     serve("listRoadContext", { location: at, kinds: [{ kind: "loading_zone", radiusM: 500, total: 1, variants: null, items: [{ ...zone, detail: "Mo-Fr 7-17 h" }] }, { kind: "traffic_signal", radiusM: 500, total: 1, variants: null, items: [{ ...zone, variant: "plain" }] }], cameras: { radiusM: 5000, total: 0, items: [] } });
     const a = await ask("check_road_status", { ...at, language: "de" });
     expect(a.said).toContain("- Ladezone Marktstraße — Laden und Liefern, laut Herausgeber: „Mo-Fr 7-17 h“, 240 m");
@@ -366,7 +356,6 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     expect(new Set(notes).size).toBe(LANGUAGES.length);
   });
   it("the structured part has no block nothing is held for, and an entry without a name has none", async () => {
-    mockServer.use(offering([]));
     park(sites, null);
     for (const key of Object.keys(blocks)) expect(await structured()).not.toHaveProperty(key);
     const { publishedSeenAt: _, ...undated } = bay({ kind: "new_kind", variant: null, name: null, kindVariants: null });
@@ -381,7 +370,6 @@ describe("coach places, on-street bays and loading bays in find_parking", () => 
     for (const args of [{ kind: "car_park" }, { only_with_free_spaces: true }, { facilities: ["toilet"] }]) await ask("find_parking", { ...at, language: "de", ...args });
     await ask("find_parking", { road: "A7", language: "de" });
     expect(query("listRoadContext")).toEqual([]);
-    mockServer.use(offering([]));
     park(sites, []);
     const plain = await ask("find_parking", { ...at, language: "de" });
     expect(plain.said).not.toContain("Reisebusse");
@@ -408,7 +396,6 @@ describe("what road authorities publish around a place, in check_road_status", (
   const cameras = { radiusM: 5000, total: 1, items: [{ id: "c", label: "Hauptstraße / Brückenweg", distanceM: 222, sourceFamily: "town_cameras" }] };
   const attribution = [credit("town_winter", "Winterdienst: Stadt A"), credit("land_detours", "Umleitungen: Land B"), credit("town_loading", "Straßen: Stadt C"), credit("town_cameras", "Kameras: Stadt D"), credit("zz_new", "Neues: Amt E")];
   const arrange = (data: unknown = { location: at, kinds, cameras }, meta: Record<string, unknown> = { attribution, asOf: "2026-03-29T21:05:00Z" }) => {
-    mockServer.use(offering(["listRoadContext"]));
     serve("listRoadContext", data, meta);
   };
   golden("Wird hier im Winter geräumt, und wo gibt es Umleitungen und Verkehrskameras?", "check_road_status", at, () => arrange(), (a, language) => {
@@ -478,7 +465,8 @@ describe("what road authorities publish around a place, in check_road_status", (
   });
   it("one road, a lorry's rules, nothing held or a failed read: the answer as before", async () => {
     const before = await ask("check_road_status", { ...at, language: "de" });
-    expect(query("listRoadContext")).toEqual([]);
+    expect(query("listRoadContext")).toHaveLength(1);
+    calls.length = 0;
     arrange();
     for (const args of [{ road: "B5" }, { vehicle: "lorry" }]) await ask("check_road_status", { ...at, language: "de", ...args });
     expect(query("listRoadContext")).toEqual([]);
@@ -523,8 +511,7 @@ describe("what road authorities publish around a place, in check_road_status", (
       mockServer.resetHandlers();
       const plain = await asked(tool);
       calls.length = 0;
-      forgetDiscovery();
-      mockServer.use(offering([op]), handlerFor(op, () => new Promise<never>(() => {})));
+      mockServer.use(handlerFor(op, () => new Promise<never>(() => {})));
       const late = await asked(tool);
       expect(query(op), tool).toHaveLength(1);
       expect(late.text, tool).toBe(plain.text);
@@ -619,7 +606,6 @@ describe("measured city traffic and a car park's forecast, asked as people ask t
     counts: [{ id: "c", sourceFamilies: ["city_count"], name: "Zählstelle Nord", street: null, location: at, distanceM: 111, countedFrom: "2026-03-29T23:30:00Z", countedTo: "2026-03-29T23:45:00Z", vehicles: 64, summed: false, heavyVehicles: null, directions: [], usual: null, usualMissing: "too_little_history", percentOfUsual: null }],
   };
   const measured = () => {
-    mockServer.use(offering(["listCityTraffic"]));
     serve("listCityTraffic", city, { attribution: [credit("city_state", "Verkehrslage: Stadt A"), credit("city_count", "Zählung: Stadt B")] });
   };
   for (const [prompt, args] of [["Ist auf der Schönhauser Allee in Berlin gerade Stau?", { place: "Schönhauser Allee, Berlin" }], ["How much traffic is there around here compared with a normal day?", at]] as const) {
@@ -631,7 +617,6 @@ describe("measured city traffic and a car park's forecast, asked as people ask t
     });
   }
   golden("Ist der P+R-Platz nachts meistens frei?", "find_parking", { ...at, kind: "park_and_ride" }, () => {
-    mockServer.use(offering(["listParkingOptions?include"]));
     const site = exampleOf<{ data: T.ParkingSite[] }>("listParkingOptions").data[0]!;
     serve("listParkingOptions", [{ ...site, forecast: { class: "green", dayType: "weekday", bands: [{ class: "green", fromTime: "20:00", toTime: "06:00" }], validFrom: "2026-02-01", sourceFamily: "park_forecast" } }], { attribution: [credit("park_alpha", "Parken: Stadt A"), credit("park_forecast", "Prognose: Stadt A")] });
   }, (a, language) => {

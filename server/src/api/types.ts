@@ -10,6 +10,21 @@ export type OpeningException = { from: string | null; to: string | null; open: b
 /** `alwaysOpen` null: the hours could not be read whole, `text` holds them. `publicHolidays`: stated, closed or not_stated. */
 export type OpeningHours = { alwaysOpen: boolean | null; times: OpeningTimes[] | null; publicHolidays: string; exceptions: OpeningException[]; text: string | null };
 export type OpeningFacts = { openingState?: string; openUntil?: string | null; opensAt?: string | null; openingHours?: OpeningHours | null };
+export type ParkingFee = { charged: boolean | null; text: string | null; hours: string | null; condition?: string | null };
+export type ParkingStay = { minutes: number | null; unlimited: boolean; text: string };
+/** The means a place takes and those it states it does not take. */
+export type Payment = { accepted: string[]; refused: string[] };
+/**
+ * What a place of any kind states of itself; null: not stated; absent in a release before it states it. `moreFacts` is an
+ * open list of facts by name, each a word or some (parted by semicolons) or a number.
+ */
+export type PlaceFacts = OpeningFacts & {
+  fee?: ParkingFee | null; maxStay?: ParkingStay | null; capacityTotal?: number | null; capacityDisabled?: number | null; maxHeight?: { centimetres: number | null; unlimited: boolean } | null;
+  wheelchair?: string | null; payment?: Payment | null; cuisine?: string[] | null; brand?: string | null; operator?: string | null; phone?: string | null; website?: string | null;
+  moreFacts?: Readonly<Record<string, unknown>> | null; factsStatedOn?: string | null;
+};
+/** A car park without a name lies near this street: its own, or one of the nearest within 100 m. */
+export type NearStreet = { nearStreet?: string | null };
 /** API 2.39: who may park on a car park, with what, and what says so (OSMCarPark, Poi); null: not stated; absent before that release. */
 export type CarParkRule = { whoMayPark?: string[] | null; forVehicles?: string[] | null; ruleStatedBy?: string[] | null };
 export type WhoMayPark = "public" | "visitors" | "customers" | "permit" | "residents" | "employees" | "disabled" | "delivery" | "emergency_services" | "private" | "not_public" | "other";
@@ -47,9 +62,9 @@ export type PlaceItem = { id: string; name: string; kind: string; location: LatL
   match?: "exact" | "similar";
 };
 /** SuggestedPlace: a place resolvePlace names beside no answer (meta.suggestions), never the answer itself. */
-export type SuggestedPlace = { name: string; kind: string; location: LatLon; districtCode?: string | null };
+export type SuggestedPlace = { name: string; kind: string; location: LatLon; districtCode?: string | null; /** What it is and states, where it is a place of interest. */ poi?: Poi | null };
 /** resolvePlace: the one place a text names, as today's resolver says it (label), with its alternatives. */
-export type ResolvedPlace = { name: string; label: string; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[] } | null;
+export type ResolvedPlace = { name: string; label: string; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[]; poi?: Poi | null } | null;
 /** StopBoardsData (listStopBoards): the stops around the position asked, chosen as today's server chooses them, each with its next departures. */
 export type StopBoards = {
   location: LatLon; window: { from: string; until: string };
@@ -66,10 +81,12 @@ export type Address = {
   street: string | null; number: string | null; postcode: string | null; place: string | null; land: string | null; location: LatLon; dataAsOf?: string | null;
   /** Proposed: the OSM object the row came from (today's osmType). */
   osmType?: OsmType | null;
+  /** The named things mapped at the address, those that carry it first. */
+  objects?: AddressObject[];
 };
-/** Proposed (today's objectsAtAddress): a named OSM object at the address, the one that is the address first. */
-export type AddressObject = { name: string; alsoNamed: string[]; kinds: { category: string; categoryValue: string }[]; distanceM: number; ownAddress: boolean };
-export type AddressData = { addresses: Address[]; objects?: AddressObject[] };
+/** A named thing OpenStreetMap maps at an address. */
+export type AddressObject = CarParkRule & PlaceFacts & { /** Car parks of this name there have different rules: the rule is then null. */ hasSeveralRules?: boolean; name: string; alsoNamed: string[]; /** "office=ngo", in the order met. */ kinds: string[]; distanceM: number; ownAddress: boolean };
+export type AddressData = { addresses: Address[] };
 /** FuelStation */
 export type FuelPrice = { fuel: string; priceEur: number; reportedAt: string; current: boolean };
 export type FuelStation = { id: string; name: string; brand: string | null; location: LatLon; distanceM?: number; openingState: string; prices: FuelPrice[] } & OpeningFacts;
@@ -79,8 +96,8 @@ export type FuelStationData = OpeningFacts & { id: string; name: string | null; 
   /** Proposed (today's detail_refreshed_at and its freshness): when the station's opening hours were last read. */
   hoursRefreshedAt?: string | null; hoursFreshness?: "fresh" | "stale" | null;
 };
-/** Proposed (listFuelOptions meta.query.osmUnpriced): a station OpenStreetMap maps and the price feed does not hold. */
-export type OsmFuelStation = { name: string; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
+/** OSMFuelStation (listFuelOptions osmWithoutPrice): a station OpenStreetMap maps and the price feed does not hold. */
+export type OsmFuelStation = PlaceFacts & { name: string; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
 /** A price as the operator publishes it, never converted (API 2.28.0). `tax`: included, excluded or not_stated. */
 export type ChargingAmount = { amount: number; currency: string; tax: string; taxRate: number | null };
 /** A fee by time: from and until which minute, and what the minutes count from only as the operator says it. */
@@ -92,7 +109,7 @@ export type TimeFee = {
 /** ChargePoint.prices: null values are not published; no time fee is none published, not "no further fee". */
 export type ChargingPrices = { perKwh: ChargingAmount | null; perMinute: ChargingAmount | null; perSession: ChargingAmount | null; timeFees: TimeFee[]; updatedAt: string | null };
 /** ChargingSite */
-export type ChargingSite = {
+export type ChargingSite = PlaceFacts & {
   id: string; name: string | null; operator: string | null; location: LatLon; distanceM?: number; access: string;
   summary: { chargePoints: number; availableNow: number | null; maxPowerKw: number | null };
   /** Each point and its last report (null: none published, or one that says nothing). */
@@ -125,9 +142,13 @@ export type HydrogenStation = {
   address?: unknown; refill?: unknown; opening?: unknown; providerUpdatedAt: string | null;
 };
 export type HydrogenData = { stations: HydrogenStation[]; nearest: HydrogenStation | null };
-/** ParkingSite */
+/** MotorwayCarParksData: the car parks OpenStreetMap maps within 1 km of a motorway's junctions; `distanceM` from the junction. */
+export type MotorwayCarPark = CarParkRule & PlaceFacts & NearStreet & {
+  id: string; name: string | null; street: string | null; houseNumber: string | null; location: LatLon; distanceM: number; junction: { number: string | null; name: string | null };
+};
+export type MotorwayCarParks = { road: string; carParks: MotorwayCarPark[]; notListed: number };
 /** OSMCarPark (ParkingMeta.around.osmCarParks): an OpenStreetMap car park (ODbL), no capacity, no occupancy. */
-export type OsmCarPark = CarParkRule & {
+export type OsmCarPark = CarParkRule & PlaceFacts & NearStreet & {
   id: string; name: string | null; operator: string | null; street: string | null; houseNo: string | null; zip: string | null; town: string | null;
   location: LatLon; distanceM: number;
 };
@@ -153,12 +174,8 @@ export type RoadContextData = { kinds: RoadContextKind[]; cameras: { radiusM: nu
 /** MotorwayParkingMeta.scope (ParkingScope): what listMotorwayParking keeps over every page, whatever limit asks. `sites` still counts the sites of a family that needs terms (a page of only such sites is answered empty, they are counted here); a report the terms hold back counts as none, so such a site is one of `withoutOccupancy`. */
 export type ParkingScope = { sites: number; withoutOccupancy: number };
 /** API 2.39: what a car park's publisher states of it; null: not stated; absent before that release. */
-export type ParkingFee = { charged: boolean | null; text: string | null; hours: string | null };
-export type ParkingStay = { minutes: number | null; unlimited: boolean; text: string };
-export type ParkingFacts = OpeningFacts & {
-  fee?: ParkingFee | null; maxStay?: ParkingStay | null; note?: string | null; address?: FuelAddress | null; addressText?: string | null;
-  capacityTotal?: number | null; capacityDisabled?: number | null; factsUpdatedAt?: string | null; factsReadAt?: string | null;
-};
+export type ParkingFacts = PlaceFacts & { note?: string | null; address?: FuelAddress | null; addressText?: string | null; factsUpdatedAt?: string | null; factsReadAt?: string | null };
+/** ParkingSite */
 export type ParkingSite = ParkingFacts & {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
   /** `percent`: how full, as the source publishes it, where it states no counts (the Toll Collect SID: free and total always null). */
@@ -194,7 +211,7 @@ export type SpeedCamera = { id: string; kind: string; enforces: string | null; s
 };
 export type SpeedData = { official: SpeedCamera[]; officialTotal: number; osm: SpeedCamera[]; osmTotal: number };
 /** Poi, PoiPage */
-export type Poi = CarParkRule & {
+export type Poi = CarParkRule & PlaceFacts & NearStreet & {
   name: string | null; brand?: string | null; location: LatLon; dataAsOf?: string | null; category: string; kind: string | null; street: string | null; number: string | null; postcode: string | null; place: string | null; distanceM: number | null;
   /** Proposed (today's): the nearest address of an object without one (another OSM object's, said as such), and the Land of its extract (AGS key) where it vouches for it. */
   nearestAddress?: { street: string | null; number: string | null; postcode: string | null; place: string | null; distanceM: number } | null;
@@ -202,7 +219,7 @@ export type Poi = CarParkRule & {
 };
 /** NearbyData */
 export type NearbyNeed = { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number };
-export type NeedPlace = { name: string; kind: string; street: string | null; houseNo: string | null; distanceM: number };
+export type NeedPlace = PlaceFacts & { name: string; kind: string; street: string | null; houseNo: string | null; distanceM: number };
 export type NearbyFuelStation = { name: string | null; brand: string | null; distanceM: number; prices: FuelPrice[] };
 export type NearbyJunction = { name: string; road: string | null; number: string | null; distanceM: number; location: LatLon };
 /** NearbyPartStatus (NearbyMeta.parts) */
@@ -216,7 +233,7 @@ export type NearbyData = {
   /** Proposed (today's): the charging point register's release where a register row is among the charging rows shown. */
   chargingRegister?: { releasedOn: string | null } | null;
   /** Proposed (today's PARKING_OSM_NEAR): car parks OpenStreetMap maps near the point (ODbL, no capacity or occupancy). */
-  osmParking?: ({ id: string; name: string | null; distanceM: number } & CarParkRule)[];
+  osmParking?: ({ id: string; name: string | null; distanceM: number } & CarParkRule & PlaceFacts & NearStreet)[];
   /** API 2.39: how many car parks OpenStreetMap maps in the radius. */
   osmParkingTotal?: number;
   /** total: API 2.1.1, the need's places within radiusM in all, of which places lists the nearest. */

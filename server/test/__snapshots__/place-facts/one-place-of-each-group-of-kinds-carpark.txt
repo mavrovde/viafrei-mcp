@@ -1,0 +1,27 @@
+de
+in a list: nicht für Lkw; offen bis 20:00; gebührenpflichtig, aber kostenlos: Parkdauer unter 2 h; Höchstparkdauer 3 h; Höchste Einfahrt: 2,10 m; Plätze: 40; Behindertenstellplätze: 2
+alone: nicht für Lkw; offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); gebührenpflichtig, aber kostenlos: Parkdauer unter 2 h; Höchstparkdauer 3 h; Höchste Einfahrt: 2,10 m; Plätze: 40; Behindertenstellplätze: 2; Bauart: Parkhaus; beleuchtet; Frauenparkplätze: 3; bewacht: nein
+
+en
+in a list: not for lorries; open until 20:00; a fee is charged, but free of charge: length of stay under 2 h; longest stay 3 h; Height limit: 2.10 m; Spaces: 40; spaces for disabled people: 2
+alone: not for lorries; open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); a fee is charged, but free of charge: length of stay under 2 h; longest stay 3 h; Height limit: 2.10 m; Spaces: 40; spaces for disabled people: 2; Type: multi-storey; lit; Spaces for women: 3; supervised: no
+
+ru
+in a list: не для грузовиков; открыто до 20:00; платно, но бесплатно: время стоянки меньше 2 ч; стоянка не дольше 3 ч; Ограничение высоты: 2,10 m; Места: 40; мест для людей с инвалидностью: 2
+alone: не для грузовиков; открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); платно, но бесплатно: время стоянки меньше 2 ч; стоянка не дольше 3 ч; Ограничение высоты: 2,10 m; Места: 40; мест для людей с инвалидностью: 2; Тип: многоэтажная; освещение; Места для женщин: 3; охраняется: нет
+
+bg
+in a list: не е за камиони; отворено до 20:00; платено, но безплатно: престой под 2 ч; най-дълъг престой 3 ч; Ограничение на височината: 2,10 m; Места: 40; места за хора с увреждания: 2
+alone: не е за камиони; отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); платено, но безплатно: престой под 2 ч; най-дълъг престой 3 ч; Ограничение на височината: 2,10 m; Места: 40; места за хора с увреждания: 2; Вид: многоетажен; осветен; Места за жени: 3; охраняван: не
+
+uk
+in a list: не для вантажівок; відчинено до 20:00; платно, але безкоштовно: час стоянки менше 2 год; стоянка не довше 3 год; Обмеження висоти: 2,10 m; Місця: 40; місць для людей з інвалідністю: 2
+alone: не для вантажівок; відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); платно, але безкоштовно: час стоянки менше 2 год; стоянка не довше 3 год; Обмеження висоти: 2,10 m; Місця: 40; місць для людей з інвалідністю: 2; Тип: багатоповерхова; освітлення; Місця для жінок: 3; охороняється: ні
+
+ro
+in a list: nu pentru camioane; deschis până la 20:00; cu plată, dar gratuit: durata staționării sub 2 h; durata maximă 3 h; Înălțime maximă: 2,10 m; Locuri: 40; locuri pentru persoane cu dizabilități: 2
+alone: nu pentru camioane; deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); cu plată, dar gratuit: durata staționării sub 2 h; durata maximă 3 h; Înălțime maximă: 2,10 m; Locuri: 40; locuri pentru persoane cu dizabilități: 2; Tip: etajată; iluminat; Locuri pentru femei: 3; supravegheat: nu
+
+tr
+in a list: kamyonlar için değil; 20:00 saatine kadar açık; ücretli, ancak ücretsiz: park süresi 2 sa altında; en uzun park süresi 3 sa; Yükseklik sınırı: 2,10 m; Park yerleri: 40; engelliler için yer: 2
+alone: kamyonlar için değil; 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); ücretli, ancak ücretsiz: park süresi 2 sa altında; en uzun park süresi 3 sa; Yükseklik sınırı: 2,10 m; Park yerleri: 40; engelliler için yer: 2; Tür: katlı; aydınlatmalı; Kadınlara ayrılmış yerler: 3; gözetimli: hayır

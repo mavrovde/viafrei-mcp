@@ -6,20 +6,19 @@ import { jamHeadline } from "../src/tools/handlers.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetDiscovery } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { cityTrafficStructured, cityTrafficText, type CityTrafficRead } from "../src/tools/city-traffic.js";
 import { cityTrafficWords } from "../src/tools/city-traffic-words.js";
 import { forecastLine, forecastStretches } from "../src/tools/parking-words.js";
-import { calls, exampleOf, handlerFor, mockServer, offering, problem } from "./api-mock.js";
+import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect } from "./harness.js";
 
 const NOW = new Date("2026-03-30T08:20:00Z"); // 10:20 in Berlin
 beforeAll(() => { mockServer.listen({ onUnhandledRequest: "error" }); });
 afterAll(() => { mockServer.close(); });
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); calls.length = 0; });
-afterEach(() => { mockServer.resetHandlers(); forgetDiscovery(); vi.useRealTimers(); });
+afterEach(() => { mockServer.resetHandlers(); vi.useRealTimers(); });
 
 type Envelope = { data: Record<string, unknown>; meta: Record<string, unknown> };
 const at = { lat: 53.55, lon: 9.99 };
@@ -117,9 +116,9 @@ describe("in every language", () => {
 describe("check_road_status for a place", () => {
   const data = { location: at, radiusM: 2000, states: [state()], counts: [site()], countsTotal: 1 };
   const credits = ["city_a", "count_a", "count_b"].map((family) => ({ family, text: `Credit ${family}`, licence: "CC0-1.0", licenceUrl: null }));
-  const serve = (d: unknown = data, offered = ["listCityTraffic"]) => {
+  const serve = (d: unknown = data) => {
     const ex = exampleOf<Envelope>("listCityTraffic");
-    mockServer.use(offering(offered), handlerFor("listCityTraffic", () => HttpResponse.json({ ...ex, data: d, meta: { ...ex.meta, asOf: "2026-03-30T08:15:00Z", attribution: credits } })));
+    mockServer.use(handlerFor("listCityTraffic", () => HttpResponse.json({ ...ex, data: d, meta: { ...ex.meta, asOf: "2026-03-30T08:15:00Z", attribution: credits } })));
   };
   it("says the measured traffic, credits its sources alone, and gives it as data", async () => {
     serve();
@@ -162,9 +161,8 @@ describe("check_road_status for a place", () => {
     expect(heads).toContain("In den Verkehrsmeldungen steht kein Stau.");
   });
   it("nothing measured there, not offered or failed: no block and no word of it", async () => {
-    for (const arrange of [() => serve({ ...data, states: [], counts: [] }), () => serve(data, []), () => mockServer.use(offering(["listCityTraffic"]), handlerFor("listCityTraffic", () => problem(503, "unavailable")))]) {
+    for (const arrange of [() => serve({ ...data, states: [], counts: [] }), () => undefined, () => mockServer.use(handlerFor("listCityTraffic", () => problem(503, "unavailable")))]) {
       mockServer.resetHandlers();
-      forgetDiscovery();
       arrange();
       const r = await ask("check_road_status", { ...at, language: "en" });
       expect(textOf(r)).not.toContain("Measured traffic");
@@ -238,15 +236,15 @@ describe("the publisher's forecast of a car park", () => {
     expect(forecastLine(forecast(band("yellow", "10:00", "11:00")), l, NOW)).toMatch(/10:00–11:00.*2026/u);
     expect(forecastLine(forecast(band("yellow", "10:00", "11:00")), l, NOW)).not.toMatch(/\{|yellow/u);
   });
-  const serve = (offered: string[]) => {
+  const serve = () => {
     const ex = exampleOf<{ data: Record<string, unknown>[]; meta: Record<string, unknown> }>("listParkingOptions");
-    mockServer.use(offering(offered), handlerFor("listParkingOptions", (url) => HttpResponse.json({
+    mockServer.use(handlerFor("listParkingOptions", (url) => HttpResponse.json({
       ...ex, meta: { ...ex.meta, attribution: [...(ex.meta["attribution"] as object[]), ...(url.searchParams.get("include") === "forecast" ? [{ family: "forecast_a", text: "Credit forecast_a", licence: "CC0-1.0", licenceUrl: null }] : [])] },
       data: ex.data.map((p, i) => (i === 0 && url.searchParams.get("include") === "forecast" ? { ...p, forecast: forecast(band("green", "10:00", "11:00")) } : p)),
     })));
   };
-  it("find_parking asks for it where the API takes the question, and says it under the site's own figures", async () => {
-    serve(["listParkingOptions?include"]);
+  it("find_parking asks for it, and says it under the site's own figures", async () => {
+    serve();
     const r = await ask("find_parking", { ...at, language: "en" });
     expect(queries("listParkingOptions")[0]).toMatchObject({ include: "forecast" });
     expect(textOf(r).split("\n")).toContain("   Publisher’s forecast for 10:00–11:00: usually free – not a measurement, edition of 01/02/2026");
@@ -255,17 +253,11 @@ describe("the publisher's forecast of a car park", () => {
     expect(first!["publisherForecast"]).toEqual({ hours: [{ class: "green", from: "10:00", to: "11:00" }], editionValidFrom: "2026-02-01", source: "forecast_a" });
     for (const x of rest) expect(x).not.toHaveProperty("publisherForecast");
   });
-  it("an API that does not declare it, a document that cannot be read, lorry parks and a motorway are asked without it", async () => {
-    serve([]);
-    const plain = await ask("find_parking", { ...at, language: "en" });
-    expect(textOf(plain)).not.toContain("forecast");
-    forgetDiscovery();
-    serve(["listParkingOptions?include"]);
+  it("a site without one says nothing of it; lorry parks and a motorway are asked without it", async () => {
+    expect(textOf(await ask("find_parking", { ...at, language: "en" }))).not.toContain("forecast");
+    calls.length = 0;
     await ask("find_parking", { ...at, kind: "truck", language: "en" });
     await ask("find_parking", { road: "A7", language: "en" });
-    forgetDiscovery();
-    mockServer.use(offering([], () => problem(503, "unavailable")));
-    expect((await ask("find_parking", { ...at, language: "en" })).isError ?? false).toBe(false);
     for (const op of ["listParkingOptions", "listMotorwayParking"]) for (const q of queries(op)) expect(q).not.toHaveProperty("include");
   });
 });

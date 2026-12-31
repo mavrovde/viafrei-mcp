@@ -1,0 +1,27 @@
+de
+in a list: offen bis 20:00; rollstuhlgerecht: ja; Marke: Kette; Bio: nur
+alone: offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); rollstuhlgerecht: ja; Marke: Kette; Bio: nur; Zahlung: bar, girocard, Visa, nicht: Kreditkarten; Betreiber: Markt GmbH; Selbstbedienung; Telefon: +49 30 5550100; Website: https://alpha.example
+
+en
+in a list: open until 20:00; wheelchair access: yes; Brand: Kette; organic: only
+alone: open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); wheelchair access: yes; Brand: Kette; organic: only; Payment: cash, girocard, Visa, not: credit cards; Operator: Markt GmbH; self-service; Phone: +49 30 5550100; Website: https://alpha.example
+
+ru
+in a list: открыто до 20:00; доступно для кресла-коляски: да; Марка: Kette; био: только
+alone: открыто до 20:00 (Пн–Сб 08:00–20:00, в праздники закрыто); доступно для кресла-коляски: да; Марка: Kette; био: только; Оплата: наличные, girocard, Visa, не принимают: кредитные карты; Оператор: Markt GmbH; самообслуживание; Телефон: +49 30 5550100; Сайт: https://alpha.example
+
+bg
+in a list: отворено до 20:00; достъпно с инвалидна количка: да; Марка: Kette; био: само
+alone: отворено до 20:00 (Пн–Сб 08:00–20:00, затворено на празници); достъпно с инвалидна количка: да; Марка: Kette; био: само; Плащане: в брой, girocard, Visa, не се приемат: кредитни карти; Оператор: Markt GmbH; самообслужване; Телефон: +49 30 5550100; Уебсайт: https://alpha.example
+
+uk
+in a list: відчинено до 20:00; доступно для крісла колісного: так; Марка: Kette; біо: тільки
+alone: відчинено до 20:00 (Пн–Сб 08:00–20:00, у святкові дні зачинено); доступно для крісла колісного: так; Марка: Kette; біо: тільки; Оплата: готівка, girocard, Visa, не приймають: кредитні картки; Оператор: Markt GmbH; самообслуговування; Телефон: +49 30 5550100; Вебсайт: https://alpha.example
+
+ro
+in a list: deschis până la 20:00; accesibil cu scaunul rulant: da; Marcă: Kette; bio: numai
+alone: deschis până la 20:00 (Lu–Sâ 08:00–20:00, închis de sărbătorile legale); accesibil cu scaunul rulant: da; Marcă: Kette; bio: numai; Plată: numerar, girocard, Visa, nu: carduri de credit; Operator: Markt GmbH; autoservire; Telefon: +49 30 5550100; Site web: https://alpha.example
+
+tr
+in a list: 20:00 saatine kadar açık; tekerlekli sandalyeye uygun: evet; Marka: Kette; organik: yalnızca
+alone: 20:00 saatine kadar açık (Pzt–Cmt 08:00–20:00, resmî tatillerde kapalı); tekerlekli sandalyeye uygun: evet; Marka: Kette; organik: yalnızca; Ödeme: nakit, girocard, Visa, geçersiz: kredi kartları; İşletmeci: Markt GmbH; self servis; Telefon: +49 30 5550100; Web sitesi: https://alpha.example
