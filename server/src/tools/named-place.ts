@@ -256,29 +256,38 @@ function countryParts(q: string): string[] {
   return [...q.split(/[,()]/u).slice(1).reverse(), ...words.map((_, i) => words.slice(i).join(" "))].map((p) => p.trim()).filter((p) => p !== "");
 }
 
+const regionNames = (language: string): Intl.DisplayNames => displayNames(language, { type: "region", fallback: "none" });
+let countryCodes: ReadonlyMap<string, string> | undefined;
+
+/** The codes of the countries by their names in the server's languages, folded; put together once, at the first question for one. */
+function codesByName(): ReadonlyMap<string, string> {
+  if (countryCodes !== undefined) return countryCodes;
+  const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+  const codes = letters.flatMap((a) => letters.map((b) => a + b));
+  const byName = new Map<string, string>();
+  for (const l of ["de", "en", "ru", "bg", "uk", "ro", "tr"]) {
+    const said = regionNames(l);
+    for (const code of codes) {
+      const name = said.of(code);
+      if (name !== undefined && !byName.has(countryFold(name))) byName.set(countryFold(name), code);
+    }
+  }
+  countryCodes = byName;
+  return byName;
+}
+
 /**
  * The country a text names, said in the answer's language: by its name in any of the server's languages or by its
  * two-letter code, from the runtime's own register of regions (CLDR), the one the API reads too. Undefined where it is
  * written as the register does not hold it ("USA"); the text itself, which the answer quotes, then says it.
  */
 export function countryIn(q: string, language: Language): string | undefined {
-  const names = (l: string): Intl.DisplayNames => displayNames(l, { type: "region", fallback: "none" });
-  const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
-  const codes = letters.flatMap((a) => letters.map((b) => a + b));
-  const byName = new Map<string, string>();
-  for (const l of ["de", "en", "ru", "bg", "uk", "ro", "tr"]) {
-    const said = names(l);
-    for (const code of codes) {
-      const name = said.of(code);
-      if (name !== undefined && !byName.has(countryFold(name))) byName.set(countryFold(name), code);
-    }
-  }
   for (const part of countryParts(q)) {
     const written = part.replaceAll(".", "");
-    const code = byName.get(countryFold(part)) ?? (/^[A-Z]{2}$/u.test(written) ? new Intl.Locale(`und-${written}`).region : undefined);
-    const name = code === undefined ? undefined : names(language).of(code);
+    const code = codesByName().get(countryFold(part)) ?? (/^[A-Z]{2}$/u.test(written) ? new Intl.Locale(`und-${written}`).region : undefined);
+    const name = code === undefined ? undefined : regionNames(language).of(code);
     // By the name, not the code: the register holds Germany under a former code of its own too.
-    if (name !== undefined && name !== names(language).of("DE")) return name;
+    if (name !== undefined && name !== regionNames(language).of("DE")) return name;
   }
   return undefined;
 }
@@ -390,7 +399,7 @@ function besideTown(q: string, town: string): string[] {
  * town has one, so it names none by itself, and beside a town it is that town's main station.
  */
 export function onlyStationWords(name: string): boolean {
-  return /^(?:(?:haupt)?bahnhof|hbf|bhf|bf|(?:main|central|train|railway) station|station|(?:главный |железнодорожный |центральный )?вокзал|(?:централна |главна |жп )?гара|(?:головний |залізничний |центральний )?вокзал|gar[aă](?: central[aă]| principal[aă]| de nord)?|(?:merkez |ana |tren )?(?:istasyonu?|gar[ıi]?))$/iu.test(name.trim().replace(/\s+/gu, " "));
+  return /^(?:(?:haupt)?bahnhof|hbf|bhf|bf|(?:main|central|train|railway) station|station|(?:главный |железнодорожный |центральный )?вокзал|(?:централна |главна |жп )?гара|(?:(?:железнодорожная |центральная |главная )?станция|(?:залізнична |центральна |головна )?станція|sta[tț]i[ea](?: (?:centrală|centrala|principală|principala))?)|(?:головний |залізничний |центральний )?вокзал|gar[aă](?: central[aă]| principal[aă]| de nord)?|(?:merkez |ana |tren )?(?:istasyonu?|gar[ıi]?))$/iu.test(name.normalize("NFC").replace(/İ/gu, "i").trim().replace(/\s+/gu, " "));
 }
 
 /** The stops around a town of the name asked beside it: those of the town (`its`), and those of the bare name of which that is not known. */

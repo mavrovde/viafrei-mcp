@@ -10,6 +10,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orInstead, orUnknown, refusesValue, saysUnknown, ApiError } from "../src/api/client.js";
 import type { OperationId } from "../src/api/operations.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
+import { apiFailure, type Language } from "../src/presentation.js";
 import { connect, textOf } from "./harness.js";
 import { TOOL_CASES } from "./tool-cases.js";
 import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
@@ -121,7 +122,38 @@ describe("a thing the API says is not there is not known", () => {
   });
   it("a refusal of another value than the thing named says nothing of the thing", async () => {
     mockServer.use(handlerFor("getTrainBoard", () => problem(400, "invalid-parameter", "One or more parameters are invalid.", ["query.duration_min"])));
-    await withClient(async (call) => expect(textOf(await call({ tool: "get_train_departures", args: { eva_no: "8001001" } }))).toBe("The request does not fit: One or more parameters are invalid."));
+    await withClient(async (call) => expect(textOf(await call({ tool: "get_train_departures", args: { eva_no: "8001001" } }))).toBe("The request does not fit: duration_min: One or more parameters are invalid."));
+  });
+  const said = (errors: unknown, made: Record<string, string> = {}, language: Language = "en"): string =>
+    textOf(apiFailure(new ApiError("invalid", "m", 400, { detail: "One or more parameters are invalid.", errors } as never, made), language, new Set(["from", "limit", "fuel", "line", "region", "max_power_kw", "min_power_kw", "radius_km"])) as never);
+  const one = (parameter: string, detail: string) => [{ parameter, code: "invalid", detail }];
+  it("names each argument refused with the API's reason; the API's first sentence alone where it names none", () => {
+    expect(said(one("query.from", "the window's last day is before its first"))).toBe("The request does not fit: from: the window's last day is before its first");
+    expect(said(one("query.max_kw", "the upper power limit is below min_kw"), { max_kw: "max_power_kw", min_kw: "min_power_kw" })).toBe("The request does not fit: max_power_kw: the upper power limit is below min_power_kw");
+    expect(said(one("query.radius_m", "at most 10000"), { radius_m: "radius_km" })).toBe("The request does not fit: radius_km (in metres): at most 10000");
+    // A reason that begins with the argument is not told it twice; a parameter that is no argument of the tool has no name.
+    expect(said(one("query.fuel", "fuel is required with sort=price"))).toBe("The request does not fit: fuel is required with sort=price");
+    expect(said([...one("query.area", "give area, line or both"), ...one("query.per_stop", "too many")], { area: "region" })).toBe("The request does not fit: region: give area, line or both; too many");
+    expect(said([null, "x", 1, { code: "invalid", detail: "no body" }, { parameter: "query.limit", code: "invalid" }])).toBe("The request does not fit: no body; limit");
+    for (const none of [undefined, [], [null], "x", [{ code: "invalid" }]]) expect(said(none)).toBe("The request does not fit: One or more parameters are invalid.");
+  });
+  it("the reason stands on one line, cut, and is marked as English in the other languages", () => {
+    expect(said(one("query.from", "a\n b\t c"))).toBe("The request does not fit: from: a b c");
+    const long = said(one("query.from", "x".repeat(2_000)));
+    expect(long).toHaveLength("The request does not fit: ".length + 300);
+    expect(long.endsWith("x…")).toBe(true);
+    const marks = { de: "auf Englisch", ru: "на английском", bg: "на английски", uk: "англійською", ro: "în engleză", tr: "İngilizce" } as const;
+    for (const [language, mark] of Object.entries(marks)) expect(said(one("query.from", "no"), {}, language as Language)).toMatch(new RegExp(`${mark}\\): from: no$`, "u"));
+  });
+  it.each([
+    ["get_departures", { stop_id: "de:06631:1234", when: "2027-01-10T10:00:00+01:00" }, "listStationDepartures", "query.from", "when"],
+    ["check_transit_disruption", { region: "Köln" }, "listTransitDisruptions", "query.area", "region"],
+    ["find_charging_station", { lat: 50.9, lon: 6.9, max_power_kw: 50 }, "listChargingOptions", "query.max_kw", "max_power_kw"],
+    ["find_parking", { lat: 50.9, lon: 6.9, only_with_free_spaces: true }, "listParkingOptions", "query.free_min", "only_with_free_spaces"],
+    ["find_roadworks_ahead", { road: "A7", from: "2027-01-01", to: "2027-06-30" }, "getMotorwayConditions", "query.from", "from"],
+  ] as const)("%s calls it as its own argument", async (tool, args, op, parameter, argument) => {
+    mockServer.use(handlerFor(op, () => problem(400, "invalid-parameter", "not this one", [parameter])));
+    await withClient(async (call) => expect(textOf(await call({ tool, args }))).toBe(`The request does not fit: ${argument}: not this one`));
   });
 });
 

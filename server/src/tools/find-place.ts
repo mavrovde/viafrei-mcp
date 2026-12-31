@@ -7,6 +7,7 @@
  * The Kreis is the API's own text (kreis), the English name beside the name in English (nameEn). What the contract
  * does not carry is not said: a place's population, the merge of one place's rows from several publishers.
  */
+import { asArguments } from "../api/client.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.js";
@@ -186,7 +187,7 @@ export const findPlace: Handler = async (args, ctx) => {
     around = aroundText(pos.label, pos.at);
   }
   const radiusKm = num(args["radius_km"]);
-  const r = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]) });
+  const r = await byName<T.PlaceItem[]>(ctx.api, "listPlaces", { q: str(args["query"]), kind: kindArg === undefined ? undefined : PLACE_KIND()[kindArg], at, radius_m: radiusM(args["radius_km"]), limit: num(args["limit"]), ...asArguments({ radius_m: "radius_km", at: "near" }) });
   // The places the text names, as the API marks them. One of a merely similar name is none of them: with nothing else
   // held, what the resolver knows by that text (a landmark, an address, another country) is said, else which is meant.
   const named = r.data.filter(isNamed);

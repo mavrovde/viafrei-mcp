@@ -12,7 +12,7 @@
  */
 import { hoursOpenness, osmFuelData, osmFuelLines, unrankedLine, wholeDayOpen } from "./fuel-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, problemCode, type DataMeta, type Envelope, type FuelEnvelope, type LatLon } from "../api/client.js";
+import { asArguments, ApiError, problemCode, type DataMeta, type Envelope, type FuelEnvelope, type LatLon } from "../api/client.js";
 import { log, redact } from "../log.js";
 import type * as T from "../api/types.js";
 import { addressLine, decimalMark, refreshedText, toolResult, type Language, pick, roDe } from "../presentation.js";
@@ -280,7 +280,7 @@ function emptyAnswerText(language: Language, around: string, grade: string, radi
 const aroundOf = (label: string | null, at: LatLon): string => label ?? `${at.lat.toFixed(3)}, ${at.lon.toFixed(3)}`;
 
 const cheapestRead = (ctx: ToolContext, args: Args, at: LatLon, radiusKm: number, fuel: string, limit: number) =>
-  ctx.api.get<T.FuelStation[]>("listFuelOptions", { at: atParam(at), radius_m: radiusKm * 1000, fuel, sort: "price", limit, brand: str(args["brand"]), name: str(args["name"]) });
+  ctx.api.get<T.FuelStation[]>("listFuelOptions", { at: atParam(at), radius_m: radiusKm * 1000, fuel, sort: "price", limit, brand: str(args["brand"]), name: str(args["name"]), ...asArguments({ radius_m: "radius_km" }) });
 
 export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResult> => {
   const { language } = ctx;
@@ -403,7 +403,7 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   const fuel = str(args["fuel"]);
   const read = () => ctx.api.get<T.FuelStation[]>("listFuelOptions", {
     at: atParam(pos.at), radius_m: radiusKm * 1000, fuel, brand: str(args["brand"]), name: str(args["name"]),
-    open_now: bool(args["open_now"]), open_at: str(args["open_at"]), whole_day: bool(args["whole_day"]), sort: str(args["sort"]) ?? "distance", limit: num(args["limit"]),
+    open_now: bool(args["open_now"]), open_at: str(args["open_at"]), whole_day: bool(args["whole_day"]), sort: str(args["sort"]) ?? "distance", limit: num(args["limit"]), ...asArguments({ radius_m: "radius_km" }),
   });
   let r = await read();
   // Old held prices: the refresher is asked; a refresh this ask made is read again and answered (stale fuel prices).

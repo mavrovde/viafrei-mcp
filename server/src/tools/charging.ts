@@ -10,6 +10,7 @@
  * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
  * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
+import { asArguments } from "../api/client.js";
 import { feesData, feesUnread, pricesOfPoints, pricesText, taxNotStated } from "./charging-fees.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
@@ -233,7 +234,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
   const radiusKm = num(args["radius_km"]) ?? CHARGING_RADIUS_KM;
   const around = aroundText(pos.label, pos.at);
   const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", {
-    at: atParam(pos.at), radius_m: radiusKm * 1000, connector: str(args["connector"]), min_kw: num(args["min_power_kw"]), max_kw: num(args["max_power_kw"]),
+    at: atParam(pos.at), radius_m: radiusKm * 1000, connector: str(args["connector"]), min_kw: num(args["min_power_kw"]), max_kw: num(args["max_power_kw"]), ...asArguments({ radius_m: "radius_km", min_kw: "min_power_kw", max_kw: "max_power_kw" }),
     operator: str(args["operator"]), conditions: strs(args["conditions"]), only_available: bool(args["only_available"]), limit: num(args["limit"]),
     group: placeGrouping(args) ? "place" : undefined,
   });

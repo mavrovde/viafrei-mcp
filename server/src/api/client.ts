@@ -148,7 +148,9 @@ export type Problem = {
 export type ApiFailure = "not_configured" | "not_found" | "not_offered" | "invalid" | "refused" | "rate_limited" | "unavailable";
 
 export class ApiError extends Error {
-  constructor(readonly kind: ApiFailure, message: string, readonly status: number | null = null, readonly problem: Problem | null = null) {
+  constructor(readonly kind: ApiFailure, message: string, readonly status: number | null = null, readonly problem: Problem | null = null,
+    /** Which of the tool's arguments each parameter of the refused request was made of, where the names differ (asArguments). */
+    readonly made: Readonly<Record<string, string>> = {}) {
     super(message);
     this.name = "ApiError";
   }
@@ -169,18 +171,28 @@ export function orInstead(err: unknown): undefined {
   throw err;
 }
 
-/** The parameters a 400 names, by their own names: "eva" of "body.subject.eva". */
-function refusedParameters(problem: Problem | null): string[] {
+/** What a 400 refuses: each parameter by its own name ("eva" of "body.subject.eva"; "" where none is named), and the API's reason. */
+export function refusals(problem: Problem | null): { parameter: string; why: string }[] {
   const errors: unknown = problem?.["errors"];
-  return (Array.isArray(errors) ? (errors as readonly { parameter?: unknown }[]) : []).map((e) => (typeof e.parameter === "string" ? e.parameter.split(".").pop()! : ""));
+  return (Array.isArray(errors) ? (errors as readonly unknown[]) : []).map((e) => {
+    const { parameter, detail } = (e ?? {}) as { parameter?: unknown; detail?: unknown };
+    return { parameter: typeof parameter === "string" ? parameter.split(".").pop()! : "", why: typeof detail === "string" ? detail : "" };
+  });
 }
 
 /** Whether the API refuses the value given for one of these parameters; a refusal of anything else says nothing of it. */
 export const refusesValue = (err: unknown, ...parameters: readonly string[]): err is ApiError =>
-  err instanceof ApiError && err.kind === "invalid" && refusedParameters(err.problem).some((p) => parameters.includes(p));
+  err instanceof ApiError && err.kind === "invalid" && refusals(err.problem).some((r) => parameters.includes(r.parameter));
 
 export type ParamValue = string | number | boolean | readonly string[] | undefined | null;
-export type Params = Readonly<Record<string, ParamValue>>;
+const MADE_OF: unique symbol = Symbol("made of");
+type Made = { readonly [MADE_OF]?: Readonly<Record<string, string>> };
+export type Params = Readonly<Record<string, ParamValue>> & Made;
+/**
+ * Stands among a request's parameters and is never sent: which argument of the tool a parameter was made of, where the
+ * two have different names ({ from: "when" }). A refusal then names the argument the person can change.
+ */
+export const asArguments = (made: Readonly<Record<string, string>>): Made => ({ [MADE_OF]: made });
 
 /** The API's own OpenAPI document, the address getMeta's `openapi` names: which operations this API offers. */
 export const OPENAPI_PATH = "/v1/openapi.json";
@@ -353,7 +365,8 @@ export class ApiClient {
       noteCredits((json as Envelope<D>).meta);
       return json as Envelope<D>;
     }
-    throw failureOf(op, res.status, json, false);
+    const failure = failureOf(op, res.status, json, false);
+    throw new ApiError(failure.kind, failure.message, failure.status, failure.problem, params[MADE_OF]);
   }
 
   /** A wait inside this client's own limit; the wait itself goes on for the reads that share it. */
@@ -423,7 +436,7 @@ function failureOf(what: string, status: number, json: unknown, ok: boolean): Ap
     : status === 401 ? "not_configured"
     : status === 403 ? "refused"
     : status === 404 || status === 410 ? (["not-found", "gone"].includes(problemCode(problem)) && detail !== NO_SUCH_PATH ? "not_found" : "not_offered")
-    : status === 400 || status === 422 ? (refusedParameters(problem).includes("source") ? "not_offered" : "invalid")
+    : status === 400 || status === 422 ? (refusals(problem).map((r) => r.parameter).includes("source") ? "not_offered" : "invalid")
     : status === 429 ? "rate_limited"
     : "unavailable";
   return new ApiError(kind, `${what}: ${detail}`, status, problem);

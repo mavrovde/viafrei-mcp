@@ -10,7 +10,7 @@ import { calls, exampleOf, handlerFor, mockServer } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { atMoment } from "./moment.js";
 import type * as T from "../src/api/types.js";
-import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, jamHeadline, landCountsLine, lampLine, lampNow, nearbySitesLine, redClosure, ROAD_NEAR_PAGES, ROAD_READ } from "../src/tools/handlers.js";
+import { autobahnLine, autobahnOrder, closureScopeOf, closureWhere, elsewhereLine, fittedText, jamHeadline, landCountsLine, lampLine, lampNow, nearbySitesLine, redClosure, ROAD_NEAR_PAGES, ROAD_READ } from "../src/tools/handlers.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
@@ -395,5 +395,21 @@ describe("nearbySitesLine when the road holds more than the reads (#289, review 
       if (n === 3) for (const t of texts) expect(t).toContain("3");
       expect(new Set(texts).size).toBe(langs.length);
     }
+  });
+});
+
+describe("the text of several roads", () => {
+  const lists = [["one", "two two", "three"], [], ["äöü", "x".repeat(40)], ["never"]];
+  const frame = (i: number, given: number) => (i === 3 ? undefined : { head: `A${i}:`, foot: given < lists[i]!.length ? `${lists[i]!.length - given} more` : undefined });
+  it("is as long as counted, at every limit, and never longer than it", () => {
+    const order = [0, 2, 0, 2, 0];
+    const bare = fittedText("lead", lists, frame, [], 0);
+    expect(bare).toEqual({ text: "lead\n\nA0:\n3 more\n\nA1:\n\nA2:\n2 more", length: bare.text.length });
+    for (let max = bare.length; max < 130; max++) {
+      const { text, length } = fittedText("lead", lists, frame, order, max);
+      expect(length, String(max)).toBe(text.length);
+      expect(length).toBeLessThanOrEqual(max);
+    }
+    expect(fittedText("lead", lists, frame, order, 130).text).toBe(`lead\n\nA0:\none\ntwo two\nthree\n\nA1:\n\nA2:\näöü\n${"x".repeat(40)}`);
   });
 });

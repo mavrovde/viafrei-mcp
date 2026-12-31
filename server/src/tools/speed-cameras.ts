@@ -4,6 +4,7 @@
  * cameras in a block of their own, each with its own "more" count, and one Stand line per source: when it was
  * read, and the publication's own date. The rows, their order and the counts are the API's; the words are ours.
  */
+import { asArguments } from "../api/client.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
@@ -215,7 +216,7 @@ export const findSpeedCameras: Handler = async (args, ctx): Promise<CallToolResu
   // A town's official key also reads the streets of its own list that state no point; without one only what lies in the radius.
   const ags = /^\d{8}$/u.test(pos.code ?? "") ? (pos.code ?? undefined) : undefined;
   const cursor = str(args["cursor"]);
-  const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags, cursor });
+  const r = await ctx.api.get<T.SpeedData>("listSpeedCameras", { at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]), ags, cursor, ...asArguments({ radius_m: "radius_km" }) });
   const next = r.meta.page?.nextCursor ?? null;
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const km = radiusText(radiusKm, language);

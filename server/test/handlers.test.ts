@@ -273,7 +273,7 @@ describe("check_road_status", () => {
     serve("listLorryRules", []);
     const r = await call("check_road_status", { ...at, vehicle: "long_lorry", language: "en" });
     expect(query("listLorryRules")).toEqual([{ vehicle: "long_lorry", at: "52.52,13.405", radius_m: "25000", lang: "en" }]);
-    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported. Searched within 25 km of 52.520, 13.405.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · place not given · 500 m\n\nLorry rules: none in my sources within 25 km. That does not mean none applies there; the signs decide.`);
+    expect(body(r)).toBe(`${String(meta(r)["conditionNote"])}\nNo jam reported. Searched within 25 km of 52.520, 13.405.\nNone of my sources covers jams on city streets throughout; jams come from the Autobahn GmbH and, where connected, from Land or city traffic messages.\n- A103: Roadworks (Baustelle) · Saarland, exact place not given · 500 m\n\nLorry rules: none in my sources within 25 km. That does not mean none applies there; the signs decide.`);
     expect(meta(r)["sources"]).toEqual(["roads_alpha", "lorry_bast_langlkw"]);
   });
 
@@ -1661,6 +1661,8 @@ describe("get_driving_rules", () => {
   it("the zone named by its city where its row has no name; the verdict's key no row carries: the word alone", () => {
     const v = { kind: "outside" as const, zone: "k", distanceM: 1_200 };
     expect(placeZoneVerdict(v, [{ key: "k", name: " ", city: "Köln", inside: false, distanceM: 1_200 }], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
+    // A register's own key is no name.
+    expect(placeZoneVerdict(v, [{ key: "k", name: "DE_NW_23", city: "Köln", inside: false, distanceM: 1_200 }], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the low-emission zone Köln; its boundary is 1.2 km away.");
     expect(placeZoneVerdict(v, [], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the low-emission zone; its boundary is 1.2 km away.");
     expect(placeZoneVerdict({ kind: "unknown", distanceM: null }, [], "X", "de")).toBeNull();
     expect(placeZoneVerdict(undefined, [], "X", "de")).toBeNull();

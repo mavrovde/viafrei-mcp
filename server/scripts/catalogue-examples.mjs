@@ -13,7 +13,8 @@ const NEAR = { categories: ["police"] };
 
 /**
  * One question a quote. `expect`: "answer" (default) is no refusal, no "not found" and no question back; "question" is
- * the list of candidates the description promises; "refusal" is refused on purpose.
+ * the list of candidates the description promises; "refusal" is refused on purpose. `holds`: quotes that are a part of
+ * the value asked ("central station" is a word for a station and names one beside its town).
  */
 export const CASES = [
   // Roads
@@ -40,6 +41,7 @@ export const CASES = [
   { tool: "describe_station", args: { station: "Leipzig Hauptbahnhof" } },
   { tool: "get_train_departures", args: { station: "Frankfurt (Main) Hbf", limit: 1 } },
   { tool: "get_train_departures", args: { station: "Hauptbahnhof" }, expect: "refusal" },
+  { tool: "get_train_departures", args: { station: "Köln central station", limit: 1 }, holds: ["central station"] },
   ...["Fulda, Bahnhof", "München, Marienplatz", "Köln, Hbf", "Hamburg, Rathausmarkt"].map((stop) => ({ tool: "get_departures", args: { stop, limit: 1 } })),
   ...["Bahnhof", "Hauptbahnhof"].map((stop) => ({ tool: "get_departures", args: { stop }, expect: "question" })),
   // Regions, lines, cities
@@ -73,7 +75,7 @@ export const REASONS = {
     to: ["am I going to hit roadworks on this drive", "how long will this last", "wie lange dauert die Baustelle noch"], min_power_kw: ["fast", "schnell", "Schnelllader", "HPC", "ultra", "ultraschnell", "where can I charge"], max_power_kw: ["normale AC-Säule", "Wallbox"],
     conditions: ["rund um die Uhr", "24/7", "mit Karte zahlen", "kostenlos"], near: ["the nearest X", "X in Y"], category: ["Bosch office", "Hotel Adler"], categories: ["next ICE to …", "Fernzug", "Regionalzug", "which trains leave"],
     min_level: ["ab Stufe 3", "level 3 or higher", "nur Stufe 4"], when: ["now", "morgen früh", "tonight"], duration_min: ["what leaves now", "this evening", "what goes now"], modes: ["nur Busse", "welche Tram", "die Busse und Bahnen vor dem Hbf", "S 6"],
-    facility: ["Aufzug", "Rolltreppe", "lift"], departures: ["tell me about the station"], request: ["sag mir Bescheid, wenn sich auf der A7 ein Stau bildet"], station: ["central station"],
+    facility: ["Aufzug", "Rolltreppe", "lift"], departures: ["tell me about the station"], request: ["sag mir Bescheid, wenn sich auf der A7 ein Stau bildet"],
   },
   "a fuel question: its source allows only a consumer's own, never a check's": { brand: ["ARAL", "Shell", "TotalEnergies", "JET"], name: ["Autohof", "Raststätte Fulda"], open_at: ["23:30", "2026-09-30 06:15"] },
   "the source's terms are accepted by a person only": { accept_terms: ["sid-terms-1"] },
@@ -82,6 +84,13 @@ export const REASONS = {
   "only a watch the same session holds open can be ended": { "(tool)": ["A8", "Bamberg", "Kiel"], key: ["Bamberg"] },
   "the wrong form, quoted to be refused": { condition: ["2"] },
 };
+
+/** The arguments that take a name: what is quoted for one is tried, so a reason is no way out of a case. */
+export const NAME_ARGUMENTS = ["place", "station", "stop", "region", "key", "query", "city"];
+/** The names that stand under a reason all the same: a watch of a place already ended has no other to end. */
+export const NAMES_WITHOUT_CASE = { key: ["Bamberg"] };
+/** The fewest words that can say why. */
+const REASON_WORDS = 6;
 
 /** The quotes of a text, in any of the languages' marks. */
 const quotesOf = (text) => [...text.matchAll(/["“„]([^"“”„]+)["”“]/gu)].map((m) => m[1]);
@@ -111,15 +120,21 @@ export function quotedIn(catalogue) {
 }
 
 /** Whether a case asks the quote: as that argument's value, or as any argument's of a tool that says it (a description names its neighbours' values too). */
-const asks = (c, { argument, quote, tools }) => Object.entries(c.args).some(([k, v]) => (k === argument || tools.includes(c.tool)) && [v].flat().includes(quote));
+const asks = (c, { argument, quote, tools }) => Object.entries(c.args).some(([k, v]) => (k === argument || tools.includes(c.tool))
+  && [v].flat().some((x) => x === quote || (c.holds?.includes(quote) === true && String(x).includes(quote))));
 
-/** The quotes with neither a case nor a reason, and the reasons for quotes the catalogue no longer says or a case asks. */
-export function unheld(catalogue, cases = CASES, reasons = REASONS) {
+/**
+ * The quotes with neither a case nor a reason; the reasons for quotes the catalogue no longer says or a case asks; the
+ * reasons that say nothing (`empty`); and the names that stand under a reason and not in the short list (`untried`).
+ */
+export function unheld(catalogue, cases = CASES, reasons = REASONS, spared = NAMES_WITHOUT_CASE) {
   const quotes = quotedIn(catalogue);
   const given = Object.values(reasons).flatMap((by) => Object.entries(by).flatMap(([argument, all]) => all.map((quote) => ({ argument, quote }))));
   const same = (a) => (b) => a.argument === b.argument && a.quote === b.quote;
   return {
     missing: quotes.filter((q) => !cases.some((c) => asks(c, q)) && !given.some(same(q))),
     idle: given.filter((g) => { const q = quotes.find(same(g)); return q === undefined || cases.some((c) => asks(c, q)); }),
+    empty: Object.keys(reasons).filter((why) => (why.match(/\p{L}{2,}/gu) ?? []).length < REASON_WORDS),
+    untried: given.filter((g) => NAME_ARGUMENTS.includes(g.argument) && spared[g.argument]?.includes(g.quote) !== true),
   };
 }

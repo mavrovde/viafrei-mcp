@@ -3,6 +3,7 @@
  * then one line per category asked, in the fixed order, its places "name (0,2 km)" joined by "; ", or what
  * the category holds when it holds nothing. The rows, their order and their limits are the API's.
  */
+import { asArguments } from "../api/client.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { decimalMark, refreshedText, standTime, toolResult, type Language, type Words, pick } from "../presentation.js";
@@ -173,7 +174,7 @@ export const findNearby: Handler = async (args, ctx): Promise<CallToolResult> =>
       asOf: read?.meta.asOf ?? read?.meta.generatedAt ?? new Date().toISOString(), structured: { place: around, categories: named, cityLists: cityListsStructured(cityKinds, read) },
     });
   }
-  const r = await ctx.api.get<T.NearbyData>("listNearby", { at: atParam(pos.at), radius_m: num(args["radius_km"]) === undefined ? undefined : Math.round(radiusKm * 1000), categories: asked });
+  const r = await ctx.api.get<T.NearbyData>("listNearby", { at: atParam(pos.at), radius_m: num(args["radius_km"]) === undefined ? undefined : Math.round(radiusKm * 1000), categories: asked, ...asArguments({ radius_m: "radius_km" }) });
   const d = r.data;
   const now = new Date();
   const wanted = asked ?? [...VEHICLE_ORDER];

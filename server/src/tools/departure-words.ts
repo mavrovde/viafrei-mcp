@@ -82,11 +82,19 @@ const platformWord = (mode: Mode, language: Language): string => {
   return pick(language, { de: rails ? "Gleis" : "Steig", en: rails ? "platform" : "stand", ru: rails ? "путь" : "посадочная площадка", bg: rails ? "коловоз" : "перон", uk: rails ? "колія" : "посадковий майданчик", ro: rails ? "linia" : "peronul", tr: rails ? "peron" : "durak yeri" });
 };
 
-/** A long-distance trip's train number without DELFI's zero padding, else the line (today's lineShown). */
+/**
+ * A long-distance trip's train number without DELFI's zero padding, after its kind where the timetable names it ("ICE
+ * 592"), else the line. A line that is a number alone ("27") names no kind: the number then stands as a long-distance
+ * train's (lineLabel).
+ */
 function lineShown(d: T.Departure): string {
   const t = d.trainNumber?.trim() ?? "";
   const n = /^\d+$/u.test(t) ? t.replace(/^0+/u, "") : t;
-  if (n !== "" && (d.routeType === 101 || d.routeType === 102)) return n;
+  if (n !== "" && (d.routeType === 101 || d.routeType === 102)) {
+    const kind = [d.category, d.line].map((x) => /^(?:ICE|IC|ECE|EC|RJX|RJ|NJ|EN|FLX|TGV)(?!\p{L})/u.exec((x ?? "").trim())?.[0]).find((x) => x !== undefined);
+    // A number that brings its own letters ("ICE 592") says the kind itself.
+    return kind === undefined || !/^\d+$/u.test(n) ? n : `${kind} ${n}`;
+  }
   return d.line ?? d.category ?? "";
 }
 

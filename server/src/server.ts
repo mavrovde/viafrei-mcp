@@ -115,7 +115,7 @@ export function createServer(deps: ServerDeps): McpServer {
       return result;
     } catch (err) {
       log.warn({ tool: name, ms: Date.now() - started, error: err instanceof Error ? err.name : "error", kind: err instanceof ApiError ? err.kind : null, ...crashOf(err) }, "tool call failed");
-      if (err instanceof ApiError) return apiFailure(err, language);
+      if (err instanceof ApiError) return apiFailure(err, language, new Set(Object.keys(catalogue.tools.find((t) => t.name === name)?.inputSchema.properties ?? {})));
       return withErrorCode(toolError(pick(language, { de: "Bei dieser Anfrage ist ein Fehler aufgetreten.", en: "Something went wrong with this request.", ru: `При обработке этого запроса произошла ошибка.`, bg: `При обработката на това запитване възникна грешка.`, uk: `Під час обробки цього запиту сталася помилка.`, ro: `A apărut o eroare la această cerere.`, tr: `Bu istekte bir hata oluştu.` }), "internal"), "internal");
     }
   });

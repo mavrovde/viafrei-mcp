@@ -7,7 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution, DataMeta } from "./api/client.js";
-import { ApiError, problemCode, refusesValue } from "./api/client.js";
+import { ApiError, problemCode, refusals, refusesValue } from "./api/client.js";
 import { registerIdOf } from "./sources.js";
 import type { ToolErrorCode, ToolErrorReason } from "./usage-names.js";
 import { dateFormat, numberFormat, pluralRules, relativeTime } from "./formatters.js";
@@ -517,8 +517,30 @@ export function notAvailable(language: Language, what?: string): CallToolResult 
   return toolError(what === undefined ? NOT_AVAILABLE[language] : `${NOT_AVAILABLE[language]} (${what})`, "unavailable");
 }
 
-/** An API failure, worded for the person. Never carries a key or a URL. */
-export function apiFailure(err: unknown, language: Language): CallToolResult {
+/** The longest reason of the API an answer repeats. */
+const REASON_CHARS = 300;
+
+/**
+ * Why the API refuses a request, in its own words on one line: argument by argument where it says so, as its first
+ * sentence ("One or more parameters are invalid.") names none. A parameter is named by the argument it was made of, else
+ * by its own name where the tool has that argument (`known`); one the person never gave has no name to them.
+ */
+function refusedWhy(err: ApiError, known: ReadonlySet<string>): string {
+  const argument = (parameter: string): string | undefined => [err.made[parameter], parameter].find((x) => x !== undefined && known.has(x));
+  // The API counts metres where the tool takes kilometres.
+  const named = (parameter: string): string => { const a = argument(parameter) ?? ""; return a.endsWith("_km") && parameter.endsWith("_m") ? `${a} (in metres)` : a; };
+  const said = refusals(err.problem).flatMap(({ parameter, why: raw }) => {
+    // Only a name with an underscore is surely a parameter's in a sentence; "from" is a word.
+    const why = raw.replace(/\b[a-z]+(?:_[a-z]+)+\b/gu, (w) => argument(w) ?? w);
+    const name = named(parameter);
+    return name === "" || why.startsWith(`${name} `) ? (why === "" ? [] : [why]) : [why === "" ? name : `${name}: ${why}`];
+  });
+  const line = (said.length === 0 ? err.problem?.detail ?? err.message : [...new Set(said)].join("; ")).replace(/\s+/gu, " ").trim();
+  return line.length <= REASON_CHARS ? line : `${line.slice(0, REASON_CHARS - 1).trimEnd()}…`;
+}
+
+/** An API failure, worded for the person. Never carries a key or a URL. `known`: the arguments of the tool asked. */
+export function apiFailure(err: unknown, language: Language, known: ReadonlySet<string> = new Set()): CallToolResult {
   if (!(err instanceof ApiError)) throw err;
   const l = language;
   switch (err.kind) {
@@ -538,8 +560,8 @@ export function apiFailure(err: unknown, language: Language): CallToolResult {
           tr: "Bu adla arama yapamıyorum: çok kısa, çok uzun ya da eksik. Lütfen yalnızca adı, tam olarak yazın, örneğin \"Köln Hbf\" ya da \"Hauptstraße 1, Fulda\".",
         }), "invalid_input");
       }
-      const detail = err.problem?.detail ?? err.message;
-      return toolError(pick(l, { de: `Die Anfrage passt nicht: ${detail}`, en: `The request does not fit: ${detail}`, ru: `Запрос не подходит: ${detail}`, bg: `Запитването не е подходящо: ${detail}`, uk: `Запит не підходить: ${detail}`, ro: `Cererea nu se potrivește: ${detail}`, tr: `İstek uygun değil: ${detail}` }), "invalid_input");
+      const why = refusedWhy(err, known);
+      return toolError(pick(l, { de: `Die Anfrage passt nicht (Grund der API, auf Englisch): ${why}`, en: `The request does not fit: ${why}`, ru: `Запрос не подходит (причина от API, на английском): ${why}`, bg: `Запитването не е подходящо (причина от API, на английски): ${why}`, uk: `Запит не підходить (причина від API, англійською): ${why}`, ro: `Cererea nu se potrivește (motivul API-ului, în engleză): ${why}`, tr: `İstek uygun değil (API'nin gerekçesi, İngilizce): ${why}` }), "invalid_input");
     }
     case "rate_limited": {
       const when = retryWhen(err, l);

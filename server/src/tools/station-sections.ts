@@ -8,7 +8,7 @@ import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
 import { alsoNamed, liveShareAlikeSubject, namesList } from "./departure-words.js";
-import { placeData, unitPlace } from "./facilities.js";
+import { placeData, unitLabel } from "./facilities.js";
 import { alertHead } from "./transit-words.js";
 import { serviceLines } from "./station-services.js";
 import { byMachine, machineNote } from "./translations.js";
@@ -152,10 +152,10 @@ export function platformLabel(p: { readonly tracks: readonly string[]; readonly 
 export function liftLabel(u: T.StationPageLift, language: Language): string {
   const kinds: Readonly<Record<string, string>> = W()[language].kind;
   const kind = kinds[u.kind] ?? W()[language].kind.other;
-  if (language === "de" && u.description !== null && u.description !== "") return `${kind} ${u.description}`;
+  if (language === "de" && u.description !== null && u.description !== "") return unitLabel(language, kind, u.description, undefined);
   if (u.tracks.length > 0) return `${kind} (${W()[language].track} ${u.tracks.join("/")})`;
   // No tracks, but DB's position words: those translated, else in English where the glossary finishes them, else quoted.
-  if (u.description !== null && u.description !== "") return `${kind} ${unitPlace(language, u.description, u.descriptionTranslation)}`;
+  if (u.description !== null && u.description !== "") return unitLabel(language, kind, u.description, u.descriptionTranslation);
   return `${kind} (${W()[language].noLocation})`;
 }
 

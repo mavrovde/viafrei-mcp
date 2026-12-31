@@ -9,7 +9,7 @@ import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localDay, localeOf, toolResult, type Language, pick } from "../presentation.js";
 import { atParam, isResult, num, position, str, type Handler } from "./context.js";
-import { zoneHead } from "./location.js";
+import { isCode, zoneHead } from "./location.js";
 import { holidayName, landByCode, landBySlug, lorryBanOutlook, type BanDay, type BanOutlook } from "../rules/lorry-ban-calendar.js";
 import { dateFormat } from "../formatters.js";
 
@@ -22,7 +22,7 @@ import { dateFormat } from "../formatters.js";
 export function placeZoneVerdict(v: T.ZoneVerdict | undefined, zones: readonly T.RulesZone[] | undefined, place: string, language: Language): string | null {
   if (v === undefined || v.kind === "unknown") return null;
   const row = zones?.find((z) => z.key === v.zone) ?? (v.kind === "outside" ? undefined : zones?.find((z) => z.inside));
-  const name = row === undefined ? null : row.name.trim() !== "" ? row.name : row.city.trim() === "" ? null : pick(language, { de: `Umweltzone ${row.city}`, en: `low-emission zone ${row.city}`, ru: `экологическая зона ${row.city}`, bg: `екологична зона ${row.city}`, uk: `екологічна зона ${row.city}`, ro: `zonă cu emisii reduse ${row.city}`, tr: `düşük emisyon bölgesi ${row.city}` });
+  const name = row === undefined ? null : row.name.trim() !== "" && !isCode(row.name) ? row.name : row.city.trim() === "" ? null : pick(language, { de: `Umweltzone ${row.city}`, en: `low-emission zone ${row.city}`, ru: `экологическая зона ${row.city}`, bg: `екологична зона ${row.city}`, uk: `екологічна зона ${row.city}`, ro: `zonă cu emisii reduse ${row.city}`, tr: `düşük emisyon bölgesi ${row.city}` });
   return zoneHead({ verdict: v.kind, zone: name, distanceM: v.distanceM, liftedOn: v.liftedOn ?? null }, language, place);
 }
 

@@ -1,5 +1,5 @@
 Niciun ambuteiaj raportat. Căutare pe o rază de 25 km în jurul: 52.520, 13.405.
 Niciuna dintre sursele mele nu acoperă complet ambuteiajele de pe străzile orașelor; ambuteiajele provin de la Autobahn GmbH și, unde sunt conectate, din mesajele de trafic ale landului sau orașului.
-- A103: Lucrări (Baustelle) · loc neindicat · 500 m
+- A103: Lucrări (Baustelle) · Saarland, locul exact neindicat · 500 m
 
 Sursa: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/roads_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Situația la 01:57

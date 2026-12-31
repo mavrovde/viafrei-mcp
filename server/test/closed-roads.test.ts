@@ -23,6 +23,7 @@ const situationLine = credited(handlers.situationLine);
 const roadEventLine = credited(handlers.roadEventLine);
 const autobahnLine = credited(handlers.autobahnLine);
 const closureWhere = credited(handlers.closureWhere);
+const unnamedPlace = credited(handlers.unnamedPlace);
 const jamHeadline = credited(handlers.jamHeadline);
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "bypass" }));
@@ -480,6 +481,13 @@ describe("an approximate position", () => {
     expect(closureWhere(closing(at), "de")).toBe("bei 50.300, 9.800");
     expect(jamHeadline({ lampReason: null }, [works({ ...at, kind: "jam", positionApproximate: true })], "en")).toBe("1 jam: at 50.300, 9.800 (position approximate).");
     expect(closureWhere(closing({ ...at, location: null, positionApproximate: true }), "de")).toBe("Ort nicht angegeben");
+    // The town or the Land the API placed it in says more than nothing.
+    expect(unnamedPlace(closing({ state: "03", town: null }), "en")).toBe("Lower Saxony, exact place not given");
+    // The town is one near its junction, never the place itself.
+    const near = { state: "03", town: { name: "Göttingen" } };
+    expect([unnamedPlace(closing(near), "de"), unnamedPlace(closing(near), "en"), unnamedPlace(closing(near), "ro")]).toEqual(["in der Nähe von Göttingen, genauer Ort nicht angegeben", "near Göttingen, exact place not given", "în apropiere de Göttingen, locul exact neindicat"]);
+    expect(unnamedPlace(closing({ state: "03" }), "ro")).toMatch(/, locul exact neindicat$/u);
+    for (const none of [{ state: null }, { state: "99" }, { town: { name: " " } }]) expect(unnamedPlace(closing(none), "en")).toBe("place not given");
   });
   it("is in the data of all three tools where the API says it, and absent else", async () => {
     serve([works({ positionApproximate: true }), works({ id: "b" })]);

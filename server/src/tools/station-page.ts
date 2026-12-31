@@ -7,6 +7,7 @@
  * street address and DB's station category, the rail Ampel, step-free access and platforms, the service alerts,
  * and DB's own parking facts ("laut DB: Parkplatz, Taxistand").
  */
+import { unitLabel } from "./facilities.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { berlinTime, standTime, type Language } from "../presentation.js";
@@ -125,7 +126,7 @@ const liftOrder = (a: Unit, b: Unit): number => rank(a) - rank(b) || kindIndex(a
 function liftLabel(u: Unit, language: Language): string {
   const w = W()[language];
   const kind = w.kind[u.kind] ?? w.kind["other"]!;
-  if (language === "de" && u.position !== null && u.position !== "") return `${kind} ${u.position}`;
+  if (language === "de" && u.position !== null && u.position !== "") return unitLabel(language, kind, u.position, undefined);
   if (u.tracks.length > 0) return `${kind} (${w.track} ${u.tracks.join("/")})`;
   return `${kind} (${w.noLocation})`;
 }

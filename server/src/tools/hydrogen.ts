@@ -7,6 +7,7 @@
  * Today's server folds the publisher's one-row-per-pump records of one site into one line; the API lists them as
  * they come (scratchpad api-gap.md, lane A).
  */
+import { asArguments } from "../api/client.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { decimalMark, localDay, localeOf, toolResult, type Language, pick } from "../presentation.js";
@@ -142,7 +143,7 @@ export const findHydrogenStation: Handler = async (args, ctx): Promise<CallToolR
   const radiusKm = num(args["radius_km"]) ?? H2_RADIUS_KM;
   const vehicle = str(args["vehicle"]) as Vehicle;
   const r = await ctx.api.get<T.HydrogenData>("listHydrogenOptions", {
-    at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), vehicle, limit: num(args["limit"]) ?? H2_STATIONS,
+    at: atParam(pos.at), radius_m: Math.round(radiusKm * 1000), vehicle, limit: num(args["limit"]) ?? H2_STATIONS, ...asArguments({ radius_m: "radius_km" }),
   });
   const now = new Date();
   const where = aroundText(pos.label, pos.at);
