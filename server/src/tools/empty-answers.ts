@@ -12,9 +12,11 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { OperationId } from "../api/operations.js";
 import { ApiError, type DataMeta, type LatLon, type NotedRead } from "../api/client.js";
+import type { Board } from "../api/types.js";
 import { pick, toolResult, type Language } from "../presentation.js";
 import { doubtOf, doubtWords, whereabouts } from "./certainty.js";
 import { OPTIONAL_READ_MS, str, type Args, type ToolContext } from "./context.js";
+import { noTimetable } from "./departure-words.js";
 import { landOfPlace } from "./region.js";
 import { aroundText } from "./weather-words.js";
 
@@ -53,8 +55,9 @@ function answering<R extends { op: OperationId; rows: number }>(own: readonly R[
   return rest.length === 0 ? own : rest;
 }
 
-/** A tool that says by itself how far its data was read (a train board). */
-const saidItself = (r: CallToolResult): boolean => ["incomplete", "readUntil", "dbTimetables"].some((k) => k in (r.structuredContent ?? {}));
+/** A tool that says by itself that it does not know: how far a train board was read, or that no timetable holds the time asked. */
+const saidItself = (r: CallToolResult, reads: readonly NotedRead[]): boolean => ["incomplete", "readUntil", "dbTimetables"].some((k) => k in (r.structuredContent ?? {}))
+  || reads.some((x) => x.op === "listStationDepartures" && noTimetable((x.data as Board).window));
 
 const pointOf = (read: NotedRead): LatLon | undefined => {
   const [lat, lon] = String(read.params["at"] ?? "").split(",").map(Number);
@@ -142,7 +145,7 @@ export async function withCertainty(result: CallToolResult, args: Args, reads: r
     if (lies === "unknown" && near.length > 0) return led(said, notKnown(language, doubtWords({ why: "place" }, language)), { degraded: true });
   }
   // One read of several that is old or was read in part leaves the empty answer open.
-  const doubt = nothing && !saidItself(result) ? judged.map((r) => doubtOf(r.meta, undefined, false, ["partial"])).find((d) => d !== undefined) : undefined;
+  const doubt = nothing && !saidItself(result, judged) ? judged.map((r) => doubtOf(r.meta, undefined, false, ["partial"])).find((d) => d !== undefined) : undefined;
   return doubt === undefined ? said : led(said, notKnown(language, doubtWords(doubt, language)), { degraded: true });
 }
 

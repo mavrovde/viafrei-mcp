@@ -2477,7 +2477,8 @@ describe("stations", () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-03-30T00:30:00Z")); });
   afterEach(() => { vi.useRealTimers(); });
   const dep = (o: Record<string, unknown>) => ({ line: "S1", category: "S", mode: "rail", destination: "Flughafen", plannedAt: "2026-03-30T06:05:00Z", delayMin: null, cancelled: false, platform: "3", platformChanged: false, ...o });
-  const board = (departures: unknown[]) => ({ ...ex<object>("listStationDepartures"), departures });
+  /** The example's board under a timetable that holds its window. */
+  const board = (departures: unknown[]) => { const b = ex<{ window: object }>("listStationDepartures"); return { ...b, window: { ...b.window, timetableUntil: "2026-03-31T22:00:00Z" }, departures }; };
   const deps = [
     dep({}),
     dep({ delayMin: 4, platformChanged: true }),
@@ -2503,7 +2504,7 @@ describe("stations", () => {
     });
     it(`get_departures with an empty window (${language})`, async () => {
       const b = ex<{ window: Record<string, unknown> }>("listStationDepartures");
-      serve("listStationDepartures", { ...b, window: { ...b.window, timetableUntil: null } });
+      serve("listStationDepartures", { ...b, window: { ...b.window, timetableUntil: "2026-03-31T22:00:00Z" } });
       const r = await call("get_departures", { stop: "Schömpingbach", language });
       // Today's noneInWindow, with the board's window.
       expect(body(r)).toBe(language === "de" ? "Ab Pienköckheim Nord fährt zwischen 02:00 und 03:00 planmäßig nichts ab." : "Nothing is scheduled to leave Pienköckheim Nord between 02:00 and 03:00.");

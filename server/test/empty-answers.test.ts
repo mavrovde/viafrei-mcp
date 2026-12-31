@@ -240,14 +240,42 @@ describe("departure boards: the departures are the rows, not the stops", () => {
       expect(text).not.toContain("Nothing is scheduled");
       const said = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
       expect(new Set(said).size).toBe(LANGUAGES.length);
-      // Departures held all the same are listed, and nothing says that none is known.
+      // Departures held all the same (realtime) are listed: what else leaves is not known.
       board([LEAVES], { timetableUntil: REACH });
-      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^Departures from/u);
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^No timetable data for [^\n]* Whether anything else leaves Pienköckheim Nord then is not known\.\nDepartures from/u);
+      // One sentence, not two, where the board was read in part as well.
+      board([], { timetableUntil: REACH }, PART);
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^No timetable data/u);
       // Its last instant is excluded: a window that starts with the end lies beyond it, one that ends there does not.
       board([], { timetableUntil: WINDOW.from });
       expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^No timetable data/u);
       board([], { timetableUntil: WINDOW.until });
       expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^Nothing is scheduled/u);
+    });
+    it("no timetable loaded: not known either, in every language", async () => {
+      board([], { timetableUntil: null });
+      const said = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
+      expect(said[LANGUAGES.indexOf("en")]).toBe("No timetable is loaded. Whether anything leaves Pienköckheim Nord then is not known.");
+      expect(new Set(said).size).toBe(LANGUAGES.length);
+      board([LEAVES], { timetableUntil: null });
+      const other = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
+      expect(other[LANGUAGES.indexOf("en")]).toBe("No timetable is loaded. Whether anything else leaves Pienköckheim Nord then is not known.");
+      expect(new Set([...said, ...other]).size).toBe(2 * LANGUAGES.length);
+    });
+    it("coaches listed after an empty board are known: what else leaves is not", async () => {
+      const coaches = dataOf("listCoachDepartures") as { departures: Row[] };
+      serve("listCoachDepartures", { ...coaches, departures: coaches.departures.map((c) => ({ ...c, vehicle: "coach" })) });
+      board([], { timetableUntil: REACH });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/Whether anything else leaves [^\n]* then is not known\.\n\S/u);
+      board([], { timetableUntil: "2030-01-05T10:15:00Z" });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toContain("what leaves after that is not fully known.");
+    });
+    it("a realtime departure after the timetable's end: what leaves then is not fully known, in every language", async () => {
+      const late = { ...LEAVES, plannedAt: "2030-01-05T10:15:00Z" };
+      const first = async (rows: Row[]): Promise<string[]> => { board(rows, { timetableUntil: "2030-01-05T10:15:00Z" }); return Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!)); };
+      const [none, some] = [await first([LEAVES]), await first([late])];
+      expect(some[LANGUAGES.indexOf("en")]).toBe("The loaded timetable ends at 2030-01-05 11:15, before the end of the time asked: what leaves after that is not fully known.");
+      expect(new Set([...none, ...some]).size).toBe(2 * LANGUAGES.length);
     });
     it("a window that passes its end: said first, with and without departures", async () => {
       const ends = "The loaded timetable ends at 2030-01-05 11:15, before the end of the time asked: what leaves after that is not known.";
@@ -268,8 +296,10 @@ describe("departure boards: the departures are the rows, not the stops", () => {
       expect(await trains()).toMatch(/^No timetable data/u);
       board([LEAVES], { timetableUntil: "2030-01-05T10:15:00Z" });
       expect((await trains()).split("\n").slice(0, 2)).toEqual([expect.stringMatching(/^The loaded timetable ends/u), "Pienköckheim Nord:"]);
-      board([], { timetableUntil: null });
+      board([], { timetableUntil: "2030-01-06T23:00:00Z" });
       expect(await trains()).toMatch(/^Pienköckheim Nord: no departures in the window\./u);
+      board([], { timetableUntil: null });
+      expect(await trains()).toMatch(/^No timetable is loaded\. Whether anything leaves Pienköckheim Nord then is not known\./u);
     });
   });
 });

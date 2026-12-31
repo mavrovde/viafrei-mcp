@@ -4,7 +4,7 @@
  * API's live refresher for a fresh board. A tool whose operation the API contract lacks answers `notAvailable` and is listed in GAPS.
  */
 import { departuresRefusal } from "./departures-input.js";
-import { anyLive, beyondTimetable, BOARD, boardLine, boardNote, liveShareAlikeSubject, timeBeside } from "./departure-words.js";
+import { anyLive, beyondTimetable, BOARD, boardLine, boardNote, liveShareAlikeSubject, noTimetable, timeBeside } from "./departure-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orInstead, orUnknown, refusesValue, ApiError, type DataMeta, type Envelope, type LatLon, type TermsOffer } from "../api/client.js";
 import { log } from "../log.js";
@@ -3032,7 +3032,6 @@ function boardAnswer(r: Envelope<T.Board>, read: DataMeta[], language: Language,
   const now = new Date();
   const { station, window, departures } = r.data;
   const from = timeBeside(window.from, now, language), to = timeBeside(window.until, now, language);
-  const beyond = beyondTimetable(window, station.name, now, language);
   // Today's board is dated by the call, not by the plan's load time (its asOf: now).
   const asOf = now.toISOString();
   const live = anyLive(departures);
@@ -3041,10 +3040,10 @@ function boardAnswer(r: Envelope<T.Board>, read: DataMeta[], language: Language,
   const noted = note === undefined ? {} : { note };
   const beside = besideBoards(coaches, departures, now, language);
   const metas = [...read, ...beside.metas];
-  if (departures.length === 0 && beyond?.whole === true) return toolResult([beyond.text, ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
-  // What the answer does not know stands before what it lists, or finds none of. Departures held beyond the timetable's
-  // end (from realtime) are known, and the note says how far the timetable reaches.
-  const first = beyond === undefined || beyond.whole ? [] : [beyond.text];
+  // What the answer does not know stands before what it lists, or finds none of.
+  const beyond = beyondTimetable(window, station.name, departures, beside.lines.length > 0, now, language);
+  const first = beyond === undefined ? [] : [beyond];
+  if (departures.length === 0 && noTimetable(window)) return toolResult([...first, ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
   if (departures.length === 0) {
     return toolResult([...first, pick(language, { de: `Ab ${station.name} fährt zwischen ${from} und ${to} planmäßig nichts ab.`, en: `Nothing is scheduled to leave ${station.name} between ${from} and ${to}.`, ru: `С ${station.name} между ${from} и ${to} по расписанию ничего не отправляется.`, bg: `От ${station.name} между ${from} и ${to} по разписание не заминава нищо.`, uk: `З ${station.name} між ${from} і ${to} за розкладом нічого не відправляється.`, ro: `Nu este programată nicio plecare din ${station.name} între ${from} și ${to}.`, tr: `${station.name} istasyonundan ${from} ile ${to} arasında tarifeli kalkış yok.` }), ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
   }
