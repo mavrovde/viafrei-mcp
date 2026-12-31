@@ -436,7 +436,7 @@ export type RoadForecastStation = {
 /** StateWarningsData: the warnings in force in one Land at level 1 or above, one row an event, worst first. */
 export type StateWarning = { event: string | null; level: number; notices: number; cells: number; until: string | null };
 export type StateWarningsData = { state: string; events: StateWarning[] };
-export type WeatherRiskData = { warnings: WeatherWarning[]; roadForecast?: RoadForecastStation[] };
+export type WeatherRiskData = { warnings: WeatherWarning[]; /** More warnings hold than the answer lists. */ truncated?: boolean; roadForecast?: RoadForecastStation[] };
 /** LocationData's places: the nearest municipality, the nearest district, the district's Land. */
 export type LocationPlace = { id: string; name: string; code?: string | null; location: { lat: number; lon: number }; distanceM: number | null; sourceFamily: string };
 /** LocationData.lowEmissionZone: the verdict, and the zone it is in (inside, transfer) or the nearest (outside). */

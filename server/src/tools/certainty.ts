@@ -9,14 +9,14 @@ import { pick, standTime, type Language } from "../presentation.js";
 import { atParam, type ToolContext } from "./context.js";
 
 const warned = (meta: DataMeta, codes: readonly string[]): boolean => (meta.warnings ?? []).some((w) => codes.includes(w.code));
-/** A source that could answer did not: rows may be missing, and a verdict was not judged. (One withheld under the key's licence is no state of the data: it is so every day.) */
-const inPart = (meta: DataMeta): boolean => warned(meta, ["partial"]);
+/** A source that could answer did not (`partial`) or was left out (`withheld`, which the API also writes where an area could not be read): rows may be missing, and a verdict was not judged. */
+const inPart = (meta: DataMeta): boolean => warned(meta, ["partial", "withheld"]);
 
-/** Why an answer's data does not show the present state: old, since when (null: never known current), or read only in part. */
-export type Doubt = { readonly why: "old"; readonly since: string | null } | { readonly why: "part" };
+/** Why an answer's data does not show the present state: old, since when (null: never known current); read only in part; a list cut at its limit; a point not known to lie in Germany. */
+export type Doubt = { readonly why: "old"; readonly since: string | null } | { readonly why: "part" | "cut" | "place" };
 
-/** The doubt about an answer's data; undefined where it is current and whole. `families`: the ones the answer rests on, all of them where not given. */
-export function doubtOf(meta: DataMeta, families?: ReadonlySet<string>): Doubt | undefined {
+/** The doubt about an answer's data; undefined where it is current and whole. `families`: the ones the answer rests on, all of them where not given; `cut`: the API says it left rows out. */
+export function doubtOf(meta: DataMeta, families?: ReadonlySet<string>, cut = false): Doubt | undefined {
   const old = (meta.freshness ?? []).filter((f) => f.stale === true && (families === undefined || families.has(f.family)));
   if (old.length > 0) {
     const times = old.map((f) => f.dataAsOf ?? null);
@@ -24,12 +24,19 @@ export function doubtOf(meta: DataMeta, families?: ReadonlySet<string>): Doubt |
   }
   // An answer given again from an earlier read is as old as that read.
   if (warned(meta, ["served_stale"])) return { why: "old", since: meta.generatedAt === "" ? null : meta.generatedAt };
-  return inPart(meta) ? { why: "part" } : undefined;
+  if (inPart(meta)) return { why: "part" };
+  return cut ? { why: "cut" } : undefined;
 }
 
 /** The doubt as half a sentence, to stand after a colon. */
 export function doubtWords(doubt: Doubt, language: Language, now: Date = new Date()): string {
-  if (doubt.why === "part") {
+  if (doubt.why === "place") {
+    return pick(language, { de: "ob der Punkt in Deutschland liegt, ließ sich gerade nicht prüfen", en: "whether the point lies in Germany could not be checked just now", ru: "сейчас не удалось проверить, находится ли точка в Германии", bg: "в момента не можа да се провери дали точката е в Германия", uk: "зараз не вдалося перевірити, чи лежить точка в Німеччині", ro: "momentan nu s-a putut verifica dacă punctul se află în Germania", tr: "noktanın Almanya'da olup olmadığı şu anda kontrol edilemedi" });
+  }
+  if (doubt.why === "cut") {
+    return pick(language, { de: "die Liste ist an ihrer Obergrenze abgeschnitten", en: "the list was cut at its limit", ru: "список обрезан по достижении предела", bg: "списъкът е отрязан при достигане на границата", uk: "список обрізано після досягнення межі", ro: "lista a fost tăiată la limita ei", tr: "liste üst sınırında kesildi" });
+  }
+  if (doubt.why !== "old") {
     return pick(language, { de: "ein Teil der Daten war nicht abrufbar", en: "a part of the data could not be read", ru: "часть данных не удалось получить", bg: "част от данните не можа да бъде прочетена", uk: "частину даних не вдалося отримати", ro: "o parte din date nu a putut fi citită", tr: "verilerin bir bölümü okunamadı" });
   }
   if (doubt.since === null) {

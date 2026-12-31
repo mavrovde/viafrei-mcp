@@ -65,17 +65,6 @@ export const outsideCoverage = (language: Language, around: string): string => p
   tr: `${around}: bu nokta Almanya dışında olabilir. DWD'nin resmî uyarıları yalnızca Almanya için geçerlidir; bu yüzden orada bir hava uyarısı olup olmadığını söyleyemem. Bu, tehlike yok demek değildir: lütfen o ülkenin meteoroloji servisine sorun.`,
 });
 
-/** The sentence beside "no warning" where the read that says whether a point lies in Germany was not whole. */
-export const coverageUnchecked = (language: Language): string => pick(language, {
-  de: "Ob der Punkt in Deutschland liegt, ließ sich gerade nicht prüfen; die Warnungen des DWD gelten nur für Deutschland.",
-  en: "Whether the point lies in Germany could not be checked just now; the DWD's warnings cover Germany only.",
-  ru: "Сейчас не удалось проверить, находится ли точка в Германии; предупреждения DWD действуют только для Германии.",
-  bg: "В момента не можа да се провери дали точката е в Германия; предупрежденията на DWD важат само за Германия.",
-  uk: "Зараз не вдалося перевірити, чи лежить точка в Німеччині; попередження DWD діють лише для Німеччини.",
-  ro: "Momentan nu s-a putut verifica dacă punctul se află în Germania; avertizările DWD sunt valabile numai pentru Germania.",
-  tr: "Noktanın Almanya'da olup olmadığı şu anda kontrol edilemedi; DWD uyarıları yalnızca Almanya için geçerlidir.",
-});
-
 /** Beside the warnings shown, where the data behind them is old or was read in part. */
 export const maybeMore = (language: Language, doubt: Doubt): string => {
   const why = doubtWords(doubt, language);
@@ -85,21 +74,28 @@ export const maybeMore = (language: Language, doubt: Doubt): string => {
   });
 };
 
-/** What an answer that shows no warning says: `none` where the data is current and whole, else that the present state is not known. */
-export function noneShown(language: Language, around: string, hidden: number, doubt: Doubt | undefined, none: () => string): string[] {
-  if (doubt === undefined) return [none()];
-  if (hidden > 0) return [none(), maybeMore(language, doubt)];
+/** What an answer that shows no warning says: `none` where the data is current and whole, else that the present state is not known; `below` is the line for what the level asked hides. */
+export function noneShown(language: Language, around: string, minLevel: number, doubt: Doubt | undefined, none: string, below: string | null): string[] {
+  if (doubt === undefined) return [none];
   const why = doubtWords(doubt, language);
+  const least = minLevel > 1 ? pick(language, { de: ` ab Stufe ${minLevel}`, en: ` at level ${minLevel} or above`, ru: ` уровня ${minLevel} и выше`, bg: ` от ниво ${minLevel} нагоре`, uk: ` рівня ${minLevel} і вище`, ro: ` de la nivelul ${minLevel} în sus`, tr: ` (${minLevel}. seviye ve üzeri)` }) : "";
   return [pick(language, {
-    de: `Ob für ${around} gerade eine amtliche Wetterwarnung des DWD gilt, kann ich nicht sagen: ${why}. Das ist keine Entwarnung; den aktuellen Stand zeigt der DWD selbst (dwd.de).`,
-    en: `I cannot say whether an official DWD weather warning is in force for ${around} at present: ${why}. This is not an all-clear; the DWD itself shows the current state (dwd.de).`,
-    ru: `Я не могу сказать, действует ли сейчас официальное предупреждение DWD о погоде (${around}): ${why}. Это не означает, что опасности нет; текущее состояние показывает сама DWD (dwd.de).`,
-    bg: `Не мога да кажа дали в момента е в сила официално предупреждение на DWD за времето (${around}): ${why}. Това не означава, че няма опасност; актуалното състояние показва самата DWD (dwd.de).`,
-    uk: `Я не можу сказати, чи діє зараз офіційне попередження DWD про погоду (${around}): ${why}. Це не означає, що небезпеки немає; поточний стан показує сама DWD (dwd.de).`,
-    ro: `Nu pot spune dacă în prezent este în vigoare o avertizare meteo oficială DWD (${around}): ${why}. Aceasta nu înseamnă că nu există pericol; starea actuală o arată DWD (dwd.de).`,
-    tr: `Şu anda resmî bir DWD hava uyarısı olup olmadığını söyleyemem (${around}): ${why}. Bu, tehlike yok demek değildir; güncel durumu DWD'nin kendisi gösterir (dwd.de).`,
-  })];
+    de: `Ob für ${around} gerade eine amtliche Wetterwarnung des DWD${least} gilt, kann ich nicht sagen: ${why}. Das ist keine Entwarnung; den aktuellen Stand zeigt der DWD selbst (dwd.de).`,
+    en: `I cannot say whether an official DWD weather warning${least} is in force for ${around} at present: ${why}. This is not an all-clear; the DWD itself shows the current state (dwd.de).`,
+    ru: `Я не могу сказать, действует ли сейчас официальное предупреждение DWD о погоде${least} (${around}): ${why}. Это не означает, что опасности нет; текущее состояние показывает сама DWD (dwd.de).`,
+    bg: `Не мога да кажа дали в момента е в сила официално предупреждение на DWD за времето${least} (${around}): ${why}. Това не означава, че няма опасност; актуалното състояние показва самата DWD (dwd.de).`,
+    uk: `Я не можу сказати, чи діє зараз офіційне попередження DWD про погоду${least} (${around}): ${why}. Це не означає, що небезпеки немає; поточний стан показує сама DWD (dwd.de).`,
+    ro: `Nu pot spune dacă în prezent este în vigoare o avertizare meteo oficială DWD${least} (${around}): ${why}. Aceasta nu înseamnă că nu există pericol; starea actuală o arată DWD (dwd.de).`,
+    tr: `Şu anda resmî bir DWD hava uyarısı${least} olup olmadığını söyleyemem (${around}): ${why}. Bu, tehlike yok demek değildir; güncel durumu DWD'nin kendisi gösterir (dwd.de).`,
+  }), ...(below === null ? [] : [below])];
 }
+
+/** How many warnings of a point the level asked hides, where the rest is not known. */
+export const belowLevel = (language: Language, hidden: number, minLevel: number): string => pick(language, {
+  de: `Bekannte Warnungen unterhalb der Stufe ${minLevel}, hier nicht gezeigt: ${hidden}.`, en: `Warnings known below level ${minLevel}, not shown here: ${hidden}.`, ru: `Известных предупреждений ниже уровня ${minLevel}, здесь не показано: ${hidden}.`,
+  bg: `Известни предупреждения под ниво ${minLevel}, непоказани тук: ${hidden}.`, uk: `Відомих попереджень нижче рівня ${minLevel}, тут не показано: ${hidden}.`, ro: `Avertizări cunoscute sub nivelul ${minLevel}, neafișate aici: ${hidden}.`,
+  tr: `${minLevel}. seviyenin altında bilinen, burada gösterilmeyen uyarılar: ${hidden}.`,
+});
 
 /** The head of a whole Land's answer. */
 export const landHead = (language: Language, land: string, events: number, minLevel: number): string => {

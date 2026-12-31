@@ -34,13 +34,13 @@ import { forVehicle, limitsUnsaid, nearestM, sectionsData, sectionsText, worksNo
 import { phaseData, phaseIdle, withPhase, wordsStart, wordsToCome } from "./words-phase.js";
 import { stopWatchHandler } from "./stop-watch.js";
 import { MAX_WATCHES, watchKeyError, watchOpened, type Resolved } from "./watch-words.js";
-import { aroundText, asSummary, byLevel, coverageUnchecked, isArea, landEventWords, landHead, landHidden, landNote, LOOKAHEAD_HOURS, maybeMore, MIN_LEVEL, noneShown, noWarning, onePointOf, outsideCoverage, summaryCredit, warningsHead } from "./weather-words.js";
+import { aroundText, asSummary, belowLevel, byLevel, isArea, landEventWords, landHead, landHidden, landNote, LOOKAHEAD_HOURS, maybeMore, MIN_LEVEL, noneShown, noWarning, onePointOf, outsideCoverage, summaryCredit, warningsHead } from "./weather-words.js";
 import { findSpeedCameras } from "./speed-cameras.js";
 import { getTrainDepartures } from "./trains.js";
 import { isKreis, lorryReachKm, noLorryRule, roadReachKm, searchedLand, searchedLine } from "./reach.js";
 import { abroadAnswer, lookUp, stationNamed, townIn, type NamedStation } from "./named-place.js";
 import { landOf, landOfPlace, regionOf, type Region } from "./region.js";
-import { doubtOf, whereabouts } from "./certainty.js";
+import { doubtOf, whereabouts, type Doubt } from "./certainty.js";
 import { checkTransitDisruption } from "./transit.js";
 import { findSharing } from "./sharing.js";
 import { findCityParking } from "./city-lists.js";
@@ -2753,7 +2753,7 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
     const whole = await landWarnings(land, args, ctx, true);
     if (whole !== undefined) return whole;
   }
-  const notes = [...(isArea(pos.kind) ? [onePointOf(language, pos.name ?? around)] : []), ...(place?.lies === "unknown" ? [coverageUnchecked(language)] : [])];
+  const notes = isArea(pos.kind) ? [onePointOf(language, pos.name ?? around)] : [];
   const now = new Date();
   // The road-surface forecast beside the warnings, as its own last block; a run older than 24 h is one sentence
   // and credits nothing of it.
@@ -2771,9 +2771,9 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   // Today's stamp (stampOf): the last fetch of the warnings, and the newest publication shown.
   const newest = shown.map((w) => w.published ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null;
   const checked = checkedStamp(r.meta, feeds, newest, language, now);
-  const doubt = doubtOf(r.meta, feeds);
+  const doubt: Doubt | undefined = doubtOf(r.meta, feeds, r.data.truncated === true) ?? (place?.lies === "unknown" ? { why: "place" } : undefined);
   const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, doubt !== undefined) };
-  if (shown.length === 0) return toolResult([...noneShown(language, around, hidden, doubt, () => noWarning(language, around, minLevel, hidden)), ...notes, ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
+  if (shown.length === 0) return toolResult([...noneShown(language, around, minLevel, doubt, noWarning(language, around, minLevel, hidden), hidden === 0 ? null : belowLevel(language, hidden, minLevel)), ...notes, ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
   // Each warning as today's block; one not yet in force says when it starts, so it is never read as in force now.
   const head = [warningsHead(language, around, shown), ...(doubt === undefined ? [] : [maybeMore(language, doubt)]), ...notes].join("\n");
   const asOf = newest ?? checked?.asOf ?? r.meta.asOf ?? undefined;
@@ -2824,7 +2824,7 @@ async function landWarnings(land: { code: string; name: string }, args: Args, ct
   const doubt = doubtOf(meta);
   const lines = shown.map((e) => `• ${landEventWords(language, hazardLabel(language, e.event), e, e.until === null ? null : standTime(e.until, language, now))}`);
   const head = shown.length > 0 ? [landHead(language, land.name, shown.length, minLevel), ...(doubt === undefined ? [] : [maybeMore(language, doubt)])]
-    : noneShown(language, land.name, hidden, doubt, () => landHead(language, land.name, 0, minLevel));
+    : noneShown(language, land.name, minLevel, doubt, landHead(language, land.name, 0, minLevel), null);
   return toolResult([...head, ...lines, ...(hidden === 0 ? [] : [landHidden(language, hidden, minLevel)]), landNote(language)].join("\n"), asSummary([meta], families), language, {
     ...checkedStamp(meta, families, null, language, now),
     structured: {

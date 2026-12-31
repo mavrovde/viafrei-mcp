@@ -19,7 +19,7 @@ const serve = (op: string, data: unknown, meta: Row = {}): void => mockServer.us
 const land = (events: Row[], meta?: Row): void => serve("listStateWeatherWarnings", { state: "09", events }, meta);
 const risk = (warnings: Row[], meta?: Row): void => serve("getWeatherRisk", { ...(exampleOf<{ data: Row }>("getWeatherRisk").data), warnings, roadForecast: [] }, meta);
 /** The three states of an answer that is not the present one, and what the text says of each. */
-const PART = { warnings: [{ code: "partial", detail: "d" }] };
+const PART = { warnings: [{ code: "withheld", detail: "A source family that could answer was withheld under the key's licence terms." }] };
 const old = (op: string, dataAsOf: string | null): Row => ({ freshness: exampleOf<{ meta: { freshness: Row[] } }>(op).meta.freshness.map((f) => ({ ...f, stale: true, dataAsOf })) });
 const place = (name: string, kind: string, code: string | null): void => mockServer.use(handlerFor("resolvePlace", () => HttpResponse.json({ data: { name, label: name, kind, location: { lat: 50.9, lon: 11.5 }, districtCode: code, state: null, kreis: null, alternatives: [] }, meta: { ...exampleOf<{ meta: object }>("resolvePlace").meta } })));
 const ask = async (args: Row, tool = "check_weather_warnings") => {
@@ -128,7 +128,7 @@ describe("data that is old or was read in part", () => {
   const SINCE = "2026-01-05T09:30:00Z";
   const cases = (op: string): [string, Row, RegExp][] => [
     ["old", old(op, SINCE), /the data is out of date, last known current at 2026-01-05 10:30/u], ["old, unknown since when", old(op, null), /out of date, since when is not known/u],
-    ["given again", { warnings: [{ code: "served_stale", detail: "d" }], generatedAt: SINCE }, /last known current at 2026-01-05 10:30/u], ["in part", PART, /a part of the data could not be read/u],
+    ["given again", { warnings: [{ code: "served_stale", detail: "d" }], generatedAt: SINCE }, /last known current at 2026-01-05 10:30/u], ["in part", PART, /a part of the data could not be read/u], ["in part, by the other code", { warnings: [{ code: "partial", detail: "d" }] }, /a part of the data could not be read/u],
   ];
   it("a point and a Land with nothing shown: not known, since when, no all-clear; never \"none\"", async () => {
     place("Musterstadt", "municipality", "02000");
@@ -144,9 +144,30 @@ describe("data that is old or was read in part", () => {
       }
     }
   });
-  it("with warnings shown, or some hidden by the level: there may be more, in every language", async () => {
+  it("with all that is known hidden by the level: not known at that level, and what is known below it", async () => {
     place("Musterstadt", "municipality", "02000");
-    for (const language of LANGUAGES) for (const args of [{ place: "Musterstadt" }, { place: "Bayern" }, { place: "Musterstadt", min_level: 4 }, { place: "Bayern", min_level: 4 }]) {
+    risk([{ ...warning(), level: 2 }], old("getWeatherRisk", SINCE));
+    land([event()], old("listStateWeatherWarnings", SINCE));
+    const point = (await ask({ place: "Musterstadt", min_level: 3, language: "en" })).text.split("\n");
+    expect(point[0]).toMatch(/^I cannot say whether an official DWD weather warning at level 3 or above is in force for Musterstadt at present: the data is out of date/u);
+    expect(point[1]).toBe("Warnings known below level 3, not shown here: 1.");
+    const whole = (await ask({ place: "Bayern", min_level: 3, language: "en" })).text.split("\n");
+    expect(whole[0]).toMatch(/^I cannot say whether an official DWD weather warning at level 3 or above is in force for Bavaria/u);
+    expect(whole[1]).toBe("Events whose highest level is below 3, not shown here: 1.");
+    expect((await ask({ place: "Musterstadt", min_level: 3, language: "de" })).text).toMatch(/^Ob für Musterstadt gerade eine amtliche Wetterwarnung des DWD ab Stufe 3 gilt, kann ich nicht sagen/u);
+  });
+  it("a list cut at its limit: there may be more", async () => {
+    place("Musterstadt", "municipality", "02000");
+    for (const [truncated, more] of [[true, true], [false, false]] as const) {
+      serve("getWeatherRisk", { ...(exampleOf<{ data: Row }>("getWeatherRisk").data), warnings: [warning()], roadForecast: [], truncated });
+      const { text, s } = await ask({ place: "Musterstadt", language: "en" });
+      expect(text.includes("There may be more warnings: the list was cut at its limit.")).toBe(more);
+      expect(s).toMatchObject({ degraded: more });
+    }
+  });
+  it("with warnings shown: there may be more, in every language", async () => {
+    place("Musterstadt", "municipality", "02000");
+    for (const language of LANGUAGES) for (const args of [{ place: "Musterstadt" }, { place: "Bayern" }]) {
       risk([{ ...warning(), level: 2 }], PART);
       land([event()], PART);
       const { text, s } = await ask({ ...args, language });
@@ -169,7 +190,11 @@ describe("a point abroad", () => {
   it("a read without all its sources judged nothing: said, in every language; a yes of it stands", async () => {
     risk([]);
     where(false, PART);
-    for (const language of LANGUAGES) expect((await ask({ ...at, language })).text.split("\n")[1]).toMatch(/DWD.*(?:Deutschland|Germany|Германии|Германия|Німеччини|Germania|Almanya)|(?:Deutschland|Germany|Германии|Германия|Німеччині|Germania|Almanya).*DWD/u);
+    for (const language of LANGUAGES) {
+      const { text, s } = await ask({ ...at, language });
+      expect(text.split("\n")[0], language).toMatch(/^(?:Ob für|I cannot say|Я не могу сказать|Не мога да кажа|Я не можу сказати|Nu pot spune|Şu anda resmî).*(?:Deutschland|Germany|Германии|Германия|Німеччині|Germania|Almanya)/u);
+      expect(s).toMatchObject({ degraded: true, available: true });
+    }
     where(true, PART);
     expect((await ask({ ...at, language: "en" })).s).toMatchObject({ available: false });
     where(false);
