@@ -7,6 +7,31 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.26.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.26.0...v2.26.1) (2026-12-31)
+
+
+### Fixed
+
+* **ci:** a shard of the night that ran out of time is dealt anew ([2c90638](https://github.com/mavrovde/viafrei-mcp/commit/2c90638d3ca3e7c9a17c791a370af4a04c084b81))
+* **ci:** a shard of the night that ran out of time is dealt anew ([ab837f8](https://github.com/mavrovde/viafrei-mcp/commit/ab837f8aab94ba38375f378ffb2c57c4301a7a42)), closes [#437](https://github.com/mavrovde/viafrei-mcp/issues/437)
+* **server:** a question makes no new formatters, its memory is bounded ([4c7ece8](https://github.com/mavrovde/viafrei-mcp/commit/4c7ece88b1aca3e4a547f519cf8b0930b1e31e83))
+* **server:** an answer keeps its formatters and writes each entry once ([2174d87](https://github.com/mavrovde/viafrei-mcp/commit/2174d87c28e9e5bd5989a53768a16ece8d5f1086))
+
+
+### Documentation
+
+* **release:** a red night is asked before the merge, and a faulty program is not tagged ([d16d4f9](https://github.com/mavrovde/viafrei-mcp/commit/d16d4f965645a59a149d085abc85cfb3935d34f7))
+
+
+### Build and CI
+
+* a release goes out when it is ready, the nights are its insurance ([bd9ada9](https://github.com/mavrovde/viafrei-mcp/commit/bd9ada907caf909831c06481d2bd27219ae22c8f))
+* a release goes out when it is ready, the nights are its insurance ([3b719ac](https://github.com/mavrovde/viafrei-mcp/commit/3b719ac26c3da899311b86b78da152516a454764))
+* every step of a night judges, or says by its name that it does not ([aab7778](https://github.com/mavrovde/viafrei-mcp/commit/aab777898b7da3b4c79255cdcf9b5ca312d6821a))
+* heavy tests run once a night, a release waits for none of them ([8b0418b](https://github.com/mavrovde/viafrei-mcp/commit/8b0418b6e1e8337fd3c8cc1c480f728a97174cd8))
+* the mutants run once a night, and no release waits for them ([0826e6b](https://github.com/mavrovde/viafrei-mcp/commit/0826e6b218e04a54b56c42220711c0ab58861fbe))
+* the night judges what changed as strictly as a release did ([85f026c](https://github.com/mavrovde/viafrei-mcp/commit/85f026c9a0ece076247842a104db38d8201ae677))
+
 ## [2.26.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.25.0...v2.26.0) (2026-12-31)
 
 
