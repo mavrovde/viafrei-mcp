@@ -195,6 +195,8 @@ describe("a fact", () => {
       "Website: https://alpha.example", "Website: https://alpha.example, https://gamma.example/x", "Website: alpha.example", "Website: https://alpha.example/x;y=1", "Website: https://alpha.example/", "Website: alpha.example",
     ]);
     expect(page(" ; ")).toBeUndefined();
+    expect(page(" https://alpha.example ;http://gamma.example ")).toBe("Website: https://alpha.example, http://gamma.example");
+    expect(say({ operator: "Alpha; Gamma" })).toEqual(["Operator: Alpha; Gamma"]);
   });
   it("vehicles, open and closed, in the seven languages", async () => {
     await pinned("place-facts", LANGUAGES.map((l) => `${vehiclesText("also", ["lorry", "coach"], l)} | ${vehiclesText("not", ["lorry", "coach"], l)}`).join("\n"));
@@ -286,6 +288,8 @@ describe("a condition", () => {
     expect(fee({ hours: "24/7", condition: "no @ (stay < 2 h)" })).toBe("a fee is charged, but free of charge: length of stay under 2 h");
     expect(fee({ hours: "24/7", text: "2 EUR" })).toBe('fee: "2 EUR"');
     expect(fee({ condition: "yes @ (24/7); no @ (00:00-24:00)" })).toBe('fee: "yes @ (24/7); no @ (00:00-24:00)"');
+    expect(fee({ hours: " 24/7 " })).toBe("a fee is charged");
+    expect(fee({ hours: "24/7 ab Mai" })).toBe('a fee is due "24/7 ab Mai"');
     expect(fee({ hours: "Mo-Fr 00:00-24:00" })).toBe('a fee is due "Mo-Fr 00:00-24:00"');
     await pinned("place-facts", LANGUAGES.map((l) => fee({ condition: "no; yes @ (stay > 2 h)" }, l)).join("\n"));
   });

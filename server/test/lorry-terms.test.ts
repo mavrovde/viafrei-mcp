@@ -231,10 +231,10 @@ describe("asked how full the lorry parks are", () => {
     }
   });
   it("a page that is empty beside an offer says what the terms hold back; one of the mapped car parks alone does not", async () => {
-    const read = (osmCarParks: Row[], cursor: string, terms: TermsOffer[] = [SID]) => {
-      const answer = { data: [], meta: { ...exampleOf<{ meta: Row }>("listParkingOptions").meta, around: { osmCarParks, osmDataAsOf: null, roadContext: [] }, page: { limit: 20, hasMore: false }, terms } };
+    const read = (osmCarParks: Row[], cursor: string | undefined, terms: TermsOffer[] = [SID], args: Row = {}, osmPage?: Row) => {
+      const answer = { data: [], meta: { ...exampleOf<{ meta: Row }>("listParkingOptions").meta, around: { osmCarParks, osmDataAsOf: null, roadContext: [], ...(osmPage === undefined ? {} : { osmPage }) }, page: { limit: 20, hasMore: false }, terms } };
       const client = { get: async (op: string) => { if (op !== "listParkingOptions") throw new ApiError("not_offered", op, 404); return answer; }, config: {}, takes: async () => true };
-      return HANDLERS["find_parking"]!({ lat: 52.52, lon: 13.405, cursor }, { tool: "find_parking", language: "en", api: { ...client, within: () => client } } as never);
+      return HANDLERS["find_parking"]!({ lat: 52.52, lon: 13.405, ...args, ...(cursor === undefined ? {} : { cursor }) }, { tool: "find_parking", language: "en", api: { ...client, within: () => client } } as never);
     };
     const text = (r: { content: unknown[] }) => (r.content[0] as { text: string }).text;
     const note = termsAvailable(SID, "en");
@@ -243,6 +243,12 @@ describe("asked how full the lorry parks are", () => {
     expect(text(mixed).startsWith(`${note}\n\n`), text(mixed)).toBe(true);
     expect(text(mixed)).toContain("Parkplatz Markt");
     for (const r of [empty, mixed]) expect(r.structuredContent).toMatchObject({ occupancyNote: note });
+    expect(mixed.structuredContent).toMatchObject({ place: "52.520, 13.405", kind: "any" });
+    // The first page: where the mapped car parks go on, no block without a car park, and the filter that was asked.
+    const first = await read([MAPPED], undefined, [SID], {}, { total: 30, nextCursor: "25", hasMore: true });
+    expect(first._meta?.["nextCursor"]).toBe("25");
+    expect([first.structuredContent!["onlyWithFreeSpaces"], (await read([], undefined, [SID], { only_with_free_spaces: true })).structuredContent!["onlyWithFreeSpaces"]]).toEqual([false, true]);
+    expect(text(await read([], undefined))).not.toMatch(/OpenStreetMap \(ODbL|\n\n\n/u);
     for (const r of [await read([], "10"), await read([MAPPED], "10"), await read([], "-10", []), await read([MAPPED], "10-10", [])]) {
       expect(text(r)).not.toContain(note);
       expect(text(r)).not.toMatch(/^\n/u);

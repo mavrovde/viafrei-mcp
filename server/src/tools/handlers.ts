@@ -2423,7 +2423,7 @@ const findParking: Handler = async (args, ctx) => {
   // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
   const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
   // A road asked without a filter: the car parks at its exits too, which are no sites of the motorway.
-  const exitsOf = "road" in where && cursor === undefined && (kind === undefined || kind === "car_park") && common.free_min === undefined && common.facilities === undefined ? where.road : undefined;
+  const exitsOf = "road" in where && (kind === undefined || kind === "car_park") && common.free_min === undefined && common.facilities === undefined ? where.road : undefined;
   const [read, loading, exitRead] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}), osm_cursor: pages.osm, cursor: pages.sites }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE), exitsOf === undefined ? undefined : readExitCarParks(exitsOf, ctx)]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
