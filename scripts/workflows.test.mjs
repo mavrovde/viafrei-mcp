@@ -306,6 +306,31 @@ console.log('server/Dockerfile: pinned, non-root, runtime only');
     check('no test, mock or env file is let in', !ignore.some((l) => /^!(test|mock|\.env|dist|node_modules)/u.test(l)));
 }
 
+/** What in .github/dependabot.yml would let its pull requests take the machines from our own work. */
+function dependabotFaults(text) {
+    const entries = text.split(/^ {2}- (?=package-ecosystem: )/mu).slice(1);
+    if (entries.length === 0) return ['it watches nothing'];
+    return entries.flatMap((e) => [
+        [/^ {4}rebase-strategy: disabled$/mu, 'every merge restarts its pull requests'],
+        [/^ {6}time: "2[23]:\d\d"\n {6}timezone: Europe\/Berlin$/mu, 'it does not run in its slot at night'],
+        [/^ {4}open-pull-requests-limit: [0-2]\b/mu, 'more than two of its pull requests may be open'],
+        [/^ {8}applies-to: security-updates\n {8}patterns: \["\*"\]$/mu, 'each security update is a pull request of its own'],
+    ].flatMap(([want, fault]) => (want.test(e) ? [] : [fault])));
+}
+
+console.log("Dependabot takes no machine from our own work");
+{
+    const text = read('.github/dependabot.yml');
+    check('the committed file has no fault', dependabotFaults(text).length === 0, dependabotFaults(text).join('; '));
+    check('a file that watches nothing is refused', dependabotFaults('version: 2\n').length === 1);
+    for (const [from, to, fault] of [
+        ['    rebase-strategy: disabled\n', '', 'every merge restarts its pull requests'],
+        ['time: "23:', 'time: "12:', 'it does not run in its slot at night'],
+        ['open-pull-requests-limit: 0', 'open-pull-requests-limit: 5', 'more than two of its pull requests may be open'],
+        ['applies-to: security-updates', 'applies-to: version-updates', 'each security update is a pull request of its own'],
+    ]) check(`reported: ${fault}`, text.includes(from) && dependabotFaults(text.replace(from, to)).join() === fault);
+}
+
 console.log("Stryker's own test configuration");
 {
     // CI runs this test without the server's packages, so nothing it reads there may import one (a laptop has them).
