@@ -7,16 +7,18 @@ import type { DataMeta, Envelope } from "../api/client.js";
 import { addressLine, pick, type Language } from "../presentation.js";
 import { normalizeName } from "./address-words.js";
 import { factsNotKnown, ruleData, rulesNote, withRule } from "./car-park-words.js";
-import { optionalRead, type ToolContext } from "./context.js";
+import { OPTIONAL_READ_MS, optionalRead, type ToolContext } from "./context.js";
 import { haversineM } from "./location.js";
 import { kmText } from "./nearby.js";
 import { osmParkName } from "./parking-words.js";
 import { factsData, placeFacts, withFacts } from "./place-facts.js";
 
-export type ExitCarParks = { readonly parks: readonly T.MotorwayCarPark[]; readonly more: boolean; readonly meta: DataMeta };
+export type ExitCarParks = { readonly parks: readonly T.MotorwayCarPark[]; readonly more: boolean; readonly metas: readonly DataMeta[] };
 
 /** How many an answer lists where the call says no number. */
 const EXIT_PARKS = 10;
+/** The entries of a page asked for, and the most pages: one may list fewer, or none, while the list goes on. */
+const PAGE = 100, PAGES = 4;
 
 /** One of the publishers' sites again: within 75 m of one, or within 200 m under its name (the contract's rule). */
 function isSite(c: T.MotorwayCarPark, sites: readonly T.ParkingSite[]): boolean {
@@ -26,15 +28,29 @@ function isSite(c: T.MotorwayCarPark, sites: readonly T.ParkingSite[]): boolean 
   });
 }
 
-type ExitRead = Envelope<T.MotorwayCarParks>;
-/** Those of a road, read beside its sites; undefined where the API does not offer them or does not answer in the time of a read an answer can do without. */
-export const readExitCarParks = (road: string, ctx: ToolContext): Promise<ExitRead | undefined> => optionalRead<T.MotorwayCarParks>(ctx, "listMotorwayCarParks", { road, limit: 100 });
+/**
+ * Those of a road, read beside its sites, page by page until there are enough beside as many sites as an answer may name;
+ * none where the API does not answer in the time of a read an answer can do without, which all the pages share.
+ */
+export async function readExitCarParks(road: string, limit: number | undefined, ctx: ToolContext): Promise<Envelope<T.MotorwayCarParks>[]> {
+  const from = performance.now(), enough = 2 * (limit ?? EXIT_PARKS), most = ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS;
+  const read: Envelope<T.MotorwayCarParks>[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await optionalRead<T.MotorwayCarParks>(ctx, "listMotorwayCarParks", { road, limit: PAGE, cursor }, most - (performance.now() - from));
+    if (page === undefined) break;
+    read.push(page);
+    cursor = page.meta.page?.nextCursor ?? undefined;
+  } while (cursor !== undefined && read.length < PAGES && read.reduce((n, p) => n + p.data.carParks.length, 0) < enough && performance.now() - from < most);
+  return read;
+}
 
 /** The ones to list, without the sites already listed; undefined where there is none. */
-export function exitCarParks(read: ExitRead | undefined, sites: readonly T.ParkingSite[], limit: number | undefined): ExitCarParks | undefined {
-  const own = (read?.data.carParks ?? []).filter((c) => !isSite(c, sites));
-  const parks = own.slice(0, limit ?? EXIT_PARKS);
-  return read === undefined || parks.length === 0 ? undefined : { parks, more: own.length > parks.length || read.meta.page?.hasMore === true || read.data.notListed > 0, meta: read.meta };
+export function exitCarParks(read: readonly Envelope<T.MotorwayCarParks>[], sites: readonly T.ParkingSite[], limit: number | undefined): ExitCarParks | undefined {
+  const own = read.flatMap((p) => p.data.carParks).filter((c) => !isSite(c, sites));
+  const parks = own.slice(0, limit ?? EXIT_PARKS), last = read.at(-1);
+  return last === undefined || parks.length === 0 ? undefined
+    : { parks, more: own.length > parks.length || last.meta.page?.hasMore === true || read.some((p) => p.data.notListed > 0), metas: read.map((p) => p.meta) };
 }
 
 export function exitCarParkLines({ parks, more }: ExitCarParks, road: string, language: Language, now: Date): string[] {

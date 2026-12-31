@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { openingNow, openingSaid, publisherWords, weekText } from "../src/tools/opening-words.js";
-import { listOf } from "./next-contract.js";
+import { listOf } from "./released.js";
 import { pinned } from "./pinned.js";
 
 const NOW = new Date("2026-12-30T12:00:00Z");

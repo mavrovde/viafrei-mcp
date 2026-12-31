@@ -2364,32 +2364,15 @@ function noPages(language: Language): CallToolResult {
   }), "invalid_input");
 }
 
-/** The answer to a cursor this API does not take yet. */
-function noNextPage(language: Language): CallToolResult {
-  return toolError(pick(language, {
-    de: "Weitere Seiten kann ich zu dieser Suche derzeit nicht abrufen. Bitte ohne cursor fragen, bei Bedarf mit einem Ort näher am Ziel.",
-    en: "I cannot read further pages for this search at present. Please ask without cursor, if need be with a place nearer to the destination.",
-    ru: "Следующие страницы для этого поиска сейчас недоступны. Спросите без cursor, при необходимости указав место ближе к цели.",
-    bg: "Следващите страници за това търсене в момента не са достъпни. Попитайте без cursor, при нужда с място по-близо до целта.",
-    uk: "Наступні сторінки для цього пошуку зараз недоступні. Запитайте без cursor, за потреби вказавши місце ближче до мети.",
-    ro: "Paginile următoare ale acestei căutări nu sunt disponibile în prezent. Întrebați fără cursor, la nevoie cu un loc mai aproape de destinație.",
-    tr: "Bu aramanın sonraki sayfalarına şu anda ulaşılamıyor. Lütfen cursor olmadan, gerekirse hedefe daha yakın bir yerle sorun.",
-  }), "unavailable");
-}
-
 const findParking: Handler = async (args, ctx) => {
   const { language } = ctx;
   const kindArg = str(args["kind"]);
   // Today's server asks for the place before it looks at the kind.
   if (str(args["road"]) === undefined && str(args["place"]) === undefined && (num(args["lat"]) === undefined || num(args["lon"]) === undefined)) return placeMissing(ctx);
-  // A next page is one of the car parks around a point, from an API that takes its cursor; never the first page again.
+  // A next page is one of the car parks around a point; never the first page again.
   const cursor = str(args["cursor"]);
   const pages = parkingPages(cursor);
-  if (cursor !== undefined) {
-    if (str(args["road"]) !== undefined || ["disabled_badge", "motorhome", "bicycle"].includes(kindArg ?? "")) return noPages(language);
-    const taken = await Promise.all([pages.osm === undefined || ctx.api.takes("listParkingOptions", "osm_cursor"), pages.sites === undefined || ctx.api.takes("listParkingOptions", "cursor")]);
-    if (taken.includes(false)) return noNextPage(language);
-  }
+  if (cursor !== undefined && (str(args["road"]) !== undefined || ["disabled_badge", "motorhome", "bicycle"].includes(kindArg ?? ""))) return noPages(language);
   if (kindArg === "disabled_badge") return findDisabledBays(args, ctx);
   if (kindArg === "motorhome" || kindArg === "bicycle") return findCityParking(kindArg, args, ctx);
   const lorryOccupancy = bool(args["lorry_occupancy"]) === true;
@@ -2420,11 +2403,11 @@ const findParking: Handler = async (args, ctx) => {
     // A question with a filter is about sites that pass it: no bay does.
     if (kind === undefined && common.free_min === undefined && common.facilities === undefined) loadingAt = pos.at;
   }
-  // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
-  const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
+  // How full the publisher forecasts a car park or a park-and-ride site to be.
+  const forecast = op === "listParkingOptions" && kind !== "truck";
   // A road asked without a filter: the car parks at its exits too, which are no sites of the motorway.
   const exitsOf = "road" in where && (kind === undefined || kind === "car_park") && common.free_min === undefined && common.facilities === undefined ? where.road : undefined;
-  const [read, loading, exitRead] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}), osm_cursor: pages.osm, cursor: pages.sites }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE), exitsOf === undefined ? undefined : readExitCarParks(exitsOf, ctx)]);
+  const [read, loading, exitRead] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}), osm_cursor: pages.osm, cursor: pages.sites }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE), exitsOf === undefined ? [] : readExitCarParks(exitsOf, common.limit, ctx)]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
   const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
@@ -2471,7 +2454,7 @@ const findParking: Handler = async (args, ctx) => {
   const exits = exitCarParks(exitRead, r.data, common.limit);
   const exitLines = exits === undefined ? [] : ["", ...exitCarParkLines(exits, roadCode, language, new Date())];
   const exitStructured = exits === undefined ? {} : exitCarParksData(exits);
-  if (exits !== undefined) metas.push(exits.meta);
+  if (exits !== undefined) metas.push(...exits.metas);
   if (r.data.length === 0 && read.note !== undefined) {
     // Sites that wait behind terms are not none: said before all else that is there. No branch below meets such a list, so
     // each of them may say that no site is held.
@@ -2500,12 +2483,15 @@ const findParking: Handler = async (args, ctx) => {
     // filter (free spaces around a place: no site publishes an occupancy); where sites are held, its sentence
     // counts them by kind and stated facility, which the API does not carry yet.
     const any = await ctx.api.get<T.ParkingSite[]>(op, { ...scope, limit: 1 } as never);
-    // One that waits behind terms is held too.
-    if (any.data.length === 0 && (any.meta.terms ?? []).length === 0) {
+    // One that waits behind terms is held too: that is said beside "none found", for lorry parks are what terms hold back.
+    const waiting = (any.meta.terms ?? []).filter((o) => !stated.has(o.accept) && ctx.terms?.stated.has(o.accept) !== true);
+    if (any.data.length === 0 && waiting.length === 0) {
       if ("place" in where && freeOnly) return gapFirst(toolResult(parkingNoOccupancy(language, where), [], language, { asOf: r.meta.generatedAt }), gap, language);
       return gapFirst(parkingEmpty(language, where, kind ?? null, false, freeOnly, common.facilities)!(r.meta, await publishersOf(ctx, r.meta, kind)), gap, language);
     }
-    return gapFirst(none(language, [r.meta], pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), undefined, "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined), gap, language);
+    const noneFound = noneText(language, pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined);
+    const terms = any.data.length > 0 || (kind !== undefined && kind !== "truck") ? [] : [...new Set(waiting.map((o) => termsAvailable(o, language)))];
+    return gapFirst(toolResult([noneFound, ...terms].join("\n"), [r.meta], language, terms.length === 0 ? {} : { structured: { occupancyNote: terms.join("\n") } }), gap, language);
   }
   const now = new Date();
   const lines = [...gapLine, parkingHead(where, language), ...r.data.map((p, i) => parkingLine(p, i, language, now, r.data.length === 1 && osm.length === 0)), ...moreLines, ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...factLines, ...bayLines, ...exitLines];

@@ -3,4 +3,4 @@
 2. Kansilkamp Laden (Raungul Strom) — 3,6 km, en fazla 50 kW, 1 noktadan 1 boş, 3 durumu bilinmiyor (veri zamanı 01:52)
 Yalnızca birkaç işletmeci anlık doluluk yayımlıyor; "durum verisi yok" bilinmiyor demektir, boş değil.
 
-Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/afir_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:55
+Kaynak: Synthetic data from family alpha, licence CC BY 4.0. (https://alpha.example/terms/charge_alpha; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Veri zamanı 01:55

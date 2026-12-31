@@ -64,6 +64,16 @@ describe("which operations the API offers", () => {
     expect(seen).toEqual([OPENAPI_PATH, "/v1/planted-a"]);
   });
 
+  it("a limited read waits for the list no longer than its limit; what is known of the API is shared by its clients", async () => {
+    const stuck = new ApiClient({ baseUrl: BASE, key: "k", fetch: () => new Promise<never>(() => {}) });
+    const err = await stuck.within(60).get(A, { q: "s" }).catch((e: unknown) => e);
+    expect((err as ApiError).kind).toBe("unavailable");
+    forgetDiscovery();
+    const { api, seen } = fakeApi(json(doc(["plantedA"])));
+    for (let i = 0; i < 3; i++) expect(await api.within(5_000).offers(A)).toBe(true);
+    expect(seen).toEqual([OPENAPI_PATH]);
+  });
+
   it("the list is kept for its TTL and read again after it", async () => {
     vi.useFakeTimers({ now: new Date("2026-11-25T00:00:00Z") });
     const { api, seen } = fakeApi(json(doc([])));

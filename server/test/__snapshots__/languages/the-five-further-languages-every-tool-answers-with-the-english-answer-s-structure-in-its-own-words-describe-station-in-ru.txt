@@ -1,8 +1,16 @@
 Schömpingbach Hbf — Страница вокзала: https://viafrei.de/en/station/seed-ijaijceeccig
-EVA 8001001
+категория вокзала 2 (Bahnhofskategorie) · EVA 8001001
 
 Светофор железной дороги (Bahn-Ampel): Серый — Слишком мало поездок для вывода (По состоянию на 02:00)
 
 Доступ без ступеней (По состоянию на 02:00):
+
+Парковка и зарядка:
+- по данным DB: парковка, Wi-Fi
+- по данным DB нет: прокат автомобилей
+- телефон сервисной службы: 030/5550100
+- помощь при посадке и высадке: "Nur nach Voranmeldung"
+- помощь при посадке и высадке: часы работы Пн 06:00–22:00, Пт 06:00–22:00, открыто ли сейчас, неизвестно; персонал на вокзале; место встречи: "Bahnsteig 1"
+- Паркинги и зарядные станции поблизости: find_parking или find_charging_station с lat 54.31498, lon 10.13198.
 
 Источник: Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · По состоянию на 02:00

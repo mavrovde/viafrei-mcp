@@ -535,8 +535,8 @@ describe("fuel", () => {
       const r = await call("find_cheapest_fuel", { ...at, language });
       expect(query("listFuelOptions")).toEqual([{ at: "52.52,13.405", radius_m: "5000", fuel: "e10", sort: "price", limit: "5", lang: language }]);
       await pinned("handlers", body(r));
-      expect(meta(r)["purposeNote"]).toBe("For consumer information only (synthetic).");
-      expect(textOf(r).startsWith("For consumer information only (synthetic).\n")).toBe(true);
+      expect(meta(r)["purposeNote"]).toBe("Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch).");
+      expect(textOf(r).startsWith("Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch).\n")).toBe(true);
     });
   }
 
@@ -687,7 +687,7 @@ describe("find_parking", () => {
     it(`renders kind, distance and free spaces (${language})`, async () => {
       serve("listParkingOptions", sites);
       const r = await call("find_parking", { ...at, radius_km: 1, kind: "car_park", only_with_free_spaces: true, facilities: ["charging"], limit: 4, language });
-      expect(query("listParkingOptions")).toEqual([{ at: "52.52,13.405", radius_m: "1000", kind: "car_park", free_min: "1", facilities: "charging", limit: "4", lang: language }]);
+      expect(query("listParkingOptions")).toEqual([{ at: "52.52,13.405", radius_m: "1000", kind: "car_park", free_min: "1", facilities: "charging", include: "forecast", limit: "4", lang: language }]);
       await pinned("handlers", body(r));
       expect(meta(r)["conditionNote"]).toBeUndefined();
     });
@@ -697,7 +697,7 @@ describe("find_parking", () => {
     const r = await call("find_parking", { road: "a 7", kind: "any", only_with_free_spaces: false, language: "en" });
     expect(paths("listMotorwayParking")).toEqual(["/v1/motorways/A7/parking-options"]);
     expect(query("listMotorwayParking")).toEqual([{ lang: "en" }]);
-    expect(body(r)).toBe("Parking along the A7:\n1. Stunsaltal Parken — Rest area (Rastanlage), 229 spaces, last reported 32 free, 86 % occupied, operator's status: spaces available (as of 17:37, 4 h 22 min ago)\nFees, opening hours and who may park there are not known here.");
+    expect(body(r)).toBe("Parking along the A7:\n1. Stunsaltal Parken — Rest area (Rastanlage), 229 spaces, last reported 32 free, 86 % occupied, operator's status: spaces available (as of 17:37, 4 h 22 min ago)\n   closed, opens 2026-03-30 06:00 (Mon–Fri 06:00–22:00, Sat 08:00–20:00, closed on public holidays); fee: \"2 EUR\"; longest stay 13 h; spaces for disabled people: 4; Marktweg 1, 10001 Kansilkamp");
     expect(textOf(r).endsWith("\nWhere no \"free\" count is shown the operator publishes no occupancy — it does not mean the site is full.")).toBe(true);
   });
 
@@ -831,7 +831,7 @@ describe("find_parking", () => {
   it("none held around a place: today's sentence, the 10 km default sent and said, the wider radius offered", async () => {
     serve("listParkingOptions", []);
     const r = await call("find_parking", { ...at, language: "de" });
-    expect(query("listParkingOptions")).toEqual([{ at: "52.52,13.405", radius_m: "10000", lang: "de" }]);
+    expect(query("listParkingOptions")).toEqual([{ at: "52.52,13.405", radius_m: "10000", include: "forecast", lang: "de" }]);
     expect(textOf(r).split("\n")[0]).toBe("Ich kenne um 52.520, 13.405 (Umkreis 10 km) keine Parkmöglichkeiten. Die Abdeckung ist bundesweit, aber nicht lückenlos — ein größerer Radius (bis 25 km) hilft oft.");
     expect(r.structuredContent).toMatchObject({ place: "52.520, 13.405", road: null, kind: "any", radiusKm: 10, facilities: [], facilitiesInScope: 0, facilitiesAnyKind: 0, withoutOccupancy: 0, onlyWithFreeSpaces: false });
     serve("listParkingOptions", []);
@@ -984,7 +984,7 @@ describe("find_speed_cameras", () => {
         kind: "fixed", kindLabel: language === "de" ? "Feste Anlagen" : "Fixed cameras", enforces: "speed_red_light", enforcesLabel: language === "de" ? "Geschwindigkeit und Rotlicht" : "speed and red light",
         // The row's label and point are the contract example's (cam), not set by this case.
         street: "Ringstraße", locationText: cam({}).locationLabel, municipality: "Köln", direction: "Nord", maxSpeedKmh: 50, maxSpeedHgvKmh: 40,
-        validFrom: null, validTo: null, dataAsOf: "2026-03-01", staleYear: null, basis: null, reason: null, counts: null, office: null, publisherUrl: null, lat: (cam({}).location as { lat: number }).lat, lon: (cam({}).location as { lon: number }).lon, source: "city_x_speed",
+        validFrom: null, validTo: null, dataAsOf: "2026-03-01", staleYear: null, basis: "list", reason: null, counts: null, office: null, publisherUrl: null, lat: (cam({}).location as { lat: number }).lat, lon: (cam({}).location as { lon: number }).lon, source: "city_x_speed",
       });
     });
   }
@@ -1861,7 +1861,7 @@ describe("check_transit_disruption", () => {
     serve("describeLocation", { ...ex<object>("describeLocation"), state: { name: "X", code: null, location: { lat: 52.5, lon: 13.4 } } });
     const r = await call("check_transit_disruption", { ...at, language: "en" });
     expect(body(r)).toBe("I do not know this region.");
-    expect(meta(r)["sources"]).toEqual(["geonames", "osm"]);
+    expect(meta(r)["sources"]).toEqual(["bkg_gvisys", "geonames", "osm"]);
   });
   for (const language of LANGS) {
     it(`a position with no punctuality read: today's words, no window said, the region with its centre's distance (${language})`, async () => {
@@ -2747,7 +2747,7 @@ describe("the credit footer and _meta of a tool answer", () => {
       sources: ["tankerkoenig_gamma"],
       // A Tankerkönig feed by the register's id, whatever the API calls it: the id a licence rule (viafrei.de's cards) refuses.
       registerSources: ["tankerkoenig"],
-      purposeNote: "For consumer information only (synthetic).",
+      purposeNote: "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch).",
     });
   });
 

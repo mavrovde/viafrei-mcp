@@ -1,8 +1,16 @@
 Schömpingbach Hbf — Страница на гарата: https://viafrei.de/en/station/seed-ijaijceeccig
-EVA 8001001
+категория на гарата 2 (Bahnhofskategorie) · EVA 8001001
 
 Светофар на железницата (Bahn-Ampel): Сиво — Твърде малко пътувания за оценка (Към 02:00)
 
 Достъп без стъпала (Към 02:00):
+
+Паркиране и зареждане:
+- според DB: паркинг, Wi-Fi
+- според DB няма: автомобили под наем
+- телефон за обслужване: 030/5550100
+- помощ при качване и слизане: "Nur nach Voranmeldung"
+- помощ при качване и слизане: работно време Пн 06:00–22:00, Пт 06:00–22:00, дали е отворено сега, не е известно; персонал на гарата; място на среща: "Bahnsteig 1"
+- Паркинги и зарядни станции наблизо: find_parking или find_charging_station с lat 54.31498, lon 10.13198.
 
 Източник: Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Към 02:00

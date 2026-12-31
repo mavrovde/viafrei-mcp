@@ -33,7 +33,7 @@ const NOW = new Date("2026-12-30T12:00:00Z");
 type All<V extends string> = Record<V, true>;
 
 /** What the server knows of each list it says in words; the types keep the maps in src complete, this keeps the types to the contract. */
-const KNOWN = {
+const KNOWN: Record<string, Record<string, true>> = {
   "ChargingPlace.price.basis": { net: true, gross: true, not_stated: true } satisfies All<T.PriceBasis>,
   "ListedAddress.osmType": { node: true, way: true, relation: true } satisfies All<T.OsmType>,
   "ChargeFeeHours.zone": { local: true, utc: true } satisfies All<T.FeeZone>,
@@ -63,6 +63,15 @@ const KNOWN = {
   "LocationData.lowEmissionZone.verdict": { inside: true, transfer: true, outside: true, unknown: true } satisfies All<T.LowEmissionZone["verdict"]>,
   "ZoneVerdict.kind": { inside: true, transfer: true, outside: true, unknown: true } satisfies All<T.ZoneVerdict["kind"]>,
   "PlaceItem.match": { exact: true, similar: true } satisfies All<NonNullable<T.PlaceItem["match"]>>,
+  ...Object.fromEntries(["OSMCarPark", "MotorwayCarPark", "Poi", "Object"].flatMap((schema) => [
+    [`${schema}.whoMayPark`, { public: true, visitors: true, customers: true, permit: true, residents: true, employees: true, disabled: true, delivery: true, emergency_services: true, private: true, not_public: true, other: true } satisfies All<T.WhoMayPark>],
+    [`${schema}.forVehicles`, { car: true, electric_car: true, shared_car: true, taxi: true, service_vehicle: true, lorry: true, coach: true, motorhome: true, bicycle: true } satisfies All<T.ParkingVehicle>],
+    [`${schema}.ruleStatedBy`, { access: true, name: true }],
+  ])),
+  "RegisterFacility.facility": {
+    parking: true, bicycleParking: true, localPublicTransport: true, publicFacilities: true, lockerSystem: true, taxiRank: true, travelNecessities: true, wifi: true, travelCentre: true, railwayMission: true, dbLounge: true, lostAndFound: true, carRental: true,
+  } satisfies All<T.StationFacility>,
+  "StationStaff.service": { information_desk: true, local_service: true, mobility_service: true } satisfies All<T.StationService>,
   // Read by a comparison that already says any other value as not stated, or nothing of it.
   "ChargeAmount.tax": { included: true, excluded: true, not_stated: true },
   "ChargeTimeFee.countsFrom": { end_of_charging: true, start_of_charging: true, not_stated: true },
@@ -70,7 +79,7 @@ const KNOWN = {
   "RefreshData.state": { pending: true, refreshed: true, none_due: true, refused: true, failed: true },
   "MessageTranslation.state": { done: true, pending: true, none: true },
   "ResolvePlaceMeta.unresolved": { ambiguous: true, outside_germany: true, not_found: true, address_not_found: true, house_number: true, no_coordinate: true, gazetteer_empty: true },
-} as const;
+};
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/api-closed-lists.json", import.meta.url), "utf8")) as { "x-source": { release: string }; lists: Record<string, string[]> };
 
@@ -264,6 +273,7 @@ describe("no word is chosen by one value, else the other", () => {
     "src/tools/charging-fees.ts: f.countsFrom === \"end_of_charging\"", // inside a check for the two
     "src/tools/handlers.ts: p.side === \"past\"", // likewise
     "src/tools/named-place.ts: found.why === \"ambiguous\"", // which question is asked, no word of the value
+    "src/tools/fuel.ts: s.openingState === \"open\"", // behind a check for the two
     "src/tools/fuel-words.ts: d.hoursFreshness === \"stale\"", // proposed, in no contract yet
   ];
   itReadsSources("in no source", () => {

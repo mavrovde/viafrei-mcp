@@ -25,11 +25,11 @@ type Spec = {
 /** The API's own document, as the API serves it at /v1/openapi.json. */
 const API_SPEC = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as Spec;
 /** The proposed operations (x-proposed): in no released API yet. */
-const PROPOSED = JSON.parse(readFileSync(new URL("./fixtures/api-proposed.json", import.meta.url), "utf8")) as Pick<Spec, "paths"> & { parameters: Record<string, Param[]> };
+const PROPOSED = JSON.parse(readFileSync(new URL("./fixtures/api-proposed.json", import.meta.url), "utf8")) as Pick<Spec, "paths">;
 /** The contract the mock answers: the API's document with the proposed operations merged in, as gen-operations.mjs merges them. */
 export const SPEC: Spec = { ...API_SPEC, paths: { ...API_SPEC.paths, ...PROPOSED.paths } };
 
-/** The contract's word on a request: of the API release api.pin names, which the hosted server asks. The answers' fixture is older. */
+/** The contract's word on a request: of the API release api.pin names, which the hosted server asks. */
 const CONTRACT = judge(JSON.parse(readFileSync(new URL("./fixtures/api-requests.json", import.meta.url), "utf8")) as Contract);
 /** The requests of the test under way that the contract refuses: none may be left when it ends, whatever the test looks at. */
 const refusedRequests: string[] = [];
@@ -48,7 +48,7 @@ export const OPS: Op[] = Object.entries(SPEC.paths).flatMap(([path, item]) =>
       const content = op.responses?.[String(status)]?.content?.["application/json"];
       const example = content?.example ?? (content?.examples === undefined ? undefined : Object.values(content.examples)[0]?.value);
       const shared = (item as { parameters?: Param[] }).parameters;
-      return { operationId: op.operationId!, method, path, status, example, responses: op.responses ?? {}, query: queryOf(shared, op.parameters, PROPOSED.parameters[op.operationId!]), proposed: (op as { "x-proposed"?: boolean })["x-proposed"] === true };
+      return { operationId: op.operationId!, method, path, status, example, responses: op.responses ?? {}, query: queryOf(shared, op.parameters), proposed: (op as { "x-proposed"?: boolean })["x-proposed"] === true };
     }),
 );
 
@@ -69,6 +69,12 @@ export const exampleOf = <T = { data: unknown; meta: Record<string, unknown> }>(
   return (id === "listStations" ? { ...ex, data: [structuredClone(DB_STATION), ...ex.data.slice(1)] } : ex) as T;
 };
 
+/**
+ * What an answer can do without and reads beside its own: a test that is about one serves it. Unserved it is not there
+ * (404) and not noted in `calls`, so a test of the answer itself says nothing of them.
+ */
+const BESIDE: readonly string[] = ["listCoachDepartures", "listRoadContext", "listCityTraffic", "listMotorwayCarParks"];
+
 /** Every request the mock answered, for assertions on which operation was asked with which query. */
 export const calls: { operationId: string; url: URL; headers: Headers }[] = [];
 /** Every read of the API's OpenAPI document (kept apart from `calls`: it is read once per process and API). */
@@ -87,15 +93,11 @@ export function offering(offered: readonly string[] = [], respond?: () => Respon
 
 /**
  * The API's /v1/openapi.json answer: its own document, with the proposed operations `offered` as a later API would list
- * them; `id?name` offers a proposed parameter of a released operation.
+ * them.
  */
 export function apiDocument(offered: readonly string[]): Response {
   const proposed = Object.fromEntries(Object.entries(PROPOSED.paths).filter(([, item]) => Object.values(item).some((op) => offered.includes(op.operationId ?? ""))));
-  const released = Object.fromEntries(Object.entries(API_SPEC.paths).map(([path, item]) => [path, Object.fromEntries(Object.entries(item).map(([method, op]) => {
-    const gained = (PROPOSED.parameters[op.operationId ?? ""] ?? []).filter((p) => offered.includes(`${op.operationId!}?${p.name!}`));
-    return [method, gained.length === 0 ? op : { ...op, parameters: [...(op.parameters ?? []), ...gained] }];
-  }))]));
-  return HttpResponse.json({ ...API_SPEC, paths: { ...released, ...proposed } }, { headers: { "content-type": "application/vnd.oai.openapi+json;version=3.1" } });
+  return HttpResponse.json({ ...API_SPEC, paths: { ...API_SPEC.paths, ...proposed } }, { headers: { "content-type": "application/vnd.oai.openapi+json;version=3.1" } });
 }
 
 /**
@@ -103,7 +105,7 @@ export function apiDocument(offered: readonly string[]): Response {
  * language (meta.language says which), in meta.notes and by family.
  */
 export function speaking(): RequestHandler[] {
-  return OPS.filter((op) => op.example !== undefined && !op.proposed).map((op) => handlerFor(op.operationId, (url) => {
+  return OPS.filter((op) => op.example !== undefined && !op.proposed && !BESIDE.includes(op.operationId)).map((op) => handlerFor(op.operationId, (url) => {
     const body = structuredClone(op.example) as { meta?: Record<string, unknown> };
     const language = ["de", null].includes(url.searchParams.get("lang")) ? "de" : "en";
     const families = ((body.meta?.["attribution"] ?? []) as { family: string }[]).map((a) => a.family);
@@ -158,7 +160,8 @@ export function rawHandlerFor(id: string, respond?: (url: URL, request: Request)
   const method = op.method as "get" | "post";
   return http[method](mswPath(op.path), async ({ request, params }) => {
     const url = new URL(request.url);
-    calls.push({ operationId: id, url, headers: request.headers });
+    const beside = respond === undefined && BESIDE.includes(id);
+    if (!beside) calls.push({ operationId: id, url, headers: request.headers });
     const unknown = [...new Set(url.searchParams.keys())].filter((k) => !op.query.includes(k));
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const empty = [...new Set(url.searchParams.keys())].filter((k) => url.searchParams.getAll(k).some((v) => v === ""));
@@ -166,7 +169,7 @@ export function rawHandlerFor(id: string, respond?: (url: URL, request: Request)
     await judged(id, url, request, params);
     if (respond !== undefined) return noted(id, await filter(id, url, await respond(url, request.clone())));
     // A proposed operation is answered as today's API answers it: not offered (404); its document does not list it.
-    if (op.proposed) return notOffered(op.path);
+    if (op.proposed || beside) return notOffered(op.path);
     if (op.example === undefined) return HttpResponse.json({ status: 500, title: "no example" }, { status: 500 });
     return filter(id, url, HttpResponse.json(structuredClone(op.example) as Record<string, unknown>, { status: op.status }));
   });

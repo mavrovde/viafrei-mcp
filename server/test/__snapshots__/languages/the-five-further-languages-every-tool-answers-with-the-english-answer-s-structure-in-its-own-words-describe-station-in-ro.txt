@@ -1,8 +1,16 @@
 Schömpingbach Hbf — Pagina gării: https://viafrei.de/en/station/seed-ijaijceeccig
-EVA 8001001
+categoria gării 2 (Bahnhofskategorie) · EVA 8001001
 
 Semaforul feroviar (Bahn-Ampel): Gri — Prea puține curse pentru o evaluare (Situația la 02:00)
 
 Acces fără trepte (Situația la 02:00):
+
+Parcare și încărcare:
+- conform DB: parcare, Wi-Fi
+- conform DB lipsesc: închirieri auto
+- telefon de serviciu: 030/5550100
+- ajutor la urcare și coborâre: "Nur nach Voranmeldung"
+- ajutor la urcare și coborâre: program Lu 06:00–22:00, Vi 06:00–22:00, nu se știe dacă este deschis acum; personal în gară; punct de întâlnire: "Bahnsteig 1"
+- Parcări și stații de încărcare în apropiere: find_parking sau find_charging_station cu lat 54.31498, lon 10.13198.
 
 Sursa: Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet (https://developers.deutschebahn.com; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet (https://www.opendata-oepnv.de; Lizenz: CC BY 4.0, https://licences.example/cc-by-4-0) · Situația la 02:00

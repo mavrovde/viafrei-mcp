@@ -5,7 +5,7 @@ import { addressLine, LANGUAGES, type Language } from "../src/presentation.js";
 import { objectsLines } from "../src/tools/address-words.js";
 import { ruleData, rulesNote, ruleText, withRule } from "../src/tools/car-park-words.js";
 import { factsData, siteFacts } from "../src/tools/place-facts.js";
-import { listOf } from "./next-contract.js";
+import { listOf } from "./released.js";
 import { pinned } from "./pinned.js";
 
 const NOW = new Date("2026-12-30T12:00:00Z");
@@ -17,7 +17,7 @@ const VEHICLES = listOf("OSMCarPark", "forVehicles");
 const inEach = (say: (l: Language) => string | null | undefined): string => LANGUAGES.map((l) => `${l}: ${say(l) ?? "-"}`).join("\n");
 
 describe("who may park on a car park, and with what", () => {
-  it("every value of the coming contract has its words in the seven languages", async () => {
+  it("every value of the contract has its words in the seven languages", async () => {
     await pinned("car-parks", [...GROUPS.map((v) => `${v}\n${inEach((l) => ruleText(who(v), l))}`), ...VEHICLES.map((v) => `${v}\n${inEach((l) => ruleText(vehicles(v), l))}`)].join("\n\n"));
     expect(GROUPS).toHaveLength(12);
     expect(VEHICLES).toHaveLength(9);

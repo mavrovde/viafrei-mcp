@@ -1,7 +1,7 @@
-Internet | Internet: WLAN | Internet: Computer vor Ort | Internet: per Kabel
-internet | internet: Wi-Fi | internet: computer on site | internet: by cable
-интернет | интернет: Wi-Fi | интернет: компьютер на месте | интернет: по кабелю
-интернет | интернет: Wi-Fi | интернет: компютър на място | интернет: с кабел
-інтернет | інтернет: Wi-Fi | інтернет: комп’ютер на місці | інтернет: через кабель
-internet | internet: Wi-Fi | internet: calculator la fața locului | internet: prin cablu
-internet | internet: Wi-Fi | internet: yerinde bilgisayar | internet: kabloyla
+Internet | Internet: WLAN | Internet: Computer vor Ort | Internet: per Kabel | Internet: WLAN, nur für Kunden
+internet | internet: Wi-Fi | internet: computer on site | internet: by cable | internet: Wi-Fi, only for customers
+интернет | интернет: Wi-Fi | интернет: компьютер на месте | интернет: по кабелю | интернет: Wi-Fi, только для клиентов
+интернет | интернет: Wi-Fi | интернет: компютър на място | интернет: с кабел | интернет: Wi-Fi, само за клиенти
+інтернет | інтернет: Wi-Fi | інтернет: комп’ютер на місці | інтернет: через кабель | інтернет: Wi-Fi, лише для клієнтів
+internet | internet: Wi-Fi | internet: calculator la fața locului | internet: prin cablu | internet: Wi-Fi, numai pentru clienți
+internet | internet: Wi-Fi | internet: yerinde bilgisayar | internet: kabloyla | internet: Wi-Fi, yalnızca müşteriler için

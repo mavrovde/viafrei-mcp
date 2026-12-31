@@ -62,9 +62,9 @@ export type Handler = (args: Args, ctx: ToolContext) => Promise<CallToolResult>;
 export const OPTIONAL_READ_MS = 2_500;
 
 /** A read the answer can do without: undefined where the API does not offer it, refuses it or is not done in time. */
-export async function optionalRead<D>(ctx: ToolContext, op: OperationId, params: Params): Promise<Envelope<D> | undefined> {
+export async function optionalRead<D>(ctx: ToolContext, op: OperationId, params: Params, ms = ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS): Promise<Envelope<D> | undefined> {
   try {
-    return await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).get<D>(op, params);
+    return await ctx.api.within(ms).get<D>(op, params);
   } catch (err) {
     if (err instanceof ApiError) return undefined;
     throw err;

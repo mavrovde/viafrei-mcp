@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ApiClient, ApiError, apiConfigFromEnv, DEFAULT_API_URL, problemCode, MESSAGE_READS } from "../src/api/client.js";
 import { HttpResponse } from "msw";
 import { OPERATIONS } from "../src/api/operations.js";
-import { API_BASE, calls, handlerFor, mockServer, offering, problem, takeRefused } from "./api-mock.js";
+import { API_BASE, calls, handlerFor, mockServer, problem, takeRefused } from "./api-mock.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -28,22 +28,16 @@ describe("ApiClient", () => {
     expect(apiConfigFromEnv({ VIAFREI_API_URL: "http://127.0.0.1/", VIAFREI_API_KEY: " k " })).toEqual({ baseUrl: "http://127.0.0.1", key: "k" });
   });
 
-  it("within: one limit for the whole read, its body and the wait for the list of operations too; what is known of the API is shared", async () => {
-    const never = () => new Promise<never>(() => {});
+  it("within: one limit for the whole read and its body", async () => {
     const failed = async (p: Promise<unknown>) => { const from = performance.now(); const e = await p.then(() => null, (x: unknown) => x); return { kind: e instanceof ApiError ? e.kind : e, ms: performance.now() - from }; };
     const slow = (fetch: typeof globalThis.fetch) => new ApiClient({ baseUrl: "http://127.0.0.1", key: "k", fetch });
-    const stalled = new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"data":')) });
-    const half = slow(async (_, init) => { init!.signal!.addEventListener("abort", () => void 0); return new Response(stalled.pipeThrough(new TransformStream(), { signal: init!.signal! })); });
-    for (const p of [() => half.within(60).get("listSources"), () => slow(never).within(60).withLanguage("en").get("listCoachDepartures", { at: "1,1" })]) {
+    const stalled = () => new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"data":')) });
+    const half = slow(async (_, init) => { init!.signal!.addEventListener("abort", () => void 0); return new Response(stalled().pipeThrough(new TransformStream(), { signal: init!.signal! })); });
+    for (const p of [() => half.within(60).get("listSources"), () => half.within(60).withLanguage("en").get("listCoachDepartures", { at: "1,1" })]) {
       const r = await failed(p());
       expect(r.kind).toBe("unavailable");
       expect(r.ms).toBeLessThan(1_000);
     }
-    mockServer.use(offering(["listCoachDepartures"]));
-    const asked: string[] = [];
-    const a = new ApiClient({ baseUrl: API_BASE, key: "k", fetch: (u, init) => { asked.push(new URL(String(u)).pathname); return fetch(u, init); } });
-    for (let i = 0; i < 3; i++) await a.within(5_000).offers("listCoachDepartures");
-    expect(asked).toEqual(["/v1/openapi.json"]);
   });
 
   it("sends listStations railway, the contract's own parameter, and never to an operation without it", () => {
@@ -150,7 +144,7 @@ describe("ApiClient", () => {
   it("the contract fixture is of releases no newer than the one api.pin names, or of a named API pull request head", () => {
     const pin = /^api_version=(\d+\.\d+\.\d+)$/m.exec(readFileSync(new URL("../api.pin", import.meta.url), "utf8"))?.[1];
     const spec = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as { "x-source": { comment: string; commit: string } };
-    expect(pin).toBe("2.37.0");
+    expect(pin).toBe("2.40.0");
     const { comment, commit } = spec["x-source"];
     const order = (v: string): number => v.split(".").reduce((n, x) => n * 1_000 + Number(x), 0);
     const parts = [...comment.matchAll(/at the release tag v(\d+\.\d+\.\d+)/gu)].map((m) => order(m[1]!));

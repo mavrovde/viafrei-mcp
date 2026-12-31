@@ -5,7 +5,7 @@
   "version": "1.0.0-draft"
  },
  "x-source": {
-  "comment": "The request side alone (parameters and bodies, no text and no example) of the operations the server asks, from the viafrei-api repository, api/openapi.json at the release tag v2.37.0, the release server/api.pin names."
+  "comment": "The request side alone (parameters and bodies, no text and no example) of the operations the server asks, from the viafrei-api repository, api/openapi.json at the release tag v2.40.0, the release server/api.pin names."
  },
  "paths": {
   "/healthz": {
@@ -106,9 +106,17 @@
       "explode": false,
       "in": "query",
       "name": "at",
-      "required": true,
       "schema": {
        "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "ags",
+      "schema": {
+       "pattern": "^[0-9]{8}$",
        "type": "string"
       }
      },
@@ -132,6 +140,41 @@
        "maximum": 100,
        "minimum": 1,
        "type": "integer"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "sort",
+      "schema": {
+       "enum": [
+        "distance",
+        "price",
+        "power"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "power_class",
+      "schema": {
+       "enum": [
+        "ac",
+        "dc_below_150",
+        "from_150"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,7}$",
+       "type": "string"
       }
      },
      {
@@ -437,9 +480,17 @@
       "explode": false,
       "in": "query",
       "name": "at",
-      "required": true,
       "schema": {
        "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "ags",
+      "schema": {
+       "pattern": "^[0-9]{8}$",
        "type": "string"
       }
      },
@@ -1553,6 +1604,24 @@
        },
        "type": "array",
        "uniqueItems": true
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,3}$",
+       "type": "string"
+      }
+     },
+     {
+      "explode": false,
+      "in": "query",
+      "name": "osm_cursor",
+      "schema": {
+       "pattern": "^[0-9]{1,4}$",
+       "type": "string"
       }
      },
      {

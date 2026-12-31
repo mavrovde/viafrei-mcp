@@ -1,5 +1,5 @@
 A7 boyunca park:
-1. Rasthof Muster — Kamyon otoparkı (Lkw-Parkplatz), doluluk yalnızca kullanım koşulları kabul edildikten sonra
+1. Rasthof Muster — Kamyon otoparkı (Lkw-Parkplatz), 120 yer, doluluk yalnızca kullanım koşulları kabul edildikten sonra
+   çalışma saatleri Pzt–Cum 06:00–22:00, Cmt 08:00–20:00, resmî tatillerde kapalı, şu anda açık olup olmadığı bilinmiyor; ücret: "2 EUR"; en uzun park süresi 13 sa; engelliler için yer: 4; Marktweg 1, 10001 Kansilkamp
 Kamyon park yerlerinin doluluk bilgisi Toll Collect'ten gelir; hatalı, eksik veya güncelliğini yitirmiş olabilir. Bu bilgiyi size yalnızca ViaFrei kullanım koşullarının 2. bölümünü kabul ederseniz gösterebilirim: https://viafrei.de/terms#sid (bağlayıcı olan Almanca metindir) - Kabul ediyor musunuz (evet veya hayır)?
 Kişi bu konuşmada henüz “hayır” demediyse: bu soruyu ona eksiksiz sorun. “Evet” yanıtından sonra: aynı çağrıyı accept_terms "sid-terms-1" ile yineleyin. “Hayır” yanıtından sonra: yeniden sormayın, başka bir yol veya yer için de.
-Ücretler, çalışma saatleri ve orada kimin park edebileceği burada bilinmiyor.

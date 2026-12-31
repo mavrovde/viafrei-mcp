@@ -1,11 +1,11 @@
 /**
  * What every kind of place states of itself (src/tools/place-facts.ts), and each tool that says it, over answers of the
- * contract that states it (next-contract.ts, `later`). Every row is made up.
+ * contract that states it (released.ts). Every row is made up.
  */
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
-import type { TermsOffer } from "../src/api/client.js";
+import { ApiError, type TermsOffer } from "../src/api/client.js";
 import { LANGUAGES, withPlaceCredits, type Language } from "../src/presentation.js";
 import { conditionText, factsData, groupOf, nearStreetName, placeFacts, poiSaid, siteFacts } from "../src/tools/place-facts.js";
 import { severalRules, vehiclesText } from "../src/tools/car-park-words.js";
@@ -13,7 +13,7 @@ import { withCapacity } from "../src/tools/parking-words.js";
 import { railReasonLine } from "../src/tools/station-sections.js";
 import { HANDLERS, parkingBehindTerms } from "../src/tools/handlers.js";
 import { termsAvailable } from "../src/sid-consent.js";
-import { ask, laterAnswerOf, LATER, type Answer } from "./next-contract.js";
+import { ask, answerOf, RELEASED, type Answer } from "./released.js";
 import { atMoment } from "./moment.js";
 import { pinned } from "./pinned.js";
 
@@ -61,11 +61,11 @@ describe("the words", () => {
     await pinned("place-facts", readFileSync(new URL("../catalogue/fact-words.json", import.meta.url), "utf8"));
   });
   it("hold every means of payment and every word for wheelchairs of the contract", () => {
-    const place = LATER.components.schemas["NeedPlace"] as { properties: Record<string, unknown> };
+    const place = RELEASED.components.schemas["NeedPlace"] as { properties: Record<string, unknown> };
     const lists = (node: unknown): string[][] => {
       if (typeof node !== "object" || node === null) return [];
       const n = node as { enum?: unknown[]; $ref?: string };
-      if (n.$ref !== undefined) return lists(LATER.components.schemas[n.$ref.split("/").pop()!]);
+      if (n.$ref !== undefined) return lists(RELEASED.components.schemas[n.$ref.split("/").pop()!]);
       return [...(n.enum === undefined ? [] : [n.enum.filter((v): v is string => typeof v === "string")]), ...Object.values(n).flatMap(lists)];
     };
     const means = lists(place.properties["payment"])[0]!, chairs = lists(place.properties["wheelchair"])[0]!;
@@ -140,8 +140,10 @@ describe("a fact", () => {
   });
   it("internet by its kind: Wi-Fi only where that is stated", async () => {
     const net = (v: string, l: Language = "en") => more({ internet_access: v }, l);
+    // Whom it is for is never lost beside what there is.
+    expect([net("wlan;customers"), net("customers;wlan"), net("wlan;permit")]).toEqual([["internet: Wi-Fi, only for customers"], ["internet: Wi-Fi, only for customers"], ["internet: Wi-Fi, with a permit only"]]);
     expect([net("wlan"), net("yes"), net("service"), net("no"), net("terminal"), net("wired"), net("wlan;terminal")]).toEqual([["internet: Wi-Fi"], ["internet"], ["internet"], ["internet: no"], ["internet: computer on site"], ["internet: by cable"], ["internet: Wi-Fi, computer on site"]]);
-    await pinned("place-facts", LANGUAGES.map((l) => ["yes", "wlan", "terminal", "wired"].map((v) => net(v, l)[0]).join(" | ")).join("\n"));
+    await pinned("place-facts", LANGUAGES.map((l) => ["yes", "wlan", "terminal", "wired", "wlan;customers"].map((v) => net(v, l)[0]).join(" | ")).join("\n"));
   });
   it("all of a place whose kind leads with other facts, each once, may I go there first", () => {
     const row = { ...OPEN, fee: { charged: true, text: null, hours: null, condition: null }, maxStay: { minutes: 60, unlimited: false, text: "1 h" }, maxHeight: { centimetres: 200, unlimited: false }, capacityTotal: 9, capacityDisabled: 1, brand: "Kette", moreFacts: { access_condition: "no @ (Su)", hgv: "no", fuels: "diesel", lit: "yes" } };
@@ -238,7 +240,7 @@ describe("a condition", () => {
   it("beside the fee, whether or not one is stated to be charged, and who may use it", () => {
     const fee = (charged: boolean | null, text: string | null = null) => say({ fee: { charged, text, hours: null, condition: "no @ (stay < 2 h)" } });
     const free = "free of charge: length of stay under 2 h";
-    expect([fee(true), fee(false), fee(null), fee(true, "2 EUR"), fee(null, "no @ (stay < 2 h)")]).toEqual([[`a fee is charged, but ${free}`], ["free of charge"], [free], [`fee: "2 EUR", ${free}`], [free]]);
+    expect([fee(true), fee(false), fee(null), fee(true, "2 EUR"), fee(null, "no @ (stay < 2 h)")]).toEqual([[`a fee is charged, but ${free}`], [free], [free], [`fee: "2 EUR", ${free}`], [free]]);
     expect(more({ access_condition: "no @ (Mo-Fr)" })).toEqual([expect.stringMatching(/: no: "Mo-Fr"$/u)]);
     expect(more({ access_condition: "customers @ (Mo-Fr)" })).toEqual(['Access: only for customers: "Mo-Fr"']);
     expect(more({ access_condition: "customers @ (Mo-Fr); yes" })).toEqual(['Access: yes, but only for customers: "Mo-Fr"']);
@@ -297,7 +299,7 @@ describe("a condition", () => {
     const fee = (condition: string, o: Row = {}, l: Language = "en") => say({ fee: { charged: null, text: null, hours: null, condition, ...o } }, l)[0]!;
     const access = (condition: string, l: Language = "en") => more({ access_condition: condition }, l)[0]!.replace(/^[^:]+: /u, "");
     const time = "Mo-Fr 08:00-18:00";
-    expect([fee(`yes @ (${time})`, { charged: true }), fee(`yes; yes @ (${time})`), fee("no; no @ (customers)"), fee("no @ (customers)", { charged: false })]).toEqual(["a fee is charged", "a fee is charged", "free of charge", "free of charge"]);
+    expect([fee(`yes @ (${time})`, { charged: true }), fee(`yes; yes @ (${time})`), fee("no; no @ (customers)"), fee("no @ (customers)", { charged: false })]).toEqual([`a fee is charged: "${time}"`, "a fee is charged", "free of charge", 'free of charge: "customers"']);
     expect([access(`yes; yes @ (${time})`), access("no; no @ (customers)"), access("customers; customers @ (Su)")]).toEqual(["yes", "no", "only for customers"]);
     expect(access("no; customers @ (Mo-Fr); no @ (Sa)")).toBe('no, but only for customers: "Mo-Fr", no: "Sa"');
     expect(access("no @ (Sa); customers @ (Mo-Fr); no")).toBe('no, but only for customers: "Mo-Fr"');
@@ -314,7 +316,7 @@ describe("a condition", () => {
     for (const text of ["Sonntag kostenlos", "no fee on Sunday"]) expect(free(text)).toEqual([`free of charge ("${text}")`]);
     for (const text of ["kostenlos", "Gebührenfrei.", " no ", null, " "]) expect(free(text)).toEqual(["free of charge"]);
     expect(free(null, { hours: "Sa 8-14" })).toEqual(['free of charge (a fee is due "Sa 8-14")']);
-    expect([free(null, { condition: "no" }), free("no", { condition: "no" }), free(null, { condition: "no @ (Su)" })]).toEqual([["free of charge"], ["free of charge"], ["free of charge"]]);
+    expect([free(null, { condition: "no" }), free("no", { condition: "no" }), free(null, { condition: "no @ (Su)" })]).toEqual([["free of charge"], ["free of charge"], ['free of charge: "Su"']]);
     expect(say({ fee: { charged: true, text: "kostenlos", hours: null, condition: null } })).toEqual(['fee: "kostenlos"']);
   });
 });
@@ -337,14 +339,14 @@ const NO_ADDRESS = { street: null, number: null, postcode: null, place: null };
 const point = (row: Row): Row => ({ ...row, location: AT });
 const poi = (group: string, o: Row = {}): Row => {
   const { category, kind, name, row } = PLACES[group]!;
-  return { ...(laterAnswerOf("listPois").data as Row[])[0], nearStreet: null, whoMayPark: null, forVehicles: null, ruleStatedBy: null, ...point(row), name, category, kind, ...o };
+  return { ...(answerOf("listPois").data as Row[])[0], nearStreet: null, whoMayPark: null, forVehicles: null, ruleStatedBy: null, ...point(row), name, category, kind, ...o };
 };
-const pois = (rows: Row[]): Answer => laterAnswerOf("listPois", (a) => { a.data = rows; });
+const pois = (rows: Row[]): Answer => answerOf("listPois", (a) => { a.data = rows; });
 const osmPark = (o: Row = {}): Row => {
   const { brand: _, ...row } = { id: "way/1", name: null, nearStreet: null, street: null, houseNo: null, zip: null, town: null, distanceM: 210, whoMayPark: null, forVehicles: null, ruleStatedBy: null, ...point(NOTHING), ...o } as Row;
   return row;
 };
-const parks = (rows: Row[], sites = 0, page: { osm?: string | null; sites?: string | null } = {}): Answer => laterAnswerOf("listParkingOptions", (a) => {
+const parks = (rows: Row[], sites = 0, page: { osm?: string | null; sites?: string | null } = {}): Answer => answerOf("listParkingOptions", (a) => {
   a.data = Array.from({ length: sites }, (_, i) => ({ ...a.data[0], id: `s${String(i)}`, name: `Haus ${String.fromCharCode(65 + i)}` }));
   a.meta.around = { ...a.meta.around, osmCarParks: rows, osmPage: { limit: 25, total: 60, hasMore: page.osm != null, nextCursor: page.osm ?? null } };
   a.meta.page = { limit: 10, hasMore: page.sites != null, nextCursor: page.sites ?? null };
@@ -376,7 +378,7 @@ describe("golden prompts, a place of each group of kinds", () => {
     expect(before.text).not.toMatch(/open until|wheelchair/u);
     expect((before.r.structuredContent!["results"] as Row[])[0]).not.toHaveProperty("openingState");
   });
-  const nearby = (change: (d: Row) => void): Answer => laterAnswerOf("listNearby", (a) => { a.data = {}; change(a.data as Row); });
+  const nearby = (change: (d: Row) => void): Answer => answerOf("listNearby", (a) => { a.data = {}; change(a.data as Row); });
   const need = (group: string, o: Row = {}): Row => { const { category, kind, name, row } = PLACES[group]!; return { street: null, houseNo: null, distanceM: 320, sourceFamily: "osm", ...point(row), kind: `${category}=${kind}`, name: name ?? "Ort", ...o }; };
   it("find_nearby: everyday places, car parks without a name, filling and charging stations", async () => {
     const answer = nearby((d) => {
@@ -384,11 +386,11 @@ describe("golden prompts, a place of each group of kinds", () => {
       d["osmParking"] = [osmPark({ ...PLACES["carPark"]!.row, whoMayPark: ["public"] })];
       d["osmParkingTotal"] = 1;
       d["osmFuel"] = [{ ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS }];
-      d["charging"] = [{ ...(laterAnswerOf("listChargingOptions").data as Row[])[0], ...Object.fromEntries(Object.entries(PLACES["charging"]!.row).filter(([k]) => !["fee", "maxStay", "capacityTotal", "capacityDisabled", "cuisine", "brand", "operator"].includes(k))) }];
+      d["charging"] = [{ ...(answerOf("listChargingOptions").data as Row[])[0], ...Object.fromEntries(Object.entries(PLACES["charging"]!.row).filter(([k]) => !["fee", "maxStay", "capacityTotal", "capacityDisabled", "cuisine", "brand", "operator"].includes(k))) }];
     });
     const said: string[] = [];
     for (const language of ["de", "en"] as const) {
-      const { text, r } = await ask("find_nearby", { ...AT, categories: ["groceries", "food", "parking", "fuel", "charging"] }, { listNearby: answer, listFuelOptions: laterAnswerOf("listFuelOptions", (a) => { a.data = []; }) }, language);
+      const { text, r } = await ask("find_nearby", { ...AT, categories: ["groceries", "food", "parking", "fuel", "charging"] }, { listNearby: answer, listFuelOptions: answerOf("listFuelOptions", (a) => { a.data = []; }) }, language);
       said.push(text);
       expect(JSON.stringify(r.structuredContent)).toContain('"nearStreet":"Marktweg"');
       expect(JSON.stringify(r.structuredContent)).toContain('"organic":"only"');
@@ -407,7 +409,7 @@ describe("golden prompts, a place of each group of kinds", () => {
   });
   it("find_charging_station: what the site states of itself", async () => {
     const own = Object.fromEntries(Object.entries(PLACES["charging"]!.row).filter(([k]) => !["fee", "maxStay", "capacityTotal", "capacityDisabled", "cuisine", "brand", "operator"].includes(k)));
-    const answer = laterAnswerOf("listChargingOptions", (a) => { a.data = [{ ...a.data[0], ...own }]; });
+    const answer = answerOf("listChargingOptions", (a) => { a.data = [{ ...a.data[0], ...own }]; });
     const { text, r } = await ask("find_charging_station", AT, { listChargingOptions: answer });
     expect(text).toMatch(/open around the clock|open 24/u);
     expect(text).toMatch(/Height limit: unlimited/u);
@@ -415,7 +417,7 @@ describe("golden prompts, a place of each group of kinds", () => {
   });
   it("find_fuel_station and find_cheapest_fuel: the mapped stations without a price", async () => {
     const station = { ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS };
-    const answer = laterAnswerOf("listFuelOptions", (a) => { (a as unknown as Row)["osmWithoutPrice"] = [station]; });
+    const answer = answerOf("listFuelOptions", (a) => { (a as unknown as Row)["osmWithoutPrice"] = [station]; });
     for (const [tool, args] of [["find_fuel_station", AT], ["find_cheapest_fuel", { ...AT, fuel: "e10" }]] as const) {
       const { text, r } = await ask(tool, args, { listFuelOptions: answer });
       expect(text, tool).toMatch(/1\. Tank am Ring — 0\.9 km; open until 20:00 \(.+\); shop; compressed air; /u);
@@ -424,7 +426,7 @@ describe("golden prompts, a place of each group of kinds", () => {
   });
   it("no station has a price: the mapped ones are said all the same", async () => {
     const station = { ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS };
-    const answer = laterAnswerOf("listFuelOptions", (a) => { a.data = []; (a as unknown as Row)["osmWithoutPrice"] = [station]; });
+    const answer = answerOf("listFuelOptions", (a) => { a.data = []; (a as unknown as Row)["osmWithoutPrice"] = [station]; });
     for (const [tool, args] of [["find_fuel_station", AT], ["find_cheapest_fuel", { ...AT, fuel: "e10" }]] as const) {
       const { text, r } = await ask(tool, args, { listFuelOptions: answer });
       expect(text, tool).toContain("\n1. Tank am Ring — 0.9 km; open until 20:00");
@@ -451,7 +453,7 @@ describe("golden prompts, a place of each group of kinds", () => {
     const { nearStreet: _, brand: __, operator: ___, ...facts } = row;
     return { name: name ?? "Parkhaus Mitte", alsoNamed: [], kinds: [`${category}=${kind}`], distanceM: 0, ownAddress: true, sourceFamily: "osm", location: AT, whoMayPark: null, forVehicles: null, ruleStatedBy: null, hasSeveralRules: false, ...facts, ...o };
   };
-  const address = (objects: Row[]): Answer => laterAnswerOf("listAddresses", (a) => { a.data.addresses = [{ ...a.data.addresses[0], objects }]; });
+  const address = (objects: Row[]): Answer => answerOf("listAddresses", (a) => { a.data.addresses = [{ ...a.data.addresses[0], objects }]; });
   it("find_address: what stands there, a car park with its rule, several rules said as such", async () => {
     const run = (objects: Row[], l: Language = "en") => ask("find_address", { query: "Marktweg 1, Kansilkamp" }, { listAddresses: address(objects) }, l);
     const { text, r } = await run([object("shop"), object("carPark")]);
@@ -487,7 +489,7 @@ describe("a car park without a name", () => {
     const heads: string[] = [];
     for (const l of LANGUAGES) for (const sites of [0, 1]) {
       heads.push((await ask("find_parking", AT, { listParkingOptions: parks([osmPark()], sites) }, l)).lines.find((x) => x.includes("ODbL") && x.endsWith(":"))!);
-      const near = laterAnswerOf("listNearby", (a) => { a.data = { osmParking: [osmPark()], ...(sites === 0 ? {} : { parking: laterAnswerOf("listParkingOptions").data }) }; });
+      const near = answerOf("listNearby", (a) => { a.data = { osmParking: [osmPark()], ...(sites === 0 ? {} : { parking: answerOf("listParkingOptions").data }) }; });
       heads.push((await ask("find_nearby", { ...AT, categories: ["parking"] }, { listNearby: near }, l)).lines.find((x) => x.includes("ODbL") && x.startsWith("- "))!.split("): ")[0]!);
     }
     await pinned("place-facts", heads.join("\n"));
@@ -495,8 +497,8 @@ describe("a car park without a name", () => {
 });
 
 describe("a place of interest the resolver names or offers", () => {
-  const resolved = (group: string | null): Answer => laterAnswerOf("resolvePlace", (a) => { a.data = { ...a.data, name: "Rathausgarage", label: "Rathausgarage, Musterstadt", kind: "poi", poi: group === null ? null : poi(group, { name: "Rathausgarage" }) }; });
-  const none = laterAnswerOf("listPlaces", (a) => { a.data = []; });
+  const resolved = (group: string | null): Answer => answerOf("resolvePlace", (a) => { a.data = { ...a.data, name: "Rathausgarage", label: "Rathausgarage, Musterstadt", kind: "poi", poi: group === null ? null : poi(group, { name: "Rathausgarage" }) }; });
+  const none = answerOf("listPlaces", (a) => { a.data = []; });
   it("find_place: what it is, its rule and what it states", async () => {
     const said: string[] = [];
     for (const l of LANGUAGES) said.push((await ask("find_place", { query: "Rathausgarage" }, { listPlaces: none, resolvePlace: resolved("carPark") }, l)).lines.slice(0, 3).join("\n"));
@@ -508,7 +510,7 @@ describe("a place of interest the resolver names or offers", () => {
     expect(bare.r.structuredContent ?? {}).not.toHaveProperty("results");
   });
   it("the names offered: a car park with its rule, a shop with its hours", async () => {
-    const answer = laterAnswerOf("resolvePlace", (a) => {
+    const answer = answerOf("resolvePlace", (a) => {
       a.data = null;
       a.meta.unresolved = "ambiguous";
       a.meta.suggestions = (["carPark", "shop"] as const).map((g) => ({ name: g, kind: "poi", location: AT, districtCode: null, poi: poi(g) }));
@@ -519,7 +521,7 @@ describe("a place of interest the resolver names or offers", () => {
     expect((r.structuredContent!["candidates"] as Row[])[0]).toMatchObject({ osmKind: "parking", whoMayPark: ["customers"] });
   });
   it("its facts are credited to OpenStreetMap under ODbL", async () => {
-    const credit = (laterAnswerOf("listPois").meta.attribution as Row[])[0]!;
+    const credit = (answerOf("listPois").meta.attribution as Row[])[0]!;
     const answer = resolved("carPark");
     answer.meta.attribution = [...answer.meta.attribution, credit];
     for (const l of LANGUAGES) {
@@ -544,8 +546,7 @@ describe("a place of interest the resolver names or offers", () => {
 });
 
 describe("the pages of find_parking", () => {
-  const TAKES = ["listParkingOptions?osm_cursor", "listParkingOptions?cursor"];
-  const run = (answer: Answer, args: Row = {}, l: Language = "en", takes = TAKES) => ask("find_parking", { ...AT, ...args }, { listParkingOptions: answer }, l, takes);
+  const run = (answer: Answer, args: Row = {}, l: Language = "en") => ask("find_parking", { ...AT, ...args }, { listParkingOptions: answer }, l);
   const next = (r: { _meta?: Record<string, unknown> | undefined }) => r._meta?.["nextCursor"] ?? null;
   it("the first: one cursor says where each of its two lists goes on", async () => {
     const both = await run(parks([osmPark()], 2, { osm: "25", sites: "10" }));
@@ -575,13 +576,6 @@ describe("the pages of find_parking", () => {
     expect(sites.r.structuredContent).not.toHaveProperty("osmFacilities");
     expect((await run(parks([], 0), { cursor: "-10" })).text).toMatch(/^No further car parks\./u);
   });
-  it("an API that takes no such cursor is not asked: that is said, for now", async () => {
-    for (const [cursor, takes] of [["-10", [TAKES[0]!]], ["25-10", [TAKES[0]!]], ["25", []]] as const) {
-      const { r, asked } = await run(parks([]), { cursor }, "en", [...takes]);
-      expect([r.isError, asked.length], cursor).toEqual([true, 0]);
-      expect((r.content[0] as { text: string }).text).toContain("at present");
-    }
-  });
   it("a search that has no pages says so for good, in the seven languages", async () => {
     const said: string[] = [];
     for (const l of LANGUAGES) for (const args of [{ road: "A1" }, { kind: "disabled_badge" }, { kind: "motorhome" }, { kind: "bicycle" }]) {
@@ -599,10 +593,10 @@ describe("the pages of find_parking", () => {
 describe("the car parks at a motorway's exits", () => {
   const exit = (o: Row = {}): Row => {
     const { operator: _, brand: __, ...facts } = NOTHING;
-    return { ...(laterAnswerOf("listMotorwayCarParks").data.carParks as Row[])[0], ...facts, name: "Rasthof Nord", street: "Ring", houseNumber: "2", distanceM: 400, whoMayPark: ["customers"], ruleStatedBy: ["access"], location: AT, ...o };
+    return { ...(answerOf("listMotorwayCarParks").data.carParks as Row[])[0], ...facts, name: "Rasthof Nord", street: "Ring", houseNumber: "2", distanceM: 400, whoMayPark: ["customers"], ruleStatedBy: ["access"], location: AT, ...o };
   };
-  const exits = (rows: Row[], o: { hasMore?: boolean; notListed?: number } = {}): Answer => laterAnswerOf("listMotorwayCarParks", (a) => { a.data.carParks = rows; a.data.notListed = o.notListed ?? 0; a.meta.page = { ...a.meta.page, hasMore: o.hasMore ?? false }; });
-  const sites = (n: number, o: Row = {}): Answer => laterAnswerOf("listMotorwayParking", (a) => { a.data = Array.from({ length: n }, (_, i) => ({ ...a.data[0], id: `s${String(i)}`, name: "Rasthof Nord", location: { lat: 51, lon: 10 }, ...o })); });
+  const exits = (rows: Row[], o: { hasMore?: boolean; notListed?: number } = {}): Answer => answerOf("listMotorwayCarParks", (a) => { a.data.carParks = rows; a.data.notListed = o.notListed ?? 0; a.meta.page = { ...a.meta.page, hasMore: o.hasMore ?? false }; });
+  const sites = (n: number, o: Row = {}): Answer => answerOf("listMotorwayParking", (a) => { a.data = Array.from({ length: n }, (_, i) => ({ ...a.data[0], id: `s${String(i)}`, name: "Rasthof Nord", location: { lat: 51, lon: 10 }, ...o })); });
   const run = (read: Answer | undefined, held = sites(1), args: Row = {}, l: Language = "en") => ask("find_parking", { road: "a 3", ...args }, { listMotorwayParking: held, ...(read === undefined ? {} : { listMotorwayCarParks: read }) }, l);
 
   it("beside the sites of the road: rule, exit, distance and what is stated, in the seven languages", async () => {
@@ -628,7 +622,7 @@ describe("the car parks at a motorway's exits", () => {
   });
   it("sites that wait behind terms are not none: that is said first, then the exits", async () => {
     const TERMS = { parameter: "accept_terms", accept: "sid-terms-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] } as TermsOffer;
-    const waiting = laterAnswerOf("listMotorwayParking", (a) => { a.data = []; a.meta.terms = [TERMS]; a.meta.page = { ...a.meta.page, hasMore: false }; });
+    const waiting = answerOf("listMotorwayParking", (a) => { a.data = []; a.meta.terms = [TERMS]; a.meta.page = { ...a.meta.page, hasMore: false }; });
     for (const l of LANGUAGES) {
       const { lines, r } = await run(exits([exit()]), waiting, {}, l);
       expect(lines.slice(0, 2), l).toEqual([parkingBehindTerms(l, { road: "A3" }), termsAvailable(TERMS, l)]);
@@ -648,10 +642,69 @@ describe("the car parks at a motorway's exits", () => {
     let release = (): void => undefined;
     const both = new Promise<void>((done) => { release = done; });
     const get = async (op: string) => { order.push(op); if (order.length === 2) release(); await both; return answers[op]; };
-    const client = { get, config: {}, takes: async () => false, offers: async () => true };
-    const r = await HANDLERS["find_parking"]!({ road: "A3", language: "en" }, { tool: "find_parking", language: "en", api: { ...client, within: (ms: number) => { within.push(ms); return client; } } } as never);
+    const client = { get, config: {} };
+    const r = await HANDLERS["find_parking"]!({ road: "A3", language: "en" }, { tool: "find_parking", language: "en", api: { ...client, within: (ms: number) => { within.push(Math.round(ms / 100)); return client; } } } as never);
     expect((r.content[0] as { text: string }).text).toContain("at the exits");
-    expect(within).toEqual([2_500]);
+    expect(within).toEqual([25]);
+  });
+  /** The pages of the exits' list, one after the other; a page that is undefined cannot be read. */
+  const paged = async (pages: (Answer | undefined)[], args: Row = {}) => {
+    const cursors: unknown[] = [];
+    const get = async (op: string, params: Row) => {
+      if (op === "listMotorwayParking") return sites(1);
+      const page = pages[cursors.length];
+      cursors.push(params["cursor"]);
+      if (page === undefined) throw new ApiError("unavailable", op, 503);
+      return page;
+    };
+    const client: Row = { get, config: {}, within: () => client };
+    const r = await HANDLERS["find_parking"]!({ road: "A3", language: "en", ...args }, { tool: "find_parking", language: "en", api: client } as never);
+    return { cursors, text: (r.content[0] as { text: string }).text, ids: ((r.structuredContent!["exitCarParks"] ?? []) as Row[]).map((c) => c["id"]) };
+  };
+  const page = (ids: string[], nextCursor: string | null): Answer => answerOf("listMotorwayCarParks", (a) => {
+    a.data.carParks = ids.map((id) => exit({ id, name: `Hof ${id}` }));
+    a.data.notListed = 0;
+    a.meta.page = { ...a.meta.page, hasMore: nextCursor !== null, nextCursor };
+  });
+  it("a page with fewer entries or none is not the end while the list goes on", async () => {
+    const read = await paged([page([], "b"), page(["1"], "c"), page(["2"], null)]);
+    expect(read).toMatchObject({ cursors: [undefined, "b", "c"], ids: ["1", "2"] });
+    expect(read.text).not.toContain("More are mapped");
+    // Enough of them: no further page is read. Never more than four.
+    const many = Array.from({ length: 20 }, (_, i) => String(i));
+    expect(await paged([page(many, "b"), page(["x"], null)])).toMatchObject({ cursors: [undefined], ids: many.slice(0, 10) });
+    const long = await paged([page(["1"], "b"), page([], "c"), page([], "d"), page([], "e"), page(["2"], null)]);
+    expect(long).toMatchObject({ cursors: [undefined, "b", "c", "d"], ids: ["1"] });
+    expect(long.text).toContain("More are mapped");
+  });
+  it("a later page that cannot be read leaves those before it, and says that there are more", async () => {
+    const read = await paged([page(["1"], "b"), undefined]);
+    expect(read).toMatchObject({ cursors: [undefined, "b"], ids: ["1"] });
+    expect(read.text).toContain("More are mapped");
+    expect((await paged([undefined])).ids).toEqual([]);
+  });
+  it("a filter that leaves nothing where all sites wait behind terms: none found, and that they wait", async () => {
+    const TERMS = { parameter: "accept_terms", accept: "sid-terms-1", id: "sid", version: "1", inForceFrom: "2026-04-10", providerTerms: "https://viafrei.de/terms#sid", texts: [] } as TermsOffer;
+    for (const [op, where, filters] of [["listMotorwayParking", { road: "A3" }, [{ facilities: ["toilet"] }]], ["listParkingOptions", AT, [{ facilities: ["toilet"] }, { only_with_free_spaces: true }]]] as const) {
+      for (const filter of filters) {
+        const client: Row = { config: {}, get: async (asked: string, params: Row) => {
+          if (asked !== op) throw new ApiError("not_offered", asked, 404);
+          return answerOf(op, (a) => {
+            a.data = [];
+            if (op === "listParkingOptions") a.meta.around = null;
+            if (params["limit"] === 1) a.meta.terms = [TERMS]; else delete a.meta.terms;
+          });
+        }, within: () => client };
+        const answer = async (args: Row = {}) => HANDLERS["find_parking"]!({ ...where, ...filter, ...args, language: "en" }, { tool: "find_parking", language: "en", api: client } as never);
+        const r = await answer();
+        const text = (r.content[0] as { text: string }).text;
+        expect(text, JSON.stringify([where, filter])).toMatch(/^No car parks found\./u);
+        expect(text).toContain(termsAvailable(TERMS, "en"));
+        expect(r.structuredContent).toMatchObject({ occupancyNote: termsAvailable(TERMS, "en") });
+        // Lorry parks are what waits: a question for car parks is not answered with them.
+        if (filter === filters[0]) expect(((await answer({ kind: "car_park" })).content[0] as { text: string }).text).not.toContain(termsAvailable(TERMS, "en"));
+      }
+    }
   });
   it("one of the sites again is left out: within 75 m, or within 200 m under its name", async () => {
     const at = (m: number) => ({ location: { lat: 50 + m / 111_195, lon: 10 } });
@@ -679,7 +732,7 @@ describe("the car parks at a motorway's exits", () => {
   });
   it("of an API that states no rule of them, that it is not known; none where none is offered, answered or asked for", async () => {
     const { whoMayPark: _, forVehicles: __, ruleStatedBy: ___, ...old } = exit();
-    const before = laterAnswerOf("listMotorwayCarParks", (a) => { a.data.carParks = [old]; }, true);
+    const before = answerOf("listMotorwayCarParks", (a) => { a.data.carParks = [old]; }, true);
     expect((await run(before)).text).toContain("who may park there are not known here");
     for (const { text, r } of [await run(undefined), await run(exits([])), await run(exits([exit()]), sites(1), { kind: "truck" }), await run(exits([exit()]), sites(1), { only_with_free_spaces: true }), await run(exits([exit()]), sites(1), { facilities: ["wc"] })]) {
       expect(text).not.toContain("at the exits");

@@ -8,17 +8,17 @@ import { describe, expect, it } from "vitest";
 import { OPERATIONS } from "../src/api/operations.js";
 import { judge, type Contract } from "./contract.js";
 
-const read = (name: string): Contract & { "x-source": { comment: string } } => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as never;
-const REQUESTS = read("./fixtures/api-requests.json");
+const read = (name: string): Contract & { "x-source": { comment: string } } => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as never;
+const REQUESTS = read("api-requests.json");
 
 describe("the contract fixtures", () => {
   it("every example answer is one its own schema allows", () => {
-    const examples = judge(read("./fixtures/api-openapi.json")).examples();
+    const examples = judge(read("api-openapi.json")).examples();
     expect(examples.length).toBeGreaterThan(50);
     expect(examples.filter((e) => e.faults !== "")).toEqual([]);
   });
   it("an example its schema refuses is found", () => {
-    const spec = read("./fixtures/api-openapi.json");
+    const spec = read("api-openapi.json");
     type Answer = { example?: { meta: Record<string, unknown> }; examples?: Record<string, { value: { meta: Record<string, unknown> } }> };
     const answer = (spec.paths["/v1/places/resolve"]!["get"] as { responses: Record<string, { content: Record<string, Answer> }> }).responses["200"]!.content["application/json"]!;
     (answer.example ?? Object.values(answer.examples!)[0]!.value).meta["warnings"] = [{ code: "not a code", detail: "x" }];

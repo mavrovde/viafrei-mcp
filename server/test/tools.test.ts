@@ -85,7 +85,8 @@ describe("special cases", () => {
   });
 
   it("a 404 is a sentence, not a crash", async () => {
-    mockServer.use(handlerFor("getMotorwayConditions", () => problem(404, "not-found")));
+    const roads = exampleOf<{ data: object[] }>("listMotorways");
+    mockServer.use(handlerFor("getMotorwayConditions", () => problem(404, "not-found")), handlerFor("listMotorways", () => HttpResponse.json({ ...roads, data: ["A100", "A101", "A102"].map((road) => ({ ...roads.data[0], road, name: road })) })));
     const { client, close } = await connect();
     const r = await client.callTool({ name: "check_autobahn_traffic", arguments: { roads: ["A999"], language: "en" } });
     expect(r.isError).toBe(true);

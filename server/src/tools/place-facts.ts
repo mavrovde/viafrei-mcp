@@ -129,10 +129,14 @@ function feeText(fee: T.ParkingFee, language: Language): string | undefined {
   const always = isAlways(fee.hours);
   const hours = always ? undefined : publisherWords(fee.hours, language);
   const due = hours === undefined ? undefined : pick(language, { de: `gebührenpflichtig ${hours}`, en: `a fee is due ${hours}`, ru: `плата взимается ${hours}`, bg: `такса се дължи ${hours}`, uk: `плата стягується ${hours}`, ro: `taxa se plătește ${hours}`, tr: `ücretli saatler ${hours}` });
+  const when = read?.when ?? [];
+  // What the API says of the whole is made of the condition where that is all it states: "no @ (customers)" is free for them
+  // alone. It is what holds else only where the condition, or the hours a fee is due in, says another thing.
+  const general = free ? "no" : fee.charged === true ? "yes" : undefined;
+  const ofAll = (free || due === undefined) && when.length > 0 && when.every((w) => w.value === general) ? undefined : general;
   // What could not be read stands as stated, and says what it is of.
   const unread = read === undefined ? publisherWords(stated, language) : undefined;
-  const base = always && !free ? "yes" : read?.base ?? (free ? "no" : fee.charged === true ? "yes" : undefined);
-  const when = read?.when ?? [];
+  const base = always && !free ? "yes" : read?.base ?? ofAll;
   const beside = (parts: readonly (string | undefined)[]): string | undefined => { const said = parts.filter((x) => x !== undefined); return said.length === 0 ? undefined : said.join(", "); };
   if (free) {
     const more = beside([words, due]);
@@ -197,6 +201,13 @@ const isVehicle = (fact: string): boolean => fact === "motorcycle" || fact === "
 /** The same with a word not known here as a rule we do not know, never left out: silence would be read as open. */
 const groupsText = (words: readonly string[], language: Language): string => ruleText({ whoMayPark: words.map((w) => wordOf(DATA.access, w) ?? ""), ruleStatedBy: ["access"] }, language)!;
 
+const isAccess = (word: string): boolean => wordOf(DATA.access, word) !== undefined;
+/** Whom a thing of the place is kept for. The permit of a rule is one for parking: of anything else it is one to use it. */
+function reservedText(words: readonly string[], language: Language): string {
+  const others = words.filter((w) => w !== "permit");
+  return [...(others.length === 0 ? [] : [groupsText(others, language)]), ...(words.includes("permit") ? [DATA.values["permit"]![language]] : [])].join(", ");
+}
+
 /** What one of the further facts says; undefined where there is no word for it. */
 function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
@@ -219,13 +230,12 @@ function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (list !== undefined) {
     const fixed = fact === "fuels" ? DATA.fixed.fuels : {};
     const known = words.flatMap((w) => wordOf(fixed, w) ?? wordOf(list, same(fact, w))?.[language] ?? []);
-    if (known.length > 0 || !DATA.yesToo.includes(fact)) return known.length === 0 ? undefined : { text: listed(known) };
+    // Whom it is for stands beside what there is: "Wi-Fi, only for customers".
+    const reserved = words.filter((w) => DATA.yesToo.includes(fact) && isAccess(w));
+    if (known.length > 0) return { text: listed([...known, ...(reserved.length === 0 ? [] : [reservedText(reserved, language)])]) };
+    if (!DATA.yesToo.includes(fact)) return undefined;
   }
-  if (fact !== "shop" && words.some((w) => wordOf(DATA.access, w) !== undefined)) {
-    // The permit of a rule is one for parking: of anything else it is one to use it.
-    const others = words.filter((w) => w !== "permit");
-    return { text: [...(others.length === 0 ? [] : [groupsText(others, language)]), ...(others.length === words.length ? [] : [DATA.values["permit"]![language]])].join(", ") };
-  }
+  if (fact !== "shop" && words.some(isAccess)) return { text: reservedText(words, language) };
   // A shop in a place of another kind is one, whatever it sells.
   const said = fact === "shop" && first !== "no" ? "yes" : same(fact, first);
   if (said === "yes" || said === "only" || said === "limited" || said === "no") return { flag: said };

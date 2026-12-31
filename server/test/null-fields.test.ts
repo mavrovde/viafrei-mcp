@@ -1,16 +1,16 @@
 /**
  * No answer is lost by one field. Every field the contract allows to be null, or to be missing, is taken out of a full
  * answer, one at a time, and every tool that asks for that answer still answers, with no "null" or "undefined" said.
- * The coming release's contract where it is held (next-contract.ts), else the pinned one. In review of 2.25 a car
- * park without a name lost the whole find_nearby answer.
+ * The contract is the released one the server is built on. In review of 2.25 a car park
+ * without a name lost the whole find_nearby answer.
  */
 import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ApiError } from "../src/api/client.js";
 import { HANDLERS } from "../src/tools/handlers.js";
 import { SessionWatches } from "../src/tools/context.js";
-import { LATER, NEXT, type Answer } from "./next-contract.js";
+import type { Answer } from "./released.js";
 import { atMoment } from "./moment.js";
 
 type Schema = { $ref?: string; type?: string | string[]; enum?: unknown[]; format?: string; properties?: Record<string, Schema>; required?: string[]; items?: Schema; additionalProperties?: Schema | boolean; anyOf?: Schema[]; oneOf?: Schema[]; pattern?: string; minimum?: number };
@@ -24,12 +24,7 @@ function contractOf(file: string): Contract {
     return o.operationId === undefined || schema === undefined ? [] : [[o.operationId, schema] as const];
   })) };
 }
-const RELEASED = contractOf("api-openapi.json"), PROPOSED = contractOf("api-proposed.json");
-const comingOf = (d: typeof NEXT): Contract => ({ schemas: d.components.schemas as Record<string, Schema>, answers: new Map(Object.entries(d.answers).map(([op, a]) => [op, a.schema as Schema])) });
-let COMING = comingOf(NEXT);
-// A proposed schema the released contract holds too names only the fields it adds.
-const joined = Object.fromEntries(Object.entries(PROPOSED.schemas).map(([name, s]) => [name, { ...s, ...RELEASED.schemas[name], properties: { ...s.properties, ...RELEASED.schemas[name]?.properties } }]));
-const PINNED: Contract = { schemas: { ...COMING.schemas, ...RELEASED.schemas, ...joined }, answers: new Map([...RELEASED.answers, ...PROPOSED.answers]) };
+const CONTRACT = contractOf("api-openapi.json");
 
 type Step = string | number;
 /** A field that may be null or missing, by its path in the answer. */
@@ -37,12 +32,11 @@ type Gap = { path: Step[]; missing: boolean };
 
 /** An answer that holds every field of its schema, one row a list, and the fields that may be taken out of it. */
 function full(op: string): { answer: Answer; gaps: Gap[] } {
-  const contract = COMING.answers.has(op) ? COMING : PINNED;
   const gaps: Gap[] = [];
   const make = (raw: Schema, path: Step[], within: readonly string[]): unknown => {
     const name = raw.$ref?.split("/").pop();
     if (name !== undefined && within.includes(name)) return null;
-    const s = name === undefined ? raw : contract.schemas[name]!;
+    const s = name === undefined ? raw : CONTRACT.schemas[name]!;
     const inside = name === undefined ? within : [...within, name];
     const one = (s.anyOf ?? s.oneOf)?.find((x) => x.type !== "null");
     if (one !== undefined) return make(one, path, inside);
@@ -63,7 +57,7 @@ function full(op: string): { answer: Answer; gaps: Gap[] } {
     if (s.format === "date" || /asof|date|day$/iu.test(String(path.at(-1)))) return "2026-12-29";
     return "Text";
   };
-  const answer = make(contract.answers.get(op)!, [], []) as Answer;
+  const answer = make(CONTRACT.answers.get(op)!, [], []) as Answer;
   return { answer, gaps: gaps.filter((g) => g.path.length > 0) };
 }
 
@@ -89,15 +83,14 @@ const CALLS: readonly (readonly [tool: string, args: Record<string, unknown>])[]
 async function run(tool: string, args: Record<string, unknown>, answerFor: (op: string) => Answer, asked: Set<string>): Promise<CallToolResult> {
   const read = async (op: string) => {
     asked.add(op);
-    if (!COMING.answers.has(op) && !PINNED.answers.has(op)) throw new ApiError("not_offered", op, 404);
+    if (!CONTRACT.answers.has(op)) throw new ApiError("not_offered", op, 404);
     return answerFor(op);
   };
-  const client: Record<string, unknown> = { get: read, post: read, config: {}, takes: async () => true, offers: async () => true, within: () => client };
+  const client: Record<string, unknown> = { get: read, post: read, config: {}, within: () => client };
   return HANDLERS[tool]!({ ...args, language: "en" }, { tool, language: "en", api: client, refreshWait: { totalMs: 0, pollMs: 1 }, watches: new SessionWatches() } as never);
 }
 
-describe.each([["the coming release", NEXT], ["the release after it", LATER]] as const)("an answer without one of its fields: %s", (_, document) => {
-  beforeAll(() => { COMING = comingOf(document); });
+describe("an answer without one of its fields", () => {
   it.each(CALLS)("%s %j", async (tool, args) => {
     atMoment("2026-12-29T12:00:00Z");
     const answers = new Map<string, ReturnType<typeof full>>();
@@ -108,7 +101,7 @@ describe.each([["the coming release", NEXT], ["the release after it", LATER]] as
     const lost: string[] = [];
     if (whole.isError === true) lost.push(`the full answer: ${said(whole)}`);
     for (const op of asked) {
-      if (!COMING.answers.has(op) && !PINNED.answers.has(op)) continue;
+      if (!CONTRACT.answers.has(op)) continue;
       for (const gap of fullOf(op).gaps) {
         const name = `${op} ${gap.path.join(".")} ${gap.missing ? "missing" : "null"}`;
         try {
@@ -121,7 +114,7 @@ describe.each([["the coming release", NEXT], ["the release after it", LATER]] as
         }
       }
     }
-    expect([...asked].reduce((n, op) => n + (COMING.answers.has(op) || PINNED.answers.has(op) ? fullOf(op).gaps.length : 0), 0)).toBeGreaterThan(9);
+    expect([...asked].reduce((n, op) => n + (CONTRACT.answers.has(op) ? fullOf(op).gaps.length : 0), 0)).toBeGreaterThan(9);
     expect(lost).toEqual([]);
   }, 60_000);
 });

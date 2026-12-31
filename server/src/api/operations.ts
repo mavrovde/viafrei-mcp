@@ -34,6 +34,7 @@ export const OPERATIONS = {
     "pathParams": [],
     "query": [
       "limit",
+      "state",
       "lang"
     ],
     "required": []
@@ -44,8 +45,12 @@ export const OPERATIONS = {
     "pathParams": [],
     "query": [
       "at",
+      "ags",
       "radius_m",
       "limit",
+      "sort",
+      "power_class",
+      "cursor",
       "min_kw",
       "max_kw",
       "connector",
@@ -56,9 +61,7 @@ export const OPERATIONS = {
       "group",
       "lang"
     ],
-    "required": [
-      "at"
-    ]
+    "required": []
   },
   "getChargingSite": {
     "method": "GET",
@@ -73,6 +76,34 @@ export const OPERATIONS = {
       "chargingId"
     ]
   },
+  "listCityTraffic": {
+    "method": "GET",
+    "path": "/v1/city-traffic",
+    "pathParams": [],
+    "query": [
+      "at",
+      "radius_m",
+      "limit",
+      "lang"
+    ],
+    "required": [
+      "at"
+    ]
+  },
+  "listCoachDepartures": {
+    "method": "GET",
+    "path": "/v1/coach-departures",
+    "pathParams": [],
+    "query": [
+      "at",
+      "radius_m",
+      "limit",
+      "lang"
+    ],
+    "required": [
+      "at"
+    ]
+  },
   "getDrivingRules": {
     "method": "GET",
     "path": "/v1/driving-rules",
@@ -81,6 +112,7 @@ export const OPERATIONS = {
       "topic",
       "at",
       "city",
+      "ags",
       "lang"
     ],
     "required": [
@@ -93,6 +125,7 @@ export const OPERATIONS = {
     "pathParams": [],
     "query": [
       "at",
+      "ags",
       "radius_m",
       "fuel",
       "brand",
@@ -104,9 +137,7 @@ export const OPERATIONS = {
       "limit",
       "lang"
     ],
-    "required": [
-      "at"
-    ]
+    "required": []
   },
   "getFuelStation": {
     "method": "GET",
@@ -160,6 +191,7 @@ export const OPERATIONS = {
     "pathParams": [],
     "query": [
       "at",
+      "include",
       "lang"
     ],
     "required": [
@@ -197,9 +229,28 @@ export const OPERATIONS = {
       "state",
       "road",
       "limit",
+      "with_exits",
+      "at",
+      "radius_m",
+      "q",
       "lang"
     ],
     "required": []
+  },
+  "listMotorwayCarParks": {
+    "method": "GET",
+    "path": "/v1/motorways/{road}/car-parks",
+    "pathParams": [
+      "road"
+    ],
+    "query": [
+      "limit",
+      "cursor",
+      "lang"
+    ],
+    "required": [
+      "road"
+    ]
   },
   "getMotorwayConditions": {
     "method": "GET",
@@ -209,6 +260,8 @@ export const OPERATIONS = {
     ],
     "query": [
       "direction",
+      "from_exit",
+      "to_exit",
       "kinds",
       "min_severity",
       "horizon_days",
@@ -283,15 +336,11 @@ export const OPERATIONS = {
       "free_min",
       "kind",
       "facilities",
-      "lang",
       "include",
       "cursor",
-      "osm_cursor"
-    ],
-    "proposedQuery": [
-      "include",
-      "cursor",
-      "osm_cursor"
+      "osm_cursor",
+      "share_alike",
+      "lang"
     ],
     "required": [
       "at"
@@ -309,11 +358,10 @@ export const OPERATIONS = {
       "limit",
       "state",
       "kreis",
+      "geoname_id",
       "lang"
     ],
-    "required": [
-      "q"
-    ]
+    "required": []
   },
   "getPlacesCoverage": {
     "method": "GET",
@@ -414,6 +462,23 @@ export const OPERATIONS = {
       "to",
       "road_class",
       "cursor",
+      "place",
+      "include",
+      "lang"
+    ],
+    "required": [
+      "at"
+    ]
+  },
+  "listRoadContext": {
+    "method": "GET",
+    "path": "/v1/road-context",
+    "pathParams": [],
+    "query": [
+      "at",
+      "kinds",
+      "limit",
+      "street",
       "lang"
     ],
     "required": [
@@ -466,12 +531,9 @@ export const OPERATIONS = {
       "at",
       "radius_m",
       "limit",
+      "cursor",
       "ags",
-      "lang",
-      "cursor"
-    ],
-    "proposedQuery": [
-      "cursor"
+      "lang"
     ],
     "required": [
       "at"
@@ -492,6 +554,9 @@ export const OPERATIONS = {
       "road_class",
       "limit",
       "cursor",
+      "min_duration_h",
+      "min_age_h",
+      "starting",
       "lang"
     ],
     "required": [
@@ -553,6 +618,14 @@ export const OPERATIONS = {
       "modes",
       "categories",
       "limit",
+      "direction",
+      "travel",
+      "platform",
+      "to",
+      "line",
+      "issues",
+      "choices",
+      "step_free",
       "lang"
     ],
     "required": [
@@ -595,11 +668,13 @@ export const OPERATIONS = {
     "query": [
       "at",
       "radius_m",
+      "stop_key",
       "limit",
       "per_stop",
       "from",
       "duration_min",
       "modes",
+      "include",
       "lang"
     ],
     "required": [
@@ -665,67 +740,6 @@ export const OPERATIONS = {
     "required": [
       "at"
     ]
-  },
-  "listCoachDepartures": {
-    "method": "GET",
-    "path": "/v1/coach-departures",
-    "pathParams": [],
-    "query": [
-      "at",
-      "radius_m",
-      "limit",
-      "lang"
-    ],
-    "required": [
-      "at"
-    ],
-    "proposed": true
-  },
-  "listRoadContext": {
-    "method": "GET",
-    "path": "/v1/road-context",
-    "pathParams": [],
-    "query": [
-      "at",
-      "kinds",
-      "limit",
-      "lang"
-    ],
-    "required": [
-      "at"
-    ],
-    "proposed": true
-  },
-  "listCityTraffic": {
-    "method": "GET",
-    "path": "/v1/city-traffic",
-    "pathParams": [],
-    "query": [
-      "at",
-      "radius_m",
-      "limit",
-      "lang"
-    ],
-    "required": [
-      "at"
-    ],
-    "proposed": true
-  },
-  "listMotorwayCarParks": {
-    "method": "GET",
-    "path": "/v1/motorways/{road}/car-parks",
-    "pathParams": [
-      "road"
-    ],
-    "query": [
-      "limit",
-      "cursor",
-      "lang"
-    ],
-    "required": [
-      "road"
-    ],
-    "proposed": true
   }
 } as const;
 export type OperationId = keyof typeof OPERATIONS;

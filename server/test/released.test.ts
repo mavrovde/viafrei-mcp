@@ -1,7 +1,6 @@
 /**
- * What the tools say of the facts the coming API release states: who may park, opening hours, fees, a station's
- * services. Every answer here is held to that release's contract (next-contract.ts). That an API without them is
- * answered as before is held by the other files, whose answers are the pinned release's.
+ * What the tools say of the facts API 2.39 and later state: who may park, opening hours, fees, a station's services, and
+ * that an API without them is answered as before. Every answer here is held to the released contract (released.ts).
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -9,33 +8,14 @@ import type * as T from "../src/api/types.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { ofTotal } from "../src/tools/nearby.js";
 import { serviceLines } from "../src/tools/station-services.js";
-import { answerOf, ask, listOf, NEXT, type Answer } from "./next-contract.js";
+import { answerOf, ask, listOf, RELEASED, type Answer } from "./released.js";
 import { atMoment } from "./moment.js";
 import { pinned } from "./pinned.js";
 
 const NEW = "a_later_value";
-type All<V extends string> = Record<V, true>;
-const osmPark = (name: string, distanceM: number, o: object = {}) => ({ id: `way/${distanceM}`, name, operator: null, street: null, houseNo: null, zip: null, town: null, location: { lat: 50, lon: 10 }, distanceM, whoMayPark: null, forVehicles: null, ruleStatedBy: null, ...o });
+/** Every field the contract holds, none stated but what is given. */
+const osmPark = (name: string, distanceM: number, o: object = {}) => ({ ...Object.fromEntries(RELEASED.components.schemas["OSMCarPark"]!.required!.map((field) => [field, null])), openingState: "unknown", id: `way/${distanceM}`, name, operator: null, street: null, houseNo: null, zip: null, town: null, location: { lat: 50, lon: 10 }, distanceM, whoMayPark: null, forVehicles: null, ruleStatedBy: null, ...o });
 const PARKS = [osmPark("Alexa", 100, { whoMayPark: ["public"], ruleStatedBy: ["access"] }), osmPark("Rewe", 200, { whoMayPark: ["customers"], ruleStatedBy: ["name"], street: "Marktweg", houseNo: "1" }), osmPark("Radhaus", 300, { forVehicles: ["bicycle"], ruleStatedBy: ["access"] }), osmPark("Hof", 400)];
-
-describe("the values of the coming contract", () => {
-  it("are those the server has words for", () => {
-    const known = {
-      whoMayPark: { public: true, visitors: true, customers: true, permit: true, residents: true, employees: true, disabled: true, delivery: true, emergency_services: true, private: true, not_public: true, other: true } satisfies All<T.WhoMayPark>,
-      forVehicles: { car: true, electric_car: true, shared_car: true, taxi: true, service_vehicle: true, lorry: true, coach: true, motorhome: true, bicycle: true } satisfies All<T.ParkingVehicle>,
-    };
-    for (const schema of ["OSMCarPark", "Poi"]) for (const [field, values] of Object.entries(known)) expect(listOf(schema, field).sort(), `${schema}.${field}`).toEqual(Object.keys(values).sort());
-    expect(listOf("OSMCarPark", "ruleStatedBy").sort()).toEqual(["access", "name"]);
-    const facilities = { parking: true, bicycleParking: true, localPublicTransport: true, publicFacilities: true, lockerSystem: true, taxiRank: true, travelNecessities: true, wifi: true, travelCentre: true, railwayMission: true, dbLounge: true, lostAndFound: true, carRental: true } satisfies All<T.StationFacility>;
-    expect(listOf("RegisterFacility", "facility").sort()).toEqual(Object.keys(facilities).sort());
-    const desks = { information_desk: true, local_service: true, mobility_service: true } satisfies All<T.StationService>;
-    expect(listOf("StationStaff", "service").sort()).toEqual(Object.keys(desks).sort());
-  });
-  it("are not in the server's lists yet: once these hold them, scripts/next-contract.mjs and this fixture have done their work", () => {
-    const lists = JSON.parse(readFileSync(new URL("./fixtures/api-closed-lists.json", import.meta.url), "utf8")) as { lists: Record<string, string[]> };
-    expect(Object.keys(lists.lists)).not.toContain("OSMCarPark.whoMayPark");
-  });
-});
 
 describe("find_parking", () => {
   const AT = { lat: 50, lon: 10 };
@@ -43,7 +23,7 @@ describe("find_parking", () => {
     if (sites === "none") a.data = [];
     a.meta.around = { ...a.meta.around, osmCarParks: parks, osmDataAsOf: "2026-12-28", ...(page === null ? {} : { osmPage: { limit: 25, ...page } }) };
   });
-  const run = (parks: unknown[], page: object | null, args: object = {}, language: Language = "en", takes = ["listParkingOptions?osm_cursor"]) => ask("find_parking", { ...AT, ...args }, { listParkingOptions: answer(parks, page) }, language, takes);
+  const run = (parks: unknown[], page: object | null, args: object = {}, language: Language = "en") => ask("find_parking", { ...AT, ...args }, { listParkingOptions: answer(parks, page) }, language);
 
   it("says what a car park's publisher states of it on a line of its own", async () => {
     atMoment("2026-03-29T20:00:00Z");
@@ -88,16 +68,11 @@ describe("find_parking", () => {
     for (const l of LANGUAGES) said.push(`${l}: ${(await run([], { total: 57, nextCursor: null, hasMore: false }, { cursor: "75" }, l)).lines[0]!}`);
     await pinned("next", said.join("\n"));
   });
-  it("says that no further page can be read where the API takes no cursor or the search has none, never the first page again", async () => {
-    const said: string[] = [];
-    for (const l of LANGUAGES) {
-      const { asked, text, r } = await run(PARKS, null, { cursor: "25" }, l, []);
-      expect(asked).toEqual([]);
-      expect(r).toMatchObject({ isError: true, _meta: { errorCode: "unavailable" } });
-      said.push(`${l}: ${text}`);
+  it("a search that has no further pages says so, never the first page again", async () => {
+    for (const args of [{ road: "A7" }, { kind: "disabled_badge" }, { kind: "motorhome" }, { kind: "bicycle" }]) {
+      const { asked, r } = await run(PARKS, null, { cursor: "25", ...args });
+      expect([r.isError, asked], JSON.stringify(args)).toEqual([true, []]);
     }
-    await pinned("next", said.join("\n"));
-    for (const args of [{ road: "A7" }, { kind: "disabled_badge" }, { kind: "motorhome" }, { kind: "bicycle" }]) expect((await run(PARKS, null, { cursor: "25", ...args })).r.isError, JSON.stringify(args)).toBe(true);
     expect((await run(PARKS, null, { cursor: "25", kind: "car_park" })).r.isError).not.toBe(true);
   });
   it("one sentence says that fees, hours and who may park are not known, only while the API states none of them", async () => {
