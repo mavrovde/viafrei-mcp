@@ -446,7 +446,7 @@ describe("a station name with no town is asked, not guessed", () => {
   it("station words alone, in either language; a town with them is a station", () => {
     expect(["Hauptbahnhof", " hbf ", "Bahnhof", "Bf", "Bhf", "main  station", "Central Station", "station"].map(onlyStationWords)).toEqual(Array(8).fill(true));
     // The words of the other five languages.
-    const others = ["вокзал", "Главный вокзал", "гара", "Централна гара", "Головний вокзал", "gară", "Gara centrală", "gara", "istasyon", "istasyonu", "merkez istasyonu", "gar"];
+    const others = ["вокзал", "Главный вокзал", "гара", "Централна гара", "Головний вокзал", "gară", "Gara centrală", "gara", "istasyon", "istasyonu", "merkez istasyonu", "gar", "İstasyon", "MERKEZ İSTASYONU", "I\u0307stasyon", "станция", "Железнодорожная станция", "станція", "Залізнична станція", "stație", "statie", "stația centrală"];
     expect(others.filter((x) => !onlyStationWords(x))).toEqual([]);
     expect(["Köln Hbf", "Hauptbahnhof Köln", "Bahnhof Zoo", "Stationsweg", "Fulda"].map(onlyStationWords)).toEqual(Array(5).fill(false));
   });

@@ -169,6 +169,18 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
 }
 
 /**
+ * Where an entry is whose publisher names no place: the town the API placed it in, else its Land with the word that the
+ * exact place is not given, else that word alone.
+ */
+export function unnamedPlace(s: T.RoadSituation, language: Language): string {
+  const town = s.town?.name.trim() ?? "";
+  if (town !== "") return atText(language, town);
+  const land = s.state === undefined || s.state === null ? undefined : LAENDER()[s.state]?.[language];
+  if (land !== undefined) return pick(language, { de: `${land}, genauer Ort nicht angegeben`, en: `${land}, exact place not given`, ru: `${land}, точное место не указано`, bg: `${land}, точното място не е посочено`, uk: `${land}, точне місце не вказано`, ro: `${land}, locul exact neindicat`, tr: `${land}, tam yer belirtilmemiş` });
+  return pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
+}
+
+/**
  * Where a place's entry is (#290 A1, round Q9 "Stau in Köln": "Straßensperrung until 23/12/2026 · 400 m" named no
  * street): the publisher's subtitle, else the first line of its text, else its stretch on the road; "place not
  * given" where the source has none. A bare point is no street and is not read out. A message that may not be cut is
@@ -178,7 +190,7 @@ export function streetOf(s: T.RoadSituation, language: Language): string {
   const { text } = publisherPlace(s, 100, language);
   if (typeof text === "string") return text;
   const on = s.position === undefined || s.position === null ? null : roadPlace({ ...s, location: null }, language);
-  return on ?? (text === undefined ? inTheMessage(language) : null) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
+  return on ?? (text === undefined ? inTheMessage(language) : null) ?? unnamedPlace(s, language);
 }
 
 /**
@@ -373,7 +385,7 @@ export function closureWhere(s: T.RoadSituation, language: Language): string {
   const own = publisherHeadline(s).trim();
   const head = /^(?:voll)?sperrung$/iu.test(own) ? "" : own;
   const words = [head, (s.subtitle ?? "").trim()].filter((x) => x !== "").join(" · ") || placeAlone(s, language);
-  if (words === null) return [s.road, pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` })].filter((x) => x !== null).join(", ");
+  if (words === null) return [s.road, unnamedPlace(s, language)].filter((x) => x !== null).join(", ");
   return s.road === null || roadKey(words).startsWith(roadKey(s.road)) ? words : `${s.road} ${words}`;
 }
 
@@ -846,7 +858,7 @@ export function roadworksLine(s: T.RoadSituation, language: Language): string {
   const lead = isOver(s, now) ? pick(language, { de: "beendet", en: "over", ru: "завершено", bg: "приключило", uk: "завершено", ro: "încheiat", tr: "sona erdi" }) : closedWord(s, what, language, now);
   const { text } = publisherPlace(s, Infinity, language);
   const on = roadPlace(s, language) ?? (text === undefined ? inTheMessage(language) : null);
-  const where = [text, on].filter((x) => x !== undefined && x !== null).join(", ") || pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
+  const where = [text, on].filter((x) => x !== undefined && x !== null).join(", ") || unnamedPlace(s, language);
   const from = s.validity.from === null ? null : berlinDateTime(s.validity.from, language);
   const until = s.validity.until === null ? null : berlinDateTime(s.validity.until, language);
   const when = from !== null && until !== null ? `${from} – ${until}`
@@ -1184,7 +1196,7 @@ export function autobahnLine(s: T.RoadSituation, language: Language, now: Date =
   const parts = [
     pick(language, { de: (where === "" ? s.road : where), en: s.road, ru: s.road, bg: s.road, uk: s.road, ro: s.road, tr: s.road }),
     // A jam is said with where it is; the source giving no place is said, not left out (#289 AC 6).
-    ownPlace ?? (isJam(s) && jamPlace(s, language) === null ? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` }) : null),
+    ownPlace ?? (isJam(s) && jamPlace(s, language) === null ? unnamedPlace(s, language) : null),
     jam,
     ...(s.wordsPhase === undefined ? times : [withPhase(s, times.filter((x) => x !== null && x !== "").join(", "), language, now)]),
     s.delayMin === null || s.delayMin <= 0 ? null : `+${s.delayMin} min`,
@@ -1254,7 +1266,7 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampR
   if (total === 0) return counted === undefined ? pick(language, { de: "Kein Stau unter den gelisteten Meldungen.", en: "No jam among the listed reports.", ru: `Среди перечисленных сообщений пробок нет.`, bg: `Сред изброените съобщения няма задръстване.`, uk: `Серед перелічених повідомлень заторів немає.`, ro: `Niciun ambuteiaj printre raportările listate.`, tr: `Listelenen bildirimler arasında trafik sıkışıklığı yok.` }) : pick(language, { de: "Kein Stau gemeldet.", en: "No jam reported.", ru: `Пробок не сообщено.`, bg: `Не е съобщено задръстване.`, uk: `Заторів не повідомлено.`, ro: `Niciun ambuteiaj raportat.`, tr: `Trafik sıkışıklığı bildirilmedi.` });
   const said = jams.slice(0, 3).map((s) => {
     const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
-    const place = jamPlace(s, language) ?? pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
+    const place = jamPlace(s, language) ?? unnamedPlace(s, language);
     return `${roadBefore(s.road, place)}${place}${delay}`;
   });
   const more = total - said.length;
@@ -1437,23 +1449,37 @@ function severalRoadsBody(roads: readonly AskedRoad[], picks: readonly number[],
     };
   });
   const given = parts.map(() => 0);
-  // Written once: the text is put together again for every entry it may hold.
   const leads = roads.map(lead).join("\n");
-  const text = (): string => [leads, ...parts.flatMap((p, i) => {
+  /** What stands around a road's entries; undefined for a road with nothing to list, which stands in its line above. */
+  const frame = (i: number): { head: string; foot: readonly string[] } | undefined => {
+    const p = parts[i]!;
     const left = Math.max(p.lines.length - given[i]! + p.beyond, p.more ? 1 : 0);
-    // A road with nothing to list stands in its line above.
-    if (!p.known || (p.lines.length === 0 && left === 0 && p.head === `${p.road}:`)) return [];
-    return [[p.head, ...p.lines.slice(0, given[i]), ...(left === 0 ? [] : [roadUnlisted(p.road, left, p.more, language)])].join("\n")];
-  })].join("\n\n");
+    if (!p.known || (p.lines.length === 0 && left === 0 && p.head === `${p.road}:`)) return undefined;
+    return { head: p.head, foot: left === 0 ? [] : [roadUnlisted(p.road, left, p.more, language)] };
+  };
+  // The length is counted, never read off the text put together again for every entry: with its separators, as joined below.
+  const listed = parts.map(() => 0);
+  const size = (i: number): number => {
+    const f = frame(i);
+    return f === undefined ? 0 : "\n\n".length + f.head.length + listed[i]! + f.foot.reduce((n, line) => n + 1 + line.length, 0);
+  };
+  const sizes = parts.map((_, i) => size(i));
+  let total = leads.length + sizes.reduce((n, x) => n + x, 0);
   // The plans after every entry, in turns too; a road whose next line does not fit is full, so none is left out between two.
   const plans = roadsInTurns(parts.map((p, i) => p.lines.slice(picks.filter((x) => x === i).length).map(() => PLANNED_RANK)));
   const full = new Set<number>();
   for (const i of [...picks, ...plans]) {
     if (full.has(i)) continue;
+    const line = 1 + parts[i]!.lines[given[i]!]!.length;
     given[i]! += 1;
-    if (text().length > TOOL_RESULT_CHARS) { given[i]! -= 1; full.add(i); }
+    listed[i]! += line;
+    const now = size(i);
+    if (total - sizes[i]! + now > TOOL_RESULT_CHARS) { given[i]! -= 1; listed[i]! -= line; full.add(i); } else { total += now - sizes[i]!; sizes[i] = now; }
   }
-  return text();
+  return [leads, ...parts.flatMap((p, i) => {
+    const f = frame(i);
+    return f === undefined ? [] : [[f.head, ...p.lines.slice(0, given[i]), ...f.foot].join("\n")];
+  })].join("\n\n");
 }
 
 /** The kilometres a circle was read over: as the API says it applied them, else as asked. */
@@ -1681,10 +1707,9 @@ function namesDanger(s: T.RoadSituation): boolean {
  */
 function saysDanger(s: T.RoadSituation): boolean {
   const text = foldedWords(s);
-  const closed = "(?:vollsperrung|voll gesperrt|vollgesperrt|fahrbahn (?:ist )?(?:voll )?(?:gesperrt|blockiert)|alle fahrstreifen (?:sind )?(?:gesperrt|blockiert)|autobahn (?:ist )?gesperrt|richtungsfahrbahn (?:ist )?gesperrt)";
   return /falschfahrer|geisterfahrer|falsch fahrend|entgegenkommendes fahrzeug|in falscher fahrtrichtung/u.test(text)
     || /(?:personen?|fussgaenger(?:in)?|menschen|tiere?|gegenstaende?|gegenstand|hindernis(?:se)?|ladung|ladungsteile|fahrzeugteile) auf (?:der|die) (?:fahrbahn|autobahn)|verlorene ladung|ladung verloren/u.test(text)
-    || new RegExp(`unfall.*${closed}|${closed}.*unfall`, "u").test(text);
+    || (text.includes("unfall") && /(?:vollsperrung|voll gesperrt|vollgesperrt|fahrbahn (?:ist )?(?:voll )?(?:gesperrt|blockiert)|alle fahrstreifen (?:sind )?(?:gesperrt|blockiert)|autobahn (?:ist )?gesperrt|richtungsfahrbahn (?:ist )?gesperrt)/u.test(text));
 }
 
 /**

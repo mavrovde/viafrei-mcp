@@ -7,4 +7,4 @@ Bir sayım, çeyrek saatlik bir hacimdir; trafik sıkışıklığı ya da akıc�
 
 Trafik mesajlarında sıkışıklık yok. Aranan alan: Matfienland çevresinde 25 km.
 Kaynaklarımın hiçbiri şehir içi sokaklardaki trafik sıkışıklığını tam olarak kapsamıyor; sıkışıklık bildirimleri Autobahn GmbH'den ve bağlı olduğu yerlerde eyalet veya şehir trafik mesajlarından gelir.
-- A103: Yol çalışması (Baustelle) · yer belirtilmemiş · 500 m
+- A103: Yol çalışması (Baustelle) · Saarland, tam yer belirtilmemiş · 500 m

@@ -15,7 +15,7 @@ import { connect, textOf } from "./harness.js";
 type Case = { tool: string; args: Record<string, unknown>; expect?: "question" | "refusal" };
 type Quote = { argument: string; quote: string };
 const CASES = LIST as readonly Case[];
-const held = unheld as (catalogue: unknown, cases?: unknown, reasons?: unknown) => { missing: Quote[]; idle: Quote[] };
+const held = unheld as (catalogue: unknown, cases?: unknown, reasons?: unknown) => { missing: Quote[]; idle: Quote[]; empty: string[]; untried: Quote[] };
 const run = probe as (cases: readonly Case[], ask: (tool: string, args: object) => Promise<object>, wait: () => Promise<void>) => Promise<string[]>;
 const words = (all: readonly Quote[]): string[] => all.map((x) => `${x.argument}: ${x.quote}`);
 
@@ -25,7 +25,9 @@ afterAll(() => mockServer.close());
 
 describe("the examples the catalogue quotes", () => {
   it("each has a case or a stated reason, and no reason is left over", () => {
-    const { missing, idle } = held(loadCatalogue());
+    const { missing, idle, empty, untried } = held(loadCatalogue());
+    expect(empty, "a reason says why, in a few words at least").toEqual([]);
+    expect(words(untried), "a name is tried: give it a case, or a place in the short list").toEqual([]);
     expect(words(missing), "quoted in the catalogue: add a case, or the reason why none asks it").toEqual([]);
     expect(words(idle), "no longer quoted, or asked by a case").toEqual([]);
     expect((quotedIn as (c: unknown) => Quote[])(loadCatalogue()).length).toBeGreaterThan(150);
@@ -38,6 +40,14 @@ describe("the examples the catalogue quotes", () => {
     // Another tool's case holds a quote only as the same argument.
     expect(words(held(catalogue, [{ tool: "find_y", args: { place: "here", stop: "dort" } }], { r: { near: ["deep", "gone"], place: ["here"] } }).missing)).toEqual(["(tool): there", "place: dort"]);
     expect(words(held(catalogue, [{ tool: "find_y", args: { place: "here" } }], { r: { near: ["deep", "gone"], place: ["here"] } }).idle)).toEqual(["near: gone", "place: here"]);
+  });
+  it("a reason says something, and is no way out for a name; a case holds a part of its value only where it says so", () => {
+    const catalogue = { tools: [{ name: "find_x", description: "x", inputSchema: { properties: { place: { description: 'Like "central".' }, near: { description: 'Like "here".' } } } }] };
+    const why = "a person's words, which the assistant turns into it";
+    for (const none of ["", "  ", "no", "not needed", "- - - - - - -"]) expect(held(catalogue, [], { [none]: { near: ["here"] } }).empty).toEqual([none]);
+    expect(held(catalogue, [], { [why]: { near: ["here"], place: ["central"] } })).toMatchObject({ missing: [], empty: [], untried: [{ argument: "place", quote: "central" }] });
+    const asked = (holds?: string[]) => words(held(catalogue, [{ tool: "find_x", args: { place: "Köln central station" }, holds }], { [why]: { near: ["here"] } }).missing);
+    expect([asked(), asked(["central"]), asked(["here"])]).toEqual([["place: central"], [], ["place: central"]]);
   });
   it("no case asks a fuel tool or accepts terms", () => {
     expect(CASES.filter((c) => c.tool.includes("fuel") || "accept_terms" in c.args)).toEqual([]);
@@ -74,6 +84,13 @@ describe("the probe of a running server", () => {
     expect(steps).toEqual(['find_a {"q":"x","language":"en"}', "wait", 'find_b {"q":"y","language":"en"}']);
     expect(lines).toEqual(['find_b {"q":"y"}: nothing found: I do not know y.']);
     await expect(run([{ tool: "find_fuel_station", args: {} }], async () => says("yes"), async () => undefined)).rejects.toThrow("fuel tool");
+    // A server that is busy, or whose data is away, says nothing of an example, not even of one refused on purpose.
+    for (const errorCode of ["limit_reached", "unavailable", "timeout"]) {
+      const asked: string[] = [];
+      const away = run([{ tool: "find_a", args: {} }, { tool: "find_b", args: {}, expect: "refusal" }, { tool: "find_c", args: {} }], async (tool) => { asked.push(tool); return tool === "find_a" ? says("I do not know it.") : says("busy", { isError: true, _meta: { errorCode } }); }, async () => undefined);
+      await expect(away).rejects.toMatchObject({ message: expect.stringContaining(errorCode), lines: ["find_a {}: nothing found: I do not know it."] });
+      expect(asked).toEqual(["find_a", "find_b"]);
+    }
     await expect(run([], async () => says("yes"), async () => undefined)).rejects.toThrow("no case");
   });
 });

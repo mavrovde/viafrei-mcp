@@ -35,6 +35,15 @@ describe("a unit's line: the operator's explanation, its number where the name i
     expect(facilityLine("en", unit({ state: "active", stateExplanation: "under maintenance" }), false)).toBe("Escalator to Wandelhalle: in service");
     expect(facilityLine("en", unit({ stateExplanation: null }), false)).toBe("Escalator to Wandelhalle: status unknown");
     expect(facilityLine("en", unit(), false)).toBe("Escalator to Wandelhalle: status unknown");
+    // What it is stands once, whoever says it; German words quoted do not say it in the answer's language.
+    const named = (kind: string, position: string, language: "de" | "en" | "ru" | "tr", text?: string): string =>
+      facilityLine(language, unit({ kind, position, state: "active", stateExplanation: null, ...(text === undefined ? {} : { positionTranslation: { state: "done", language, text, machine: false } }) } as never), false).split(": ")[0]!;
+    expect(named("escalator", "Fahrtreppe 51 - HÜ 034 (Neumarkt)", "de")).toBe("Fahrtreppe 51 - HÜ 034 (Neumarkt)");
+    expect(named("escalator", "Fahrtreppe 51 - HÜ 034 (Neumarkt)", "en")).toBe("Escalator 51 - HÜ 034 (Neumarkt)");
+    expect(named("elevator", "Aufzug 01", "en", "lift 01")).toBe("Lift 01");
+    expect(named("elevator", "Aufzug 01", "ru", "лифт 01")).toBe("Лифт 01");
+    expect(named("elevator", "Aufzug 01", "ru")).toBe("Лифт («Aufzug 01», по-немецки)");
+    expect(named("elevator", "Aufzugsvorraum", "de")).toBe("Aufzug Aufzugsvorraum");
   });
   it("the unit's number where the API says another unit shares its name, though that one is not in the list", () => {
     const lines = facilitiesText("en", data({ platforms: null }), undefined, 5).split("\n");

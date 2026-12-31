@@ -105,6 +105,16 @@ export function unitPlace(language: Language, name: string, t: T.MessageTranslat
   return translated(t, language) ?? facilityNameIn(language, name);
 }
 
+/**
+ * A unit in a list: what it is and where. An operator's words that begin with what it is ("Fahrtreppe 51 - HÜ 034") say
+ * it once; words quoted in German do not say it in the answer's language, so the kind stands before them.
+ */
+export function unitLabel(language: Language, kind: string, name: string, t: T.MessageTranslation | undefined): string {
+  const place = unitPlace(language, name, t);
+  const quoted = language !== "de" && place.includes(name.replace(/\s+/gu, " ").trim());
+  return !quoted && /^\s*(?:aufzug|fahrstuhl|lift|fahrtreppe|rolltreppe)(?!\p{L})/iu.test(name) ? place.slice(0, 1).toLocaleUpperCase(language) + place.slice(1) : `${kind} ${place}`;
+}
+
 /** Today's EXPLANATION: an operator's state word in the answer's language; null where it only repeats the state. */
 function EXPLANATION(): Readonly<Record<string, Words | null>> {
   return {
@@ -150,11 +160,11 @@ export function facilityLine(language: Language, f: Facility, withUnit: boolean,
   const c = COPY()[language];
   const kind = f.kind === "elevator" ? c.elevator : f.kind === "escalator" ? c.escalator : c.other;
   const unit = withUnit ? ` (${c.unit(unitNumber(f.id))})` : "";
-  const where = f.position === null ? unit : ` ${unitPlace(language, f.position, f.positionTranslation)}${unit}`;
+  const named = f.position === null ? kind : unitLabel(language, kind, f.position, f.positionTranslation);
   const state = f.state === "active" ? c.active : f.state === "inactive" ? c.inactive : c.unknownState;
   const raw = f.stateExplanation ?? null;
   const said = raw !== null && f.state !== "active" ? explanationIn(language, raw) : null;
-  return `${kind}${where}: ${state}${said === null ? "" : ` — ${ofOperator(said, [f], credits)}`}`;
+  return `${named}${unit}: ${state}${said === null ? "" : ` — ${ofOperator(said, [f], credits)}`}`;
 }
 
 /** The units in the text's order: out of service first, then by the operator's words of where they are. */

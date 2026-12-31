@@ -297,6 +297,9 @@ export type RoadSituation = {
   /** Chainage along the road (API RoadSituation.position); null when it cannot be placed on its road. */
   position?: { fromKm: number | null; toKm: number | null; junctionFrom: string | null; junctionTo: string | null } | null;
   location?: { lat: number; lon: number } | null;
+  /** The town of the stretch it is placed on, and the key of the Land it lies in; null where it is placed in none. */
+  town?: { name: string } | null;
+  state?: string | null;
   /** API 2.33.0: true when location is the point of a location code, so approximate; absent otherwise. */
   positionApproximate?: boolean;
   /** API 2.1.1: what a closure closes where its publisher says (a junction's ramp, or the carriageway); null for any other kind and where unsaid. */

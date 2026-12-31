@@ -1,6 +1,6 @@
 Kein Stau gemeldet. Gesucht im Umkreis von 25 km um 52.520, 13.405.
 Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.
-- A103: Baustelle · Ort nicht angegeben · 500 m
+- A103: Baustelle · Saarland, genauer Ort nicht angegeben · 500 m
 
 Weitere Angaben zu den Straßen in der Nähe (Stand 29.03. 23:05):
 1 Umleitungsstrecke im Umkreis von 1,5 km:

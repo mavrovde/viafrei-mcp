@@ -10,6 +10,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orInstead, orUnknown, refusesValue, saysUnknown, ApiError } from "../src/api/client.js";
 import type { OperationId } from "../src/api/operations.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
+import { apiFailure } from "../src/presentation.js";
 import { connect, textOf } from "./harness.js";
 import { TOOL_CASES } from "./tool-cases.js";
 import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
@@ -121,7 +122,19 @@ describe("a thing the API says is not there is not known", () => {
   });
   it("a refusal of another value than the thing named says nothing of the thing", async () => {
     mockServer.use(handlerFor("getTrainBoard", () => problem(400, "invalid-parameter", "One or more parameters are invalid.", ["query.duration_min"])));
-    await withClient(async (call) => expect(textOf(await call({ tool: "get_train_departures", args: { eva_no: "8001001" } }))).toBe("The request does not fit: One or more parameters are invalid."));
+    await withClient(async (call) => expect(textOf(await call({ tool: "get_train_departures", args: { eva_no: "8001001" } }))).toBe("The request does not fit: duration_min: One or more parameters are invalid."));
+  });
+  it("names each argument refused, as the tool calls it, with the API's reason; the API's first sentence alone where it names none", () => {
+    const said = (errors: unknown, language: "en" | "de" = "en"): string => textOf(apiFailure(new ApiError("invalid", "m", 400, { detail: "One or more parameters are invalid.", errors } as never), language) as never);
+    const one = (parameter: string, detail: string) => [{ parameter, code: "invalid", detail }];
+    expect(said(one("query.from", "the window's last day is before its first"))).toBe("The request does not fit: from: the window's last day is before its first");
+    expect(said(one("query.from", "the window spans more than 92 days"), "de")).toBe("Die Anfrage passt nicht: from: the window spans more than 92 days");
+    expect(said(one("query.max_kw", "the upper power limit is below min_kw"))).toBe("The request does not fit: max_power_kw: the upper power limit is below min_power_kw");
+    // A reason that begins with the argument is not told it twice.
+    expect(said(one("query.fuel", "fuel is required with sort=price"))).toBe("The request does not fit: fuel is required with sort=price");
+    expect(said([...one("query.area", "give area, line or both"), ...one("query.line", "give area, line or both")])).toBe("The request does not fit: area: give area, line or both; line: give area, line or both");
+    expect(said([{ code: "invalid", detail: "no body" }, { parameter: "query.limit", code: "invalid" }])).toBe("The request does not fit: no body; limit");
+    for (const none of [undefined, [], "x", [{ code: "invalid" }]]) expect(said(none)).toBe("The request does not fit: One or more parameters are invalid.");
   });
 });
 

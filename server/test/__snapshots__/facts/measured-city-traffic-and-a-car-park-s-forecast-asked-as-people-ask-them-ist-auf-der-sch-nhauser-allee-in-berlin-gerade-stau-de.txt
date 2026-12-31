@@ -7,4 +7,4 @@ Eine Zählung ist eine Menge je Viertelstunde, keine Aussage über Stau oder fre
 
 In den Verkehrsmeldungen steht kein Stau. Gesucht im Umkreis von 25 km um Matfienland.
 Staus auf Stadtstraßen erfasst keine meiner Quellen flächendeckend; Staus melden die Autobahn GmbH und, wo angebunden, Verkehrsmeldungen von Land oder Stadt.
-- A103: Baustelle · Ort nicht angegeben · 500 m
+- A103: Baustelle · Saarland, genauer Ort nicht angegeben · 500 m

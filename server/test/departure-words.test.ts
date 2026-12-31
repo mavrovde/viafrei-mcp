@@ -54,9 +54,14 @@ describe("a departure in today's words", () => {
     expect(at("bus", 3, "C")).toEqual(["Steig C", "stand C", "посадочная площадка C", "перон C", "посадковий майданчик C", "peronul C", "durak yeri C"]);
   });
   it("a long-distance trip shows its train number without the padding; a platform by its noun; no destination said so", () => {
-    expect(plain("de", row("ICE 28", "rail", 101, { trainNumber: "082" }))).toBe("22:00 Fernzug 82 → X");
+    expect(plain("de", row("ICE 28", "rail", 101, { trainNumber: "082" }))).toBe("22:00 ICE 82 → X");
+    expect(plain("en", row("EC", "rail", 102, { trainNumber: "000174" }))).toBe("22:00 EC 174 → X");
+    expect(plain("de", row("27", "rail", 101, { trainNumber: "000592", category: "ICE" }))).toBe("22:00 ICE 592 → X");
+    // A line that is a number, or no long-distance kind, names none.
+    expect(plain("de", row("27", "rail", 101, { trainNumber: "000592" }))).toBe("22:00 Fernzug 592 → X");
+    expect(plain("de", row("ICX", "rail", 101, { trainNumber: "5" }))).toBe("22:00 Fernzug 5 → X");
     expect(plain("de", row("RE7", "rail", 106, { trainNumber: "011" }))).toBe("22:00 RE7 → X");
-    expect(plain("en", row("IC 2", "rail", 102, { trainNumber: "07" }))).toBe("22:00 long-distance train 7 → X");
+    expect(plain("en", row("IC 2", "rail", 102, { trainNumber: "07" }))).toBe("22:00 IC 7 → X");
     expect(plain("de", row("2", "bus", 3, { platform: "C" }))).toBe("22:00 Bus 2 → X, Steig C");
     expect(plain("en", row("2", "tram", 0, { platform: " 4 " }))).toBe("22:00 tram 2 → X, platform 4");
     expect(plain("de", row("2", "bus", 3, { platform: " " }))).toBe("22:00 Bus 2 → X");

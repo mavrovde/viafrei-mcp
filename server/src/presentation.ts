@@ -517,6 +517,22 @@ export function notAvailable(language: Language, what?: string): CallToolResult 
   return toolError(what === undefined ? NOT_AVAILABLE[language] : `${NOT_AVAILABLE[language]} (${what})`, "unavailable");
 }
 
+/**
+ * What the API refuses, argument by argument, in its own words: its first sentence alone ("One or more parameters are
+ * invalid.") names none. An argument is named as the tool calls it, which is not always the API's word for it.
+ */
+function refusedWhy(problem: ApiError["problem"]): string | undefined {
+  const ours: Readonly<Record<string, string>> = { min_kw: "min_power_kw", max_kw: "max_power_kw", radius_m: "radius_km (here in metres)", at: "lat/lon" };
+  const errors: unknown = problem?.["errors"];
+  const said = (Array.isArray(errors) ? (errors as readonly { parameter?: unknown; detail?: unknown }[]) : []).flatMap(({ parameter, detail }) => {
+    const api = typeof parameter === "string" ? parameter.split(".").pop()! : "";
+    const why = (typeof detail === "string" ? detail : "").replace(/\b(?:min_kw|max_kw|radius_m)\b/gu, (w) => ours[w]!);
+    const name = ours[api] ?? api;
+    return name === "" || why.startsWith(`${name} `) ? (why === "" ? [] : [why]) : [why === "" ? name : `${name}: ${why}`];
+  });
+  return said.length === 0 ? undefined : [...new Set(said)].join("; ");
+}
+
 /** An API failure, worded for the person. Never carries a key or a URL. */
 export function apiFailure(err: unknown, language: Language): CallToolResult {
   if (!(err instanceof ApiError)) throw err;
@@ -538,7 +554,7 @@ export function apiFailure(err: unknown, language: Language): CallToolResult {
           tr: "Bu adla arama yapamıyorum: çok kısa, çok uzun ya da eksik. Lütfen yalnızca adı, tam olarak yazın, örneğin \"Köln Hbf\" ya da \"Hauptstraße 1, Fulda\".",
         }), "invalid_input");
       }
-      const detail = err.problem?.detail ?? err.message;
+      const detail = refusedWhy(err.problem) ?? err.problem?.detail ?? err.message;
       return toolError(pick(l, { de: `Die Anfrage passt nicht: ${detail}`, en: `The request does not fit: ${detail}`, ru: `Запрос не подходит: ${detail}`, bg: `Запитването не е подходящо: ${detail}`, uk: `Запит не підходить: ${detail}`, ro: `Cererea nu se potrivește: ${detail}`, tr: `İstek uygun değil: ${detail}` }), "invalid_input");
     }
     case "rate_limited": {
