@@ -7,6 +7,15 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.27.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.1...v2.27.2) (2026-12-31)
+
+
+### Fixed
+
+* **answers:** refusals name the argument, works their nearest town, trains their kind ([facdecc](https://github.com/mavrovde/viafrei-mcp/commit/facdecc817e0bb75e958216fce17dfa346cc84c0))
+* **server:** a refusal names the argument, a train its kind, a unit itself once ([7980813](https://github.com/mavrovde/viafrei-mcp/commit/79808133b361af9b975c0a028ca2061a2ab30111))
+* **server:** near a town is not in it; a refusal names this tool's argument ([e9d7da0](https://github.com/mavrovde/viafrei-mcp/commit/e9d7da0023a9be0a10da81c09ea801c0c1b2636b))
+
 ## [2.27.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.0...v2.27.1) (2026-12-31)
 
 
