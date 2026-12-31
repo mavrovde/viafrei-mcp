@@ -324,6 +324,8 @@ describe("which station", () => {
     it(`a stop that is no DB station, nothing in the window (${language})`, async () => {
       const list = exampleOf<Body & { data: Record<string, unknown>[] }>("listStations");
       mockServer.use(handlerFor("listStations", () => HttpResponse.json({ ...list, data: [list.data[1]] })));
+      const board = exampleOf<{ data: { window: Record<string, unknown> } }>("listStationDepartures");
+      mockServer.use(handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, window: { ...board.data.window, timetableUntil: null } } })));
       expect(body(await ask({ station: "Schömpingbach Mitte", language }))).toBe(`Pienköckheim Nord: ${language === "de" ? "keine Abfahrten im Zeitfenster." : "no departures in the window."}`);
     });
   }

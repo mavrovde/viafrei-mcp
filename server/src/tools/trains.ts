@@ -18,7 +18,7 @@ import type * as T from "../api/types.js";
 import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
-import { alsoNamed } from "./departure-words.js";
+import { alsoNamed, beyondTimetable } from "./departure-words.js";
 import { stationNamed } from "./named-place.js";
 import { dateFormat } from "../formatters.js";
 
@@ -299,10 +299,11 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
     // train the timetable plans that DB does not carry) is not in the contract: api-gap.md, lane A.
     lines.push(types === null ? c.empty(station, within) : c.emptyOfType(station, within, types), c.stationRead(station, asked[0]!));
   } else {
+    // How far the board was read stands before the trains: they are not all of the time asked.
+    if (readTo !== null) lines.push(cutLine(clockAt(readTo, now, language), null, language));
     lines.push(types === null ? c.head(station, windowText) : c.headOfType(station, windowText, types), ...rows.map((d) => departureLine(d, language, now)));
     // A capped board says so. The board holds only the hours the API fetched, so the count is a floor.
     if (inWindow.length > rows.length) lines.push(c.capped(inWindow.length - rows.length, clockAt(end, now, language), limit, MAX_DEPARTURES));
-    if (readTo !== null) lines.push(cutLine(clockAt(readTo, now, language), null, language));
   }
   const oldest = fresh.map((p) => p.board.data.fetchedAt).filter((x): x is string => x !== null).sort()[0] ?? null;
   // The oldest FRESH board is the answer's time, not the station register read beside it (see above).
@@ -346,7 +347,9 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
     stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]),
   });
   const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""}${alsoNamed(d, language)} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
-  const body = rows.length === 0 ? `${r.data.station.name}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
+  const beyond = beyondTimetable(r.data.window, r.data.station.name, new Date(), language);
+  const board = rows.length === 0 ? `${r.data.station.name}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
+  const body = beyond === undefined || (beyond.whole && rows.length > 0) ? board : beyond.whole ? beyond.text : `${beyond.text}\n${board}`;
   const categories = strs(args["categories"]);
   return toolResult(body, [found, r.meta], language, {
     structured: {

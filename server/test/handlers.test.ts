@@ -2502,6 +2502,8 @@ describe("stations", () => {
       expect(lines.at(-2)).toBe(language === "de" ? "… und 4 weitere im Fenster." : "… and 4 more in the window.");
     });
     it(`get_departures with an empty window (${language})`, async () => {
+      const b = ex<{ window: Record<string, unknown> }>("listStationDepartures");
+      serve("listStationDepartures", { ...b, window: { ...b.window, timetableUntil: null } });
       const r = await call("get_departures", { stop: "Schömpingbach", language });
       // Today's noneInWindow, with the board's window.
       expect(body(r)).toBe(language === "de" ? "Ab Pienköckheim Nord fährt zwischen 02:00 und 03:00 planmäßig nichts ab." : "Nothing is scheduled to leave Pienköckheim Nord between 02:00 and 03:00.");

@@ -198,6 +198,35 @@ export function boardNote(window: { timetableUntil?: string | null; timetableLoa
   return `${live ? w.live : w.plan} ${w.reach}`;
 }
 
+/**
+ * What a board's window asks beyond the loaded timetable: from `timetableUntil` on no planned departure is known, so
+ * nothing found there is never "nothing leaves". `whole`: the window lies beyond it from its start. Undefined where the
+ * timetable covers the window, or the API does not say how far it reaches.
+ */
+export function beyondTimetable(window: { from: string; until: string; timetableUntil?: string | null }, stop: string, now: Date, language: Language): { whole: boolean; text: string } | undefined {
+  const end = window.timetableUntil ?? null;
+  if (end === null || Date.parse(end) >= Date.parse(window.until)) return undefined;
+  const reach = berlinStamp(end, language);
+  if (Date.parse(end) > Date.parse(window.from)) {
+    return { whole: false, text: pick(language, {
+      de: `Der geladene Fahrplan endet am ${reach}, vor dem Ende der gefragten Zeit: Was danach fährt, ist nicht bekannt.`, en: `The loaded timetable ends at ${reach}, before the end of the time asked: what leaves after that is not known.`,
+      ru: `Загруженное расписание заканчивается ${reach}, раньше конца запрошенного времени: что отправляется позже, неизвестно.`, bg: `Зареденото разписание свършва на ${reach}, преди края на питаното време: какво заминава след това, не е известно.`,
+      uk: `Завантажений розклад закінчується ${reach}, раніше кінця запитаного часу: що відправляється пізніше, невідомо.`, ro: `Orarul încărcat se termină la ${reach}, înainte de sfârșitul intervalului cerut: ce pleacă după aceea nu se știe.`,
+      tr: `Yüklü tarife ${reach} itibarıyla, sorulan sürenin sonundan önce bitiyor: bundan sonra ne kalktığı bilinmiyor.`,
+    }) };
+  }
+  const [from, to] = [timeBeside(window.from, now, language), timeBeside(window.until, now, language)];
+  return { whole: true, text: pick(language, {
+    de: `Für die Zeit von ${from} bis ${to} liegen keine Fahrplandaten vor: Der geladene Fahrplan endet am ${reach}. Ob dann etwas ab ${stop} fährt, ist nicht bekannt.`,
+    en: `No timetable data for ${from} to ${to}: the loaded timetable ends at ${reach}. Whether anything leaves ${stop} then is not known.`,
+    ru: `Нет данных расписания на время с ${from} до ${to}: загруженное расписание заканчивается ${reach}. Отправляется ли тогда что-либо от ${stop}, неизвестно.`,
+    bg: `Няма данни от разписанието за времето от ${from} до ${to}: зареденото разписание свършва на ${reach}. Дали тогава нещо заминава от ${stop}, не е известно.`,
+    uk: `Немає даних розкладу на час з ${from} до ${to}: завантажений розклад закінчується ${reach}. Чи відправляється тоді щось від ${stop}, невідомо.`,
+    ro: `Nu există date de orar pentru intervalul ${from} – ${to}: orarul încărcat se termină la ${reach}. Nu se știe dacă atunci pleacă ceva din ${stop}.`,
+    tr: `${from} – ${to} arası için tarife verisi yok: yüklü tarife ${reach} itibarıyla bitiyor. O sırada ${stop} durağından bir şey kalkıp kalkmadığı bilinmiyor.`,
+  }) };
+}
+
 /** Several names in a sentence: "A und B". */
 export function namesList(names: readonly string[], language: Language): string {
   const and = pick(language, { de: " und ", en: " and ", ru: " и ", bg: " и ", uk: " і ", ro: " și ", tr: " ve " });

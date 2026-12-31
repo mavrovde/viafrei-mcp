@@ -18,20 +18,43 @@ import { OPTIONAL_READ_MS, str, type Args, type ToolContext } from "./context.js
 import { landOfPlace } from "./region.js";
 import { aroundText } from "./weather-words.js";
 
-/** The reads that look a place or a source up, or are judged by their own tool: what they bring stands around no place. */
-const LOOKUPS: ReadonlySet<OperationId> = new Set<OperationId>(["resolvePlace", "listPlaces", "getPlacesCoverage", "describeLocation", "listSources", "getDrivingRules", "getWeatherRisk", "listStateWeatherWarnings"]);
+/**
+ * The reads that look a place, a road's name or a source up, bring one thing asked by its own id, start a refresh, or are
+ * judged by their own tool: none of them is a list that could be empty.
+ */
+export const LOOKUPS: ReadonlySet<OperationId> = new Set<OperationId>(["resolvePlace", "listPlaces", "getPlacesCoverage", "describeLocation", "listSources", "getDrivingRules", "getWeatherRisk", "listStateWeatherWarnings",
+  "listMotorways", "getFuelStation", "getChargingSite", "getRoadSituation", "getStationPage", "createRefresh", "getRefresh"]);
 
 /**
  * How many rows an answer lists, whatever read it is: an entry of a list that names its source or its distance, at any
- * depth. An entry that is neither (a part of the answer, a count, a lamp's reason) is looked into.
+ * depth. An entry that is neither (a part of the answer, a count, a lamp's reason) is looked into. A board's rows are
+ * its departures: a stop where nothing leaves is an empty board, not a row.
  */
-function rowsIn(value: unknown): number {
-  if (Array.isArray(value)) return value.reduce((n: number, x: unknown) => n + (x !== null && typeof x === "object" && ("sourceFamily" in x || "distanceM" in x) ? 1 : rowsIn(x)), 0);
+export function rowsIn(value: unknown): number {
+  if (Array.isArray(value)) return value.reduce((n: number, x: unknown) => n + (x !== null && typeof x === "object" && !("departures" in x) && ["sourceFamily", "sourceFamilies", "distanceM"].some((k) => k in x) ? 1 : rowsIn(x)), 0);
   if (value === null || typeof value !== "object") return 0;
+  const board = (value as { departures?: unknown }).departures;
+  if (Array.isArray(board)) return board.length;
   // Sharing stations with nothing to rent are counted, not listed.
   const counted = (value as { stationsInRadius?: unknown }).stationsInRadius;
   return Object.values(value).reduce((n: number, x) => n + rowsIn(x), 0) || (typeof counted === "number" ? counted : 0);
 }
+
+/** Whether an answer around a point found a stop there, with departures or without: the point is covered then. */
+const stopsIn = (data: unknown): boolean => ((data as { stops?: unknown[] } | null)?.stops?.length ?? 0) > 0;
+
+/**
+ * The reads whose rows are the answer. The station search is one only where it is the answer itself: a stop it found is
+ * where the board was read, "no stop near" is the end of it.
+ */
+function answering<R extends { op: OperationId; rows: number }>(own: readonly R[]): readonly R[] {
+  if (!own.some((r) => r.op === "listStations" && r.rows > 0)) return own;
+  const rest = own.filter((r) => r.op !== "listStations");
+  return rest.length === 0 ? own : rest;
+}
+
+/** A tool that says by itself how far its data was read (a train board). */
+const saidItself = (r: CallToolResult): boolean => ["incomplete", "readUntil", "dbTimetables"].some((k) => k in (r.structuredContent ?? {}));
 
 const pointOf = (read: NotedRead): LatLon | undefined => {
   const [lat, lon] = String(read.params["at"] ?? "").split(",").map(Number);
@@ -103,8 +126,9 @@ export async function withCertainty(result: CallToolResult, args: Args, reads: r
   const said = land === undefined ? result : led(result, land);
   // A later page with nothing on it follows one that had rows.
   if (str(args["cursor"]) !== undefined) return said;
-  const nothing = own.length > 0 && own.every((r) => r.rows === 0);
-  const at = near.every((r) => r.rows === 0) && (place?.districtCode ?? null) === null ? near[0]?.at ?? german.map(pointOf)[0] ?? besideRoad : undefined;
+  const judged = answering(own);
+  const nothing = judged.length > 0 && judged.every((r) => r.rows === 0);
+  const at = near.every((r) => r.rows === 0 && !stopsIn(r.data)) && (place?.districtCode ?? null) === null ? near[0]?.at ?? german.map(pointOf)[0] ?? besideRoad : undefined;
   if (at !== undefined) {
     // The answer is there already: a check that fails or takes long leaves it standing, and says that it was not made.
     const { lies, meta } = await whereabouts(at, { ...ctx, api: ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS) }, reads).catch((err: unknown) => {
@@ -118,7 +142,7 @@ export async function withCertainty(result: CallToolResult, args: Args, reads: r
     if (lies === "unknown" && near.length > 0) return led(said, notKnown(language, doubtWords({ why: "place" }, language)), { degraded: true });
   }
   // One read of several that is old or was read in part leaves the empty answer open.
-  const doubt = nothing ? own.map((r) => doubtOf(r.meta, undefined, false, ["partial"])).find((d) => d !== undefined) : undefined;
+  const doubt = nothing && !saidItself(result) ? judged.map((r) => doubtOf(r.meta, undefined, false, ["partial"])).find((d) => d !== undefined) : undefined;
   return doubt === undefined ? said : led(said, notKnown(language, doubtWords(doubt, language)), { degraded: true });
 }
 
