@@ -115,8 +115,8 @@ console.log('release-gate.sh: an annotated tag of main with both versions and gr
         check(`${label}: no`, ask('v1.2.3', good, { runs }).code === 1);
     }
 
-    console.log('night.sh: what a night runs, and what a release asks of it; mutation-repeat.sh: what a repeat judges');
-    for (const t of ['night.test.sh', 'mutation-repeat.test.sh']) {
+    console.log('night.sh: what a night runs, and what a release asks of it; mutation-repeat.sh: what a repeat judges; again.sh: an outside service is asked again');
+    for (const t of ['night.test.sh', 'mutation-repeat.test.sh', 'again.test.sh']) {
         const r = run(t, []);
         check(`${t} passes`, r.code === 0, r.out);
     }
