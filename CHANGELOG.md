@@ -7,6 +7,15 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.27.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.0...v2.27.1) (2026-12-31)
+
+
+### Fixed
+
+* **places:** a station named with its town is found, and the documented examples work ([595d6af](https://github.com/mavrovde/viafrei-mcp/commit/595d6af98bbaf2548df58d3071d5b8bcce65fcdc))
+* **stations:** a stop of the bare name is the town's only where it is known ([b167193](https://github.com/mavrovde/viafrei-mcp/commit/b167193501912a991cf3c24093a5a04bac05a174))
+* **tools:** the schemas' own examples work, and what is held is said ([c35ecc4](https://github.com/mavrovde/viafrei-mcp/commit/c35ecc4735586313d7fd1b1f507edb82c822808d))
+
 ## [2.27.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.26.2...v2.27.0) (2026-12-31)
 
 
