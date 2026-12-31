@@ -695,7 +695,7 @@
           },
           "limit": {
             "default": 5,
-            "description": "How many lines to return, nearest first (1–10, default 5). Places within 50 m that read alike are folded into one line that says how many units it holds; structuredContent.sites has one entry per place of the lines shown, with siteIds naming every record of that place, so it can be longer than limit.",
+            "description": "How many lines to return, nearest first (1–10, default 5). Places within 50 m that read alike are folded into one line that says how many units it holds; structuredContent.sites has one entry per place of the lines shown, so it can be longer than limit.",
             "type": "integer",
             "minimum": 1,
             "maximum": 10
