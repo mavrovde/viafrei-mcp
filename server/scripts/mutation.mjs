@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Mutation testing of the server, StrykerJS over stryker.config.mjs (.github/workflows/mutation.yml). A release judges,
-// before it publishes, the mutants its change can have moved (scripts/mutation-scope.mjs); every mutant is
-// judged once a night (.github/workflows/mutation-nightly.yml), and no release starts that run or waits for it.
+// Mutation testing of the server, StrykerJS over stryker.config.mjs (.github/workflows/mutation.yml). Every mutant is
+// judged once a night (.github/workflows/mutation-nightly.yml); no pull request, release or tag runs any. By hand the
+// mutants a change can have moved are judged alone (plan with a BASE, scripts/mutation-scope.mjs).
 //
 // The plan names, for every shard, the line ranges of its statements and how many mutants Stryker makes of them. A dear
 // statement is cut by its lines (cutStatement): its first piece is the whole of it without the lines of the others. The
@@ -9,8 +9,10 @@
 // never judged one is a refusal and not a pass.
 //
 //   node scripts/mutation.mjs full [DIR]              the whole scope on this machine, floor 70 % (npm run mutation)
-//   node scripts/mutation.mjs plan OUT.json [BASE]    the shards: since the tag BASE, or, without it, of everything (the
-//                                                     nightly run); writes mode=, count=, parallel= and shards= (a JSON
+//   node scripts/mutation.mjs plan OUT.json [BASE] [SINCE]
+//                                                     the shards: since the tag BASE, or, without it, of everything (the
+//                                                     nightly run), whose gather then judges what changed since the commit
+//                                                     SINCE once more by itself, from the same reports, as a changed run; writes mode=, count=, parallel= and shards= (a JSON
 //                                                     list) to $GITHUB_OUTPUT
 //   node scripts/mutation.mjs shard K PLAN.json DIR   judge shard K; DIR gets mutation.json
 //   node scripts/mutation.mjs gather PLAN.json DIR OUT.md
@@ -30,12 +32,12 @@ export const MARGIN = 5;
 /** A changed statement with this many scored mutants and not one detected fails a changed run: nothing tests it. */
 export const UNTESTED = 10;
 /**
- * The shards that run at once (mutation.yml's max-parallel). The account has 20 jobs at a time: a release leaves two, for
- * its other check and a pull request, and the nightly run, which may meet another repository's,
- * leaves twelve.
+ * The shards a change by hand is dealt to at once, and those of a night (mutation.yml's max-parallel). The account has 20
+ * jobs at a time, and no other repository's night runs beside this one: 16 leave room for the suite on later days and a
+ * pull request, and end the night's 200 shards in about 70 minutes.
  */
 export const PARALLEL = 18;
-export const PARALLEL_FULL = 8;
+export const PARALLEL_FULL = 16;
 /**
  * What a shard holds at most, in seconds of mutants as mutation-costs.mjs counts them. A shard needs about 150 s more
  * before its first mutant, and GitHub's slower runner up to 1.7 times as long, so 220 ends within about 10 of the job's
@@ -217,12 +219,13 @@ function missedLine({ f, m }) {
   return `- ${f}:${m.location.start.line}:${m.location.start.column} ${m.mutatorName} ${how}: \`${r.length > 80 ? `${r.slice(0, 77)}...` : r}\``;
 }
 
-function report(plan, { all, rows, need, pass, untested, missed }) {
+function report(plan, { all, rows, need, pass, untested, missed, change }) {
   const line = (name, r) => `| ${name} | ${pct(r.score)} | ${r.killed} | ${r.timeout} | ${r.survived} | ${r.noCoverage} |`;
   return [
     `## Mutation testing (${plan.mode === "full" ? "every mutant" : plan.why}): ${pct(all.score)}, needed ${need.toFixed(2)} % — ${pass ? "pass" : "FAIL"}`,
     "",
     `${plan.shards.length} shards, ${rows.length} files, ${all.killed + all.timeout} of ${all.scored} scored mutants detected (${all.unscored} not scored: compile or runtime errors, ignored).`,
+    ...(change === null ? [] : [`\nBy itself, ${plan.change.why} (${plan.change.changed.length} statements, ${plan.change.judged.length} with those that use them or whose tests changed): ${pct(change.score)}, needed ${change.need.toFixed(2)} % — ${change.pass ? "pass" : "FAIL"}.${plan.change.runner === null ? "" : ` ${plan.change.runner}.`}`]),
     ...(plan.beside ?? []).map((x) => `\nLeft to the nightly run of every mutant: ${x}.`),
     ...untested.map((id) => `\nNothing tests ${id}, which changed: none of its mutants was detected.`),
     "",
@@ -254,6 +257,28 @@ function filesOf(plan, dir) {
   return files;
 }
 
+/**
+ * What a full run holds a change to beside its floor: the statements that changed since the last night that passed, and
+ * those a changed run would judge with them, with the scores their files had then. No mutant is judged twice for it.
+ */
+export function changeOf({ why, scores = {}, runner = null, chosen }) {
+  return { why, scores, runner, changed: chosen.filter((c) => c.why === "changed").map((c) => rangeOf(c.st)), judged: chosen.map((c) => rangeOf(c.st)) };
+}
+
+/** The change of a full run's plan, scored from the reports of that run by the rules of a changed run. */
+function judgeChange(change, files) {
+  const own = new Map();
+  for (const { file, start, end } of change.judged.map(parseRange)) {
+    const there = (files[file]?.mutants ?? []).filter((m) => m.location.start.line >= start && m.location.start.line <= end);
+    own.set(file, [...(own.get(file) ?? []), ...there]);
+  }
+  const rows = [...own].map(([f, mutants]) => [f, tally(mutants)]);
+  const { score } = tally([...own.values()].flat());
+  const need = neededScore(rows, change.scores);
+  const untested = untestedOf(change, files);
+  return { score, need, untested, pass: (score ?? 100) >= need && untested.length === 0 };
+}
+
 /** Scores the shard directories under `dir` as the one run `plan` asked for. */
 export function gather(plan, dir) {
   if (!Array.isArray(plan.shards) || (plan.mode !== "full" && plan.mode !== "changed") || typeof plan.scores !== "object") throw new Refusal("the plan is not a plan");
@@ -267,10 +292,11 @@ export function gather(plan, dir) {
   const planned = plan.shards.reduce((n, s) => n + s.mutants, 0);
   if (all.score === null && (full || planned > 0)) throw new Refusal(`none of the ${planned} planned mutants was scored: each ended in an error or was ignored`);
   const need = full ? FLOOR : neededScore(rows, plan.scores);
-  const untested = full ? [] : untestedOf(plan, files);
-  const pass = (all.score ?? 100) >= need && untested.length === 0;
+  const change = full && plan.change !== undefined ? judgeChange(plan.change, files) : null;
+  const untested = full ? (change?.untested ?? []) : untestedOf(plan, files);
+  const pass = (all.score ?? 100) >= need && untested.length === 0 && (change?.pass ?? true);
   const missed = names.flatMap((f) => files[f].mutants.filter((m) => UNDETECTED.has(m.status)).map((m) => ({ f, m })));
-  return { score: all.score, need, pass, untested, files, md: report(plan, { all, rows, need, pass, untested, missed }) };
+  return { score: all.score, need, pass, untested, change, files, md: report(plan, { all, rows, need, pass, untested, missed, change }) };
 }
 
 function stryker(env) {
@@ -282,14 +308,16 @@ function stryker(env) {
 
 const readPlan = (path) => JSON.parse(readFileSync(resolve(path), "utf8"));
 
-async function planCommand(out, base) {
-  if (!out) throw new Refusal("plan OUT.json [BASE]");
+async function planCommand(out, base, since) {
+  if (!out) throw new Refusal("plan OUT.json [BASE] [SINCE]");
   if (base && !/^v\d+\.\d+\.\d+$/u.test(base)) throw new Refusal(`the base is a release tag vX.Y.Z, not '${base}'`);
+  if (since && (base || !/^[0-9a-f]{40}$/u.test(since))) throw new Refusal(`a full run is told a commit of 40 hex digits to count from, not '${since}'`);
   const scope = scopeSince(base || null);
-  const plan = await planOf(scope);
+  const plan = { ...(await planOf(scope)), ...(since ? { change: changeOf(scopeSince(since)) } : {}) };
   writeFileSync(resolve(out), JSON.stringify(plan));
   const mutants = plan.shards.reduce((n, s) => n + s.mutants, 0);
   console.log(`${plan.mode === "full" ? "every mutant" : "the mutants of a change"} (${plan.why}): ${mutants} mutants of ${scope.chosen.length} statements in ${plan.shards.length} shard(s) of ${plan.shards.map((s) => s.seconds).join(", ")} s`);
+  if (plan.change !== undefined) console.log(`held to more than the floor: ${plan.change.why}, ${plan.change.changed.length} statements changed, ${plan.change.judged.length} judged with them`);
   for (const x of plan.beside) console.log(`left to the nightly run of every mutant: ${x}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `mode=${plan.mode}\ncount=${plan.shards.length}\nparallel=${plan.mode === "full" ? PARALLEL_FULL : PARALLEL}\nshards=${JSON.stringify(plan.shards.map((_, i) => i + 1))}\n`);
   return 0;
@@ -315,13 +343,14 @@ function gatherCommand(planFile, dir, out) {
   writeFileSync(resolve(out), g.md);
   writeFileSync(join(resolve(dir), "mutation.json"), JSON.stringify({ schemaVersion: "2", thresholds: { high: 85, low: FLOOR }, files: g.files }));
   console.log(g.md.split("\n")[0]);
+  if (g.change !== null) console.log(g.md.split("\n").find((l) => l.startsWith("By itself, ")));
   for (const id of g.untested) console.log(`::error::nothing tests ${id}, which changed: none of its mutants was detected`);
   return g.pass ? 0 : 1;
 }
 
 function main([cmd, a, b, c]) {
   if (cmd === "full") return stryker({ MUTATION_REPORT_DIR: a ?? "reports/mutation" });
-  if (cmd === "plan") return planCommand(a, b);
+  if (cmd === "plan") return planCommand(a, b, c);
   if (cmd === "shard") return shardCommand(a, b, c);
   if (cmd === "gather") return gatherCommand(a, b, c);
   throw new Refusal(`unknown command '${cmd ?? ""}': full, plan, shard or gather`);

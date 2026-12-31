@@ -66,7 +66,9 @@ function outOfOrder(text, texts) {
     }
     return undefined;
 }
-const CHECKED = ['gate', 'mutation', 'server-e2e-api'];
+const CHECKED = ['gate', 'server-e2e-api'];
+/** The commands of a heavy test: a night's alone (scripts/night.sh). */
+const HEAVY = ['scripts/mutation.mjs', 'npm run mutation', 'shifted-clock.mjs', 'workflows/mutation.yml'];
 
 /** Everything wrong with the wiring of a set of workflows, one sentence each. */
 function faults(files) {
@@ -74,7 +76,9 @@ function faults(files) {
     const jobs = (name) => new Map([...jobsOf(files[name] ?? '')].map(([id, body]) => [id, body]));
     const textOf = (name, id) => (jobs(name).get(id) ?? []).join('\n');
     for (const [name, text] of Object.entries(files)) {
-        if (name !== 'mutation-nightly.yml' && /^ {2}schedule:/mu.test(text)) out.push(`${name} runs on a schedule`);
+        if (!name.endsWith('-nightly.yml') && /^ {2}schedule:/mu.test(text)) out.push(`${name} runs on a schedule`);
+        const commands = text.replace(/^ *#.*$/gmu, '');
+        if (!name.endsWith('-nightly.yml') && name !== 'mutation.yml') for (const h of HEAVY) if (commands.includes(h)) out.push(`${name} runs a heavy test: ${h}`);
         if (/setup-qemu|linux\/arm64/u.test(text)) out.push(`${name} builds for another platform than linux/amd64`);
         if (text.includes('continue-on-error')) out.push(`${name} carries on after an error`);
     }
@@ -99,9 +103,9 @@ function faults(files) {
 
     // The release: nothing is published before every check has succeeded.
     const pub = jobs('publish.yml');
-    if (outOfOrder(textOf('publish.yml', 'gate'), ['      actions: read ', '      issues: read ', 'scripts/release-gate.sh', 'run: scripts/mutation-night.sh clear']) !== undefined) out.push('publish.yml: the gate does not ask for the release and for a red night');
-    for (const id of ['mutation', 'server-e2e-api']) if (keyOf(pub.get(id) ?? [], 'needs') !== 'gate') out.push(`publish.yml: ${id} does not wait for the gate`);
-    if (!textOf('publish.yml', 'mutation').includes('commit: ${{ needs.gate.outputs.commit }}')) out.push('publish.yml: the mutants are not those of the released commit');
+    if (outOfOrder(textOf('publish.yml', 'gate'), ['      actions: read ', 'scripts/release-gate.sh', 'run: scripts/night.sh clear']) !== undefined) out.push('publish.yml: the gate does not ask for the release and for a red night');
+    if (keyOf(pub.get('server-e2e-api') ?? [], 'needs') !== 'gate') out.push('publish.yml: server-e2e-api does not wait for the gate');
+    if (outOfOrder(textOf('release-please.yml', 'tag'), ['node scripts/ci-gate.mjs "$SHA"', 'run: scripts/night.sh clear', 'git tag -a "$TAG"']) !== undefined) out.push('release-please.yml: tags without asking for CI and the nights');
     for (const id of ['publish', 'image']) {
         const body = pub.get(id) ?? [];
         const needs = listOf(keyOf(body, 'needs'));
@@ -123,34 +127,30 @@ function faults(files) {
     // The mutants: planned once, judged in shards, and a shard that did not succeed is red.
     const gate = jobs('mutation.yml').get('mutation') ?? [];
     if (keyOf(gate, 'if') !== 'always()' || keyOf(gate, 'needs') !== '[plan, shards]') out.push('mutation.yml: the gate does not always judge the plan and the shards');
-    const judge = outOfOrder(gate.join('\n'), ['[[ $PLAN == success ]] ||', '[[ $SHARDS == success || ( $SHARDS == skipped && $COUNT == 0 ) ]] ||', 'name: mutation-plan\n          path: ${{ runner.temp }}', 'pattern: mutation-*', 'scripts/mutation.mjs gather "$RUNNER_TEMP/mutation-plan.json"']);
+    const judge = outOfOrder(gate.join('\n'), ['[[ $PLAN == success ]] ||', '[[ $SHARDS == success || ( $SHARDS == skipped && $COUNT == 0 ) ]] ||', 'name: mutation-plan\n          path: ${{ runner.temp }}', 'pattern: mutation-shard-*\n          merge-multiple: true', 'cp -R "$RUNNER_TEMP/kept/." mutation/', 'scripts/mutation.mjs gather "$RUNNER_TEMP/mutation-plan.json"']);
     if (judge !== undefined) out.push(`mutation.yml: ${judge} is missing or out of order`);
     if (!textOf('mutation.yml', 'shards').includes('if-no-files-found: error')) out.push('mutation.yml: a shard may end without a report');
     if (/^ {2}(?:pull_request|push|workflow_dispatch):/mu.test(files['mutation.yml'] ?? '')) out.push('mutation.yml runs by itself');
-    const plan = outOfOrder(textOf('mutation.yml', 'plan'), ['base=$(scripts/mutation-base.sh "$version" "$REF_TYPE")', '[[ -n $base && $JUDGED =~ ^[0-9]+$ ]] ||', 'exit 0', 'scripts/mutation.mjs plan']);
+    const plan = outOfOrder(textOf('mutation.yml', 'plan'), ['since=$(scripts/night.sh since mutation)', 'SINCE: ${{ steps.since.outputs.commit }}', 'if [[ -n $REPEAT ]] && scripts/mutation-repeat.sh "$REPEAT" "$FROM" mutation-plan; then exit 0; fi', 'scripts/mutation.mjs plan mutation-plan/mutation-plan.json "" "$SINCE" |', 'path: mutation-plan/']);
     if (plan !== undefined) out.push(`mutation.yml: ${plan} is missing or out of order`);
+    if (!textOf('mutation.yml', 'shards').includes('"mutation-shard/mutation-shard-$SHARD"')) out.push('mutation.yml: a shard alone would lose its folder');
 
-    // Before the tag: the release's own pull request has its mutants judged, and only a green run of that is taken for the tag.
-    const early = files['mutation-release.yml'] ?? '';
-    if (!early.includes('\non:\n  pull_request:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-release.yml: does not run on the pull request of a release and by hand alone');
-    const mutants = jobs('mutation-release.yml').get('mutation') ?? [];
-    if (keyOf(mutants, 'if') !== "github.event_name == 'workflow_dispatch' || (startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)") out.push('mutation-release.yml: runs for another pull request than release-please\'s');
-    if (!mutants.join('\n').includes('    uses: ./.github/workflows/mutation.yml\n    with:\n      commit: ${{ github.event.pull_request.head.sha || github.sha }}\n      parallel: 10')) out.push('mutation-release.yml: does not judge the proposal\'s own commit, ten shards at a time');
-    const seal = jobs('mutation-release.yml').get('judged') ?? [];
-    if (keyOf(seal, 'needs') !== 'mutation' || keyOf(seal, 'if') !== '' || !seal.join('\n').includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}') || !seal.join('\n').includes('name=mutants-$BASE-$tree')) out.push('mutation-release.yml: a tree is called judged before its mutants were');
-    if (outOfOrder(textOf('publish.yml', 'gate'), ['run: scripts/release-gate.sh', 'base=$(scripts/mutation-base.sh "v$VERSION" tag)', 'scripts/tree-green.sh "$(git rev-parse "$COMMIT^{tree}")" "mutants-$base" mutation-release.yml']) !== undefined || !textOf('publish.yml', 'mutation').includes('judged: ${{ needs.gate.outputs.judged }}')) out.push('publish.yml: takes other mutants than those judged on its own tree');
-    if (!read('scripts/approve-release-runs.sh').includes(`"${/^name: (.+)$/mu.exec(early)?.[1] ?? '?'}"`)) out.push('approve-release-runs.sh: does not wait for the mutants of the release');
-
-    // Every mutant once a night, by one schedule and by hand, and by no release; one job alone may write, and issues only.
+    // The night: one schedule and by hand, whole or the red parts of a run; every part, and a report that waits for all.
     const night = files['mutation-nightly.yml'] ?? '';
-    if (!night.includes('\non:\n  schedule:\n    - cron: "47 1 * 1-3,11,12 *" # UTC, November to March\n    - cron: "47 0 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
-    if (!textOf('mutation-nightly.yml', 'question').includes('scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"')) out.push('mutation-nightly.yml: does not ask whether main has changed');
-    if (!textOf('mutation-nightly.yml', 'mutation').includes("    if: needs.question.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml")) out.push('mutation-nightly.yml: does not judge every mutant when it must');
+    if (!night.includes('\non:\n  schedule:\n    - cron: "47 1 * 1-3,11,12 *" # UTC, November to March\n    - cron: "47 0 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n    inputs:\n      repeat:\n')) out.push('mutation-nightly.yml: does not run once a night and by hand alone');
+    if (!night.includes("run-name: Mutation nightly${{ inputs.repeat && format(', repeats run {0}', inputs.repeat) || '' }}\n")) out.push('mutation-nightly.yml: a repeat does not name the run it repeats');
+    if (!night.includes('\nconcurrency:\n  group: mutation-nightly\n  cancel-in-progress: false\n')) out.push('mutation-nightly.yml: a repeat does not wait for the run it repeats');
+    if (!textOf('mutation-nightly.yml', 'question').includes('scripts/night.sh plan mutation later-days | tee -a "$GITHUB_OUTPUT"')) out.push('mutation-nightly.yml: does not ask what to run');
+    if (!textOf('mutation-nightly.yml', 'mutation').includes(`    if: contains(needs.question.outputs.parts, '"mutation"')\n`) || !textOf('mutation-nightly.yml', 'mutation').includes('    uses: ./.github/workflows/mutation.yml')) out.push('mutation-nightly.yml: does not judge every mutant when it must');
     const later = textOf('mutation-nightly.yml', 'later-days');
-    if (!later.includes("    if: needs.question.outputs.run == 'true'\n") || [5, 70, 400].some((days) => !later.includes(`run: node server/scripts/shifted-clock.mjs ${String(days)}\n`) && !later.trimEnd().endsWith(`run: node server/scripts/shifted-clock.mjs ${String(days)}`))) out.push('mutation-nightly.yml: does not run the tests on later days');
+    if (!later.includes(`    if: contains(needs.question.outputs.parts, '"later-days"')\n`) || [5, 70, 400].some((days) => !new RegExp(`run: node server/scripts/shifted-clock\\.mjs ${String(days)}$`, 'mu').test(later))) out.push('mutation-nightly.yml: does not run the tests on later days');
+    // A part is a job whose name ends in ": PART".
+    if (!later.includes(': later-days"\n') || !gate.join('\n').includes('    name: "Mutation testing: mutation"\n')) out.push('a part of the night does not carry its name, so a repeat would run it again');
     const red = textOf('mutation-nightly.yml', 'report');
-    if (!red.includes("    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && (needs.mutation.result != 'success' || needs.later-days.result != 'success'))) }}\n") || !red.includes('run: scripts/mutation-night.sh report')) out.push('mutation-nightly.yml: a red night opens no issue');
-    if ((night.match(/: write/gu) ?? []).length !== 1 || !red.includes('      issues: write ')) out.push('mutation-nightly.yml: more than the report may write');
+    if (!red.includes("    needs: [question, mutation, later-days]\n    if: ${{ always() && github.ref == 'refs/heads/main' }}\n") || !red.includes('          RESULTS: question=${{ needs.question.result }} mutation=${{ needs.mutation.result }} later-days=${{ needs.later-days.result }}\n') || !red.includes('run: scripts/night.sh report')) out.push('mutation-nightly.yml: a red night opens no issue');
+    if ((night.match(/: write/gu) ?? []).length !== 2 || !red.includes('      issues: write ') || !red.includes('      actions: write ')) out.push('mutation-nightly.yml: more than the report may write');
+    // GitHub calls a command without a name "Run <its first line>", and night.sh would read "Run scripts/x" as an action.
+    for (const name of ['mutation-nightly.yml', 'mutation.yml']) if (/^ {6}- run:/mu.test(files[name] ?? '')) out.push(`${name}: a command has no name`);
     for (const [name, text] of Object.entries(files)) if (/gh workflow run mutation/u.test(text.replace(/^ *#.*$/gmu, ''))) out.push(`${name} starts the run of every mutant`);
     return out;
 }
@@ -174,29 +174,32 @@ console.log('the wiring of CI and the release');
         ['a result that judges nothing', 'before every job was judged', plant('ci.yml', 'run: scripts/needs-green.sh', 'run: true')],
         ['a pull request that may skip', 'a pull request may skip', plant('ci.yml', "        if: github.event_name == 'push'\n", '')],
         ['the leak sweep gone', 'does not run check-leaks.mjs --history', plant('ci.yml', 'node scripts/check-leaks.mjs --history', 'true')],
-        ['npm past the mutants', 'publish goes on without a successful mutation', plant('publish.yml', "needs.mutation.result == 'success'", "needs.mutation.result != 'failure'")],
         ['the image past the real API', 'image goes on without a successful server-e2e-api', plant('publish.yml', /(name: Start the image[^]*?needs\.server-e2e-api\.result) == 'success'/u, "$1 != 'failure'")],
         ['a switch round a check', 'a way round its checks', plant('publish.yml', "needs.server-e2e-api.result == 'success' }}", "needs.server-e2e-api.result == 'success' || vars.SKIP }}")],
         ['the release not asked for', 'does not ask for the release', plant('publish.yml', 'run: scripts/release-gate.sh', 'run: true')],
-        ['a release over a red night', 'for a red night', plant('publish.yml', 'run: scripts/mutation-night.sh clear', 'run: true')],
+        ['a release over a red night', 'for a red night', plant('publish.yml', 'run: scripts/night.sh clear', 'run: true')],
+        ['a tag over a red night', 'CI and the nights', plant('release-please.yml', 'run: scripts/night.sh clear', 'run: true')],
+        ['mutants in a release', 'publish.yml runs a heavy test', plant('publish.yml', '        run: npm run test:e2e:api', '        run: npm run mutation')],
+        ['mutants on a pull request', 'ci.yml runs a heavy test', plant('ci.yml', '      - run: npm run typecheck\n', '      - run: node scripts/mutation.mjs full\n')],
         ['a release that starts every mutant', 'publish.yml starts the run', plant('publish.yml', 'gh workflow run image.yml', 'gh workflow run mutation-nightly.yml')],
         ['a second time a night', 'once a night', plant('mutation-nightly.yml', '* 4-10 *', '* * *')],
-        ['a night that does not ask', 'whether main has changed', plant('mutation-nightly.yml', 'mutation-night.sh needed', 'mutation-night.sh other')],
-        ['a night without mutants', 'when it must', plant('mutation-nightly.yml', "outputs.run == 'true'\n", "outputs.run == 'false'\n")],
-        ['a night without the later days', 'on later days', plant('mutation-nightly.yml', 'shifted-clock.mjs 400', 'shifted-clock.mjs 4')],
-        ['a red later day nobody hears of', 'opens no issue', plant('mutation-nightly.yml', " || needs.later-days.result != 'success'", '')],
+        ['a night that does not ask', 'what to run', plant('mutation-nightly.yml', 'night.sh plan mutation', 'night.sh plan')],
+        ['a night without mutants', 'when it must', plant('mutation-nightly.yml', `'"mutation"')`, `'"none"')`)],
+        ['a repeat nobody can follow', 'does not name the run', plant('mutation-nightly.yml', ', repeats run {0}', ', again {0}')],
+        ['a repeat beside its run', 'does not wait for the run', plant('mutation-nightly.yml', 'cancel-in-progress: false', 'cancel-in-progress: true')],
+        ['a part without its name', 'would run it again', plant('mutation.yml', 'name: "Mutation testing: mutation"', 'name: Mutation testing')],
+        ['a red later day nobody hears of', 'opens no issue', plant('mutation-nightly.yml', ' later-days=${{ needs.later-days.result }}', '')],
+        ['a second right to write', 'more than the report', plant('mutation-nightly.yml', '  actions: read # the earlier', '  actions: write # the earlier')],
+        ['a command without a name', 'a command has no name', plant('mutation-nightly.yml', '      - name: 5 days later\n        run:', '      - run:')],
+        ['a night that does not judge the change by itself', 'missing or out of order', plant('mutation.yml', 'mutation-plan.json "" "$SINCE"', 'mutation-plan.json')],
+        ['a shard whose folder is lost', 'lose its folder', plant('mutation.yml', '"mutation-shard/mutation-shard-$SHARD"', 'mutation-shard')],
+        ['a repeat that forgets what passed', 'missing or out of order', plant('mutation.yml', 'cp -R "$RUNNER_TEMP/kept/." mutation/', 'true')],
+        ['a night without the later days', 'on later days', plant('mutation-nightly.yml', 'shifted-clock.mjs 400', 'shifted-clock.mjs 40')],
         ['a red night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', 'always() && github.ref', 'success() && github.ref')],
         ['a cancelled night nobody hears of', 'opens no issue', plant('mutation-nightly.yml', 'always() && github.ref', '!cancelled() && github.ref')],
         ['a gate that cannot read the nights', 'for a red night', plant('publish.yml', '      actions: read # CI', '      actions: none # CI')],
-        ['a second right to write', 'more than the report', plant('mutation-nightly.yml', '  actions: read # the jobs', '  actions: write # the jobs')],
         ['the mutants started by hand past the night', 'runs by itself', plant('mutation.yml', '  workflow_call:\n', '  workflow_dispatch:\n  workflow_call:\n')],
-        ['a release whose mutants nobody judges before the tag', 'on the pull request of a release', plant('mutation-release.yml', '  pull_request:\n    branches: [main]\n', '')],
-        ['the mutants of every pull request', "than release-please's", plant('mutation-release.yml', "startsWith(github.head_ref, 'release-please--') && ", '')],
-        ['the mutants of the merge and not of the proposal', "the proposal's own commit", plant('mutation-release.yml', '      commit: ${{ github.event.pull_request.head.sha || github.sha }}', '      commit: ${{ github.sha }}')],
-        ['a red run that is called judged', 'before its mutants were', plant('mutation-release.yml', '    needs: mutation\n', '    if: always()\n    needs: mutation\n')],
-        ['mutants judged on another tree', 'judged on its own tree', plant('publish.yml', '"$COMMIT^{tree}"', '"origin/main^{tree}"')],
         ['a plan looked for in a folder that one artifact alone does not get', 'missing or out of order', plant('mutation.yml', '"$RUNNER_TEMP/mutation-plan.json" mutation mutation-report.md', 'mutation/mutation-plan/mutation-plan.json mutation mutation-report.md')],
-        ['a word taken for a run', 'missing or out of order', plant('mutation.yml', '&& $JUDGED =~ ^[0-9]+$ ', '')],
         ['the tarball gate after the publish', 'out of order', plant('publish.yml', 'npm run check:tarball -- "${{ steps.pack.outputs.tarball }}"', 'true')],
         ['the image pushed before the scan', 'out of order', plant('image.yml', 'run: scripts/image-scan.sh viafrei-mcp:check', 'run: true')],
         ['an image without this release\'s checks', 'the release and its checks', plant('image.yml', 'run: scripts/release-checks.sh "$GITHUB_REF_NAME"', 'run: true')],
@@ -213,6 +216,13 @@ console.log('the wiring of CI and the release');
     const at = (path, ref) => re.test(`https://github.com/${path}@${ref}`);
     check('the signing identity is image.yml of this repository on a release tag, nothing else', at('mavrovde/viafrei-mcp/.github/workflows/image.yml', 'refs/tags/v2.7.0')
         && !at('mavrovde/viafrei-mcp/.github/workflows/ci.yml', 'refs/tags/v2.7.0') && !at('mavrovde/viafrei-mcp/.github/workflows/image.yml', 'refs/heads/main') && !at('someone/viafrei-mcp/.github/workflows/image.yml', 'refs/tags/v2.7.0'), identity);
+}
+
+console.log('the repeat of a night takes as many machines as the night');
+{
+    const night = /^export const PARALLEL_FULL = (\d+);$/mu.exec(read('server/scripts/mutation.mjs'))?.[1];
+    const repeat = /^ {2}echo "parallel=(\d+)"$/mu.exec(read('scripts/mutation-repeat.sh'))?.[1];
+    check('mutation-repeat.sh writes PARALLEL_FULL of mutation.mjs', night !== undefined && night === repeat, `${String(repeat)} and ${String(night)}`);
 }
 
 console.log('ci-gate.mjs: green only on a completed success of a trusted run on exactly the commit');

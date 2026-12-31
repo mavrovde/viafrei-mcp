@@ -3,17 +3,14 @@
 # pushes starts it too, and so does gh workflow run publish.yml --ref vX.Y.Z.
 #
 #   1. gate: an annotated tag of main, both versions equal to it, CI green on its
-#      commit (scripts/release-gate.sh), and no issue of a red night open
-#      (scripts/mutation-night.sh clear). CI has tested exactly these files, the image
-#      included, so nothing of it is repeated here;
-#   2. mutation and server-e2e-api, at once: the mutants the change can have moved,
-#      and the server against the real API. The mutants were judged before the tag on
-#      the release's pull request (mutation-release.yml): a green run there on exactly
-#      this tree, against the same published release, counts, and else they are judged here;
-#   3. publish (npm) and image (image.yml on the tag), at once, and only after both:
+#      commit (scripts/release-gate.sh), and no night is red (scripts/night.sh
+#      clear). CI has tested exactly these files, the image included, so nothing
+#      of it is repeated here;
+#   2. server-e2e-api: the server against the real API;
+#   3. publish (npm) and image (image.yml on the tag), at once, and only after it:
 #      a job of 2 that failed, was skipped or cancelled stops them;
 #   4. release-page, once npm serves the version.
-# Every mutant is judged once a night (mutation-nightly.yml), and by no release.
+# The mutants are judged once a night (mutation-nightly.yml), and by no release.
 # The MCP Registry and Smithery list the LIVE server, so they follow the deploy
 # (version-sync.yml).
 #
@@ -68,11 +65,9 @@ jobs:
     permissions:
       contents: read
       actions: read # CI's runs on the commit, and the newest night on main
-      issues: read # the issue of a red night
     outputs:
       version: ${{ steps.gate.outputs.version }}
       commit: ${{ steps.gate.outputs.commit }}
-      judged: ${{ steps.judged.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,33 +80,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: scripts/release-gate.sh
-      - name: No red night is open
+      - name: No night is red
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: scripts/mutation-night.sh clear
-      - name: Were its mutants judged on the release's pull request?
-        id: judged
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ steps.gate.outputs.version }}
-          COMMIT: ${{ steps.gate.outputs.commit }}
-        run: |
-          set -euo pipefail
-          base=$(scripts/mutation-base.sh "v$VERSION" tag)
-          [[ -n $base ]] || { echo "no published release to count from: judged here"; exit 0; }
-          scripts/tree-green.sh "$(git rev-parse "$COMMIT^{tree}")" "mutants-$base" mutation-release.yml
-
-  mutation:
-    name: Mutation
-    needs: gate
-    permissions:
-      contents: read
-    uses: ./.github/workflows/mutation.yml
-    with:
-      commit: ${{ needs.gate.outputs.commit }}
-      judged: ${{ needs.gate.outputs.judged }}
+        run: scripts/night.sh clear
 
   # The MCP server against the REAL API before anything is published: the
   # viafrei-api release server/api.pin names (its published image), on the
@@ -292,10 +265,9 @@ jobs:
 
   publish:
     name: npm
-    needs: [gate, mutation, server-e2e-api]
-    # Written out, because the shards of a change that moves no mutant are skipped and a skipped ancestor would skip
-    # this job: each check itself must have succeeded, never been skipped.
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.mutation.result == 'success' && needs.server-e2e-api.result == 'success' }}
+    needs: [gate, server-e2e-api]
+    # Written out: each check itself must have succeeded, never been skipped.
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.server-e2e-api.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -348,8 +320,8 @@ jobs:
 
   image:
     name: Start the image (image.yml on the tag)
-    needs: [gate, mutation, server-e2e-api]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.mutation.result == 'success' && needs.server-e2e-api.result == 'success' }}
+    needs: [gate, server-e2e-api]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.server-e2e-api.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -2,13 +2,13 @@
 # approve-release-runs.sh BRANCH
 #
 # The release pull request is opened by github-actions[bot], and GitHub holds
-# its pull_request runs (CI, and the mutants of the release) as
+# its pull_request run (CI) as
 # "action_required" until they are approved. Branch protection reads only the
 # check runs of those pull_request runs, so this script approves them. The
 # shape of viafrei-api's script of the same name.
 #
 # It reads the runs on the branch's head commit (actions/runs?head_sha=...),
-# asking again until both of them are there: GitHub can take minutes
+# asking again until it is there: GitHub can take minutes
 # to list the runs of a new pull request. It approves every pull_request run
 # on that commit that waits for approval, and fails when one of them is missing
 # by the deadline, APPROVE_WAIT_S seconds (default 600) after the start: no
@@ -33,7 +33,7 @@ while :; do
   if runs=$(gh api "repos/$GH_REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=100" \
     --jq '[.workflow_runs[] | {id, name, status, conclusion}]' 2>"$errf"); then
     last_err=""
-    missing=$(jq -r '["CI", "Mutation of the release"] - map(.name) | join(" and of ")' <<<"$runs")
+    missing=$(jq -r '["CI"] - map(.name) | join(" and of ")' <<<"$runs")
     [[ -z $missing ]] && break
   else
     last_err=$(tail -n 1 "$errf")

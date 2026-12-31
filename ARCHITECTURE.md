@@ -47,7 +47,7 @@ here) or a data fault (an issue against the API).
 
 - `server/`: unit tests on the API mocked from its contract's examples (MSW),
   end-to-end tests over Streamable HTTP against a mock of the same contract, and
-  mutation testing in every release (`server/scripts/mutation.mjs`).
+  mutation testing once a night (`server/scripts/mutation.mjs`).
 - Root: the bridge's tests, the packaging and leak gates, the catalogue, docs
   and version checks, each with its own self-test.
 - No test calls a live provider.
@@ -55,7 +55,7 @@ here) or a data fault (an issue against the API).
 ## Releases
 
 One version line for the bridge and the server. release-please writes each
-release's CHANGELOG block; the tag runs the publish chain: the mutation run, the
+release's CHANGELOG block; the tag runs the publish chain: the
 run against the real API, npm with provenance, the signed container image
 `ghcr.io/mavrovde/viafrei-mcp:<version>`, and the registry listings.
 

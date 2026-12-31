@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
-import { FLOOR, MARGIN, PARALLEL, Refusal, SHARD_S, STATIC_CEILING, STATIC_MAX, UNTESTED, WAVE_S, cutStatement, gather, judgedNow, mutantsOf, neededScore, parseRange, planOf, shardsFor } from "./mutation.mjs";
+import { FLOOR, MARGIN, PARALLEL, Refusal, SHARD_S, STATIC_CEILING, STATIC_MAX, UNTESTED, WAVE_S, changeOf, cutStatement, gather, judgedNow, mutantsOf, neededScore, parseRange, planOf, shardsFor } from "./mutation.mjs";
 import { COSTS_FILE, RUNNER, SERVER, affected, inScope, runnerChanged, runnerPackages, scopeSince, secondsOf, statementsOf } from "./mutation-scope.mjs";
 import { SKIPPED } from "./mutation-skip.mjs";
 import { costsOf, plannedLines } from "./mutation-costs.mjs";
@@ -200,6 +200,17 @@ console.log("the gather");
   const hidden = { ...base, changed: ["src/b.ts:1-9"] };
   const r = judge(hidden, good);
   check(`a changed statement of ${UNTESTED} mutants that no test notices is red, and named`, r.pass === false && r.untested.join() === "src/b.ts:1-9" && r.md.includes("Nothing tests src/b.ts:1-9"));
+  // a night: every mutant against the floor, and the change since the last one by itself, from the same reports
+  const st = (file, start, end) => ({ file, start, end });
+  const night = (chosen, scores = { "src/a.ts": 80, "src/b.ts": 80 }) => ({ ...base, mode: "full", change: changeOf({ why: "the change since x", scores, chosen }) });
+  const whole = [{ "src/a.ts": many(20, "Killed") }, { "src/a.ts": many(10, "Killed", 12), "src/b.ts": [...many(4, "Killed", 2), ...many(6, "Survived", 3)] }];
+  check("a night without a change is held to the floor alone", judge(night([]), whole).pass === true && judge({ ...base, mode: "full" }, whole).change === null);
+  const worse = judge(night([{ st: st("src/b.ts", 1, 9), why: "changed" }]), whole);
+  check("a night whose whole passes is red for a change below its files' last score", worse.score > FLOOR && worse.pass === false && worse.change.score === 40 && worse.change.need === FLOOR && worse.md.includes("By itself, the change since x (1 statements"), JSON.stringify(worse.change ?? worse.refused));
+  check("…and passes where the file scored no better before", judge(night([{ st: st("src/b.ts", 1, 9), why: "changed" }], { "src/b.ts": 44 }), whole).pass === true);
+  const silent = judge(night([{ st: st("src/a.ts", 1, 9), why: "changed" }, { st: st("src/b.ts", 1, 9), why: "changed" }]), good);
+  check("a changed statement nothing tests makes the night red, and is named", silent.pass === false && silent.untested.join() === "src/b.ts:1-9" && silent.md.includes("Nothing tests src/b.ts:1-9"), JSON.stringify(silent.refused ?? silent.untested));
+  check("a statement that only uses what changed is judged, not called untested", judge(night([{ st: st("src/b.ts", 1, 9), why: "uses x, which changed" }], { "src/b.ts": 0 }), good).pass === true);
   check("a range is read, and nothing else is one", parseRange("src/x.ts:3-40").end === 40 && (() => { try { parseRange("src/x.ts"); return false; } catch { return true; } })());
   rmSync(dir, { recursive: true, force: true });
 }

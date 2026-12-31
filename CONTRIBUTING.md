@@ -44,7 +44,7 @@ operation only once the API's own `/v1/openapi.json` lists it.
 `npm run check:operations` fails when the generated operation table is stale. The pre-release job in `publish.yml` runs the same
 end-to-end checks against the real API release `server/api.pin` names.
 
-#### Mutation testing: every release, before its tag; no other pull request
+#### Mutation testing: once a night
 
 Coverage shows which lines ran, not whether a test would notice a wrong
 answer. StrykerJS (vitest runner, `server/stryker.config.mjs`) changes one
@@ -54,13 +54,10 @@ kill. The scope is every `.ts` file under `server/src` except the generated ones
 
 | Run | When | Red |
 |---|---|---|
-| changed | release-please's pull request, whenever its content changes (`mutation-release.yml`), so a red one costs no version; by hand on any branch (`gh workflow run mutation-release.yml --ref <branch>`). `publish.yml` takes a green run on exactly the tag's tree, counted from the same published release, and else judges them itself before anything is published | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
-| full | once a night on `main` (`mutation-nightly.yml`), unless that commit passed already, or by hand (`gh workflow run mutation-nightly.yml --ref main`); no release starts it or waits for it | below 70 %; above it a survivor is listed and turns nothing red. A red night opens one issue or comments it, and no release goes on while it is open (`scripts/mutation-night.sh`) |
+| full | once a night on `main` (`mutation-nightly.yml`), or by hand | below 70 %; or, for what changed since the last night that passed, judged by itself from the same reports, what is red in the row below. Any other survivor is listed and turns nothing red |
+| changed | by hand only, on this machine (below) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
 
-The release gate also refuses when the newest completed full run on `main` is
-older than 48 hours or there is none, and when it did not succeed and its report
-job did not either. Before the first night, and after nights that did not run,
-start one by hand; the refusal says how.
+No pull request, release or tag runs a mutant.
 
 The server's tests start at a fixed moment (`server/test/suite-clock.ts`), so
 they say the same on every day. The same night runs them with that moment 5, 70
@@ -72,7 +69,7 @@ A changed run judges the top-level statements that changed since the last
 published release, those that use a changed one by name, and those a changed
 test names (`server/scripts/mutation-scope.mjs`, whose head also says what it
 cannot see). A change of the runner judges everything. The plan deals the
-statements over at most 18 shards at a time (10 on a release's pull request, 8 at night) by what they cost
+statements over shards, of which the night runs 16 at a time, by what they cost
 (`server/scripts/mutation-costs.json`) and counts the mutants of each; the
 **Mutation testing** job refuses a report that does not hold exactly those, so a
 shard that skipped or lost one is red. The job summary holds the score per file
@@ -93,6 +90,42 @@ node scripts/mutation.mjs gather plan.json mut report.md  # score the shards as 
 Stryker mutates the files in place (a test reads the repository's
 `catalogue.json` above `server/`), so run shards one after another locally;
 if a run is killed hard, `git status` shows the mutant it left behind.
+
+#### What runs at night
+
+Heavy tests run once a night on `main` and nowhere else.
+
+| Workflow | Berlin time | Runs | Machines at once | About |
+|---|---|---|---|---|
+| `mutation-nightly.yml` | 02:47 | every mutant (part `mutation`) and the suite 5, 70 and 400 days later (part `later-days`) | 17 | 70 min, by its shards of 31 December 2026 dealt to 16 machines; not yet run so |
+
+GitHub may start a scheduled run up to 45 minutes late. The account's 20 jobs are
+shared by several repositories, whose nights follow one another:
+viafrei-database 00:37, viafrei-mcp 02:47, viafrei-api 05:17.
+
+`scripts/night.sh` decides (`scripts/night.test.sh`), for every workflow named
+`*-nightly.yml`:
+
+- A night is left out, and counts as green, when the newest run passed and judged
+  every part on this very commit.
+- What was cut by its time limit, or lost its machine, is repeated once by
+  itself: of the mutants the shards that left no report
+  (`scripts/mutation-repeat.sh`).
+- A red night opens one issue, "The night is red: Mutation nightly", or comments
+  it while it is open. The next green run closes it.
+- **A red night stops every release**, and so does one that did not run for 48
+  hours or never ran. There is no exception. Repair it on `main`, repeat its red
+  parts there, and release then:
+  `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
+- A finding is not repeated away: on its own commit the repeat is refused. (A whole
+  night by hand, and GitHub's own "Re-run", judge everything or the failed jobs
+  anew and are not refused.) On any
+  other commit the part `mutation` judges every mutant again, for lines and tests
+  may have moved.
+
+A green night speaks for the commit it ran on. A release may hold changes merged
+since, which no night has seen yet; the next one judges them, and a finding then
+stops the release after.
 
 ## Running it
 
@@ -157,10 +190,13 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
    this: its test only proves that the generated town lists were not edited by
    hand, not that the register has not moved on. Where it fails, rerun the script
    as its header says and merge that change first. Then merge the release pull
-   request with a merge commit once CI is green. Nothing else is needed by hand.
+   request with a merge commit once CI is green **and no night is red** (no issue
+   "The night is red" is open, and the newest night on `main` is younger than 48
+   hours): the `tag` job refuses otherwise, and the release commit is on `main`
+   by then.
 3. **Tag.** On that merge's CI success, release-please writes a draft release,
    and the `tag` job checks CI passed on the release commit
-   (`scripts/ci-gate.mjs`), pushes the annotated tag `vX.Y.Z` on it, and
+   (`scripts/ci-gate.mjs`) and no night is red (`scripts/night.sh clear`), pushes the annotated tag `vX.Y.Z` on it, and
    dispatches `publish.yml` **on the tag**. A tag pushed with
    `GITHUB_TOKEN` starts no workflow, so the dispatch is what starts the release;
    it runs on the tag (viafrei-api dispatches on `main`) so npm provenance and the
@@ -170,10 +206,10 @@ shape of viafrei-api's pipeline; where this repository differs, the step says wh
 4. **Release** (`publish.yml`, named `Release`; the file name stays because npm's
    trusted publisher is bound to it). The gate first: an annotated tag of `main`,
    both versions equal to it, CI green on its commit (`scripts/release-gate.sh`),
-   no issue of a red night open (`scripts/mutation-night.sh clear`).
+   no night red (`scripts/night.sh clear`).
    CI has tested exactly these files, so its
-   tests are not repeated. Then, side by side, the mutants of the change and the
-   server against the real API. Only when both have succeeded, again side by side:
+   tests are not repeated. Then the server against the real API. Only when that has
+   succeeded, side by side:
    `npm` (audit, the leak sweep over every ref, the pack, the gate on that exact
    tarball, `npm publish --provenance`, the read-back) and `image`, which
    dispatches `image.yml` on the tag (its own gate, the build for linux/amd64, the
@@ -206,16 +242,25 @@ reports it and judges only the newest tag.
 - *CI still running or red on the release commit* (`tag`, `npm` or `image`
   gate): once CI on that commit has finished green, re-run the failed job
   (`gh run rerun <run id> --failed`).
-- *Mutation or e2e red* (nothing packed): an outage is re-run; a real
+- *E2e red* (nothing packed): an outage is re-run; a real
   finding is fixed on `main`, which makes the next release pull request. The
   stopped tag is then abandoned.
 - *npm failed after its checks*: re-run the failed jobs of that Release run, or
   `gh workflow run publish.yml --ref vX.Y.Z`.
 - *Image or release page failed*: `gh workflow run image.yml --ref vX.Y.Z`, or
   `gh workflow run release-page.yml -f tag=vX.Y.Z`.
-- *Nightly mutation run red*: the gate refuses with the number of
-  its issue. Repair the test on `main`, close the issue, and re-run the failed
-  job; no second full run is needed.
+- *A night is red* (the `tag` job refuses and names the run, before the tag
+  exists). What was at fault decides:
+  - *Only a test, or the machine.* Repair the test on `main`, repeat the red parts
+    there ("What runs at night"), and once that is green re-run the failed job: the
+    program of the release commit is the one the night passed.
+  - *The program.* Do not re-run the job: it would tag the old commit, with the
+    fault in it, behind a green gate. A pull request repairs the program and
+    reverts the release commit (the versions, `CHANGELOG.md`, the manifest,
+    `API.md` and `README.md`), and the draft release is deleted by hand: without
+    the tag of the manifest's version, release-please reads the whole history and
+    proposes a wrong version. After the merge repeat the red parts. The next
+    proposal is the same version again, with the repair in it.
 - *A listing failed*: dispatch it with `version`, or dispatch Version sync again.
 - *Version sync red, STUCK*: the newest tag is not on npm; the message names the
   command above.
