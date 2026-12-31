@@ -31,7 +31,7 @@ export const CASES = [
   ...["Bahnhofstraße 12, 36037 Fulda", "Bahnhofstraße 12, Fulda"].map((query) => ({ tool: "find_address", args: { query } })),
   // Places of interest
   { tool: "find_poi", args: { name: "adesso", in: "Dortmund" } },
-  { tool: "find_poi", args: { name: "adesso SE" } },
+  ...["Bosch", "Robert Bosch GmbH"].map((name) => ({ tool: "find_poi", args: { name } })),
   ...["Apotheke", "pharmacy", "trade fair"].map((name) => ({ tool: "find_poi", args: { name, near: "Köln" } })),
   { tool: "find_poi", args: { name: "Rathaus", in: "Fulda" } },
   // Charging
@@ -42,7 +42,7 @@ export const CASES = [
   { tool: "get_train_departures", args: { station: "Frankfurt (Main) Hbf", limit: 1 } },
   { tool: "get_train_departures", args: { station: "Hauptbahnhof" }, expect: "refusal" },
   { tool: "get_train_departures", args: { station: "Köln central station", limit: 1 }, holds: ["central station"] },
-  ...["Fulda, Bahnhof", "München, Marienplatz", "Köln, Hbf", "Hamburg, Rathausmarkt"].map((stop) => ({ tool: "get_departures", args: { stop, limit: 1 } })),
+  ...["Fulda, Bahnhof", "München, Marienplatz", "Köln, Hbf", "Hamburg, Rathausmarkt", "Neumarkt Köln", "Neumarkt, Köln"].map((stop) => ({ tool: "get_departures", args: { stop, limit: 1 } })),
   ...["Bahnhof", "Hauptbahnhof"].map((stop) => ({ tool: "get_departures", args: { stop }, expect: "question" })),
   // Regions, lines, cities
   ...["Bayern", "Bavaria", "Nordrhein-Westfalen", "Hamburg", "Köln", "Landkreis Fulda"].map((region) => ({ tool: "check_transit_disruption", args: { region } })),
@@ -52,8 +52,7 @@ export const CASES = [
   ...["A8", "B27"].map((key) => ({ tool: "watch_situation", args: { kind: "road", key } })),
   { tool: "watch_situation", args: { kind: "place", key: "Fulda" } },
   ...["Kiel", "801002000"].map((key) => ({ tool: "watch_situation", args: { kind: "weather", key } })),
-  ...["Köln Hbf", "München, Marienplatz", "de:14612:28"].map((key) => ({ tool: "watch_situation", args: { kind: "station", key } })),
-  { tool: "watch_situation", args: { kind: "station", key: "8000207" }, expect: "refusal" },
+  ...["Köln Hbf", "München, Marienplatz", "de:14612:28", "8000207"].map((key) => ({ tool: "watch_situation", args: { kind: "station", key } })),
   { tool: "watch_situation", args: { kind: "charger", key: "Würzburg" } },
   ...["Hamburg", "Landkreis Fulda", "14612"].map((key) => ({ tool: "watch_situation", args: { kind: "region", key } })),
 ];

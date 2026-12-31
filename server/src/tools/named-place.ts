@@ -45,11 +45,37 @@ type LookUpContext = Pick<ToolContext, "api">;
 /** The look-ups of one tool call, each text asked once however many of the tool's steps ask it. */
 const asked = new WeakMap<LookUpContext, Map<string, Promise<Named | Unnamed>>>();
 
+/** A road's number as people write it: "A3", "a 3", "B27", "BAB 3", "Autobahn 3". */
+function ROAD(): string {
+  return "(?:[ab]\\s?|(?:bab|autobahn|motorway|bundesstraße)\\s?a?\\s?)\\d{1,3}";
+}
+
+/** Whether a text names a road and nothing else. */
+export function isRoadAlone(q: string): boolean {
+  return new RegExp(`^${ROAD()}$`, "iu").test(q.trim());
+}
+
+/**
+ * The town of a text that says a road and, by a small word, where along it ("A3 near Frankfurt", "A1 bei Köln", "A3
+ * Frankfurt yakınında"), in the server's languages: the road is no part of the town's name. Undefined for every other
+ * text: without a small word the number may be a part of the name ("B 4 Mannheim", a block of houses).
+ */
+export function besideRoad(q: string): string | undefined {
+  const text = q.trim().replace(/\s+/gu, " ");
+  const near = "bei|nahe|nähe|in der nähe von|in der nähe|im raum|rund um|um|in|near|close to|next to|around|at|by|около|возле|у|под|рядом с|недалеко от|вблизи|в районе|до|край|при|близо до|в района на|в|біля|поблизу|коло|неподалік від|недалеко від|поруч з|lângă|aproape de|în apropiere de|în apropierea|la|în";
+  const beside = new RegExp(`^${ROAD()},? (?:${near}) (?<town>\\p{L}.*)$`, "iu").exec(text)?.groups?.["town"];
+  if (beside !== undefined) return beside;
+  // Turkish says it after the town, with the case behind an apostrophe ("Frankfurt'un yakınında").
+  const after = "yakınında|yakınlarında|yakını|civarında|çevresinde";
+  const turkish = new RegExp(`^(?:${ROAD()},? (?<behind>\\p{L}.*?) (?:${after})|(?<before>\\p{L}.*?) (?:${after}),? ${ROAD()})$`, "iu").exec(text)?.groups;
+  return (turkish?.["behind"] ?? turkish?.["before"])?.replace(/['’]\p{L}+$/u, "");
+}
+
 /** What the API says a text names; nothing is credited yet (taken). An API that holds no places to look in is an outage. */
 export function lookUp(q: string, ctx: LookUpContext): Promise<Named | Unnamed> {
   const held = asked.get(ctx) ?? new Map<string, Promise<Named | Unnamed>>();
   asked.set(ctx, held);
-  const found = held.get(q) ?? resolved(q, ctx.api);
+  const found = held.get(q) ?? resolved(besideRoad(q) ?? q, ctx.api);
   held.set(q, found);
   return found;
 }
@@ -402,6 +428,13 @@ export function onlyStationWords(name: string): boolean {
   return /^(?:(?:haupt)?bahnhof|hbf|bhf|bf|(?:main|central|train|railway) station|station|(?:главный |железнодорожный |центральный )?вокзал|(?:централна |главна |жп )?гара|(?:(?:железнодорожная |центральная |главная )?станция|(?:залізнична |центральна |головна )?станція|sta[tț]i[ea](?: (?:centrală|centrala|principală|principala))?)|(?:головний |залізничний |центральний )?вокзал|gar[aă](?: central[aă]| principal[aă]| de nord)?|(?:merkez |ana |tren )?(?:istasyonu?|gar[ıi]?))$/iu.test(name.normalize("NFC").replace(/İ/gu, "i").trim().replace(/\s+/gu, " "));
 }
 
+/** The question of which town's station is meant, for a text of station words alone; the example names the argument of the tool asked. */
+function stationOfNoTown(name: string, tool: string | undefined, language: Language): CallToolResult {
+  const argument = tool === "get_departures" ? "stop" : tool === "watch_situation" ? "key" : "station";
+  const example = JSON.stringify({ [argument]: "Köln Hbf" }).replace(":", ": ");
+  return toolError(pick(language, { de: `„${name}“ nennt keine Stadt, und fast jede Stadt hat einen. Welcher Bahnhof ist gemeint? Bitte die Person fragen und mit der Stadt erneut aufrufen, zum Beispiel ${example}.`, en: `"${name}" names no town, and almost every town has one. Which station is meant? Please ask the person and call again with the town, for example ${example}.`, ru: `«${name}» не называет города, а такой есть почти в каждом. Какой вокзал имеется в виду? Спросите человека и вызовите снова с городом, например ${example}.`, bg: `„${name}“ не посочва град, а почти всеки град има такава. Коя гара се има предвид? Попитайте човека и извикайте отново с града, например ${example}.`, uk: `«${name}» не називає міста, а такий є майже в кожному. Який вокзал мається на увазі? Запитайте людину й викличте знову з містом, наприклад ${example}.`, ro: `„${name}” nu numește un oraș, și aproape fiecare oraș are una. Care gară este? Întrebați persoana și apelați din nou cu orașul, de exemplu ${example}.`, tr: `"${name}" bir şehir adı içermiyor ve neredeyse her şehirde bir tane var. Hangi istasyon kastediliyor? Kişiye sorun ve şehirle yeniden çağırın, örneğin ${example}.` }), "invalid_input");
+}
+
 /** The stops around a town of the name asked beside it: those of the town (`its`), and those of the bare name of which that is not known. */
 type InTown = { readonly its: readonly T.Station[]; readonly unsure: readonly T.Station[]; readonly meta: DataMeta };
 
@@ -433,6 +466,8 @@ async function stopsInTown(rests: readonly string[], town: { readonly at: LatLon
  * main station where it has one, else asked about.
  */
 export async function stationNamed(q: string, ctx: ToolContext, railway: boolean): Promise<NamedStation> {
+  // A register names a stop of some town "Bahnhof" and no more: that is not the one a person means by the word.
+  if (onlyStationWords(q)) return { station: undefined, meta: NO_META, settled: true, refusal: stationOfNoTown(q, ctx.tool, ctx.language) };
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
   const bearers = data.filter((s) => stationFold(s.name) === stationFold(q));
@@ -446,12 +481,17 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   }
   const { at, kind, name, code } = found.place;
   if (kind === "municipality") {
-    const town = (name ?? q).split(",")[0]!;
+    // A quarter or a square carries its town ("Neumarkt, Köln"): of the two, the town is the one its stops are looked for in.
+    const [first, ...after] = (name ?? q).split(",").map((x) => x.trim());
+    const said = new Set(normalizeName(q).split(" "));
+    const inside = after.length > 0 && normalizeName(first!).split(" ").every((w) => said.has(w)) && normalizeName(after.join(" ")).split(" ").every((w) => said.has(w)) ? after.join(", ") : undefined;
+    const around = inside === undefined ? undefined : (await lookUp(inside, ctx)).place;
+    const town = inside ?? first!;
     const rests = besideTown(q, town);
     const main = (): Promise<NamedStation | undefined> => mainStation(name ?? q, at, only, ctx);
     // The town alone, or with a word for its station.
     if (rests.length === 0 || rests.some(onlyStationWords)) return await main() ?? whichStation(q, at, only, ctx);
-    const inTown = await stopsInTown(rests, { at, name: town, code }, ctx);
+    const inTown = await stopsInTown(rests, { at, name: town, code: around?.code ?? code }, ctx);
     if (inTown !== undefined) {
       const its = await ofBearers(q, inTown.its.filter((s) => !railway || s.eva !== null), inTown.meta, ctx);
       if (its !== undefined) return its;

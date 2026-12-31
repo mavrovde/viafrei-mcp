@@ -4,9 +4,9 @@ import type { ApiClient, Attribution, DataMeta, Envelope, LatLon, Params, TermsO
 import { ApiError, atParam } from "../api/client.js";
 import type { OperationId } from "../api/operations.js";
 import type { PlaceItem, PlacesCoverageData, Poi as PoiRow, SuggestedPlace } from "../api/types.js";
-import { toolError, type Language } from "../presentation.js";
+import { pick, toolError, type Language } from "../presentation.js";
 import { LAENDER, onePerPlace } from "./find-place.js";
-import { byName, lookUp, NO_META, taken, unnamedAnswer, whichOne, type Named, type Offered } from "./named-place.js";
+import { byName, isRoadAlone, lookUp, NO_META, taken, unnamedAnswer, whichOne, type Named, type Offered } from "./named-place.js";
 import { placeWordsOf } from "./place-words.js";
 import type { RefreshWait } from "./trains.js";
 
@@ -103,6 +103,18 @@ export function placeUnknown(ctx: ToolContext, q: string): CallToolResult {
   return toolError(unknown[ctx.language](q), "not_found");
 }
 
+function ROAD_NO_PLACE(q: string, language: Language): string {
+  return pick(language, {
+  de: `„${q}“ ist eine Straße, kein Ort. Bitte eine Stadt oder eine Anschlussstelle an ihr nennen, oder lat und lon.`,
+  en: `"${q}" is a road, not a place. Please name a town or an exit on it, or give lat and lon.`,
+  ru: `«${q}» — это дорога, а не место. Назовите город или съезд на ней либо укажите lat и lon.`,
+  bg: `„${q}“ е път, а не място. Посочете град или изход по него или дайте lat и lon.`,
+  uk: `«${q}» — це дорога, а не місце. Назвіть місто або з'їзд на ній чи вкажіть lat і lon.`,
+  ro: `„${q}” este un drum, nu un loc. Indicați un oraș sau o ieșire de pe el ori lat și lon.`,
+  tr: `"${q}" bir yol, yer değil. Lütfen üzerindeki bir şehri ya da çıkışı veya lat ve lon değerlerini verin.`,
+});
+}
+
 /** Verbatim from today's server (geo/place.ts HOUSE_NUMBER_COPY). */
 const HOUSE_NUMBER_COPY = {
   de: "Ich finde Orte, Haltestellen und Autobahnen — keine Hausnummern. Bitte den Ort oder die Haltestelle nennen.",
@@ -129,6 +141,8 @@ export async function position(args: Args, ctx: ToolContext, placeKey = "place",
   if (lat !== undefined && lon !== undefined) return { at: { lat, lon }, label: null };
   const q = !beside && ctx.tool !== undefined && placeWordsOf(ctx.tool)?.ignorePlace === true ? undefined : str(args[placeKey]);
   if (q === undefined) return placeMissing(ctx);
+  // A road runs through many towns: it is no point to look around, whatever the search would make of its number.
+  if (isRoadAlone(q)) return toolError(ROAD_NO_PLACE(q, ctx.language), "invalid_input");
   // Today's resolver (geo/place.ts looksLikeHouseNumber) refuses a street and house number in one sentence where
   // no address data is held, rather than calling the place unknown; where addresses are loaded, the search goes on.
   if (looksLikeHouseNumber(q) && (await ctx.api.get<PlacesCoverageData>("getPlacesCoverage", {})).data.addresses.length === 0) {

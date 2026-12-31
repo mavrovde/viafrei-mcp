@@ -3201,7 +3201,7 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
   const pos = await position({ place: key }, ctx);
   if (isResult(pos)) return pos;
   // The finder's read (#292, round Q39 Würzburg: the finder showed three live sites, the watch refused): its place
-  // grouping and its limit (the API's default page), where a place's live counts are its status and its watch id is its siteId, as its "Site id" line says.
+  // grouping and its limit (the API's default page), where a place's live counts are its status and its watch id is its id, as its "Site id" line says.
   const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", { at: atParam(pos.at), radius_m: CHARGER_RADIUS_KM * 1000, group: "place" });
   const label = pos.label ?? key;
   const site = r.data.find(chargerLive);
@@ -3221,7 +3221,8 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
   for (const a of r.meta.attribution ?? []) creditPlace([a]);
   const name = site.name?.trim() || site.operator?.trim() || pick(language, { de: "Ladestandort", en: "charging site", ru: `зарядная станция`, bg: `зарядна станция`, uk: `зарядна станція`, ro: `stație de încărcare`, tr: `şarj istasyonu` });
   const away = kmText(site.distanceM ?? 0, language);
-  const id = site.place?.siteId ?? site.id;
+  // The record's whole id (family:key), which the watch is found by; the place's own key alone is not.
+  const id = site.id;
   return { target: id, resolved: { from: key, label: name, what: {
     de: `nächster Ladestandort mit Live-Belegung, ${name} (${away} entfernt), Standort-ID ${id}`,
     en: `the nearest charging site with live occupancy, ${name} (${away} away), site id ${id}`, ru: `ближайшая зарядная станция с занятостью в реальном времени, ${name} (в ${away}), ID станции ${id}`, bg: `най-близката зарядна станция със заетост в реално време, ${name} (на ${away}), ID на станцията ${id}`, uk: `найближча зарядна станція із зайнятістю в реальному часі, ${name} (за ${away}), ID станції ${id}`, ro: `cea mai apropiată stație de încărcare cu grad de ocupare în timp real, ${name} (la ${away}), ID stație ${id}`, tr: `anlık doluluk bildiren en yakın şarj istasyonu, ${name} (${away} uzaklıkta), istasyon kimliği ${id}`,
@@ -3262,6 +3263,10 @@ function manyCells(key: string, language: Language): CallToolResult {
   return toolResult(`${why} ${notOpenedLines()[language]}`, [], language, { structured: { watchOpened: false, reason: "area_of_many_cells" } });
 }
 
+function stopResolved(key: string, stop: T.Station): Resolved {
+  return { from: key, label: stop.name, what: { de: `Haltestelle ${stop.name}`, en: `the stop ${stop.name}`, ru: `остановка ${stop.name}`, bg: `спирка ${stop.name}`, uk: `зупинка ${stop.name}`, ro: `stația ${stop.name}`, tr: `${stop.name} durağı` } };
+}
+
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */
 async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promise<{ target: string; resolved?: Resolved; label?: string } | CallToolResult> {
   if (kind === "road") return { target: key.replace(/\s/g, "").toUpperCase() };
@@ -3279,7 +3284,13 @@ async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promis
   if (kind === "station" && !/^[\w:-]*\d[\w:-]*$/u.test(key)) {
     const { station: first, refusal } = await stationNamed(key, ctx, false);
     if (first === undefined) return refusal ?? stopNotFound(key, ctx);
-    return { target: first.id, resolved: { from: key, label: first.name, what: { de: `Haltestelle ${first.name}`, en: `the stop ${first.name}`, ru: `остановка ${first.name}`, bg: `спирка ${first.name}`, uk: `зупинка ${first.name}`, ro: `stația ${first.name}`, tr: `${first.name} durağı` } } };
+    return { target: first.id, resolved: stopResolved(key, first) };
+  }
+  if (kind === "station") {
+    // A code of the outside (DHID, EVA number) is looked up; the API's own id, as a listing gives it ("1:de:14612:28"), stands.
+    if (/^\d+:/u.test(key)) return { target: key };
+    const { station: coded } = await stationOf({ stop_id: key }, ctx);
+    return coded === undefined ? stopNotFound(key, ctx) : { target: coded.id, resolved: stopResolved(key, coded) };
   }
   if (kind === "charger" && !(/\d/u.test(key) && !/\s/u.test(key))) return chargerByPlace(key, ctx);
   if (kind === "region") {

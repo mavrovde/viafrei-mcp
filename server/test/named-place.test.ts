@@ -10,7 +10,7 @@ import type * as T from "../src/api/types.js";
 import { loadCatalogue } from "../src/catalogue.js";
 import { LANGUAGES, type Language } from "../src/presentation.js";
 import { apiConfigFromEnv } from "../src/api/client.js";
-import { countryIn, stationNamed } from "../src/tools/named-place.js";
+import { besideRoad, countryIn, isRoadAlone, stationNamed } from "../src/tools/named-place.js";
 import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { gazetteer, row } from "./gazetteer.js";
 import { connect, textOf } from "./harness.js";
@@ -208,6 +208,28 @@ describe("a station in words", () => {
       expect(board()).toContain(encodeURIComponent("1:Köln Neumarkt"));
       const near = calls.find((c) => c.operationId === "listStations" && c.url.searchParams.has("at"))!.url.searchParams;
       expect([near.get("q")?.toLowerCase(), near.get("at"), near.get("radius_m")]).toEqual(["neumarkt", "50.938,6.957", "15000"]);
+    });
+    it.each(["Neumarkt Köln", "Neumarkt, Köln"])("%s, which production reads as the square and its town", async (stop) => {
+      // The resolver's answer of production, 2026-12-31: the square, named with its town.
+      const square = (districtCode: string | null) => handlerFor("resolvePlace", (url) => {
+        const town = url.searchParams.get("q") === "Köln";
+        return HttpResponse.json({ data: { name: town ? "Köln" : "Neumarkt, Köln", label: "Neumarkt, Köln", kind: "municipality", location: town ? { lat: 50.938, lon: 6.957 } : { lat: 50.93601, lon: 6.94745 }, districtCode: town ? "05315000" : districtCode, state: null, kreis: null, alternatives: [] }, meta: exampleOf<{ meta: object }>("resolvePlace").meta });
+      });
+      for (const code of ["05315000", null]) for (const [tool, args, op] of [["get_departures", { stop }, "listStationDepartures"], ["check_station_facilities", { station: stop }, "listStationFacilities"]] as const) {
+        world([], PLACES, [...STATIONS, other, tram]);
+        mockServer.use(square(code));
+        calls.length = 0;
+        const r = await call(tool, { ...args, language: "en" });
+        expect(r.isError ?? false, tool).toBe(false);
+        expect(calls.find((c) => c.operationId === op)!.url.pathname).toContain(encodeURIComponent("1:Köln Neumarkt"));
+      }
+      // A stop of the bare name is the town's by the town's own code, not the square's.
+      districts();
+      world([], PLACES, [...STATIONS, station("Neumarkt", 50.936, 6.948, null)]);
+      mockServer.use(square(null));
+      calls.length = 0;
+      await call("get_departures", { stop, language: "en" });
+      expect(board()).toContain(encodeURIComponent("1:Neumarkt"));
     });
     it("a stop that bears the rest of the text alone, and a town said by another name than its own", async () => {
       districts();
@@ -746,5 +768,55 @@ describe("find_place names what stands outside Germany as such", () => {
       expect(await abroad(p, true)).not.toContain("not in Germany");
       expect(reads()).toBe(0);
     }
+  });
+});
+
+describe("words for a station alone name none, in every tool that takes a stop", () => {
+  // The register of production holds one stop called "Bahnhof" (near Dasing) and one called "Hauptbahnhof".
+  it.each(["Bahnhof", "Hauptbahnhof", "вокзал", "İstasyon"])("%s", async (word) => {
+    world([], PLACES, [station(word, 48.5, 11.1)]);
+    for (const [tool, args, example] of [["get_departures", { stop: word }, "stop"], ["get_train_departures", { station: word }, "station"], ["check_station_facilities", { station: word }, "station"], ["describe_station", { station: word }, "station"], ["watch_situation", { kind: "station", key: word }, "key"]] as const) {
+      calls.length = 0;
+      const r = await call(tool, { ...args, language: "en" });
+      expect(r.isError, tool).toBe(true);
+      expect(textOf(r)).toContain(`"${word}" names no town`);
+      expect(textOf(r)).toContain(`{"${example}": "Köln Hbf"}`);
+      expect(answered(), tool).toEqual([]);
+    }
+  });
+});
+
+describe("a road beside a town, and a road alone", () => {
+  it("a small word between them, in the seven languages: the town", () => {
+    const said = {
+      "A3 near Frankfurt": "Frankfurt", "A1 bei Köln": "Köln", "a 3 in der Nähe von Bad Homburg": "Bad Homburg", "BAB 3, nahe Köln": "Köln", "Autobahn 9 close to Halle (Saale)": "Halle (Saale)", "A8 at Ulm": "Ulm",
+      "A3 около Франкфурта": "Франкфурта", "A3 недалеко от Кёльна": "Кёльна", "A3 близо до Кьолн": "Кьолн", "A3 до Кьолн": "Кьолн", "A3 біля Кельна": "Кельна", "A3 lângă Köln": "Köln", "A3 în apropiere de Köln": "Köln",
+      "A3 Frankfurt yakınında": "Frankfurt", "A3 Frankfurt'un yakınında": "Frankfurt", "Frankfurt yakınlarında A3": "Frankfurt",
+    };
+    expect(Object.fromEntries(Object.keys(said).map((q) => [q, besideRoad(q)]))).toEqual(said);
+    // Neither a road nor a small word: the text is a name, and the search reads it whole.
+    for (const q of ["A3", "Köln", "B 4 Mannheim", "B 4, 12 Mannheim", "Waschpark B27, Tübingen", "A3 bei", "A3 bei 7", "Bei Köln", "A 10, Brandenburg", "A1234 bei Köln", "A3 Beimerstetten"]) expect(besideRoad(q), q).toBeUndefined();
+  });
+  it("the search is asked for the town alone", async () => {
+    world();
+    const r = await call("check_autobahn_traffic", { roads: ["A3"], place: "A3 near Köln", language: "en" });
+    expect(r.isError ?? false).toBe(false);
+    expect(calls.filter((c) => c.operationId === "resolvePlace").map((c) => c.url.searchParams.get("q"))).toEqual(["Köln"]);
+    expect(calls.find((c) => c.operationId === "listRoadConditions")!.url.searchParams.get("at")).toBe("50.938,6.957");
+  });
+  it("a road alone is no place, said at once in every language", async () => {
+    expect(["A7", "a 7", "B27", "BAB 7", "Autobahn 7"].map(isRoadAlone)).toEqual(Array(5).fill(true));
+    expect(["A7 Köln", "Ulm", "A1234", "7", "L1025"].map(isRoadAlone)).toEqual(Array(5).fill(false));
+    world();
+    const said = new Set<string>();
+    for (const language of LANGUAGES) {
+      calls.length = 0;
+      const r = await call("find_nearby", { place: "A7", categories: ["police"], language });
+      expect(r).toMatchObject({ isError: true, _meta: { errorCode: "invalid_input" } });
+      expect(calls).toEqual([]);
+      said.add(textOf(r));
+    }
+    expect(said.size).toBe(LANGUAGES.length);
+    expect([...said].every((x) => x.includes("A7"))).toBe(true);
   });
 });
