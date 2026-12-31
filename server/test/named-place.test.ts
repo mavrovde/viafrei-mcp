@@ -210,6 +210,7 @@ describe("a station in words", () => {
       expect([near.get("q")?.toLowerCase(), near.get("at"), near.get("radius_m")]).toEqual(["neumarkt", "50.938,6.957", "15000"]);
     });
     it("a stop that bears the rest of the text alone, and a town said by another name than its own", async () => {
+      districts();
       await of("get_departures", { stop: "Heumarkt Köln" }, [...STATIONS, station("Heumarkt", 50.935, 6.96, null)]);
       expect(board()).toContain(encodeURIComponent("1:Heumarkt"));
       for (const stop of ["Neumarkt Cologne", "Cologne Neumarkt"]) {
@@ -225,7 +226,50 @@ describe("a station in words", () => {
       expect(textOf(trains)).toContain("1. Köln Neumarkt");
       expect(calls.map((c) => c.operationId)).not.toContain("getTrainBoard");
     });
+    /** The Gemeinde each position lies in: Köln's inside about 8 km of its centre, another beyond. */
+    const districts = (known = true): void => mockServer.use(handlerFor("describeLocation", (url) => {
+      const [lat, lon] = url.searchParams.get("at")!.split(",").map(Number) as [number, number];
+      const e = exampleOf<{ data: object }>("describeLocation"), near = Math.hypot((lat - 50.938) * 111, (lon - 6.957) * 71) < 8;
+      return HttpResponse.json({ ...e, data: { ...e.data, gemeinde: known ? { code: near ? "05315000" : "05362020", name: near ? "Köln" : "Frechen" } : null } });
+    }));
+    const rathaus = station("Rathaus", 50.91, 6.79, null);
+    it("a stop of the bare name in another town, or in one that is not known, is asked about, never answered", async () => {
+      for (const [where, stop] of [[true, rathaus], [false, station("Rathaus", 50.94, 6.96, null)]] as const) {
+        districts(where);
+        world([], PLACES, [...STATIONS, stop]);
+        townOnly();
+        calls.length = 0;
+        const r = await call("get_departures", { stop: "Rathaus Köln", language: "en" });
+        expect(board()).toBeUndefined();
+        expect(r.structuredContent).toMatchObject({ ambiguous: true });
+        expect(textOf(r)).toContain("1. Rathaus");
+      }
+    });
+    it.each(["Bahnhof Köln", "Köln Bahnhof", "Main station Cologne", "вокзал Köln", "gara Köln"])("%s: the town's main station, not a far stop of that word", async (stop) => {
+      districts();
+      const far = [station("Bahnhof", 50.85, 6.8, null), station("Main station", 50.85, 6.8, null), station("вокзал", 50.85, 6.8, null), station("gara", 50.85, 6.8, null)];
+      world([], PLACES, [...far, station("Köln Hbf", 50.943, 6.958)]);
+      mockServer.use(handlerFor("resolvePlace", (url) => {
+        const q = url.searchParams.get("q")!, main = /Hbf$/u.test(q);
+        return HttpResponse.json({ data: { name: main ? "Köln Hbf" : "Köln", label: q, kind: main ? "station_area" : "municipality", location: main ? { lat: 50.943, lon: 6.958 } : { lat: 50.938, lon: 6.957 }, districtCode: "05315000", state: null, kreis: null, alternatives: [] }, meta: exampleOf<{ meta: object }>("resolvePlace").meta });
+      }));
+      calls.length = 0;
+      await call("get_departures", { stop, language: "en" });
+      expect(board()).toContain(encodeURIComponent("1:Köln Hbf"));
+    });
+    it("Bahnhof Bad Neustadt: the station of the town whose name holds more words", async () => {
+      districts();
+      world([], PLACES, [station("Bahnhof", 50.4, 10.3, null), station("Bad Neustadt (Saale)", 50.32, 10.21)]);
+      mockServer.use(handlerFor("resolvePlace", (url) => {
+        const main = /Hbf$/u.test(url.searchParams.get("q")!), name = main ? "Bad Neustadt (Saale)" : "Bad Neustadt an der Saale";
+        return HttpResponse.json({ data: { name, label: name, kind: main ? "station_area" : "municipality", location: { lat: 50.32, lon: 10.21 }, districtCode: "09673114", state: null, kreis: null, alternatives: [] }, meta: exampleOf<{ meta: object }>("resolvePlace").meta });
+      }));
+      calls.length = 0;
+      await call("get_departures", { stop: "Bahnhof Bad Neustadt", language: "en" });
+      expect(board()).toContain(encodeURIComponent("1:Bad Neustadt (Saale)"));
+    });
     it("two of the name in the town are asked about; none of it leaves the question which station is meant", async () => {
+      districts();
       const two = await of("get_departures", { stop: "Neumarkt Köln" }, [tram, station("Neumarkt", 50.99, 6.99, null)]);
       expect(textOf(two)).toMatch(/1\. (?:Köln )?Neumarkt[^\n]*\n2\. (?:Köln )?Neumarkt/u);
       expect(board()).toBeUndefined();
@@ -517,7 +561,7 @@ describe("find_place", () => {
     const wine = { ...row("Neustadt an der Weinstraße", "municipality", 49.35, 8.14), match: "similar" as const }, town = { ...row("Neustadt", "municipality", 47.91, 8.21), match: "exact" as const };
     const part = { ...row("Neustadtl", "municipality", 48.2, 14.9), match: "similar" as const }, inside = { ...row("Wiener Neustadt an der Leitha", "municipality", 47.8, 16.2), match: "similar" as const };
     search([town, wine, part, inside]);
-    expect(textOf(await call("find_place", { query: "Neustadt", language: "en" })).split("\n").slice(0, 5)).toEqual(['"Neustadt" — one match:', "1. Neustadt — town, 47.91000, 8.21000", "With a longer name that begins so:", "- Neustadt an der Weinstraße — town, 49.35000, 8.14000", ""]);
+    expect(textOf(await call("find_place", { query: "Neustadt", language: "en" })).split("\n").slice(0, 5)).toEqual(['"Neustadt" — one place of that very name:', "1. Neustadt — town, 47.91000, 8.21000", "With a longer name that begins so:", "- Neustadt an der Weinstraße — town, 49.35000, 8.14000", ""]);
     const said = async () => Promise.all(LANGUAGES.map(async (language) => textOf(await call("find_place", { query: "Neustadt", language })).split("\n")[2]!));
     const whole = await said();
     search([town, wine], true);

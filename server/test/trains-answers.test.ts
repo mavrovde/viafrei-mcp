@@ -10,7 +10,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { API_BASE, calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { atMoment } from "./moment.js";
-import { BOARD_ASK, boardMinutes, MAX_BOARD_PARTS, onlyStationWords, REFRESH_WAIT, TRAIN_BOARD_SOURCE } from "../src/tools/trains.js";
+import { BOARD_ASK, boardMinutes, MAX_BOARD_PARTS, REFRESH_WAIT, TRAIN_BOARD_SOURCE } from "../src/tools/trains.js";
+import { onlyStationWords } from "../src/tools/named-place.js";
 
 type Body = { data: Record<string, unknown>; meta: Record<string, unknown> };
 
@@ -444,6 +445,9 @@ describe("a station name with no town is asked, not guessed", () => {
   }
   it("station words alone, in either language; a town with them is a station", () => {
     expect(["Hauptbahnhof", " hbf ", "Bahnhof", "Bf", "Bhf", "main  station", "Central Station", "station"].map(onlyStationWords)).toEqual(Array(8).fill(true));
+    // The words of the other five languages.
+    const others = ["вокзал", "Главный вокзал", "гара", "Централна гара", "Головний вокзал", "gară", "Gara centrală", "gara", "istasyon", "istasyonu", "merkez istasyonu", "gar"];
+    expect(others.filter((x) => !onlyStationWords(x))).toEqual([]);
     expect(["Köln Hbf", "Hauptbahnhof Köln", "Bahnhof Zoo", "Stationsweg", "Fulda"].map(onlyStationWords)).toEqual(Array(5).fill(false));
   });
 });
