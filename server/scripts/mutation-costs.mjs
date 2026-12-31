@@ -20,6 +20,12 @@ import { COSTS_FILE, SERVER, inScope, scoresAt, statementsOf } from "./mutation-
  * runs the suite up to the first test that fails; one no test covers runs nothing.
  */
 const COST = { mutant: 0.57, killedTest: 0.0022, survivedTest: 0.019, staticKilled: 2.9, staticAlive: 24 };
+/**
+ * Seconds per mutant of a statement the report does not hold: its shard ran into the job's time limit (15 minutes), so
+ * the statement is one that costs more than was thought, or it lay beside one. The slowest shard so far spent 5.7 s on
+ * each (131 mutants, 750 s). Too much only costs a shard more; the average again would run into the limit every night.
+ */
+const CUT_OFF = 6;
 /** A statement within this many seconds of its file's average has no line of its own. */
 const NEAR = 3;
 
@@ -41,10 +47,10 @@ export async function plannedLines(files, root = SERVER) {
 /**
  * The costs file's content from a report's files and the sources as they were judged. `planned(file)`, where given, holds
  * the line of every mutant there is: a statement the report has only in part (a shard that was cut off) counts for as
- * many as it has, one it does not have at all gets its file's rate and never 0 seconds, and the file keeps the score
- * `before` gives it, or none.
+ * many as it has, one it does not have at all for CUT_OFF seconds a mutant, or for what it cost
+ * before (`known`) if that is more, and the file keeps the score `before` gives it, or none.
  */
-export function costsOf(files, read, run, { planned = null, before = {} } = {}) {
+export function costsOf(files, read, run, { planned = null, before = {}, known: old = {} } = {}) {
   const statements = {};
   const out = {};
   let seconds = 0;
@@ -63,7 +69,7 @@ export function costsOf(files, read, run, { planned = null, before = {} } = {}) 
       const all = planned(file).filter((line) => st.start <= line && line <= st.end).length;
       if (st.judged >= all) continue;
       whole = false;
-      if (st.judged === 0) st.unknown = true;
+      if (st.judged === 0) Object.assign(st, { unknown: true, seconds: Math.max(all * CUT_OFF, old[st.key] ?? 0) });
       else st.seconds *= all / st.judged;
     }
     const known = sts.filter((st) => !st.unknown);
@@ -74,7 +80,7 @@ export function costsOf(files, read, run, { planned = null, before = {} } = {}) 
     seconds += own;
     nodes += weight;
     out[file] = { perNode: round(perNode, 4), score: !whole ? (before[file] ?? null) : scored.length === 0 ? null : round((100 * scored.filter((m) => DETECTED.has(m.status)).length) / scored.length, 2) };
-    for (const s of known) if (Math.abs(s.seconds - s.weight * perNode) > NEAR) statements[s.key] = round((statements[s.key] ?? 0) + s.seconds, 1);
+    for (const s of sts) if (s.unknown || Math.abs(s.seconds - s.weight * perNode) > NEAR) statements[s.key] = round((statements[s.key] ?? 0) + s.seconds, 1);
   }
   return { _about: "Seconds of the mutants of a statement, per syntax node of a file, and each file's score, from one full run (scripts/mutation-costs.mjs).", measuredIn: run, perNode: round(nodes === 0 ? 0 : seconds / nodes, 4), files: out, statements };
 }
@@ -89,7 +95,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const scope = new Set(inScope());
   const known = Object.fromEntries(Object.entries(files).filter(([f]) => scope.has(f)));
   const lines = await plannedLines([...scope]);
-  const before = scoresAt(existsSync(join(SERVER, COSTS_FILE)) ? readFileSync(join(SERVER, COSTS_FILE), "utf8") : null);
-  const costs = costsOf(known, (f) => readFileSync(join(SERVER, f), "utf8"), `mutation.yml run ${run}`, { planned: (f) => lines.get(f) ?? [], before });
+  const last = existsSync(join(SERVER, COSTS_FILE)) ? readFileSync(join(SERVER, COSTS_FILE), "utf8") : null;
+  const costs = costsOf(known, (f) => readFileSync(join(SERVER, f), "utf8"), `mutation.yml run ${run}`, { planned: (f) => lines.get(f) ?? [], before: scoresAt(last), known: last === null ? {} : JSON.parse(last).statements });
   process.stdout.write(`${JSON.stringify(costs, null, 1)}\n`);
 }

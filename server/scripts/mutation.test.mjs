@@ -214,7 +214,7 @@ console.log("the costs file");
   {
     const three = "export const a = (x) => x + 1;\nexport const b = (x) => x + 2;\nexport const c = (x) => x + 3;\n";
     const lived = (l) => ({ ...m(l, "Survived", false), coveredBy: Array(900).fill("t") });
-    const part = (at, planned) => costsOf({ "src/a.ts": { mutants: at.map(lived) } }, () => three, "run 1", { planned: () => planned, before: { "src/a.ts": 71.5 } });
+    const part = (at, planned, known = {}) => costsOf({ "src/a.ts": { mutants: at.map(lived) } }, () => three, "run 1", { planned: () => planned, before: { "src/a.ts": 71.5 }, known });
     const cut = part([1, 1, 2], [1, 1, 2, 2, 3, 3]);
     const root = mkdtempSync(join(tmpdir(), "viafrei-lines-"));
     mkdirSync(join(root, "src"));
@@ -222,7 +222,8 @@ console.log("the costs file");
     const lines = (await plannedLines(["src/a.ts"], root)).get("src/a.ts");
     rmSync(root, { recursive: true });
     check("the instrumenter's lines are those of the statements: a report that holds each is whole", [...new Set(lines)].sort().join() === "1,2,3" && part(lines, lines).files["src/a.ts"].score === 0, String(lines));
-    check("a statement the report does not hold never costs nothing: it has its file's rate", !("src/a.ts#c" in cut.statements) && cut.files["src/a.ts"].perNode > 0, JSON.stringify(cut));
+    check("a statement the report does not hold was cut off with its shard: it counts as a slow one, by its mutants, and not in its file's rate", cut.statements["src/a.ts#c"] === 12 && cut.files["src/a.ts"].perNode === part([1, 1, 2, 2, 3, 3], [1, 1, 2, 2, 3, 3]).files["src/a.ts"].perNode, JSON.stringify(cut));
+    check("and never as cheaper than it was", part([1, 1, 2], [1, 1, 2, 2, 3, 3], { "src/a.ts#c": 99 }).statements["src/a.ts#c"] === 99 && part([1, 1, 2], [1, 1, 2, 2, 3, 3], { "src/a.ts#c": 3 }).statements["src/a.ts#c"] === 12);
     check("one it holds in part counts whole", Math.abs(cut.files["src/a.ts"].perNode - part([1, 1, 2, 2, 3, 3], [1, 1, 2, 2, 3, 3]).files["src/a.ts"].perNode) < 0.001);
     check("and its file keeps the score of the last whole run", cut.files["src/a.ts"].score === 71.5 && part([1, 2, 3], [1, 2, 3]).files["src/a.ts"].score === 0);
   }
