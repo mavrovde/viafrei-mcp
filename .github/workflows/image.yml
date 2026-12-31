@@ -4,7 +4,7 @@
 # failed run (gh workflow run image.yml --ref vX.Y.Z).
 #
 #   1. gate: the tag is a release of main with green CI (scripts/release-gate.sh),
-#      and this release's mutants and its run against the real API passed
+#      and this release's run against the real API passed
 #      (scripts/release-checks.sh);
 #   2. publish: the image is built, run the way a deployment runs it
 #      (scripts/image-smoke.sh) and scanned (scripts/image-scan.sh); only then is it

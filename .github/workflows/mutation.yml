@@ -1,40 +1,24 @@
-# Mutation testing of the server (StrykerJS; server/scripts/mutation.mjs), one
-# definition for its three uses:
-#   - mutation-release.yml calls it on release-please's pull request, before the
-#     tag, so a red one costs no version;
-#   - publish.yml calls it on a release's tag, before anything is published
-#     (with `judged` when the proposal's green run was on exactly that tree).
-#     Both judge the mutants the change since the last PUBLISHED release can have
-#     moved (server/scripts/mutation-scope.mjs), so every changed line has its
-#     mutants judged;
-#   - mutation-nightly.yml calls it once a night on main, without a commit: every
-#     mutant. A red night opens an issue, and the test is repaired on main. No
-#     release starts that run or waits for it.
-# The plan counts the mutants of every shard and the gate holds the reports to it,
-# so none is lost or skipped. The account runs 20 jobs at a time: a release takes at
-# most 18 of them for its shards, the nightly run 8 (PARALLEL, server/scripts/mutation.mjs),
-# a release proposal 10, for CI runs beside it. No other pull request or push runs it.
+# Mutation testing of the server (StrykerJS; server/scripts/mutation.mjs): every
+# mutant, once a night on main (mutation-nightly.yml). No pull request, push,
+# release or tag runs it. The plan counts the mutants of every shard and the gate
+# holds the reports to it, so none is lost or skipped.
+#
+# The repeat of a red night on the very tree it judged runs the shards that left
+# no report and keeps the reports of the others (scripts/mutation-repeat.sh); on
+# any other tree lines and tests may have moved, and every mutant is judged anew.
 name: Mutation
 
 on:
   workflow_call:
     inputs:
-      commit:
-        description: The commit to judge, the release gate's (40 hex); none for every mutant of the ref
-        required: false
+      repeat:
+        description: The red run that is repeated; empty for a whole night
         type: string
-      judged:
-        description: The run that judged exactly this tree against the same release already (scripts/tree-green.sh); then no shard runs
-        required: false
+        default: ""
+      from:
+        description: The commit of that run
         type: string
-      parallel:
-        description: The most shards at a time; none for the plan's own number
-        required: false
-        type: number
-    outputs:
-      base:
-        description: The published release the change was counted from
-        value: ${{ jobs.plan.outputs.base }}
+        default: ""
 
 permissions:
   contents: read
@@ -44,55 +28,41 @@ jobs:
     name: Mutation plan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the reports of the night that is repeated
     outputs:
-      base: ${{ steps.plan.outputs.base }}
-      mode: ${{ steps.plan.outputs.mode }}
       parallel: ${{ steps.plan.outputs.parallel }}
       count: ${{ steps.plan.outputs.count }}
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.commit || github.sha }}
-          fetch-depth: 0 # the last release is what the change is counted from
+          fetch-depth: 0 # the commit of the night that is repeated
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
-      # Counted from the last PUBLISHED release: a tag whose release stopped judged nothing anybody may rely on.
-      - name: The mutants to judge
+      - name: Pull the packages
+        run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
+      - name: Every mutant, or the shards a repeat has to judge again
         id: plan
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-          COMMIT: ${{ inputs.commit }}
-          JUDGED: ${{ inputs.judged }}
+          REPEAT: ${{ inputs.repeat }}
+          FROM: ${{ inputs.from }}
         run: |
           set -euo pipefail
-          base=""
-          if [[ -n $COMMIT ]]; then
-            version="v$(jq -er .version server/package.json)"
-            [[ $REF_TYPE != tag || $REF_NAME == "$version" ]] || { echo "::error::the tag '$REF_NAME' is not the version of its files, $version"; exit 1; }
-            base=$(scripts/mutation-base.sh "$version" "$REF_TYPE")
-            echo "base=$base" >> "$GITHUB_OUTPUT"
-          fi
-          if [[ -n $JUDGED ]]; then
-            [[ -n $base && $JUDGED =~ ^[0-9]+$ ]] || { echo "::error::'$JUDGED' is no run that judged this change"; exit 1; }
-            echo "the mutants of the change since $base were judged on exactly this tree by run $JUDGED" | tee -a "$GITHUB_STEP_SUMMARY"
-            jq -n --arg why "the change since $base, judged on this tree by run $JUDGED" '{mode: "changed", why: $why, shards: [], scores: {}, changed: [], beside: []}' > mutation-plan.json
-            printf 'mode=changed\ncount=0\nparallel=1\nshards=[]\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          node server/scripts/mutation.mjs plan mutation-plan.json "$base" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p mutation-plan
+          if [[ -n $REPEAT ]] && scripts/mutation-repeat.sh "$REPEAT" "$FROM" mutation-plan; then exit 0; fi
+          node server/scripts/mutation.mjs plan mutation-plan/mutation-plan.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-plan
-          path: mutation-plan.json
+          path: mutation-plan/
           if-no-files-found: error
           retention-days: 30
 
@@ -104,20 +74,20 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false # one run reports every failing shard
-      max-parallel: ${{ inputs.parallel || fromJSON(needs.plan.outputs.parallel) }}
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
+      - name: Pull the packages
+        run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mutation-plan
@@ -129,7 +99,7 @@ jobs:
         run: |
           while sleep 5; do echo "machine: $(free -m | awk '/^Mem/ {m=$3" of "$2} /^Swap/ {s=$3} END {print m" MB, swap "s}'), load $(cut -d' ' -f1 /proc/loadavg), $(df -m --output=avail . | tail -1) MB of disk free, largest $(ps -eo rss=,args= --sort=-rss | head -1 | cut -c1-80)"; done &
           trap 'kill $! 2>/dev/null || true' EXIT
-          node server/scripts/mutation.mjs shard "$SHARD" "$RUNNER_TEMP/mutation-plan.json" mutation-shard
+          node server/scripts/mutation.mjs shard "$SHARD" "$RUNNER_TEMP/mutation-plan.json" "mutation-shard/mutation-shard-$SHARD"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-shard-${{ matrix.shard }}
@@ -138,15 +108,15 @@ jobs:
           retention-days: 7
 
   # The gate, and with it the caller's needs.mutation.result: it runs always and is red unless the plan and every
-  # shard succeeded and their reports hold every planned mutant. No shard at all passes only for a plan of none.
+  # shard succeeded and their reports, with those a repeat kept, hold every planned mutant.
   mutation:
-    name: Mutation testing
+    name: "Mutation testing: mutation"
     needs: [plan, shards]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: The plan and every shard finished
+      - name: Every needed job passed
         env:
           PLAN: ${{ needs.plan.result }}
           SHARDS: ${{ needs.shards.result }}
@@ -156,32 +126,36 @@ jobs:
           [[ $SHARDS == success || ( $SHARDS == skipped && $COUNT == 0 ) ]] || { echo "::error::the mutation shards ended '$SHARDS', not success (see the Mutation shard jobs)"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
-      # By its own name into a place of its own: a pattern that finds ONE artifact is unpacked without the artifact's folder,
-      # and a plan of no shard (all judged before the tag) is the only one there (v2.24.2).
+      - name: Pull the packages
+        run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
+      # By its own name into a place of its own, and the shards merged: a pattern that finds ONE artifact is unpacked without
+      # the artifact's folder, so each shard's artifact holds its own, mutation-shard-K.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mutation-plan
           path: ${{ runner.temp }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mutation-*
+          pattern: mutation-shard-*
+          merge-multiple: true
           path: mutation
       - name: Mutation testing
-        run: node server/scripts/mutation.mjs gather "$RUNNER_TEMP/mutation-plan.json" mutation mutation-report.md
+        run: |
+          # What a repeat did not judge again: the reports of the night it repeats.
+          if [[ -d $RUNNER_TEMP/kept ]]; then cp -R "$RUNNER_TEMP/kept/." mutation/; fi
+          node server/scripts/mutation.mjs gather "$RUNNER_TEMP/mutation-plan.json" mutation mutation-report.md
       - name: Report in the job summary
         if: ${{ !cancelled() }}
         run: if [[ -f mutation-report.md ]]; then cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"; fi
-      # Of a full run: the next server/scripts/mutation-costs.json, by which the shards are dealt.
+      # The next server/scripts/mutation-costs.json, by which the shards are dealt.
       - name: The next costs file
-        if: ${{ !cancelled() && needs.plan.outputs.mode == 'full' }}
+        if: ${{ !cancelled() }}
         run: if [[ -f mutation/mutation.json ]]; then node server/scripts/mutation-costs.mjs mutation/mutation.json "$GITHUB_RUN_ID" > mutation-costs.json; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

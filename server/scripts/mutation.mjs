@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Mutation testing of the server, StrykerJS over stryker.config.mjs (.github/workflows/mutation.yml). A release judges,
-// before it publishes, the mutants its change can have moved (scripts/mutation-scope.mjs); every mutant is
-// judged once a night (.github/workflows/mutation-nightly.yml), and no release starts that run or waits for it.
+// Mutation testing of the server, StrykerJS over stryker.config.mjs (.github/workflows/mutation.yml). Every mutant is
+// judged once a night (.github/workflows/mutation-nightly.yml); no pull request, release or tag runs any. By hand the
+// mutants a change can have moved are judged alone (plan with a BASE, scripts/mutation-scope.mjs).
 //
 // The plan names, for every shard, the line ranges of its statements and how many mutants Stryker makes of them. A dear
 // statement is cut by its lines (cutStatement): its first piece is the whole of it without the lines of the others. The
@@ -30,12 +30,12 @@ export const MARGIN = 5;
 /** A changed statement with this many scored mutants and not one detected fails a changed run: nothing tests it. */
 export const UNTESTED = 10;
 /**
- * The shards that run at once (mutation.yml's max-parallel). The account has 20 jobs at a time: a release leaves two, for
- * its other check and a pull request, and the nightly run, which may meet another repository's,
- * leaves twelve.
+ * The shards a change by hand is dealt to at once, and those of a night (mutation.yml's max-parallel). The account has 20
+ * jobs at a time, and no other repository's night runs beside this one: 16 leave room for the suite on later days and a
+ * pull request, and end the night's 200 shards in about 70 minutes.
  */
 export const PARALLEL = 18;
-export const PARALLEL_FULL = 8;
+export const PARALLEL_FULL = 16;
 /**
  * What a shard holds at most, in seconds of mutants as mutation-costs.mjs counts them. A shard needs about 150 s more
  * before its first mutant, and GitHub's slower runner up to 1.7 times as long, so 220 ends within about 10 of the job's

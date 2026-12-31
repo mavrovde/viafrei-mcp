@@ -1,26 +1,32 @@
-# Every mutant, once a night (mutation.yml without a base), and by hand:
-#   gh workflow run mutation-nightly.yml --ref main
-# Nothing else runs them all: a pull request and a release judge the mutants of
-# what they change, and no release or tag starts this run or waits for it. A
-# release is refused while the issue of a red night is open, and when the newest
-# completed run on main is older than two days or ended without a word
-# (scripts/mutation-night.sh clear): before the first night, start one by hand.
-#   - A night on a commit that passed already is left out: main has not changed.
-#   - A red or cancelled night on main opens one issue, or comments it while it is open
-#     (scripts/mutation-night.sh).
-#   - The account's 20 jobs are shared by several repositories, so at most eight
-#     shards run at a time, and the nights follow one another in Berlin time:
-#     viafrei-database 00:37 (about 110 minutes), viafrei-mcp 02:47 (about 150),
-#     viafrei-api 05:17 (35), so one may begin 45 minutes late. Two crons, for
-#     GitHub counts in UTC; in the days between a change of the clocks and the
-#     next month they are an hour off.
+# The heavy tests, once a night: every mutant (mutation.yml), and the suite on
+# later days. None runs on a pull request, a release proposal, a tag or a push.
+# scripts/night.sh says what a night runs and what becomes of a red one
+# (CONTRIBUTING.md, "What runs at night"); every workflow named *-nightly.yml
+# goes by it:
+#   - by schedule on main, left out when the commit passed already, and by hand:
+#       gh workflow run mutation-nightly.yml --ref main
+#   - what was cut by its time limit or lost its machine is repeated once by
+#     itself, the shards without a report alone;
+#   - a red night opens one issue, or comments it while it is open, and stops
+#     every release until it is green. Repair it on main, then repeat its red
+#     parts there:
+#       gh workflow run mutation-nightly.yml --ref main -f repeat=<id of the run>
+#   - the account's 20 jobs are shared by several repositories, whose nights
+#     follow one another in Berlin time: viafrei-database 00:37, viafrei-mcp
+#     02:47, viafrei-api 05:17. Two crons, for GitHub counts in UTC; in the days
+#     between a change of the clocks and the next month they are an hour off.
 name: Mutation nightly
+run-name: Mutation nightly${{ inputs.repeat && format(', repeats run {0}', inputs.repeat) || '' }}
 
 on:
   schedule:
     - cron: "47 1 * 1-3,11,12 *" # UTC, November to March
     - cron: "47 0 * 4-10 *" # UTC, April to October
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: The id of the red run whose failed parts are run again; empty for a whole night
+        default: ""
 
 permissions:
   contents: read
@@ -31,39 +37,47 @@ concurrency:
 
 jobs:
   question:
-    name: Is there something new to judge
+    name: What this night runs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read # the earlier runs of this workflow
     outputs:
-      run: ${{ steps.needed.outputs.run }}
+      run: ${{ steps.plan.outputs.run }}
+      parts: ${{ steps.plan.outputs.parts }}
+      from: ${{ steps.plan.outputs.from }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: needed
+      - id: plan
+        name: The parts of this night
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
         shell: bash # with pipefail
-        run: scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"
+        run: scripts/night.sh plan mutation later-days | tee -a "$GITHUB_OUTPUT"
 
   mutation:
     name: Mutation
     needs: question
-    if: needs.question.outputs.run == 'true'
+    if: contains(needs.question.outputs.parts, '"mutation"')
     permissions:
       contents: read
+      actions: read # the reports of the night that is repeated
     uses: ./.github/workflows/mutation.yml
+    with:
+      repeat: ${{ inputs.repeat }}
+      from: ${{ needs.question.outputs.from }}
 
   # The suite starts at a fixed moment (server/test/suite-clock.ts), which hides a test that holds only on that day or in
   # that year: here the moment is so many days later, and such a test is red.
   later-days:
-    name: The tests on later days
+    name: "The tests on later days: later-days"
     needs: question
-    if: needs.question.outputs.run == 'true'
+    if: contains(needs.question.outputs.parts, '"later-days"')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -75,35 +89,39 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
-      - run: node server/scripts/shifted-clock.mjs 5
-      - run: node server/scripts/shifted-clock.mjs 70
-      - run: node server/scripts/shifted-clock.mjs 400
+      - name: Pull the packages
+        run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
+      - name: 5 days later
+        run: node server/scripts/shifted-clock.mjs 5
+      - name: 70 days later
+        run: node server/scripts/shifted-clock.mjs 70
+      - name: 400 days later
+        run: node server/scripts/shifted-clock.mjs 400
 
   report:
-    name: Report a red night
+    name: Report the night
     needs: [question, mutation, later-days]
-    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && (needs.mutation.result != 'success' || needs.later-days.result != 'success'))) }}
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # the jobs of this run, and its report
-      issues: write # one issue, or a comment in it
+      actions: write # the jobs of this run, and the one repeat of what was cut
+      checks: read # whether somebody cancelled it
+      issues: write # one issue, a comment in it, its end
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The report of the gate, when it got that far
+      - name: Close the issue of a green night, repeat what was cut, report what is red
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: gh run download "$GITHUB_RUN_ID" --name mutation-report --dir "$RUNNER_TEMP/report" || echo "::warning::the run has no report"
-      - name: One issue, or a comment in the open one
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+          RUN: ${{ needs.question.outputs.run }}
+          RESULTS: question=${{ needs.question.result }} mutation=${{ needs.mutation.result }} later-days=${{ needs.later-days.result }}
           ASSIGNEE: mavrovde
           MILESTONE: 9
-          REPORT: ${{ runner.temp }}/report/mutation-report.md
-        run: scripts/mutation-night.sh report
+          REPORT_ARTIFACT: mutation-report
+          REPORT_FILE: mutation-report.md
+        run: scripts/night.sh report
