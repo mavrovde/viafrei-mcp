@@ -11,6 +11,7 @@ import { decimalMark, pick, toolResult, type Language } from "../presentation.js
 import { calendarDay } from "./calendar-day.js";
 import { atParam, isResult, num, position, str, type Handler } from "./context.js";
 import { countsText, reasonText, rowPage, speedListNotes } from "./speed-facts.js";
+import { dateFormat } from "../formatters.js";
 
 export const DEFAULT_RADIUS_KM = 5;
 
@@ -127,7 +128,7 @@ const COPY = {
 
 /** The Berlin calendar day of an instant, as `calendarDay` says it. */
 const berlinDay = (iso: string, language: Language): string =>
-  calendarDay(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)), language);
+  calendarDay(dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)), language);
 
 /** The source's own name: its credit line before the colon ("Blitzer (OpenStreetMap)"). */
 const sourceName = (meta: DataMeta, family: string): string => {

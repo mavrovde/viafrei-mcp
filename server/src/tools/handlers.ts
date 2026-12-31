@@ -56,6 +56,7 @@ import { addressAnswer, normalizeName, objectsAt, objectsData } from "./address-
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
 import { notKnown, wordOf } from "./closed-list.js";
+import { dateFormat } from "../formatters.js";
 
 
 const noneText = (language: Language, what: string, searched?: string): string =>
@@ -882,7 +883,7 @@ function dayText(day: string, language: Language): string {
 
 /** The roadworks window's days: as asked, else today (Berlin) and, as the API defaults it, seven days after `from`. */
 export function roadworksWindow(from: string | undefined, to: string | undefined, now: Date): { from: string; to: string } {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const today = dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const start = from ?? today;
   return { from: start, to: to ?? new Date(Date.parse(`${start}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) };
 }
@@ -890,7 +891,7 @@ export function roadworksWindow(from: string | undefined, to: string | undefined
 /** The UTC instant of a Berlin day's midnight (YYYY-MM-DD): midnight UTC less Berlin's offset then. */
 export function berlinDayStart(day: string): number {
   const utc = Date.parse(`${day}T00:00:00Z`);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }).format(new Date(utc)));
+  const hour = Number(dateFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }).format(new Date(utc)));
   return utc - hour * 3_600_000;
 }
 
@@ -1051,7 +1052,7 @@ export const ROADWORKS_NEAR_KM = 25;
 
 /** Today's stampText: the Berlin day in full, and its time unless midnight ("2026-12-11 12:00", "11.12.2026"). */
 export function stampText(iso: string, language: Language): string {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+  const day = dateFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
   const time = berlinTime(iso);
   const date = pick(language, { de: `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`, en: day, ru: localDay(`${day}T12:00:00Z`, language, true), bg: localDay(`${day}T12:00:00Z`, language, true), uk: localDay(`${day}T12:00:00Z`, language, true), ro: localDay(`${day}T12:00:00Z`, language, true), tr: localDay(`${day}T12:00:00Z`, language, true) });
   return time === "00:00" ? date : `${date} ${time}`;
@@ -1315,16 +1316,28 @@ function autobahnRows(d: Pick<T.RoadConditionsData, "situations">, now: Date, lo
   return { rows: ranked.map((x) => x.s), ranks: ranked.map((x) => x.rank) };
 }
 
-/** check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry listed (`rows`) as today's line; `read`: every entry read, in its order. */
-function autobahnBody(d: T.RoadConditionsData, read: readonly T.RoadSituation[], rows: readonly T.RoadSituation[], language: Language, o: { road?: string; nextPage?: boolean; local?: LocalEntries | undefined; beyond?: string | null; counted?: string | null; searched?: string; dangersUnread?: boolean; unlisted?: string | null } = {}): string {
+/** An answer whose entries are written, once each, and not yet put together: `after(n)` is what follows the first n of them. */
+export type Listing = { readonly head: string; readonly entries: readonly string[]; readonly after: (n: number) => readonly string[] };
+
+/** The first n entries of a listing, with what stands around them. */
+function listingText({ head, entries, after }: Listing, n: number): string {
+  return [head, ...entries.slice(0, n), ...after(n)].join("\n");
+}
+
+/**
+ * check_autobahn_traffic's body: the jams first, then the lamp's line, then each entry listed (`rows`) as today's line;
+ * `read`: every entry read, in its order; `rest(n)`: the line for what the first n leave out.
+ */
+function autobahnBody(d: T.RoadConditionsData, read: readonly T.RoadSituation[], rows: readonly T.RoadSituation[], language: Language, o: { road?: string; local?: LocalEntries | undefined; beyond?: string | null; counted?: string | null; searched?: string; dangersUnread?: boolean }, rest: (n: number) => string | null): Listing {
   const now = new Date();
   const { road, local } = o;
-  const head = [`${jamHeadline(d, read, language)}${o.searched === undefined ? "" : ` ${o.searched}`}`, o.counted, local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now),
+  const head = [`${road === undefined ? "" : `${road} — `}${jamHeadline(d, read, language)}${o.searched === undefined ? "" : ` ${o.searched}`}`, o.counted, local === undefined || road === undefined ? null : localLine(road, local, d, language), lampLine(d, language, now),
     o.dangersUnread === true ? dangersUnreadLine(language) : null, o.beyond,
     road === undefined || d.roadWide === undefined || d.roadWide === null ? null : roadWideLine(road, d.roadWide, language, now)]
     .filter((x): x is string => typeof x === "string").join("\n");
   const plans = road === undefined ? [] : plannedNowLines(road, d.plannedNow ?? [], language);
-  return [head, ...rows.map((s) => autobahnLine(s, language, now)), ...plans, ...(o.nextPage === true ? [nextPageLines()[language]] : []), ...(typeof o.unlisted === "string" ? [o.unlisted] : [])].join("\n");
+  const after = (n: number): string[] => { const left = rest(n); return left === null ? plans : [...plans, left]; };
+  return { head, entries: rows.map((s) => autobahnLine(s, language, now)), after };
 }
 
 /** A road with more entries than one read holds, whose dangers beyond it could not be read. */
@@ -1390,10 +1403,15 @@ function areaUnlisted(n: number, more: boolean, language: Language): string {
   });
 }
 
-/** The most entries, of those a limit lets through, whose text stands whole: what is not in it is said or on the next page, never lost in the cut. */
-function fitting(most: number, text: (n: number) => string): number {
-  let n = most;
-  while (n > 1 && text(n).length > TOOL_RESULT_CHARS) n -= 1;
+/**
+ * The most entries whose text stands whole: what is not in it is said or on the next page, never lost in the cut. Counted
+ * from the length of each entry; nothing is written a second time for it.
+ */
+export function fitting({ head, entries, after }: Listing): number {
+  const lengthOf = (lines: readonly string[]): number => lines.reduce((sum, x) => sum + x.length + 1, 0);
+  let n = entries.length;
+  let length = head.length + lengthOf(entries);
+  while (n > 1 && length + lengthOf(after(n)) > TOOL_RESULT_CHARS) length -= entries[--n]!.length + 1;
   return n;
 }
 
@@ -1418,7 +1436,9 @@ function severalRoadsBody(roads: readonly AskedRoad[], picks: readonly number[],
     };
   });
   const given = parts.map(() => 0);
-  const text = (): string => [roads.map(lead).join("\n"), ...parts.flatMap((p, i) => {
+  // Written once: the text is put together again for every entry it may hold.
+  const leads = roads.map(lead).join("\n");
+  const text = (): string => [leads, ...parts.flatMap((p, i) => {
     const left = Math.max(p.lines.length - given[i]! + p.beyond, p.more ? 1 : 0);
     // A road with nothing to list stands in its line above.
     if (!p.known || (p.lines.length === 0 && left === 0 && p.head === `${p.road}:`)) return [];
@@ -1551,10 +1571,10 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     if (several.length === 1) {
       const [{ road, rows, local }, read] = [several[0]!, known[0]!];
       const nextOf = (n: number): string | null => nextTraffic(read, n, rows.length);
-      const text = (n: number): string => `${road} — ${autobahnBody(read.data, rows, rows.slice(0, n), language, { road, nextPage: nextOf(n) !== null, local, dangersUnread: read.dangersUnread })}`;
-      const n = fitting(Math.min(limit, rows.length), text);
+      const body = autobahnBody(read.data, rows, rows.slice(0, limit), language, { road, local, dangersUnread: read.dangersUnread }, (n) => (nextOf(n) === null ? null : nextPageLines()[language]));
+      const n = fitting(body);
       const [listed, next] = [rows.slice(0, n), nextOf(n)];
-      return toolResult(text(n), credits, language, {
+      return toolResult(listingText(body, n), credits, language, {
         nextCursor: next, structured: { roads: asked, byRoad: [{ road, known: true, ...autobahnStructured(read.data, read.meta, listed.length, next !== null, filtered) }], events: trafficEntries(listed, language) },
       });
     }
@@ -1571,11 +1591,11 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
     const { rows } = autobahnRows(read.data, now);
     const listed = rows.slice(0, limit);
     const further = read.meta.page?.hasMore === true;
-    const text = (n: number): string => {
+    const body = autobahnBody(read.data, rows, listed, language, { ...o, dangersUnread: read.dangersUnread }, (n) => {
       const left = Math.max(rows.length - n, further ? 1 : 0);
-      return autobahnBody(read.data, rows, rows.slice(0, n), language, { ...o, dangersUnread: read.dangersUnread, unlisted: left === 0 ? null : areaUnlisted(left, further, language) });
-    };
-    return toolResult(text(fitting(listed.length, text)), roadWeatherCredits(read.metas, read.data), language, {
+      return left === 0 ? null : areaUnlisted(left, further, language);
+    });
+    return toolResult(listingText(body, fitting(body)), roadWeatherCredits(read.metas, read.data), language, {
       structured: { ...asked, ...autobahnStructured(read.data, read.meta, listed.length, further || listed.length < rows.length, kinds !== undefined), events: trafficEntries(listed, language) },
     });
   };

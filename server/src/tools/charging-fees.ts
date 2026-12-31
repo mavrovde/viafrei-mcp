@@ -7,6 +7,7 @@ import type * as T from "../api/types.js";
 import { berlinDateTime, decimalMark, localeOf, pick, type Language } from "../presentation.js";
 import { translated } from "./translations.js";
 import { wordOf } from "./closed-list.js";
+import { dateFormat } from "../formatters.js";
 
 /** "0,10 €": as published, to its six decimals, trailing zeros past the cents trimmed. */
 function money(amount: number, currency: string, language: Language): string {
@@ -48,7 +49,7 @@ function hoursText(hours: T.TimeFee["hours"], language: Language): string | null
   if (hours.length === 0) return null;
   const codes = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   // 1 January 2024 was a Monday
-  const name = (d: string): string => (codes.includes(d) ? new Intl.DateTimeFormat(localeOf(language), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + codes.indexOf(d)))) : pick(language, { de: "andere Tage", en: "other days", ru: "другие дни", bg: "други дни", uk: "інші дні", ro: "alte zile", tr: "diğer günler" }));
+  const name = (d: string): string => (codes.includes(d) ? dateFormat(localeOf(language), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + codes.indexOf(d)))) : pick(language, { de: "andere Tage", en: "other days", ru: "другие дни", bg: "други дни", uk: "інші дні", ro: "alte zile", tr: "diğer günler" }));
   return hours.map((h) => {
     const on = h.days.map(name).join(", ");
     const zones: Record<T.FeeZone, string> = { local: "", utc: pick(language, { de: " UTC laut Betreiber", en: " UTC as the operator states", ru: " UTC по данным оператора", bg: " UTC според оператора", uk: " UTC за даними оператора", ro: " UTC conform operatorului", tr: " UTC, işletmeciye göre" }) };

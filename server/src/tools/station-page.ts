@@ -12,6 +12,7 @@ import type * as T from "../api/types.js";
 import { berlinTime, standTime, type Language } from "../presentation.js";
 import { alsoNamed } from "./departure-words.js";
 import { LAENDER as PLACE_LAENDER } from "./find-place.js";
+import { collator } from "../formatters.js";
 
 function W() {
   return {
@@ -118,7 +119,7 @@ const kindIndex = (k: string): number => {
 };
 /** Out of service first, then by kind, first track and name (main liftOrder). */
 const liftOrder = (a: Unit, b: Unit): number => rank(a) - rank(b) || kindIndex(a.kind) - kindIndex(b.kind) || firstTrack(a) - firstTrack(b)
-  || (a.position ?? "").localeCompare(b.position ?? "", "de", { numeric: true }) || a.id.localeCompare(b.id);
+  || collator("de", { numeric: true }).compare(a.position ?? "", b.position ?? "") || a.id.localeCompare(b.id);
 
 /** A German answer names the unit by DB's words; an English one by its kind and tracks. */
 function liftLabel(u: Unit, language: Language): string {

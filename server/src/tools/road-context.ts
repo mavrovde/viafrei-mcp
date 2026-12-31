@@ -14,6 +14,7 @@ import { atParam, optionalRead, type ToolContext } from "./context.js";
 import { streetKey } from "./asked-street.js";
 import { roadContextWords, type Plural, type RoadContextWords } from "./road-context-words.js";
 import { wordOf } from "./closed-list.js";
+import { numberFormat, pluralRules } from "../formatters.js";
 
 /** An on-street bay of listParkingOptions: a kind not known here too, but none of the cities' lists, which are read by themselves. */
 const isBay = (x: T.ParkingContextItem): boolean => x.kind !== "coach_parking" && cityListName(x.kind, "en") === undefined;
@@ -47,8 +48,8 @@ export type RoadContextRead = Envelope<T.RoadContextData> & { readonly street?: 
 
 export const fill = (s: string, v: Readonly<Record<string, string | number>>): string => s.replace(/\{(\w+)\}/gu, (_, k: string) => String(v[k]));
 export const counted = (p: Plural, n: number, language: Language, v: Readonly<Record<string, string | number>> = {}): string =>
-  fill(p[new Intl.PluralRules(localeOf(language)).select(n)] ?? p.other, { n: number(n, language), ...v });
-export const number = (n: number, language: Language): string => new Intl.NumberFormat(localeOf(language), { maximumFractionDigits: 1 }).format(n);
+  fill(p[pluralRules(localeOf(language)).select(n)] ?? p.other, { n: number(n, language), ...v });
+export const number = (n: number, language: Language): string => numberFormat(localeOf(language), { maximumFractionDigits: 1 }).format(n);
 /** "240 m", "1,3 km"; a whole kilometre without its zero; the units in the answer's script. */
 export function distance(m: number, language: Language): string {
   const cyrillic = language === "ru" || language === "bg" || language === "uk";

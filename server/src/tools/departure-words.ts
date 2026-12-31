@@ -8,6 +8,7 @@ import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { shortNameOf } from "../sources.js";
 import { berlinTime, datedTime, localDay, sameBerlinDay, type Language, pick } from "../presentation.js";
+import { dateFormat } from "../formatters.js";
 
 type Mode = "rail" | "subway" | "tram" | "bus" | "ferry" | "other";
 
@@ -162,7 +163,7 @@ export const BOARD = {
 
 /** Today's berlinStamp: the Berlin date with the year, then the clock ("28.11.2026 00:00", "2026-11-28 00:00"). */
 export function berlinStamp(iso: string, language: Language): string {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(dateFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return `${pick(language, { de: `${p["day"]}.${p["month"]}.${p["year"]}`, en: `${p["year"]}-${p["month"]}-${p["day"]}`, ru: localDay(iso, language, true), bg: localDay(iso, language, true), uk: localDay(iso, language, true), ro: localDay(iso, language, true), tr: localDay(iso, language, true) })} ${p["hour"]}:${p["minute"]}`;
 }
 

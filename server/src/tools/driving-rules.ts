@@ -11,6 +11,7 @@ import { localDay, localeOf, toolResult, type Language, pick } from "../presenta
 import { atParam, isResult, num, position, str, type Handler } from "./context.js";
 import { zoneHead } from "./location.js";
 import { holidayName, landByCode, landBySlug, lorryBanOutlook, type BanDay, type BanOutlook } from "../rules/lorry-ban-calendar.js";
+import { dateFormat } from "../formatters.js";
 
 /**
  * The zone verdict of an asked place, in describe_location's words with the place's name (round Q56: the rules
@@ -117,8 +118,8 @@ export const FERREISEV_URL = "https://www.gesetze-im-internet.de/ferreisev_1985/
 export function banDate(iso: string, language: Language): string {
   const at = new Date(`${iso}T12:00:00Z`);
   const locale = localeOf(language);
-  const wd = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" }).format(at);
-  const day = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(at);
+  const wd = dateFormat(locale, { timeZone: "UTC", weekday: "long" }).format(at);
+  const day = dateFormat(locale, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(at);
   return `${wd}, ${day}`;
 }
 

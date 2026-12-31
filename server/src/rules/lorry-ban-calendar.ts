@@ -16,6 +16,7 @@
  * Every table is built in a function (test/static-tables.test.ts): the Länder by their two-digit code.
  */
 import type { Language, Words } from "../presentation.js";
+import { dateFormat } from "../formatters.js";
 
 const BERLIN = "Europe/Berlin";
 
@@ -139,14 +140,14 @@ export function banHolidays(year: number): Holiday[] {
 
 /** The Berlin calendar day and minute of the day of an instant. */
 export function berlinClock(now: Date): { date: string; minute: number } {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const p = Object.fromEntries(dateFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .formatToParts(now).map((x) => [x.type, x.value]));
   return { date: `${p["year"]}-${p["month"]}-${p["day"]}`, minute: Number(p["hour"]) * 60 + Number(p["minute"]) };
 }
 
 /** Berlin's UTC offset at an instant, in whole hours (1 in winter, 2 in summer): its wall clock read as UTC, less the instant. */
 function offsetHours(ms: number): number {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+  const p = Object.fromEntries(dateFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
     .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
   return Math.round((Date.UTC(Number(p["year"]), Number(p["month"]) - 1, Number(p["day"]), Number(p["hour"])) - ms) / 3_600_000);
 }
