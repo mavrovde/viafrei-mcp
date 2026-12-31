@@ -7,6 +7,20 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.27.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.2...v2.27.3) (2026-12-31)
+
+
+### Fixed
+
+* **places:** a square with its town, a bare station word, a road with a town; the charger watch opens ([1a29fc1](https://github.com/mavrovde/viafrei-mcp/commit/1a29fc163216450a27ff871b2379b107abacbeef))
+* **server:** the documented examples work on the real data ([f2ff6ec](https://github.com/mavrovde/viafrei-mcp/commit/f2ff6eccb96568e5057faa43726dfdd3ad34dabb))
+* **server:** the town beside a comma is the part that lies there ([fd7361e](https://github.com/mavrovde/viafrei-mcp/commit/fd7361e380eca89b33877e1fc276d7507c965d17))
+
+
+### Documentation
+
+* **tools:** the charging answer no longer promises siteIds ([af55261](https://github.com/mavrovde/viafrei-mcp/commit/af552613c95ed9135a2b7d59133cbe123a49dd65))
+
 ## [2.27.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.1...v2.27.2) (2026-12-31)
 
 
