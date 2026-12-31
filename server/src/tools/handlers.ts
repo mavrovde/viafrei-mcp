@@ -2772,7 +2772,7 @@ const checkWeatherWarnings: Handler = async (args, ctx) => {
   const newest = shown.map((w) => w.published ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null;
   const checked = checkedStamp(r.meta, feeds, newest, language, now);
   const doubt: Doubt | undefined = doubtOf(r.meta, feeds, r.data.truncated === true) ?? (place?.lies === "unknown" ? { why: "place" } : undefined);
-  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, doubt !== undefined) };
+  const stamp = { ...checked, structured: weatherStructured(around, shown, hidden, minLevel, doubt !== undefined || oneOld(r.meta, feeds)) };
   if (shown.length === 0) return toolResult([...noneShown(language, around, minLevel, doubt, noWarning(language, around, minLevel, hidden), hidden === 0 ? null : belowLevel(language, hidden, minLevel)), ...notes, ...tail].join("\n"), withoutFamilies(asSummary([r.meta], warned), unused), language, stamp);
   // Each warning as today's block; one not yet in force says when it starts, so it is never read as in force now.
   const head = [warningsHead(language, around, shown), ...(doubt === undefined ? [] : [maybeMore(language, doubt)]), ...notes].join("\n");
@@ -2821,17 +2821,22 @@ async function landWarnings(land: { code: string; name: string }, args: Args, ct
   if (shown.length === 0 && onlySome) return undefined;
   const now = new Date();
   const families = new Set((meta.attribution ?? []).map((a) => a.family));
-  const doubt = doubtOf(meta);
+  const doubt = doubtOf(meta, families);
   const lines = shown.map((e) => `• ${landEventWords(language, hazardLabel(language, e.event), e, e.until === null ? null : standTime(e.until, language, now))}`);
   const head = shown.length > 0 ? [landHead(language, land.name, shown.length, minLevel), ...(doubt === undefined ? [] : [maybeMore(language, doubt)])]
     : noneShown(language, land.name, minLevel, doubt, landHead(language, land.name, 0, minLevel), null);
   return toolResult([...head, ...lines, ...(hidden === 0 ? [] : [landHidden(language, hidden, minLevel)]), landNote(language)].join("\n"), asSummary([meta], families), language, {
     ...checkedStamp(meta, families, null, language, now),
     structured: {
-      place: land.name, state: land.code, available: true, degraded: doubt !== undefined, lookaheadHours: 0, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
+      place: land.name, state: land.code, available: true, degraded: doubt !== undefined || oneOld(meta, families), lookaheadHours: 0, minLevel, hiddenBelowLevel: hidden, highestLevel: shown[0]?.level ?? null,
       warnings: shown.map((e) => ({ event: e.event, level: e.level, notices: e.notices, cells: e.cells, validUntil: e.until, inForce: true, area: land.name })),
     },
   });
+}
+
+/** Whether one of the warnings' feeds is out of date: said in the structured part, also where another is current. */
+function oneOld(meta: DataMeta, feeds: ReadonlySet<string>): boolean {
+  return (meta.freshness ?? []).some((f) => f.stale === true && feeds.has(f.family));
 }
 
 /** The metas without the credits of families the answer does not show. */

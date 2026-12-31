@@ -58,7 +58,10 @@ describe("a point that may lie abroad", () => {
   });
   it("the region and the rules answered for a point are Germany's", async () => {
     where(true);
-    expect((await ask("check_transit_disruption", PARIS)).text.split("\n")[0]).toBe(ABROAD);
+    // The answer stays: a pier or a ferry may lie outside too.
+    const transit = await ask("check_transit_disruption", PARIS);
+    expect(transit.text.startsWith(`${ABROAD}\n`)).toBe(true);
+    expect(transit.text.length).toBeGreaterThan(ABROAD.length + 300);
     const rules = await ask("get_driving_rules", { topic: "lez", ...PARIS });
     expect(rules.text.startsWith(`${ABROAD}\n`)).toBe(true);
     expect(rules.text.length).toBeGreaterThan(ABROAD.length + 300);
@@ -97,6 +100,51 @@ describe("a point that may lie abroad", () => {
   });
 });
 
+describe("find_roadworks_ahead at a place", () => {
+  const road = (): void => serve("getMotorwayConditions", dataOf("getMotorwayConditions"));
+  it("abroad: said, beside a road too, whose works are still listed", async () => {
+    nothing();
+    where(true);
+    place("Paris (Bercy Seine)", "station_area", null);
+    const said = "Paris (Bercy Seine) may lie outside Germany. My data covers Germany only; what I find or do not find there says nothing about the place.";
+    expect((await ask("find_roadworks_ahead", { place: "Paris (Bercy Seine)" })).text.split("\n")[0]).toBe(said);
+    road();
+    const both = (await ask("find_roadworks_ahead", { road: "A1", place: "Paris (Bercy Seine)" })).text;
+    expect(both.split("\n")[0]).toBe(said);
+    expect(both).toMatch(/\n8 roadworks sites[^\n]*\n[^\n]*\n- A101: /u);
+    where(false);
+    expect((await ask("find_roadworks_ahead", { road: "A1", place: "Paris (Bercy Seine)" })).text).not.toContain("outside Germany");
+    // A road alone has no place to be asked for.
+    expect((await ask("find_roadworks_ahead", { road: "A1" })).ops).not.toContain("describeLocation");
+  });
+  it("read in part: not known; in Germany and whole: as before", async () => {
+    where(false);
+    place("Musterstadt", "municipality", "02000");
+    nothing({ warnings: [{ code: "partial", detail: "d" }] });
+    expect((await ask("find_roadworks_ahead", { place: "Musterstadt" })).text).toMatch(/^I cannot say whether there is really nothing: a part/u);
+    nothing();
+    expect((await ask("find_roadworks_ahead", { place: "Musterstadt" })).text).not.toMatch(/I cannot say|outside Germany/u);
+  });
+  it("a Land: its middle point and the radius, or the whole Land read as one", async () => {
+    place("Bayern", "state", "09");
+    const { text, ops } = await ask("find_roadworks_ahead", { place: "Bayern" });
+    expect(/whole Land: I searched only/u.test(text)).toBe(ops.includes("listRoadConditions"));
+  });
+});
+
+describe("what is listed is not nothing", () => {
+  const PART = { warnings: [{ code: "partial", detail: "d" }] };
+  it("a list beside the data, and a read that is not the tool's first", async () => {
+    where(true);
+    nothing(PART);
+    mockServer.use(handlerFor("listFuelOptions", () => { const e = exampleOf<{ meta: Row }>("listFuelOptions"); return HttpResponse.json({ ...e, data: [], meta: { ...e.meta, ...PART }, osmWithoutPrice: [{ id: "node/1", name: "Freie Tankstelle", brand: null, location: PARIS, distanceM: 300, sourceFamily: "f" }] }); }));
+    expect((await ask("find_cheapest_fuel", { ...PARIS, fuel: "e10" })).text).not.toMatch(/I cannot say|outside Germany/u);
+    nothing(PART);
+    serve("listLorryRules", dataOf("listLorryRules"));
+    expect((await ask("check_road_status", { ...PARIS, vehicle: "lorry" })).text).not.toMatch(/I cannot say|outside Germany/u);
+  });
+});
+
 describe("old data and data read in part", () => {
   const PART = { warnings: [{ code: "partial", detail: "d" }] };
   it.each(FINDERS)("%s: whether nothing is there is not known", async (tool, args) => {
@@ -112,8 +160,18 @@ describe("old data and data read in part", () => {
     const said = await Promise.all(LANGUAGES.map(async (language) => (await ask("find_poi", { name: "Rathaus", near: "Musterstadt", language })).text.split("\n")[0]!));
     expect(new Set(said).size).toBe(LANGUAGES.length);
     const f = exampleOf<{ meta: { freshness: Row[] } }>("listChargingOptions").meta.freshness[0]!;
-    nothing({ freshness: [{ ...f, stale: true, dataAsOf: "2026-01-05T09:30:00Z" }] });
-    expect((await ask("find_charging_station", { place: "Musterstadt" })).text).toContain("the data is out of date, last known current at 2026-01-05 10:30");
+    const old = { ...f, stale: true, dataAsOf: "2026-01-05T09:30:00Z" }, older = { ...f, family: "b", stale: true, dataAsOf: "2026-01-01T09:30:00Z" }, never = { ...f, family: "c", stale: true, dataAsOf: null };
+    const empty = async (...freshness: Row[]): Promise<string> => { nothing({ freshness }); return (await ask("find_charging_station", { place: "Musterstadt" })).text; };
+    // Every source that was asked is behind: out of date, since the last of them was current.
+    expect(await empty(old, older, never)).toContain("the data is out of date, last known current at 2026-01-05 10:30");
+    expect(await empty(never)).toContain("out of date, since when is not known");
+    // One of several is always behind somewhere: nothing is said of it.
+    expect(await empty(older, { ...f, stale: false })).not.toContain("I cannot say");
+    // The weather's and the places' sources stand beside the rows.
+    nothing({ freshness: [old, { ...f, family: "w", stale: false }], attribution: [{ family: "w", domain: "weather", text: "W", licence: "L" }] });
+    expect((await ask("find_charging_station", { place: "Musterstadt" })).text).toContain("out of date");
+    nothing({ freshness: [{ ...f, stale: false }, { ...f, family: "w", stale: true }], attribution: [{ family: "w", domain: "weather", text: "W", licence: "L" }] });
+    expect((await ask("find_charging_station", { place: "Musterstadt" })).text).not.toContain("I cannot say");
     serve("listChargingOptions", dataOf("listChargingOptions"), PART);
     expect((await ask("find_charging_station", { place: "Musterstadt" })).text).not.toContain("I cannot say");
   });

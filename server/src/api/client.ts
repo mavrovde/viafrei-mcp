@@ -218,8 +218,8 @@ export const atParam = (p: LatLon): string => `${Number(p.lat.toFixed(6))},${Num
  */
 export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage", "listStationFacilities"]);
 
-/** A read a tool call made and what it brought (ApiClient.noting). */
-export type NotedRead = { readonly op: OperationId; readonly params: Params; readonly data: unknown; readonly meta: DataMeta };
+/** A read a tool call made and what it brought (ApiClient.noting); `beside`: the lists some answers carry next to their data. */
+export type NotedRead = { readonly op: OperationId; readonly params: Params; readonly data: unknown; readonly beside: unknown; readonly meta: DataMeta };
 
 export class ApiClient {
   private readonly doFetch: typeof fetch;
@@ -278,7 +278,10 @@ export class ApiClient {
 
   async get<D>(op: OperationId, params: Params = {}): Promise<Envelope<D>> {
     const answer = await this.send<D>(op, params, undefined);
-    this.reads?.push({ op, params, data: answer.data, meta: answer.meta });
+    if (this.reads !== undefined) {
+      const { data, meta, ...beside } = answer;
+      this.reads.push({ op, params, data, beside, meta });
+    }
     return answer;
   }
 

@@ -1,13 +1,13 @@
 /**
  * One step after every tool that lists what stands around a place: what its empty list may be taken for. The reads of
- * a call are noted as they are made (ApiClient.noting), so no tool says it by itself; a new read of rows gets its
- * case in `rowsOf`:
+ * a call are noted as they are made (ApiClient.noting), so no tool says it by itself, and no read has to be
+ * named here:
  *
  * - a point that may lie outside Germany: what ViaFrei holds ends there, and "none" is said of the coverage;
  * - data that is old or was read in part: that nothing is there is not known;
  * - a whole Land asked in a tool that looks around one point: the radius and the point are said.
  *
- * The weather's answers do the same in their own words (checkWeatherWarnings), and so are not in the table.
+ * The weather's answers do the same in their own words (checkWeatherWarnings), and so are not judged here.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { OperationId } from "../api/operations.js";
@@ -18,27 +18,19 @@ import { OPTIONAL_READ_MS, str, type Args, type ToolContext } from "./context.js
 import { landOfPlace } from "./region.js";
 import { aroundText } from "./weather-words.js";
 
-type Data = Record<string, unknown>;
-const length = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
+/** The reads that look a place or a source up, or are judged by their own tool: what they bring stands around no place. */
+const LOOKUPS: ReadonlySet<OperationId> = new Set<OperationId>(["resolvePlace", "listPlaces", "getPlacesCoverage", "describeLocation", "listSources", "getDrivingRules", "getWeatherRisk", "listStateWeatherWarnings"]);
 
-/** How many rows a read brought that says what stands around a place; undefined for one that says nothing of it (a search by name, coaches and stations, which stand abroad too). */
-function rowsOf(op: OperationId, data: unknown): number | undefined {
-  const d = (data ?? {}) as Data;
-  switch (op) {
-    case "listFuelOptions": case "listChargingOptions": case "listParkingOptions": case "listPois": return length(data);
-    case "listHydrogenOptions": return length(d["stations"]);
-    // Stations with nothing to rent are counted, not listed.
-    case "listSharingOptions": return Math.max(length(d["stations"]), typeof d["stationsInRadius"] === "number" ? d["stationsInRadius"] : 0);
-    case "listParkingBays": return length(d["bays"]);
-    case "listSpeedCameras": { const { official, osm } = d as { official?: unknown; osm?: unknown }; return length(official) + length(osm); }
-    case "listRoadConditions": case "getMotorwayConditions": case "listStateRoadConditions": return length(d["situations"]);
-    case "listStopBoards": return length(d["stops"]);
-    case "listCityTraffic": return length(d["states"]) + length(d["counts"]);
-    case "listRoadContext": return length((d["cameras"] as Data | null | undefined)?.["items"]) + (Array.isArray(d["kinds"]) ? d["kinds"] : []).reduce((n: number, k: Data) => n + length(k["items"]), 0);
-    // Each part is a list; a need holds the places found for it.
-    case "listNearby": return Object.values(d).filter(Array.isArray).flat().reduce((n: number, x: Data) => n + ("places" in x ? length(x["places"]) : 1), 0);
-    default: return undefined;
-  }
+/**
+ * How many rows an answer lists, whatever read it is: an entry of a list that names its source or its distance, at any
+ * depth. An entry that is neither (a part of the answer, a count, a lamp's reason) is looked into.
+ */
+function rowsIn(value: unknown): number {
+  if (Array.isArray(value)) return value.reduce((n: number, x: unknown) => n + (x !== null && typeof x === "object" && ("sourceFamily" in x || "distanceM" in x) ? 1 : rowsIn(x)), 0);
+  if (value === null || typeof value !== "object") return 0;
+  // Sharing stations with nothing to rent are counted, not listed.
+  const counted = (value as { stationsInRadius?: unknown }).stationsInRadius;
+  return Object.values(value).reduce((n: number, x) => n + rowsIn(x), 0) || (typeof counted === "number" ? counted : 0);
 }
 
 const pointOf = (read: NotedRead): LatLon | undefined => {
@@ -98,19 +90,21 @@ export async function withCertainty(result: CallToolResult, args: Args, reads: r
   if (result.isError === true) return result;
   const { language } = ctx;
   const place = reads.filter((r) => r.op === "resolvePlace").map((r) => r.data as Place | null).findLast((p) => p !== null) ?? undefined;
-  const own = reads.flatMap((r) => { const rows = rowsOf(r.op, r.data); return rows === undefined ? [] : [{ ...r, rows, at: pointOf(r) }]; });
+  const own = reads.filter((r) => !LOOKUPS.has(r.op)).map((r) => ({ ...r, rows: rowsIn(r.data) + rowsIn(r.beside), at: pointOf(r) }));
   const near = own.filter((r) => r.at !== undefined);
   // What is answered for the German region nearest a point, or by German rules for it, holds no list that could be empty.
   const german = reads.filter((r) => (r.op === "getDrivingRules" && pointOf(r) !== undefined) || (ctx.tool === "check_transit_disruption" && r.op === "describeLocation"));
+  // A road's own entries sorted by a place beside it: no read is made there, but the place was looked up.
+  const besideRoad = own.some((r) => r.op === "getMotorwayConditions") ? place?.location : undefined;
   // A Land's middle point is searched around only by a tool that has no read for the whole of it. Berlin, Hamburg and
   // Bremen are towns too, and their middle is the town's.
-  const circle = near.find((r) => r.at !== undefined);
+  const circle = [...near].sort((a, b) => (kmOf(b) ?? 0) - (kmOf(a) ?? 0))[0];
   const land = place?.kind === "state" && circle !== undefined && landOfPlace({ kind: place.kind, code: place.districtCode, name: place.name ?? "" }, language)?.town !== true ? aroundMiddle(language, place.name ?? "", circle.at!, kmOf(circle)) : undefined;
   const said = land === undefined ? result : led(result, land);
   // A later page with nothing on it follows one that had rows.
   if (str(args["cursor"]) !== undefined) return said;
   const nothing = own.length > 0 && own.every((r) => r.rows === 0);
-  const at = near.every((r) => r.rows === 0) && (place?.districtCode ?? null) === null ? near[0]?.at ?? german.map(pointOf)[0] : undefined;
+  const at = near.every((r) => r.rows === 0) && (place?.districtCode ?? null) === null ? near[0]?.at ?? german.map(pointOf)[0] ?? besideRoad : undefined;
   if (at !== undefined) {
     // The answer is there already: a check that fails or takes long leaves it standing, and says that it was not made.
     const { lies, meta } = await whereabouts(at, { ...ctx, api: ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS) }, reads).catch((err: unknown) => {
@@ -119,8 +113,7 @@ export async function withCertainty(result: CallToolResult, args: Args, reads: r
     });
     if (lies === "maybe_outside") {
       const abroad = toolResult(outside(language, aroundText(place?.label ?? null, at)), [meta], language, { structured: { mayLieOutsideGermany: true } });
-      // The alerts of the nearest German region are no answer for it; what a road asked beside the point brought is one.
-      return ctx.tool === "check_transit_disruption" ? abroad : credited(led(said, textOf(abroad), { mayLieOutsideGermany: true }), abroad);
+      return credited(led(said, textOf(abroad), { mayLieOutsideGermany: true }), abroad);
     }
     if (lies === "unknown" && near.length > 0) return led(said, notKnown(language, doubtWords({ why: "place" }, language)), { degraded: true });
   }

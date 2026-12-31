@@ -16,12 +16,25 @@ const inPart = (meta: DataMeta): boolean => warned(meta, PARTS);
 /** Why an answer's data does not show the present state: old, since when (null: never known current); read only in part; a list cut at its limit; a point not known to lie in Germany. */
 export type Doubt = { readonly why: "old"; readonly since: string | null } | { readonly why: "part" | "cut" | "place" };
 
-/** The doubt about an answer's data; undefined where it is current and whole. `families`: the ones the answer rests on, all of them where not given; `cut`: the API says it left rows out; `parts`: the codes that mean "read in part" (where a source is left out by its terms every day, `withheld` is none). */
+/**
+ * The families an answer's rows can come from: those given, else all it credits but the weather's and the places', which
+ * stand beside the rows (a lamp, a town's name) and bring none.
+ */
+function judged(meta: DataMeta, families: ReadonlySet<string> | undefined): NonNullable<DataMeta["freshness"]> {
+  const beside = new Set((meta.attribution ?? []).filter((a) => a.domain === "weather" || a.domain === "places").map((a) => a.family));
+  return (meta.freshness ?? []).filter((f) => (families === undefined ? !beside.has(f.family) : families.has(f.family)));
+}
+
+/**
+ * The doubt about an answer's data; undefined where it is current and whole. An empty answer credits every source of the
+ * country that was asked, and one of them is always behind: the data is out of date only where all of them are, since
+ * the last of them was current. `families`: the ones the answer rests on; `cut`: the API says it left rows out;
+ * `parts`: the codes that mean "read in part" (where a source is left out by its terms every day, `withheld` is none).
+ */
 export function doubtOf(meta: DataMeta, families?: ReadonlySet<string>, cut = false, parts = PARTS): Doubt | undefined {
-  const old = (meta.freshness ?? []).filter((f) => f.stale === true && (families === undefined || families.has(f.family)));
-  if (old.length > 0) {
-    const times = old.map((f) => f.dataAsOf ?? null);
-    return { why: "old", since: times.includes(null) ? null : times.sort()[0]! };
+  const sources = judged(meta, families);
+  if (sources.length > 0 && sources.every((f) => f.stale === true)) {
+    return { why: "old", since: sources.map((f) => f.dataAsOf ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null };
   }
   // An answer given again from an earlier read is as old as that read.
   if (warned(meta, ["served_stale"])) return { why: "old", since: meta.generatedAt === "" ? null : meta.generatedAt };
