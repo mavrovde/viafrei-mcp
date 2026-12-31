@@ -240,7 +240,16 @@ async function refreshOld(ctx: ToolContext, at: LatLon, rows: readonly T.FuelSta
 /** The sentence beside held prices for a refresh outcome; none for "none" and "fresh" (the prices shown are new). */
 function refreshingText(outcome: RefreshOutcome, language: Language): string[] {
   if (outcome === "asked") {
-    return [pick(language, { de: "Ich habe frische Preise für diese Gegend angefragt; eine neue Frage in ein, zwei Minuten zeigt sie.", en: "I have asked for fresh prices for this area; asking again in a minute or two shows them.", ru: `Я запросил свежие цены для этого района; новый вопрос через минуту-две покажет их.`, bg: `Поисках свежи цени за този район; нов въпрос след минута-две ще ги покаже.`, uk: `Я запитав свіжі ціни для цього району; нове запитання за хвилину-дві покаже їх.`, ro: `Am cerut prețuri noi pentru această zonă; o nouă întrebare peste un minut sau două le arată.`, tr: `Bu bölge için güncel fiyat istedim; bir iki dakika sonra yeniden sorarsanız görünür.` })];
+    // Areas asked at once are read one after the other: the wait is minutes, and no exact number is promised.
+    return [pick(language, {
+      de: "Ich habe neue Preise für diese Gegend angefragt. Meist sind sie in wenigen Minuten da, bei vielen Anfragen später; ob ein Preis neu ist, sagt die Zeit neben ihm.",
+      en: "I have asked for new prices for this area. They are usually here within a few minutes, later when many areas are asked at once; the time beside a price says whether it is new.",
+      ru: "Я запросил новые цены для этого района. Обычно они появляются через несколько минут, при большом числе запросов позже; новая ли цена, видно по времени рядом с ней.",
+      bg: "Поисках нови цени за този район. Обикновено идват до няколко минути, при много запитвания по-късно; дали една цена е нова, показва часът до нея.",
+      uk: "Я запитав нові ціни для цього району. Зазвичай вони з'являються за кілька хвилин, за великої кількості запитів пізніше; чи ціна нова, видно з часу поруч із нею.",
+      ro: "Am cerut prețuri noi pentru această zonă. De obicei apar în câteva minute, mai târziu când sunt multe cereri; ora de lângă preț arată dacă este nou.",
+      tr: "Bu bölge için yeni fiyat istedim. Genellikle birkaç dakika içinde gelir, çok sayıda istek varsa daha geç; bir fiyatın yeni olup olmadığını yanındaki saat gösterir.",
+    })];
   }
   if (outcome === "failed") {
     return [pick(language, { de: "Die Preisquelle hat auf die Aktualisierung nicht geantwortet; die Preise oben sind die zuletzt gemeldeten.", en: "The price source did not answer the refresh; the prices above are the last reported.", ru: `Источник цен не ответил на обновление; цены выше — последние сообщённые.`, bg: `Източникът на цени не отговори на обновяването; цените по-горе са последните съобщени.`, uk: `Джерело цін не відповіло на оновлення; ціни вище — останні повідомлені.`, ro: `Sursa de prețuri nu a răspuns la reîmprospătare; prețurile de mai sus sunt ultimele raportate.`, tr: `Fiyat kaynağı güncellemeye yanıt vermedi; yukarıdaki fiyatlar en son bildirilenlerdir.` })];

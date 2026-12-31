@@ -3233,6 +3233,8 @@ function manyCells(key: string, language: Language): CallToolResult {
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */
 async function resolveWatch(kind: string, key: string, ctx: ToolContext): Promise<{ target: string; resolved?: Resolved; label?: string } | CallToolResult> {
   if (kind === "road") return { target: key.replace(/\s/g, "").toUpperCase() };
+  // A DWD warn cell's id is no place's name: nine digits, as the API takes it.
+  if (kind === "weather" && /^\d{9}$/u.test(key.trim())) return { target: key.trim(), label: key.trim() };
   if ((kind === "place" || kind === "weather") && !LAT_LON.test(key)) {
     if (kind === "weather" && landOf(key, ctx.language)?.town === false) return manyCells(key, ctx.language);
     const pos = await position({ place: key }, ctx);
