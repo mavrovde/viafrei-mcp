@@ -42,7 +42,11 @@ describe("a unit's line: the operator's explanation, its number where the name i
     expect(named("escalator", "Fahrtreppe 51 - HÜ 034 (Neumarkt)", "en")).toBe("Escalator 51 - HÜ 034 (Neumarkt)");
     expect(named("elevator", "Aufzug 01", "en", "lift 01")).toBe("Lift 01");
     expect(named("elevator", "Aufzug 01", "ru", "лифт 01")).toBe("Лифт 01");
-    expect(named("elevator", "Aufzug 01", "ru")).toBe("Лифт («Aufzug 01», по-немецки)");
+    expect(named("elevator", "Aufzug 01", "ru")).toBe("Лифт 01");
+    expect(named("elevator", "Aufzug zu Gleis 1", "ru")).toBe("Лифт («Aufzug zu Gleis 1», по-немецки)");
+    expect(named("elevator", "Kabine 1", "ru", "лифт 1")).toBe("Лифт 1");
+    const two = { de: "Lift 2", en: "Lift 2", ru: "Лифт 2", bg: "Асансьор 2", uk: "Ліфт 2", ro: "Lift 2", tr: "Asansör 2" } as const;
+    for (const [language, label] of Object.entries(two)) expect(named("elevator", "Lift 2", language as "de"), language).toBe(label);
     expect(named("elevator", "Aufzugsvorraum", "de")).toBe("Aufzug Aufzugsvorraum");
   });
   it("the unit's number where the API says another unit shares its name, though that one is not in the list", () => {

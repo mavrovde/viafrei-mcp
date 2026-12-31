@@ -4,6 +4,7 @@
  * One sentence is not given: today's "no station within 100 km either" needs a read past the API's 5 km
  * radius; within 5 km the nearest station is named as today names it.
  */
+import { asArguments } from "../api/client.js";
 import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution } from "../api/client.js";
@@ -163,7 +164,7 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
   const where = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   // The cities' mobility stations, where bikes and cars are shared at one place, stand beside the stations of the systems.
   const [r, mobility] = await Promise.all([ctx.api.get<T.SharingData>("listSharingOptions", {
-    at: atParam(pos.at), radius_m: args["radius_km"] === undefined ? undefined : Math.round(radiusKm * 1000), limit: num(args["limit"]),
+    at: atParam(pos.at), radius_m: args["radius_km"] === undefined ? undefined : Math.round(radiusKm * 1000), limit: num(args["limit"]), ...asArguments({ radius_m: "radius_km" }),
     only_available: only === undefined ? undefined : String(only),
   }), readCityLists(pos.at, [MOBILITY], ctx)]);
   const { stations, vehicles, stationsInRadius } = r.data;

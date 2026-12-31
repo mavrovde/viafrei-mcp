@@ -57,6 +57,7 @@ describe("a departure in today's words", () => {
     expect(plain("de", row("ICE 28", "rail", 101, { trainNumber: "082" }))).toBe("22:00 ICE 82 → X");
     expect(plain("en", row("EC", "rail", 102, { trainNumber: "000174" }))).toBe("22:00 EC 174 → X");
     expect(plain("de", row("27", "rail", 101, { trainNumber: "000592", category: "ICE" }))).toBe("22:00 ICE 592 → X");
+    expect(plain("de", row("ICE", "rail", 101, { trainNumber: "ICE 592", category: "ICE" }))).toBe("22:00 ICE 592 → X");
     // A line that is a number, or no long-distance kind, names none.
     expect(plain("de", row("27", "rail", 101, { trainNumber: "000592" }))).toBe("22:00 Fernzug 592 → X");
     expect(plain("de", row("ICX", "rail", 101, { trainNumber: "5" }))).toBe("22:00 Fernzug 5 → X");

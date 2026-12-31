@@ -3,6 +3,7 @@
  * API 2.1 carries; a line asked alone, its alerts anywhere. Never a bare "no disruptions" where trips are late
  * or where the alert feeds could not be asked.
  */
+import { asArguments } from "../api/client.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { toolError, toolResult, type Language, pick, roDe } from "../presentation.js";
@@ -40,7 +41,7 @@ export const checkTransitDisruption: Handler = async (args, ctx): Promise<CallTo
     const region = str(args["region"]);
     return region === undefined ? toolResult(pick(language, { de: "Diese Region kenne ich nicht.", en: "I do not know this region.", ru: `Этот регион мне не известен.`, bg: `Не познавам този регион.`, uk: `Цей регіон мені не відомий.`, ro: `Nu cunosc această regiune.`, tr: `Bu bölgeyi bilmiyorum.` }), where.metas, language) : toolError(TRANSIT_WORDS.unknownRegion(language, region), "not_found", "region");
   }
-  const r = await ctx.api.get<T.DisruptionData>("listTransitDisruptions", { area: where.code, line, window_min: num(args["window_min"]) });
+  const r = await ctx.api.get<T.DisruptionData>("listTransitDisruptions", { area: where.code, line, window_min: num(args["window_min"]), ...asArguments({ area: "region" }) });
   const metas = [r.meta, ...where.metas];
   const lineLabel = line === undefined ? undefined : pick(language, { de: `Linie ${line}`, en: `line ${line}`, ru: `линия ${line}`, bg: `линия ${line}`, uk: `лінія ${line}`, ro: `linia ${line}`, tr: `hat ${line}` });
   // A line alone is read now: its Stand is the read's own time, never a timetable time the API's asOf may carry (#270, round Q98).

@@ -3,6 +3,7 @@
  * listParkingBays (kind=disabled). Every sentence is today's server's, verbatim (find_parking.bays.ts): a bay is
  * not a car park, so it is its own answer, never part of "any".
  */
+import { asArguments } from "../api/client.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { toolError, toolResult, type Language, pick } from "../presentation.js";
@@ -66,7 +67,7 @@ export async function findDisabledBays(args: Args, ctx: ToolContext): Promise<Ca
   const onlyFree = bool(args["only_with_free_spaces"]) === true;
   const label = pos.label ?? `${pos.at.lat.toFixed(3)}, ${pos.at.lon.toFixed(3)}`;
   const r = await ctx.api.get<T.ParkingBaysData>("listParkingBays", {
-    at: atParam(pos.at), kind: "disabled", radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]) ?? 5, ...(onlyFree ? { only_free: "true" } : {}),
+    at: atParam(pos.at), kind: "disabled", radius_m: Math.round(radiusKm * 1000), limit: num(args["limit"]) ?? 5, ...(onlyFree ? { only_free: "true" } : {}), ...asArguments({ radius_m: "radius_km", only_free: "only_with_free_spaces" }),
   });
   const now = new Date(r.meta.generatedAt);
   const { bays, counts } = r.data;

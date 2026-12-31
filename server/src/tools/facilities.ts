@@ -106,13 +106,19 @@ export function unitPlace(language: Language, name: string, t: T.MessageTranslat
 }
 
 /**
- * A unit in a list: what it is and where. An operator's words that begin with what it is ("Fahrtreppe 51 - HÜ 034") say
- * it once; words quoted in German do not say it in the answer's language, so the kind stands before them.
+ * A unit in a list: what it is and where, what it is said once. An operator's words that are its kind and a number
+ * ("Aufzug 01", "Lift 2") are said in the answer's language; longer ones that begin with the kind ("Fahrtreppe 51 - HÜ
+ * 034") stand alone, translated or not; German words quoted as such do not say it, so the kind stands before them.
  */
 export function unitLabel(language: Language, kind: string, name: string, t: T.MessageTranslation | undefined): string {
+  const raw = name.replace(/\s+/gu, " ").trim();
+  const own = /^(?:aufzug|fahrstuhl|lift|fahrtreppe|rolltreppe)(?!\p{L})/iu.exec(raw);
+  const number = own === null ? "" : raw.slice(own[0].length).trim();
+  if (language !== "de" && /^\d+\p{Lu}?$/u.test(number)) return `${kind} ${number}`;
   const place = unitPlace(language, name, t);
-  const quoted = language !== "de" && place.includes(name.replace(/\s+/gu, " ").trim());
-  return !quoted && /^\s*(?:aufzug|fahrstuhl|lift|fahrtreppe|rolltreppe)(?!\p{L})/iu.test(name) ? place.slice(0, 1).toLocaleUpperCase(language) + place.slice(1) : `${kind} ${place}`;
+  const quoted = language !== "de" && place !== raw && place.includes(raw);
+  const says = place.toLocaleLowerCase(language).startsWith(`${kind.toLocaleLowerCase(language)} `);
+  return says || (own !== null && !quoted) ? place.slice(0, 1).toLocaleUpperCase(language) + place.slice(1) : `${kind} ${place}`;
 }
 
 /** Today's EXPLANATION: an operator's state word in the answer's language; null where it only repeats the state. */

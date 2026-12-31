@@ -10,7 +10,7 @@
  * is asked: its source allows only a consumer's own question.
  *
  *   exit 0  every example works      1  at least one does not
- *        2  could not check: the endpoint, the session, or a server that is busy or whose data is away (429, 503)
+ *        2  could not check: the endpoint, the session, or examples without an answer (429, 503), each named
  */
 import { fileURLToPath } from "node:url";
 import { CASES } from "./catalogue-examples.mjs";
@@ -35,23 +35,35 @@ export function fault(c, result) {
 /** What an answer says that is none: the server is busy, its limit is reached or its data is away. It tells nothing of the example. */
 const AWAY = ["limit_reached", "unavailable", "timeout"];
 
-/** Asks the cases one after the other; the lines of those that fail. An answer that cannot be had is thrown, and nothing is asked after it. */
+/** So many cases without an answer, one after the other, are the server's fault and not one question's. */
+const AWAY_IN_A_ROW = 4;
+
+/**
+ * Asks the cases one after the other: the lines of those that do not work (`failed`), and of those the server gave no
+ * answer to (`unanswered`), which says nothing of the example. After several of these in a row it is given up (`gaveUp`).
+ */
 export async function probe(cases, ask, wait) {
   const fuel = cases.filter((c) => FORBIDDEN.test(c.tool));
   if (cases.length === 0 || fuel.length > 0) throw new Error(cases.length === 0 ? "no case to ask" : `a fuel tool may not be asked by a check: ${fuel[0].tool}`);
-  const lines = [];
+  const failed = [], unanswered = [];
+  let away = 0;
   for (const [i, c] of cases.entries()) {
     if (i > 0) await wait();
     const result = await ask(c.tool, { ...c.args, language: "en" });
     const first = (result.content?.[0]?.text ?? "").split("\n")[0].slice(0, 160);
-    if (result.isError === true && AWAY.includes(result._meta?.errorCode)) throw Object.assign(new Error(`${c.tool} ${JSON.stringify(c.args)}: ${result._meta.errorCode}: ${first}`), { lines });
+    if (result.isError === true && AWAY.includes(result._meta?.errorCode)) {
+      unanswered.push(`${c.tool} ${JSON.stringify(c.args)}: no answer: ${result._meta.errorCode}: ${first}`);
+      if (++away === AWAY_IN_A_ROW) return { failed, unanswered, gaveUp: true };
+      continue;
+    }
+    away = 0;
     const why = fault(c, result);
     // A session holds only so many watches: each is ended before the next.
     const uri = c.tool === "watch_situation" ? /viafrei:\/\/watch\/[\w-]+/u.exec(result.content?.[0]?.text ?? "")?.[0] : undefined;
     if (uri !== undefined) await ask("stop_watch", { uri, language: "en" });
-    if (why !== undefined) lines.push(`${c.tool} ${JSON.stringify(c.args)}: ${why}: ${first}`);
+    if (why !== undefined) failed.push(`${c.tool} ${JSON.stringify(c.args)}: ${why}: ${first}`);
   }
-  return lines;
+  return { failed, unanswered, gaveUp: false };
 }
 
 async function main(argv) {
@@ -64,13 +76,11 @@ async function main(argv) {
   const transport = new StreamableHTTPClientTransport(new URL(endpoint));
   try {
     await client.connect(transport);
-    const lines = await probe(CASES, (name, args) => client.callTool({ name, arguments: args }), () => new Promise((r) => { setTimeout(r, pace); }));
-    for (const line of lines) console.log(line);
-    console.error(`probe-examples: ${CASES.length} asked of ${client.getServerVersion()?.version}, ${lines.length} do not work`);
-    return lines.length === 0 ? 0 : 1;
+    const { failed, unanswered, gaveUp } = await probe(CASES, (name, args) => client.callTool({ name, arguments: args }), () => new Promise((r) => { setTimeout(r, pace); }));
+    for (const line of [...failed, ...unanswered]) console.log(line);
+    console.error(`probe-examples: ${CASES.length} examples, ${client.getServerVersion()?.version}: ${failed.length} do not work, ${unanswered.length} without an answer${gaveUp ? `; given up after ${AWAY_IN_A_ROW} of these in a row` : ""}`);
+    return gaveUp ? 2 : failed.length > 0 ? 1 : unanswered.length > 0 ? 2 : 0;
   } catch (err) {
-    // What did not work before the server was away is said all the same.
-    for (const line of err?.lines ?? []) console.log(line);
     console.error(`probe-examples: could not check: ${err instanceof Error ? err.message : String(err)}`);
     return 2;
   } finally {

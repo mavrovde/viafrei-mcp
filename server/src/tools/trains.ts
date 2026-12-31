@@ -13,7 +13,7 @@
  * `dbTimetables: { answered: false, reason: "unavailable" }`.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { ApiError, refusesValue, type DataMeta, type Envelope } from "../api/client.js";
+import { asArguments, ApiError, refusesValue, type DataMeta, type Envelope } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
@@ -336,7 +336,7 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   const evas = station.evaNumbers.length > 0 ? station.evaNumbers : station.eva === null ? [] : [station.eva];
   if (evas.length > 0) return liveBoard(evas, station.name, args, ctx, [found]);
   const r = await ctx.api.get<T.Board>("listStationDepartures", {
-    stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]),
+    stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]), ...asArguments({ from: "when" }),
   });
   const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""}${alsoNamed(d, language)} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
   const beyond = beyondTimetable(r.data.window, r.data.station.name, r.data.departures, false, new Date(), language);

@@ -186,7 +186,7 @@ describe("the result envelope", () => {
       (apiFailure(new ApiError(kind, "listPlaces: raw", 400, problem), language).content[0] as { text: string }).text;
     expect(say("not_found", "de")).toBe("Dazu hat die ViaFrei-API nichts gefunden.");
     expect(say("not_found", "en")).toBe("The ViaFrei API found nothing for this.");
-    expect(say("invalid", "de", { detail: "lat out of range" })).toBe("Die Anfrage passt nicht: lat out of range");
+    expect(say("invalid", "de", { detail: "lat out of range" })).toBe("Die Anfrage passt nicht (Grund der API, auf Englisch): lat out of range");
     expect(say("invalid", "en")).toBe("The request does not fit: listPlaces: raw");
     expect(say("rate_limited", "en")).toBe("Too many requests right now – please ask again in a minute.");
     expect(say("refused", "de")).toBe("Diese Auskunft ist über die ViaFrei-API derzeit nicht verfügbar.");

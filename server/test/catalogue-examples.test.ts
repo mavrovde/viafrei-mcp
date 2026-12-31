@@ -16,7 +16,7 @@ type Case = { tool: string; args: Record<string, unknown>; expect?: "question" |
 type Quote = { argument: string; quote: string };
 const CASES = LIST as readonly Case[];
 const held = unheld as (catalogue: unknown, cases?: unknown, reasons?: unknown) => { missing: Quote[]; idle: Quote[]; empty: string[]; untried: Quote[] };
-const run = probe as (cases: readonly Case[], ask: (tool: string, args: object) => Promise<object>, wait: () => Promise<void>) => Promise<string[]>;
+const run = probe as (cases: readonly Case[], ask: (tool: string, args: object) => Promise<object>, wait: () => Promise<void>) => Promise<{ failed: string[]; unanswered: string[]; gaveUp: boolean }>;
 const words = (all: readonly Quote[]): string[] => all.map((x) => `${x.argument}: ${x.quote}`);
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
@@ -80,17 +80,23 @@ describe("the probe of a running server", () => {
   });
   it("asks one after the other with a pause between, and gives back only what does not work", async () => {
     const steps: string[] = [];
-    const lines = await run([{ tool: "find_a", args: { q: "x" } }, { tool: "find_b", args: { q: "y" } }], async (tool, args) => { steps.push(`${tool} ${JSON.stringify(args)}`); return says(tool === "find_b" ? "I do not know y.\nmore" : "yes"); }, async () => { steps.push("wait"); });
+    const { failed: lines } = await run([{ tool: "find_a", args: { q: "x" } }, { tool: "find_b", args: { q: "y" } }], async (tool, args) => { steps.push(`${tool} ${JSON.stringify(args)}`); return says(tool === "find_b" ? "I do not know y.\nmore" : "yes"); }, async () => { steps.push("wait"); });
     expect(steps).toEqual(['find_a {"q":"x","language":"en"}', "wait", 'find_b {"q":"y","language":"en"}']);
     expect(lines).toEqual(['find_b {"q":"y"}: nothing found: I do not know y.']);
     await expect(run([{ tool: "find_fuel_station", args: {} }], async () => says("yes"), async () => undefined)).rejects.toThrow("fuel tool");
-    // A server that is busy, or whose data is away, says nothing of an example, not even of one refused on purpose.
-    for (const errorCode of ["limit_reached", "unavailable", "timeout"]) {
-      const asked: string[] = [];
-      const away = run([{ tool: "find_a", args: {} }, { tool: "find_b", args: {}, expect: "refusal" }, { tool: "find_c", args: {} }], async (tool) => { asked.push(tool); return tool === "find_a" ? says("I do not know it.") : says("busy", { isError: true, _meta: { errorCode } }); }, async () => undefined);
-      await expect(away).rejects.toMatchObject({ message: expect.stringContaining(errorCode), lines: ["find_a {}: nothing found: I do not know it."] });
-      expect(asked).toEqual(["find_a", "find_b"]);
-    }
     await expect(run([], async () => says("yes"), async () => undefined)).rejects.toThrow("no case");
+  });
+  it("goes on after a case without an answer and names it; several in a row are the server's fault", async () => {
+    const asked: string[] = [];
+    const answers = async (away: string, tool: string) => { asked.push(tool); return away.includes(tool) ? says("busy", { isError: true, _meta: { errorCode: { a: "unavailable", b: "limit_reached", c: "timeout" }[tool] ?? "unavailable" } }) : says(tool === "e" ? "I do not know it." : "yes"); };
+    // Not even of a case refused on purpose does it say anything.
+    const cases = ["a", "b", "c", "d", "a", "b", "c", "e"].map((tool) => ({ tool, args: {}, ...(tool === "b" ? { expect: "refusal" as const } : {}) }));
+    expect(await run(cases, (tool) => answers("abc", tool), async () => undefined)).toEqual({
+      failed: ["e {}: nothing found: I do not know it."], gaveUp: false,
+      unanswered: ["unavailable", "limit_reached", "timeout", "unavailable", "limit_reached", "timeout"].map((code, i) => `${"abcabc"[i]} {}: no answer: ${code}: busy`),
+    });
+    asked.length = 0;
+    const gone = await run(cases, (tool) => answers("abcd", tool), async () => undefined);
+    expect([gone.gaveUp, gone.unanswered.length, asked.length]).toEqual([true, 4, 4]);
   });
 });

@@ -92,7 +92,8 @@ function lineShown(d: T.Departure): string {
   const n = /^\d+$/u.test(t) ? t.replace(/^0+/u, "") : t;
   if (n !== "" && (d.routeType === 101 || d.routeType === 102)) {
     const kind = [d.category, d.line].map((x) => /^(?:ICE|IC|ECE|EC|RJX|RJ|NJ|EN|FLX|TGV)(?!\p{L})/u.exec((x ?? "").trim())?.[0]).find((x) => x !== undefined);
-    return kind === undefined ? n : `${kind} ${n}`;
+    // A number that brings its own letters ("ICE 592") says the kind itself.
+    return kind === undefined || !/^\d+$/u.test(n) ? n : `${kind} ${n}`;
   }
   return d.line ?? d.category ?? "";
 }
