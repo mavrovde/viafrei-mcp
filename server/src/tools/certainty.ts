@@ -17,25 +17,37 @@ const inPart = (meta: DataMeta): boolean => warned(meta, PARTS);
 export type Doubt = { readonly why: "old"; readonly since: string | null } | { readonly why: "part" | "cut" | "place" };
 
 /**
- * The families an answer's rows can come from: those given, else all it credits but the weather's and the places', which
- * stand beside the rows (a lamp, a town's name) and bring none.
+ * Since when an answer's data is out of date; undefined where it is not. Two rules, on purpose:
+ *
+ * - The warnings (`families` given): one of their feeds behind is enough. Several feeds carry the same warnings, no
+ *   answer says which of them decides, and a wrong all-clear is worse than a doubt.
+ * - Every other tool: only where all sources that could have answered are behind. An empty answer credits every source of
+ *   the country that was asked, and one of them is always behind; the doubt would stand in every answer and say nothing.
+ *   The weather's and the places' sources stand beside the rows (a lamp, a town's name) and bring none.
  */
-function judged(meta: DataMeta, families: ReadonlySet<string> | undefined): NonNullable<DataMeta["freshness"]> {
+function outOfDate(meta: DataMeta, families: ReadonlySet<string> | undefined): { readonly since: string | null } | undefined {
+  const time = (f: { readonly dataAsOf?: string | null | undefined }): string => f.dataAsOf ?? "";
+  const all = meta.freshness ?? [];
+  if (families !== undefined) {
+    const old = all.filter((f) => f.stale === true && families.has(f.family)).map(time).sort();
+    // The feed the longest behind; "" (never known current) comes first.
+    return old.length === 0 ? undefined : { since: old[0]! === "" ? null : old[0]! };
+  }
   const beside = new Set((meta.attribution ?? []).filter((a) => a.domain === "weather" || a.domain === "places").map((a) => a.family));
-  return (meta.freshness ?? []).filter((f) => (families === undefined ? !beside.has(f.family) : families.has(f.family)));
+  const sources = all.filter((f) => !beside.has(f.family));
+  if (sources.length === 0 || sources.some((f) => f.stale !== true)) return undefined;
+  const last = sources.map(time).sort().at(-1)!;
+  return { since: last === "" ? null : last };
 }
 
 /**
- * The doubt about an answer's data; undefined where it is current and whole. An empty answer credits every source of the
- * country that was asked, and one of them is always behind: the data is out of date only where all of them are, since
- * the last of them was current. `families`: the ones the answer rests on; `cut`: the API says it left rows out;
+ * The doubt about an answer's data; undefined where it is current and whole. `families`: the feeds of the warnings, for
+ * an answer that gives them (outOfDate); `cut`: the API says it left rows out;
  * `parts`: the codes that mean "read in part" (where a source is left out by its terms every day, `withheld` is none).
  */
 export function doubtOf(meta: DataMeta, families?: ReadonlySet<string>, cut = false, parts = PARTS): Doubt | undefined {
-  const sources = judged(meta, families);
-  if (sources.length > 0 && sources.every((f) => f.stale === true)) {
-    return { why: "old", since: sources.map((f) => f.dataAsOf ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null };
-  }
+  const old = outOfDate(meta, families);
+  if (old !== undefined) return { why: "old", since: old.since };
   // An answer given again from an earlier read is as old as that read.
   if (warned(meta, ["served_stale"])) return { why: "old", since: meta.generatedAt === "" ? null : meta.generatedAt };
   if (warned(meta, parts)) return { why: "part" };

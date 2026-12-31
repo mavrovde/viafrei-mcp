@@ -175,18 +175,23 @@ describe("data that is old or was read in part", () => {
       expect(s).toMatchObject({ degraded: true });
     }
   });
-  it("one of several DWD feeds behind the others: no doubt in words, for a point and a Land; it is in the structured part", async () => {
+  it("one of several DWD feeds behind is enough, for a point and a Land: no answer says which of them decides", async () => {
     place("Musterstadt", "municipality", "02000");
     const f = exampleOf<{ meta: { freshness: Row[]; attribution: Row[] } }>("getWeatherRisk").meta;
     const meta = { freshness: [{ ...f.freshness[0]!, family: "a", stale: false }, { ...f.freshness[0]!, family: "b", stale: true, dataAsOf: SINCE }], attribution: ["a", "b"].map((family) => ({ ...f.attribution[0]!, family })) };
     risk([], meta);
     land([], meta);
-    for (const [args, none] of [[{ place: "Musterstadt" }, /^No official DWD weather warning/u], [{ place: "Bayern" }, /^Bavaria, the whole Land: no official/u]] as const) {
+    for (const args of [{ place: "Musterstadt" }, { place: "Bayern" }]) {
       const { text, s } = await ask({ ...args, language: "en" });
-      expect(text).toMatch(none);
-      expect(text).not.toContain("I cannot say");
+      expect(text).toMatch(/^I cannot say whether an official DWD weather warning is in force for [^\n]*last known current at 2026-01-05 10:30/u);
       expect(s).toMatchObject({ degraded: true });
     }
+    // Since the one the longest behind; one never known current has no time.
+    const older = { ...f.freshness[0]!, family: "a", stale: true, dataAsOf: "2026-01-01T09:30:00Z" };
+    risk([], { ...meta, freshness: [older, meta.freshness[1]!] });
+    expect((await ask({ place: "Musterstadt", language: "en" })).text).toContain("last known current at 2026-01-01 10:30");
+    risk([], { ...meta, freshness: [{ ...older, dataAsOf: null }, meta.freshness[1]!] });
+    expect((await ask({ place: "Musterstadt", language: "en" })).text).toContain("since when is not known");
   });
   it("another source's age is no doubt about the warnings", async () => {
     place("Musterstadt", "municipality", "02000");
