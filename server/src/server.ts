@@ -16,7 +16,7 @@ import {
   type CallToolResult,
   type ReadResourceResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ApiClient, DataMeta } from "./api/client.js";
+import type { ApiClient, DataMeta, NotedRead } from "./api/client.js";
 import { ApiError } from "./api/client.js";
 import { toolErrorCodeOf, type ToolErrorCode } from "./usage-names.js";
 import type * as T from "./api/types.js";
@@ -27,6 +27,7 @@ import { readPromptArgumentsFirst, registerPrompts } from "./prompts/index.js";
 import { withCredits } from "./sources.js";
 import { ACCEPT_TERMS_HEADER, statedTerms } from "./sid-consent.js";
 import { SessionWatches, type ToolContext } from "./tools/context.js";
+import { withCertainty } from "./tools/empty-answers.js";
 import { HANDLERS } from "./tools/handlers.js";
 import { asSummary } from "./tools/weather-words.js";
 import { inputCheck } from "./validate.js";
@@ -96,9 +97,10 @@ export function createServer(deps: ServerDeps): McpServer {
     if (refused !== null) return withErrorCode(refused, "invalid_input");
     // The connection's own setting: a header of this request, or the environment of a server the person runs over stdio.
     const stated = statedTerms(extra.requestInfo?.headers[ACCEPT_TERMS_HEADER] ?? deps.acceptedTerms);
+    const reads: NotedRead[] = [];
     const ctx: ToolContext = {
       tool: name,
-      api: deps.api.withLanguage(apiLanguageOf(language), language),
+      api: deps.api.withLanguage(apiLanguageOf(language), language).noting(reads),
       refreshWait: deps.refreshWait ?? REFRESH_WAIT,
       language,
       watches,
@@ -108,7 +110,7 @@ export function createServer(deps: ServerDeps): McpServer {
     };
     const started = Date.now();
     try {
-      const result = await withPlaceCredits(() => withCredits(() => handler(args, ctx)));
+      const result = await withPlaceCredits(() => withCredits(async () => withCertainty(await handler(args, ctx), args, reads, ctx)));
       log.info({ tool: name, ms: Date.now() - started, isError: result.isError === true }, "tool call");
       return result;
     } catch (err) {

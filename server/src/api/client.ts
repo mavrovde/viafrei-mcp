@@ -218,6 +218,9 @@ export const atParam = (p: LatLon): string => `${Number(p.lat.toFixed(6))},${Num
  */
 export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage", "listStationFacilities"]);
 
+/** A read a tool call made and what it brought (ApiClient.noting). */
+export type NotedRead = { readonly op: OperationId; readonly params: Params; readonly data: unknown; readonly meta: DataMeta };
+
 export class ApiClient {
   private readonly doFetch: typeof fetch;
   private readonly timeoutMs: number;
@@ -226,15 +229,21 @@ export class ApiClient {
    * query parameter to every operation that takes it; undefined leaves it to the API (German).
    * `messages`: the language the publishers' messages are asked in, by the reads that have them (MESSAGE_READS).
    * `limitMs`: the whole time one read may take (within).
+   * `reads`: where the reads that were answered are noted (noting).
    */
-  constructor(readonly config: ApiConfig, readonly lang?: "de" | "en", private readonly limitMs?: number, readonly messages: string | undefined = lang) {
+  constructor(readonly config: ApiConfig, readonly lang?: "de" | "en", private readonly limitMs?: number, readonly messages: string | undefined = lang, private readonly reads?: NotedRead[]) {
     this.doFetch = config.fetch ?? ((input, init) => fetch(input, init));
     this.timeoutMs = config.timeoutMs ?? 15_000;
   }
 
   /** The same client, asking for its answers' texts in `lang` and the publishers' messages in `messages` (one tool call's language). */
   withLanguage(lang: "de" | "en", messages: string = lang): ApiClient {
-    return new ApiClient(this.config, lang, this.limitMs, messages);
+    return new ApiClient(this.config, lang, this.limitMs, messages, this.reads);
+  }
+
+  /** The same client, noting each read it is answered in `reads`: those of one tool call. */
+  noting(reads: NotedRead[]): ApiClient {
+    return new ApiClient(this.config, this.lang, this.limitMs, this.messages, reads);
   }
 
   /**
@@ -242,7 +251,7 @@ export class ApiClient {
    * list of operations among them. The configuration stays the same object, so what is known of the API is shared.
    */
   within(ms: number): ApiClient {
-    return new ApiClient(this.config, this.lang, Math.max(1, Math.min(this.limitMs ?? this.timeoutMs, Math.floor(ms))), this.messages);
+    return new ApiClient(this.config, this.lang, Math.max(1, Math.min(this.limitMs ?? this.timeoutMs, Math.floor(ms))), this.messages, this.reads);
   }
 
   /** The request URL of an operation, with its path parameters filled and its query in contract order. */
@@ -268,7 +277,9 @@ export class ApiClient {
   }
 
   async get<D>(op: OperationId, params: Params = {}): Promise<Envelope<D>> {
-    return this.send<D>(op, params, undefined);
+    const answer = await this.send<D>(op, params, undefined);
+    this.reads?.push({ op, params, data: answer.data, meta: answer.meta });
+    return answer;
   }
 
   /**

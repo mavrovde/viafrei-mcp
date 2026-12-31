@@ -423,7 +423,7 @@ describe("check_autobahn_traffic with a place beside the road (#289 AC 7)", () =
   it("a place given by its name alone beside the roads is resolved, never refused as no place (prod 2026-11-30, corpus Q3)", async () => {
     serve("getMotorwayConditions", roads([far]));
     serve("listRoadConditions", roads([near1]));
-    serve("resolvePlace", { ...ex<object>("resolvePlace"), label: "Frankfurt am Main", location: { lat: 50.11, lon: 8.68 } });
+    serve("resolvePlace", { ...ex<object>("resolvePlace"), label: "Frankfurt am Main", kind: "municipality", location: { lat: 50.11, lon: 8.68 } });
     const r = await call("check_autobahn_traffic", { roads: ["A3"], place: "Frankfurt am Main", kinds: ["roadworks"], limit: 5, language: "de" });
     expect(r.isError).toBeFalsy();
     expect(query("resolvePlace")).toEqual([{ q: "Frankfurt am Main", lang: "de" }]);
@@ -494,7 +494,7 @@ describe("find_roadworks_ahead", () => {
       expect(ops()).toEqual(["resolvePlace", "listRoadConditions"]);
       expect(query("resolvePlace")).toEqual([{ q: "Köln", lang: "en" }]);
       const w = roadworksWindow(undefined, undefined, new Date());
-      expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", radius_m: "50000", kinds: "roadworks", from: w.from, to: w.to, limit: "100", lang: "en" }]);
+      expect(query("listRoadConditions")).toEqual([{ at: "48.24375,7.01625", radius_m: "5000", kinds: "roadworks", from: w.from, to: w.to, limit: "100", lang: "en" }]);
       expect(body(r).split("\n").slice(0, 3)).toEqual(["traffic light yellow: roadworks or a restriction.", "Searched within 25 km of Matfienland.", `One roadworks site for ${w.from}–${w.to}:`]);
       expect(body(r).split("\n")[3]).toMatch(/^- A103: Roadworks \(Baustelle\) · .+ · .+ · 500 m$/u);
     });
@@ -1485,7 +1485,7 @@ describe("find_nearby and find_sharing", () => {
     serve("listSharingOptions", { stations: [], stationsInRadius: 0, vehicles: fleet() });
     const none = body(await call("find_sharing", { ...at, radius_km: 5, only_available: false, language: "en" }));
     expect(none).toBe("No shared bikes found within 5 km of 52.520, 13.405 — neither at a station nor free-floating. Radius up to 5 km possible. Covered are nextbike and Donkey Republic; e-scooters and operators without an open licence are not.");
-    expect(ops()).toEqual(["listSharingOptions", "listRoadContext", "listSources", "listSharingOptions", "listRoadContext", "listSources"]);
+    expect(ops()).toEqual(["listSharingOptions", "listRoadContext", "listSources", "listSharingOptions", "listRoadContext", "listSources", "describeLocation"]);
   });
   it("find_sharing: nothing listed credits nothing; the nearest station past the radius credits its own publisher alone", async () => {
     const ex = exampleOf<{ meta: { attribution: Record<string, unknown>[] } }>("listSharingOptions");

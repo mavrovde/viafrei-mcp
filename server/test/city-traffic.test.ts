@@ -154,7 +154,7 @@ describe("check_road_status for a place", () => {
     for (const language of LANGUAGES) {
       serve();
       const ex = exampleOf<Envelope>("resolvePlace");
-      mockServer.use(handlerFor("resolvePlace", () => HttpResponse.json({ ...ex, data: { ...ex.data, name: "Hamburg", label: "Hamburg", location: at } })));
+      mockServer.use(handlerFor("resolvePlace", () => HttpResponse.json({ ...ex, data: { ...ex.data, name: "Hamburg", label: "Hamburg", districtCode: "02", location: at } })));
       heads.add(textOf(await ask("check_road_status", { place: "Hamburg", language })).split("\n\n")[1]!.split("\n")[0]!);
     }
     expect(heads.size).toBe(LANGUAGES.length);

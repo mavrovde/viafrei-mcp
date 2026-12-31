@@ -12,7 +12,8 @@
  */
 import ts from "typescript";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { calls, mockServer, speaking } from "./api-mock.js";
+import { HttpResponse } from "msw";
+import { calls, exampleOf, handlerFor, mockServer, speaking } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
 import { pinned } from "./pinned.js";
 import { TOOL_CASES } from "./tool-cases.js";
@@ -43,6 +44,8 @@ type Answer = { text: string; isError: boolean; structured: unknown; meta: unkno
 
 async function answer(tool: string, args: Record<string, unknown>): Promise<Answer> {
   calls.length = 0;
+  // Its words for a point abroad are held here too.
+  if (tool === "describe_location") mockServer.use(handlerFor("describeLocation", () => { const e = exampleOf<{ data: object }>("describeLocation"); return HttpResponse.json({ ...e, data: { ...e.data, mayLieOutsideGermany: true } }); }));
   const { client, close } = await connect();
   try {
     const r = await client.callTool({ name: tool, arguments: args });
