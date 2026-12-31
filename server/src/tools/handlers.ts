@@ -50,7 +50,7 @@ import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking
 import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { factsNotKnown, rulesNote, withRule } from "./car-park-words.js";
-import { exitCarParkLines, exitCarParks, exitCarParksData } from "./exit-car-parks.js";
+import { exitCarParkLines, exitCarParks, exitCarParksData, readExitCarParks } from "./exit-car-parks.js";
 import { factsData, nearStreetName, poiData, poiFacts } from "./place-facts.js";
 import { addressAnswer, normalizeName, objectsAt, objectsData } from "./address-words.js";
 import { hasEnglish, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
@@ -2422,7 +2422,9 @@ const findParking: Handler = async (args, ctx) => {
   }
   // How full the publisher forecasts a car park or a park-and-ride site to be, where the API takes the question.
   const forecast = op === "listParkingOptions" && kind !== "truck" && await ctx.api.within(ctx.api.config.optionalReadMs ?? OPTIONAL_READ_MS).takes(op, "include");
-  const [read, loading] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}), osm_cursor: pages.osm, cursor: pages.sites }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE)]);
+  // A road asked without a filter: the car parks at its exits too, which are no sites of the motorway.
+  const exitsOf = "road" in where && cursor === undefined && (kind === undefined || kind === "car_park") && common.free_min === undefined && common.facilities === undefined ? where.road : undefined;
+  const [read, loading, exitRead] = await Promise.all([parkingRead(ctx, op, { ...scope, ...common, ...(forecast ? { include: ["forecast"] } : {}), osm_cursor: pages.osm, cursor: pages.sites }, occupancyAsked, stated), loadingAt === undefined ? undefined : readRoadContext(loadingAt, ctx, PARKING_LISTS, PARKING_ASIDE), exitsOf === undefined ? undefined : readExitCarParks(exitsOf, ctx)]);
   const { r } = read;
   const withheld = read.note === undefined ? [] : [read.note];
   const withheldStructured = { ...(read.note === undefined ? {} : { occupancyNote: read.note }), ...(read.ask === undefined ? {} : { occupancyTerms: read.ask }) };
@@ -2463,15 +2465,16 @@ const findParking: Handler = async (args, ctx) => {
       structured: { ...(sites.length === 0 ? { place: "place" in where ? where.place : null, kind: kind ?? "any" } : { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, at), ...withheldStructured }), ...osmStructured },
     });
   }
-  // A road asked without a filter: the car parks at its exits too, which are no sites of the motorway.
   const roadCode = "road" in where ? where.road : "";
-  const exits = "road" in where && (kind === undefined || kind === "car_park") && common.free_min === undefined && common.facilities === undefined
-    ? await exitCarParks(where.road, r.data, common.limit, ctx) : undefined;
+  const exits = exitCarParks(exitRead, r.data, common.limit);
   const exitLines = exits === undefined ? [] : ["", ...exitCarParkLines(exits, roadCode, language, new Date())];
   const exitStructured = exits === undefined ? {} : exitCarParksData(exits);
   if (exits !== undefined) metas.push(exits.meta);
   if (r.data.length === 0 && exits !== undefined) {
-    return toolResult([noSiteOnRoad(roadCode, language), ...withheld, ...exitLines].join("\n"), metas, language, { ...dated, structured: { ...withheldStructured, place: null, road: roadCode, kind: kind ?? "any", facilities: [], ...exitStructured } });
+    // Sites that wait behind terms are not none.
+    const [lead, sites] = read.note === undefined ? [noSiteOnRoad(roadCode, language), { place: null, road: roadCode, kind: kind ?? "any", facilities: [] }]
+      : [parkingBehindTerms(language, where), parkingStructured(where, kind ?? "any", false, r, read.heldBack, new Date())];
+    return toolResult([lead, ...withheld, ...exitLines].join("\n"), metas, language, { ...dated, structured: { ...sites, ...withheldStructured, ...exitStructured } });
   }
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".

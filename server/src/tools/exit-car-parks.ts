@@ -3,7 +3,7 @@
  * may park there beside the name, then the exit, how far, and what the car park states of itself.
  */
 import type * as T from "../api/types.js";
-import type { DataMeta } from "../api/client.js";
+import type { DataMeta, Envelope } from "../api/client.js";
 import { addressLine, pick, type Language } from "../presentation.js";
 import { normalizeName } from "./address-words.js";
 import { factsNotKnown, ruleData, rulesNote, withRule } from "./car-park-words.js";
@@ -26,10 +26,12 @@ function isSite(c: T.MotorwayCarPark, sites: readonly T.ParkingSite[]): boolean 
   });
 }
 
-/** Those of a road without the sites already listed; undefined where the API does not offer them, does not answer or maps none. */
-export async function exitCarParks(road: string, sites: readonly T.ParkingSite[], limit: number | undefined, ctx: ToolContext): Promise<ExitCarParks | undefined> {
-  if (!(await ctx.api.offers("listMotorwayCarParks").catch(() => false))) return undefined;
-  const read = await optionalRead<T.MotorwayCarParks>(ctx, "listMotorwayCarParks", { road, limit: 100 });
+type ExitRead = Envelope<T.MotorwayCarParks>;
+/** Those of a road, read beside its sites; undefined where the API does not offer them or does not answer in the time of a read an answer can do without. */
+export const readExitCarParks = (road: string, ctx: ToolContext): Promise<ExitRead | undefined> => optionalRead<T.MotorwayCarParks>(ctx, "listMotorwayCarParks", { road, limit: 100 });
+
+/** The ones to list, without the sites already listed; undefined where there is none. */
+export function exitCarParks(read: ExitRead | undefined, sites: readonly T.ParkingSite[], limit: number | undefined): ExitCarParks | undefined {
   const own = (read?.data.carParks ?? []).filter((c) => !isSite(c, sites));
   const parks = own.slice(0, limit ?? EXIT_PARKS);
   return read === undefined || parks.length === 0 ? undefined : { parks, more: own.length > parks.length || read.meta.page?.hasMore === true || read.data.notListed > 0, meta: read.meta };

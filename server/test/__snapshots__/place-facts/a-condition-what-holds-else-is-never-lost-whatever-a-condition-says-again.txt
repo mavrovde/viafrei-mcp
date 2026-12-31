@@ -1,0 +1,7 @@
+nein, aber nur für Kunden: Mo-Fr, nein: Sa | gebührenpflichtig
+no, but only for customers: "Mo-Fr", no: "Sa" | a fee is charged
+нет, но только для клиентов: "Mo-Fr", нет: "Sa" | платно
+не, но само за клиенти: "Mo-Fr", не: "Sa" | платено
+ні, але лише для клієнтів: "Mo-Fr", ні: "Sa" | платно
+nu, dar numai pentru clienți: "Mo-Fr", nu: "Sa" | cu plată
+hayır, ancak yalnızca müşteriler için: "Mo-Fr", hayır: "Sa" | ücretli

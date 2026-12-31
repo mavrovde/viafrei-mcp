@@ -142,7 +142,6 @@ export type HydrogenStation = {
   address?: unknown; refill?: unknown; opening?: unknown; providerUpdatedAt: string | null;
 };
 export type HydrogenData = { stations: HydrogenStation[]; nearest: HydrogenStation | null };
-/** ParkingSite */
 /** MotorwayCarParksData: the car parks OpenStreetMap maps within 1 km of a motorway's junctions; `distanceM` from the junction. */
 export type MotorwayCarPark = CarParkRule & PlaceFacts & NearStreet & {
   id: string; name: string | null; street: string | null; houseNumber: string | null; location: LatLon; distanceM: number; junction: { number: string | null; name: string | null };
@@ -176,6 +175,7 @@ export type RoadContextData = { kinds: RoadContextKind[]; cameras: { radiusM: nu
 export type ParkingScope = { sites: number; withoutOccupancy: number };
 /** API 2.39: what a car park's publisher states of it; null: not stated; absent before that release. */
 export type ParkingFacts = PlaceFacts & { note?: string | null; address?: FuelAddress | null; addressText?: string | null; factsUpdatedAt?: string | null; factsReadAt?: string | null };
+/** ParkingSite */
 export type ParkingSite = ParkingFacts & {
   id: string; name: string | null; operator: string | null; kind: string; location: LatLon; distanceM?: number | null;
   /** `percent`: how full, as the source publishes it, where it states no counts (the Toll Collect SID: free and total always null). */

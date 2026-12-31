@@ -95,12 +95,18 @@ function conditionsOf(stated: string, knows: (value: string) => boolean, languag
   };
 }
 
-/** "free of charge, but a fee is charged: …"; the value that holds else is not said where one of the others says the same. */
-function conditionsText({ base, when }: Conditions, word: ValueWord, language: Language, baseSaid = base === undefined ? undefined : word(base)): string | undefined {
-  const others = when.map((w) => `${word(w.value, !w.times)}: ${w.text}`).join(", ");
-  if (others === "") return baseSaid;
-  if (baseSaid === undefined || when.some((w) => w.value === base)) return others;
-  return `${baseSaid}, ${pick(language, { de: "aber", en: "but", ru: "но", bg: "но", uk: "але", ro: "dar", tr: "ancak" })} ${others}`;
+/**
+ * "free of charge, but a fee is charged: …": what holds else always, then each condition. One that says what holds else
+ * again is left out until another one differs: after that it may be an exception to it. `baseSaid`: more than the plain word.
+ */
+function conditionsText({ base, when }: Conditions, word: ValueWord, language: Language, baseSaid?: string): string | undefined {
+  const differs = when.findIndex((w) => w.value !== base);
+  const told = base === undefined || baseSaid !== undefined ? when : differs < 0 ? [] : when.slice(differs);
+  const others = told.map((w) => `${word(w.value, !w.times)}: ${w.text}`).join(", ");
+  const general = baseSaid ?? (base === undefined ? undefined : word(base));
+  if (general === undefined) return others === "" ? undefined : others;
+  if (others === "") return general;
+  return told[0]!.value === base ? `${general}, ${others}` : `${general}, ${pick(language, { de: "aber", en: "but", ru: "но", bg: "но", uk: "але", ro: "dar", tr: "ancak" })} ${others}`;
 }
 
 /** A condition in words; the whole as stated where it cannot be read. */
@@ -188,6 +194,9 @@ const accessText = (words: readonly string[], language: Language): string | unde
 /** A vehicle a place states itself open or closed to. */
 const isVehicle = (fact: string): boolean => fact === "motorcycle" || fact === "caravan" || wordOf(DATA.vehicles, fact) !== undefined;
 
+/** The same with a word not known here as a rule we do not know, never left out: silence would be read as open. */
+const groupsText = (words: readonly string[], language: Language): string => ruleText({ whoMayPark: words.map((w) => wordOf(DATA.access, w) ?? ""), ruleStatedBy: ["access"] }, language)!;
+
 /** What one of the further facts says; undefined where there is no word for it. */
 function moreSaid(fact: string, value: unknown, language: Language): Said {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
@@ -201,9 +210,10 @@ function moreSaid(fact: string, value: unknown, language: Language): Said {
     return text === undefined ? undefined : { text };
   }
   if (isVehicle(fact)) {
+    // "unknown" is what a mapper left open: not stated.
+    if (words.every((w) => w === "unknown")) return undefined;
     const flag = words.length === 1 ? accessFlag(first) : undefined;
-    // A rule with a word not known here is one we do not know, never left out: silence would be read as open.
-    return flag === undefined ? { text: ruleText({ whoMayPark: words.map((w) => wordOf(DATA.access, w) ?? ""), ruleStatedBy: ["access"] }, language)! } : { flag };
+    return flag === undefined ? { text: groupsText(words, language) } : { flag };
   }
   const list = DATA.words[fact];
   if (list !== undefined) {
@@ -211,16 +221,17 @@ function moreSaid(fact: string, value: unknown, language: Language): Said {
     const known = words.flatMap((w) => wordOf(fixed, w) ?? wordOf(list, same(fact, w))?.[language] ?? []);
     if (known.length > 0 || !DATA.yesToo.includes(fact)) return known.length === 0 ? undefined : { text: listed(known) };
   }
+  if (fact !== "shop" && words.some((w) => wordOf(DATA.access, w) !== undefined)) {
+    // The permit of a rule is one for parking: of anything else it is one to use it.
+    const others = words.filter((w) => w !== "permit");
+    return { text: [...(others.length === 0 ? [] : [groupsText(others, language)]), ...(others.length === words.length ? [] : [DATA.values["permit"]![language]])].join(", ") };
+  }
   // A shop in a place of another kind is one, whatever it sells.
   const said = fact === "shop" && first !== "no" ? "yes" : same(fact, first);
   if (said === "yes" || said === "only" || said === "limited" || said === "no") return { flag: said };
   // "Made for wheelchairs" is a word of the place's own access alone.
   const word = said === "designated" ? undefined : wordOf(DATA.values, said)?.[language];
-  if (word !== undefined && said !== "permit") return { text: word };
-  // The permit of a rule is one for parking: of anything else it is one to use it.
-  const others = words.filter((w) => w !== "permit");
-  const rule = others.length === 0 ? "" : accessText(others, language);
-  return rule === undefined ? undefined : { text: [rule, others.length < words.length ? DATA.values["permit"]![language] : ""].filter((t) => t !== "").join(", ") };
+  return word === undefined ? undefined : { text: word };
 }
 
 /** A fact in few words; undefined where it is not stated or there is no word for it. A plain "no" is said only where all is. */
