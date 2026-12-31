@@ -46,7 +46,7 @@ async function ask(tool: string, budget: RefreshBudget | undefined, language: "d
   }
 }
 const asks = () => calls.filter((c) => c.operationId === "createRefresh");
-const SAID = { en: "I have asked for fresh prices for this area; asking again in a minute or two shows them.", de: "Ich habe frische Preise für diese Gegend angefragt; eine neue Frage in ein, zwei Minuten zeigt sie." };
+const SAID = { en: "I have asked for new prices for this area. They are usually here within a few minutes, later when many areas are asked at once;", de: "Ich habe neue Preise für diese Gegend angefragt. Meist sind sie in wenigen Minuten da, bei vielen Anfragen später;" };
 
 describe("fuel prices older than 30 min are refreshed (stale fuel prices)", () => {
   for (const tool of ["find_cheapest_fuel", "find_fuel_station"] as const) {

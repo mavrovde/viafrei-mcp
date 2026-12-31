@@ -363,6 +363,59 @@ async function whichStation(q: string, centre: LatLon, only: Params, ctx: ToolCo
   return { station: undefined, meta: metas[0]!, settled: true, refusal: whichOne(q, rows.map(offered), metas, ctx.language, "stations") };
 }
 
+/** The one station of several that bear the asked name, or the question which; undefined where none does. */
+async function ofBearers(q: string, bearers: readonly T.Station[], meta: DataMeta, ctx: ToolContext): Promise<NamedStation | undefined> {
+  // One a place: the stops of one station bear its name side by side. The railway's stations first, as whichStation says them.
+  const ranked = [...bearers.filter((s) => s.eva !== null), ...bearers.filter((s) => s.eva === null)];
+  const places = ranked.filter((s, i) => ranked.findIndex((o) => metres(o.location, s.location) <= atStationM()) === i);
+  if (places.length > 1) {
+    const shown = await Promise.all(places.slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
+    const rows = [...shown.map((s) => s.row), ...places.slice(OFFERED).map(offered)];
+    return { station: undefined, meta, settled: true, refusal: whichOne(q, rows, [meta, ...shown.map((s) => s.meta)], ctx.language, "stops", bearers.length === STATIONS_READ) };
+  }
+  return bearers[0] === undefined ? undefined : { station: bearers[0], meta };
+}
+
+/** What a text says beside the town it was read as: without the words of the town's name, else (an English name) without its last or its first word. */
+function besideTown(q: string, town: string): string[] {
+  const words = q.split(/[\s,]+/u).filter((w) => w !== "");
+  const ofTown = new Set(normalizeName(town).split(" "));
+  const left = words.filter((w) => !normalizeName(w).split(" ").every((x) => ofTown.has(x)));
+  const rests = left.length < words.length ? [left] : [words.slice(0, -1), words.slice(1)];
+  return [...new Set(rests.map((r) => r.join(" ")).filter((r) => r !== ""))];
+}
+
+/**
+ * A station name of station words alone, in the seven languages ("Hauptbahnhof", "Hbf", "main station", "вокзал"): every
+ * town has one, so it names none by itself, and beside a town it is that town's main station.
+ */
+export function onlyStationWords(name: string): boolean {
+  return /^(?:(?:haupt)?bahnhof|hbf|bhf|bf|(?:main|central|train|railway) station|station|(?:главный |железнодорожный |центральный )?вокзал|(?:централна |главна |жп )?гара|(?:головний |залізничний |центральний )?вокзал|gar[aă](?: central[aă]| principal[aă]| de nord)?|(?:merkez |ana |tren )?(?:istasyonu?|gar[ıi]?))$/iu.test(name.trim().replace(/\s+/gu, " "));
+}
+
+/** The stops around a town of the name asked beside it: those of the town (`its`), and those of the bare name of which that is not known. */
+type InTown = { readonly its: readonly T.Station[]; readonly unsure: readonly T.Station[]; readonly meta: DataMeta };
+
+/**
+ * The stops a text means that the resolver read as the town alone: people say the stop and its town in either order
+ * ("Neumarkt Köln"), the register in one ("Köln Neumarkt"). A stop that bears the town's name too is the town's. One
+ * that bears the rest alone ("Rathaus") has namesakes in the towns around, so it is the town's only where it is known to
+ * stand in it, by the Gemeinde of its position; else it is a question.
+ */
+async function stopsInTown(rests: readonly string[], town: { readonly at: LatLon; readonly name: string; readonly code: string | null | undefined }, ctx: ToolContext): Promise<InTown | undefined> {
+  // How many stops of the bare name are located; in the function, so it is no static mutant.
+  const located = 8;
+  for (const rest of rests) {
+    const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: rest, at: atParam(town.at), radius_m: ctx.api.config.townReachM ?? TOWN_REACH_M, limit: STATIONS_READ });
+    const whole = data.filter((s) => stationFold(s.name) === stationFold(`${town.name} ${rest}`));
+    const bare = data.filter((s) => stationFold(s.name) === stationFold(rest));
+    const rows = await Promise.all(bare.slice(0, located).map((s) => inItsKreis(s, ctx)));
+    const known = bare.filter((_, k) => rows[k]?.town !== undefined && rows[k].town === town.code);
+    if (whole.length + bare.length > 0) return { its: [...whole, ...known], unsure: bare.filter((s) => !known.includes(s)), meta };
+  }
+  return undefined;
+}
+
 /**
  * The station or stop a text names. The place resolver gives no station id and no EVA number, so the station search
  * gives the row. It lists every station whose name holds the text, those that begin with it first, so a row counts only
@@ -374,23 +427,32 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
   const bearers = data.filter((s) => stationFold(s.name) === stationFold(q));
-  // One a place: the stops of one station bear its name side by side. The railway's stations first, as whichStation says them.
-  const ranked = [...bearers.filter((s) => s.eva !== null), ...bearers.filter((s) => s.eva === null)];
-  const places = ranked.filter((s, i) => ranked.findIndex((o) => metres(o.location, s.location) <= atStationM()) === i);
-  if (places.length > 1) {
-    const shown = await Promise.all(places.slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
-    const rows = [...shown.map((s) => s.row), ...places.slice(OFFERED).map(offered)];
-    return { station: undefined, meta, settled: true, refusal: whichOne(q, rows, [meta, ...shown.map((s) => s.meta)], ctx.language, "stops", bearers.length === STATIONS_READ) };
-  }
-  if (bearers[0] !== undefined) return { station: bearers[0], meta };
+  const borne = await ofBearers(q, bearers, meta, ctx);
+  if (borne !== undefined) return borne;
   const found = await lookUp(q, ctx);
   if (found.place === undefined) {
     // What the station search held is only similar: offered where the resolver has nothing nearer.
     const refusal = unnamedAnswer(q, found, ctx.language) ?? (data[0] === undefined ? undefined : whichOne(q, [offered(data[0])], [meta], ctx.language, "similar"));
     return { station: undefined, meta, ...(refusal === undefined ? {} : { refusal }) };
   }
-  const { at, kind, name } = found.place;
-  if (holdsStations(kind)) return (kind === "municipality" ? await mainStation(name ?? q, at, only, ctx) : undefined) ?? whichStation(q, at, only, ctx);
+  const { at, kind, name, code } = found.place;
+  if (kind === "municipality") {
+    const town = (name ?? q).split(",")[0]!;
+    const rests = besideTown(q, town);
+    const main = (): Promise<NamedStation | undefined> => mainStation(name ?? q, at, only, ctx);
+    // The town alone, or with a word for its station.
+    if (rests.length === 0 || rests.some(onlyStationWords)) return await main() ?? whichStation(q, at, only, ctx);
+    const inTown = await stopsInTown(rests, { at, name: town, code }, ctx);
+    if (inTown !== undefined) {
+      const its = await ofBearers(q, inTown.its.filter((s) => !railway || s.eva !== null), inTown.meta, ctx);
+      if (its !== undefined) return its;
+      // Known, but no railway station, or not known to be the town's: not settled, so a tool that reads stops too goes on.
+      const shown = await Promise.all((inTown.its.length > 0 ? inTown.its : inTown.unsure).slice(0, OFFERED).map((s) => inItsKreis(s, ctx)));
+      return { station: undefined, meta: inTown.meta, refusal: whichOne(q, shown.map((s) => s.row), [inTown.meta, ...shown.map((s) => s.meta)], ctx.language, "unsure") };
+    }
+    return await main() ?? whichStation(q, at, only, ctx);
+  }
+  if (holdsStations(kind)) return whichStation(q, at, only, ctx);
   const there = data.find((s) => metres(s.location, at) <= atStationM());
   const beside = there === undefined ? await stationAt(name ?? q, at, only, ctx) : { station: there, meta };
   return beside.station === undefined && data.length > 0 ? (await inKreisOnly(q, data, meta, { at, name: name ?? q }, only, ctx)) ?? beside : beside;

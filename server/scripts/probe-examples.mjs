@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+/**
+ * Asks a running server every example its catalogue quotes, once each (catalogue-examples.mjs), and prints only those
+ * that do not work. For after a deploy: the tests hold the same list against the API's contract, and only the real data
+ * tells whether "Neumarkt Köln" is found.
+ *
+ *   node server/scripts/probe-examples.mjs [--endpoint URL] [--pace MS]
+ *
+ * Read-only and paced, one question at a time. A watch lives in the session and is ended at once. No fuel tool
+ * is asked: its source allows only a consumer's own question.
+ *
+ *   exit 0  every example works      1  at least one does not      2  could not check (the endpoint or the session)
+ */
+import { fileURLToPath } from "node:url";
+import { CASES } from "./catalogue-examples.mjs";
+
+const FORBIDDEN = /fuel/u;
+/** The first words of an answer that found nothing, or does not know, in the English every case is asked in. */
+const NOTHING = /^(?:I do not (?:know|find)|I know no |No places? found|"[^"]*" names a (?:place, not|different)|I cannot say)|nothing within/u;
+
+/** What is wrong with an answer; undefined where it is what the case expects. */
+export function fault(c, result) {
+  const text = result.content?.[0]?.text ?? "";
+  const s = result.structuredContent ?? {};
+  const question = s.ambiguous === true || Array.isArray(s.candidates);
+  const expect = c.expect ?? "answer";
+  if (expect === "refusal") return result.isError === true ? undefined : "answered, though it is refused on purpose";
+  if (expect === "question") return question || result.isError === true ? undefined : "answered without the question which one is meant";
+  if (result.isError === true) return "refused";
+  if (question) return "a question back";
+  return s.found === 0 || NOTHING.test(text) ? "nothing found" : undefined;
+}
+
+/** Asks the cases one after the other; the lines of those that fail. An answer that cannot be had is thrown. */
+export async function probe(cases, ask, wait) {
+  const fuel = cases.filter((c) => FORBIDDEN.test(c.tool));
+  if (cases.length === 0 || fuel.length > 0) throw new Error(cases.length === 0 ? "no case to ask" : `a fuel tool may not be asked by a check: ${fuel[0].tool}`);
+  const lines = [];
+  for (const [i, c] of cases.entries()) {
+    if (i > 0) await wait();
+    const result = await ask(c.tool, { ...c.args, language: "en" });
+    const why = fault(c, result);
+    // A session holds only so many watches: each is ended before the next.
+    const uri = c.tool === "watch_situation" ? /viafrei:\/\/watch\/[\w-]+/u.exec(result.content?.[0]?.text ?? "")?.[0] : undefined;
+    if (uri !== undefined) await ask("stop_watch", { uri, language: "en" });
+    if (why !== undefined) lines.push(`${c.tool} ${JSON.stringify(c.args)}: ${why}: ${(result.content?.[0]?.text ?? "").split("\n")[0].slice(0, 160)}`);
+  }
+  return lines;
+}
+
+async function main(argv) {
+  const value = (name, other) => { const i = argv.indexOf(name); return i < 0 ? other : argv[i + 1]; };
+  const endpoint = value("--endpoint", "https://mcp.viafrei.de/mcp"), pace = Number(value("--pace", "1500"));
+  if (!URL.canParse(endpoint) || !(pace >= 0)) { console.error("probe-examples: --endpoint takes a URL, --pace milliseconds"); return 2; }
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
+  const client = new Client({ name: "probe-examples", version: "1" });
+  const transport = new StreamableHTTPClientTransport(new URL(endpoint));
+  try {
+    await client.connect(transport);
+    const lines = await probe(CASES, (name, args) => client.callTool({ name, arguments: args }), () => new Promise((r) => { setTimeout(r, pace); }));
+    for (const line of lines) console.log(line);
+    console.error(`probe-examples: ${CASES.length} asked of ${client.getServerVersion()?.version}, ${lines.length} do not work`);
+    return lines.length === 0 ? 0 : 1;
+  } catch (err) {
+    console.error(`probe-examples: could not check: ${err instanceof Error ? err.message : String(err)}`);
+    return 2;
+  } finally {
+    await transport.terminateSession().catch(() => undefined);
+    await client.close();
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

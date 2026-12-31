@@ -19,7 +19,7 @@ import { log, redact } from "../log.js";
 import { berlinDateTime, berlinTime, localDay, toolError, toolResult, type Language, pick } from "../presentation.js";
 import { num, str, strs, type Handler, type ToolContext } from "./context.js";
 import { alsoNamed, beyondTimetable, noTimetable } from "./departure-words.js";
-import { stationNamed } from "./named-place.js";
+import { onlyStationWords, stationNamed } from "./named-place.js";
 import { dateFormat } from "../formatters.js";
 
 /** The live source of the API's refresher that fetches DB Timetables boards. */
@@ -312,14 +312,6 @@ async function liveBoard(evas: readonly string[], stationName: string | null, ar
     structured: { ...head, departures: rows.map(departureStructured), ...(readTo === null ? {} : { readUntil: readTo }), ...(degraded ? { incomplete: true } : {}) },
     ...(degraded ? { note: c.unavailable } : {}),
   });
-}
-
-/**
- * A station name of station words alone ("Hauptbahnhof", "Hbf", "main station"): every town has one, so it names
- * no station, and the search's first answer (round Q87: Stuttgart Hbf) would be a guess.
- */
-export function onlyStationWords(name: string): boolean {
-  return /^(?:(?:haupt)?bahnhof|hbf|bhf|bf|(?:main|central|train|railway) station|station)$/iu.test(name.trim().replace(/\s+/gu, " "));
 }
 
 export const getTrainDepartures: Handler = async (args, ctx) => {

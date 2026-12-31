@@ -13,6 +13,7 @@ import { asOfDayLabel, toolResult, type Language, pick } from "../presentation.j
 import type { DataMeta } from "../api/client.js";
 import { atParam, isResult, num, optionalRead, position, radiusM, str, type Handler, type ToolContext } from "./context.js";
 import { haversineM } from "./location.js";
+import { normalizeName } from "./address-words.js";
 import { byName, isNamed, lookUp, NO_META, taken, unnamedAnswer, whichOne } from "./named-place.js";
 import { searchedLine } from "./reach.js";
 import { aroundText } from "./weather-words.js";
@@ -35,6 +36,20 @@ const COPY = {
     empty: "This installation holds no place index.",
   }, ru: { none: (q: string): string => `«${q}» в справочнике мест я не нахожу.`, head: (q: string, n: number): string => `«${q}» — совпадений: ${n}:`, one: (q: string): string => `«${q}» — одно совпадение:`, more: (q: string, n: number, max: number): string => `«${q}» — ${n === 1 ? "первое совпадение" : `первые ${n} совпадений`}; есть и другие, так что это не подсчёт всех мест с таким названием (уточните через near или kind, limit до ${max}):`, empty: "Для этой установки справочник мест не загружен.", }, bg: { none: (q: string): string => `Не намирам „${q}“ в справочника на местата.`, head: (q: string, n: number): string => `„${q}“ — ${n} съвпадения:`, one: (q: string): string => `„${q}“ — едно съвпадение:`, more: (q: string, n: number, max: number): string => `„${q}“ — ${n === 1 ? "първото съвпадение" : `първите ${n} съвпадения`}; има още, така че това не е преброяване на всички места с това име (стеснете с near или kind, limit до ${max}):`, empty: "За тази инсталация не е зареден справочник на местата.", }, uk: { none: (q: string): string => `«${q}» у довіднику місць я не знаходжу.`, head: (q: string, n: number): string => `«${q}» — збігів: ${n}:`, one: (q: string): string => `«${q}» — один збіг:`, more: (q: string, n: number, max: number): string => `«${q}» — ${n === 1 ? "перший збіг" : `перші ${n} збігів`}; є й інші, тож це не підрахунок усіх місць із такою назвою (уточніть через near або kind, limit до ${max}):`, empty: "Для цієї інсталяції довідник місць не завантажено.", }, ro: { none: (q: string): string => `Nu găsesc „${q}” în indexul de locuri.`, head: (q: string, n: number): string => `„${q}” — ${n} rezultate:`, one: (q: string): string => `„${q}” — un rezultat:`, more: (q: string, n: number, max: number): string => `„${q}” — ${n === 1 ? "primul rezultat" : `primele ${n} rezultate`}; există și altele, deci aceasta nu este o numărătoare a tuturor locurilor cu acest nume (restrângeți cu near sau kind, limit până la ${max}):`, empty: "Această instalare nu deține niciun index de locuri.", }, tr: { none: (q: string): string => `"${q}" yer dizininde bulunamadı.`, head: (q: string, n: number): string => `"${q}" — ${n} sonuç:`, one: (q: string): string => `"${q}" — bir sonuç:`, more: (q: string, n: number, max: number): string => `"${q}" — ${n === 1 ? "ilk sonuç" : `ilk ${n} sonuç`}; başkaları da var, yani bu adı taşıyan tüm yerlerin sayımı değildir (near veya kind ile daraltın, limit en fazla ${max}):`, empty: "Bu kurulumda yer dizini yüklü değil.", },
 } as const;
+
+/** The head over the places of the very name, where places of a longer one follow. */
+const thatVeryName = (q: string, n: number, language: Language): string => pick(language, {
+  de: `„${q}“ — ${n === 1 ? "ein Ort" : `${n} Orte`} mit genau diesem Namen:`, en: `"${q}" — ${n === 1 ? "one place" : `${n} places`} of that very name:`, ru: `«${q}» — мест с точно таким названием: ${n}:`, bg: `„${q}“ — места с точно това име: ${n}:`,
+  uk: `«${q}» — місць із точно такою назвою: ${n}:`, ro: `„${q}” — locuri cu exact acest nume: ${n}:`, tr: `"${q}" — tam bu adı taşıyan yer sayısı: ${n}:`,
+});
+
+/** Over the places whose longer name begins with the text; `more`: the search holds more than it gave. */
+const longerHead = (language: Language, more: boolean): string => pick(language, {
+  de: `Mit längerem Namen, der so beginnt${more ? " (es gibt weitere; eingrenzen mit near oder kind)" : ""}:`, en: `With a longer name that begins so${more ? " (more exist; narrow with near or kind)" : ""}:`,
+  ru: `С более длинным названием, которое так начинается${more ? " (есть и другие; уточните через near или kind)" : ""}:`, bg: `С по-дълго име, което започва така${more ? " (има и други; стеснете с near или kind)" : ""}:`,
+  uk: `З довшою назвою, що так починається${more ? " (є й інші; уточніть через near або kind)" : ""}:`, ro: `Cu un nume mai lung care începe așa${more ? " (există și altele; restrângeți cu near sau kind)" : ""}:`,
+  tr: `Böyle başlayan daha uzun adlar${more ? " (başkaları da var; near veya kind ile daraltın)" : ""}:`,
+});
 
 /** Today's find_place limit cap (MAX_RESULTS). */
 const MAX_RESULTS = 10;
@@ -197,11 +212,15 @@ export const findPlace: Handler = async (args, ctx) => {
   const once = onePerPlace(named);
   const rows = at === undefined ? once : once.map((p, i) => ({ p, i })).sort((a, b) => (a.p.distanceM ?? Infinity) - (b.p.distanceM ?? Infinity) || a.i - b.i).map((x) => x.p);
   const n = rows.length;
+  // A longer name that begins with the text ("Neustadt an der Weinstraße") is no place of that very name, and is what is often meant.
+  const asked = `${normalizeName(query)} `;
+  const longer = onePerPlace(r.data.filter((p) => !isNamed(p) && normalizeName(p.name).startsWith(asked)));
   // The API lists the places of the name first: with a similar one on the page, no further one of the name follows.
-  const head = r.meta.page?.hasMore === true && named.length === r.data.length ? c.more(query, n, MAX_RESULTS) : n === 1 ? c.one(query) : c.head(query, n);
-  const abroad = await standAbroad(rows, ctx);
+  const head = r.meta.page?.hasMore === true && named.length === r.data.length ? c.more(query, n, MAX_RESULTS) : longer.length > 0 ? thatVeryName(query, n, language) : n === 1 ? c.one(query) : c.head(query, n);
+  const abroad = await standAbroad([...rows, ...longer], ctx);
   // The place index is reference data: its day, never the clock time of its load or of this read; no day known,
   // none said or sent (no _meta.asOf, asOfLocal or structured asOf, rather than the time of this read).
   const asOf = typeof r.meta.asOf === "string" ? r.meta.asOf : undefined;
-  return toolResult([head, ...rows.map((p, i) => `${i + 1}. ${line(p, language, at !== undefined, abroad.has(p))}`)].join("\n"), [r.meta, ...abroad.values()], language, asOf === undefined ? { asOf: null } : { asOfLabel: asOfDayLabel(asOf, language) });
+  return toolResult([head, ...rows.map((p, i) => `${i + 1}. ${line(p, language, at !== undefined, abroad.has(p))}`),
+    ...(longer.length === 0 ? [] : [longerHead(language, r.meta.page?.hasMore === true), ...longer.map((p) => `- ${line(p, language, at !== undefined, abroad.has(p))}`)])].join("\n"), [r.meta, ...abroad.values()], language, asOf === undefined ? { asOf: null } : { asOfLabel: asOfDayLabel(asOf, language) });
 };
