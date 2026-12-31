@@ -182,7 +182,8 @@ describe("listStopBoards: the stops around a place in one read", () => {
     expect(calls[0]!.url.searchParams.get("at")).toBe("50.9,6.9");
     expect(calls[0]!.url.searchParams.get("q")).toBeNull();
     expect(calls[0]!.url.searchParams.get("per_stop")).toBe("4");
-    expect(ops()).toEqual(["listStopBoards", "listCoachDepartures"]);
+    // None near: whether the point lies in Germany is asked (tools/empty-answers.ts).
+    expect(ops()).toEqual(["listStopBoards", "listCoachDepartures", "describeLocation"]);
     expect(textOf(r)).not.toContain("stop_id");
   });
   it("read one by one, each stop's board holds today's 4 departures whatever limit the client sends (its default 10)", async () => {

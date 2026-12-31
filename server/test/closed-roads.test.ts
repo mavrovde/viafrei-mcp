@@ -224,7 +224,7 @@ describe("no works, and the lamp's reason is works or a restriction (viafrei-api
       expect(textOf(r)).toContain("Sperrungen Sachsen: Freistaat Sachsen");
       expect(r.structuredContent).toMatchObject({ restrictions: [{ id: "a" }] });
     }
-    expect(asked().map((c) => [c.url.searchParams.get("radius_m"), c.url.searchParams.get("limit"), c.url.searchParams.get("from")])).toEqual([["50000", "100", window.from], [null, "100", window.from]]);
+    expect(asked().map((c) => [c.url.searchParams.get("radius_m"), c.url.searchParams.get("limit"), c.url.searchParams.get("from")])).toEqual([["5000", "100", window.from], [null, "100", window.from]]);
     expect(asked()).toHaveLength(2);
   });
   it("restrictions that could not be read are said, and the answer stands", async () => {

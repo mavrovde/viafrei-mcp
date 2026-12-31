@@ -2821,7 +2821,7 @@ async function landWarnings(land: { code: string; name: string }, args: Args, ct
   if (shown.length === 0 && onlySome) return undefined;
   const now = new Date();
   const families = new Set((meta.attribution ?? []).map((a) => a.family));
-  const doubt = doubtOf(meta);
+  const doubt = doubtOf(meta, families);
   const lines = shown.map((e) => `• ${landEventWords(language, hazardLabel(language, e.event), e, e.until === null ? null : standTime(e.until, language, now))}`);
   const head = shown.length > 0 ? [landHead(language, land.name, shown.length, minLevel), ...(doubt === undefined ? [] : [maybeMore(language, doubt)])]
     : noneShown(language, land.name, minLevel, doubt, landHead(language, land.name, 0, minLevel), null);

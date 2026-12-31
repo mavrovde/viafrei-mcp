@@ -70,7 +70,9 @@ export const notOffered = (path: string) => HttpResponse.json({ type: "about:bla
 const JUDGED: readonly string[] = ["getWeatherRisk", "listStateWeatherWarnings", "describeLocation"];
 /** A copy of an operation's example, as the test world's key is answered. */
 function heldExample(op: Op): unknown {
-  const ex = structuredClone(op.example) as { meta?: { warnings?: { code: string }[] } };
+  const ex = structuredClone(op.example) as { data?: { mayLieOutsideGermany?: boolean }; meta?: { warnings?: { code: string }[] } };
+  // The points the tests ask lie in Germany; a test of one abroad says so.
+  if (op.operationId === "describeLocation" && ex.data !== undefined) ex.data.mayLieOutsideGermany = false;
   if (JUDGED.includes(op.operationId) && ex.meta !== undefined) ex.meta.warnings = (ex.meta.warnings ?? []).filter((w) => w.code !== "withheld");
   return ex;
 }
@@ -245,8 +247,10 @@ const resolveWorld = http.get(mswPath("/v1/places/resolve"), async ({ request })
     const pick = body.data.find((p) => p.kind === "municipality" && p.sourceFamily === "bkg_gvisys" && fold(p.name) === fold(q.trim())) ?? body.data.find((p) => !similar(p));
     const all = body.meta.attribution ?? [];
     const none = { unresolved: "not_found", suggestions: body.data.filter(similar).map((p) => ({ name: p.name, kind: p.kind, location: p.location, districtCode: p.ags ?? p.districtCode ?? null })) };
+    // The contract's example place is a Land; asked by another name it stands for the town that was meant.
+    const kind = pick?.kind === "state" && pick.name === exampleOf<{ data: { name: string }[] }>("listPlaces").data[0]!.name && fold(pick.name) !== fold(q.trim()) ? "municipality" : pick?.kind;
     const own = pick === undefined ? [] : all.filter((a) => a.family === pick.sourceFamily);
-    return HttpResponse.json({ data: pick === undefined ? null : { name: pick.name, label: pick.name, kind: pick.kind, location: pick.location, districtCode: pick.ags ?? pick.districtCode ?? null, alternatives: [] }, meta: { ...body.meta, ...(pick === undefined ? none : { unresolved: null, suggestions: [] }), attribution: own.length > 0 ? own : all } });
+    return HttpResponse.json({ data: pick === undefined ? null : { name: pick.name, label: pick.name, kind, location: pick.location, districtCode: pick.ags ?? pick.districtCode ?? null, alternatives: [] }, meta: { ...body.meta, ...(pick === undefined ? none : { unresolved: null, suggestions: [] }), attribution: own.length > 0 ? own : all } });
   });
 
 export const mockServer = setupServer(offering(), ...OPS.map((o) => (o.operationId === "listStations" ? stationsWorld : o.operationId === "resolvePlace" ? resolveWorld : handlerFor(o.operationId))));
