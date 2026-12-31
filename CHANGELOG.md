@@ -7,6 +7,16 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.26.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.26.1...v2.26.2) (2026-12-31)
+
+
+### Fixed
+
+* **server:** no false all-clear about weather warnings ([5a473e9](https://github.com/mavrovde/viafrei-mcp/commit/5a473e9984d6531e8d6a34adc3e81f86e6331ab0))
+* **weather:** data left out, a cut list and a place not judged are not known either ([0441654](https://github.com/mavrovde/viafrei-mcp/commit/0441654b9fca85eeba287d456e2c062d5e14ed3e))
+* **weather:** no all-clear for a Land, an area or a point abroad from one point ([c8349b3](https://github.com/mavrovde/viafrei-mcp/commit/c8349b3da5dfaadfa4547ecd0744c4bc48206ac6))
+* **weather:** old or partly read data is no "no warning" ([ebc11f8](https://github.com/mavrovde/viafrei-mcp/commit/ebc11f8ce44a6d6960efa696119f6ef2f3d928e5))
+
 ## [2.26.1](https://github.com/mavrovde/viafrei-mcp/compare/v2.26.0...v2.26.1) (2026-12-31)
 
 
