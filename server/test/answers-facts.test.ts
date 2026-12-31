@@ -465,7 +465,8 @@ describe("what road authorities publish around a place, in check_road_status", (
   });
   it("one road, a lorry's rules, nothing held or a failed read: the answer as before", async () => {
     const before = await ask("check_road_status", { ...at, language: "de" });
-    expect(query("listRoadContext")).toEqual([]);
+    expect(query("listRoadContext")).toHaveLength(1);
+    calls.length = 0;
     arrange();
     for (const args of [{ road: "B5" }, { vehicle: "lorry" }]) await ask("check_road_status", { ...at, language: "de", ...args });
     expect(query("listRoadContext")).toEqual([]);

@@ -34,7 +34,7 @@ describe("find_parking", () => {
       const site = (r.structuredContent?.["facilities"] as Record<string, unknown>[])[0]!;
       expect(site).toMatchObject({ openingState: "closed", fee: { charged: true, text: "2 EUR", hours: null }, maxStay: { minutes: 780 }, capacityTotal: expect.any(Number) as number, capacityDisabled: 4, addressText: "Marktweg 1, 10001 Kansilkamp" });
     }
-    await pinned("next", said.join("\n\n"));
+    await pinned("released", said.join("\n\n"));
   });
   it("names no car park without its rule, in the API's order, and says once that none is stated", async () => {
     const { lines, r } = await run(PARKS, { total: 4, nextCursor: null, hasMore: false });
@@ -61,12 +61,12 @@ describe("find_parking", () => {
   it("says the way to the next page in the seven languages", async () => {
     const said: string[] = [];
     for (const l of LANGUAGES) said.push(`${l}: ${(await run(PARKS.slice(0, 1), { total: 57, nextCursor: "25", hasMore: true }, {}, l)).lines.find((x) => x.includes('"25"')) ?? "-"}`);
-    await pinned("next", said.join("\n"));
+    await pinned("released", said.join("\n"));
   });
   it("says that there is no further one, in the seven languages, and never that there is no car park", async () => {
     const said: string[] = [];
     for (const l of LANGUAGES) said.push(`${l}: ${(await run([], { total: 57, nextCursor: null, hasMore: false }, { cursor: "75" }, l)).lines[0]!}`);
-    await pinned("next", said.join("\n"));
+    await pinned("released", said.join("\n"));
   });
   it("a search that has no further pages says so, never the first page again", async () => {
     for (const args of [{ road: "A7" }, { kind: "disabled_badge" }, { kind: "motorhome" }, { kind: "bicycle" }]) {
@@ -87,7 +87,7 @@ describe("find_parking", () => {
       const { lines } = await ask("find_parking", AT, { listParkingOptions: old }, l);
       said.push(`${l}: ${lines[lines.findLastIndex((x) => x.includes("OpenStreetMap")) + 1]!}`);
     }
-    await pinned("next", said.join("\n"));
+    await pinned("released", said.join("\n"));
     const SAID = "Fees, opening hours and who may park there are not known here.";
     const on = async (a: Answer) => (await ask("find_parking", AT, { listParkingOptions: a })).text.split(SAID).length - 1;
     const mappedOnly = structuredClone(old);
@@ -164,7 +164,7 @@ describe("a station's services", () => {
       facilities: facilities.flatMap((facility) => [{ facility, present: true }, { facility, present: false }]), servicePhone: "030/5550100", mobilityService: "Nur nach Voranmeldung",
       staff: [...desks.map((service) => staff({ service })), staff({ onSite: true, meetingPoint: "Bahnsteig 1" }), staff({ onSite: false, openingState: "unknown" })],
     }, l, NOW).join("\n"));
-    await pinned("next", said.join("\n\n"));
+    await pinned("released", said.join("\n\n"));
     for (const text of said) for (const code of [...facilities.filter((f) => f !== "parking" && f !== "wifi"), ...desks]) expect(text).not.toContain(code);
   });
   it("from the flags alone, as an API before states them", () => {

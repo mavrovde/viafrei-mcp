@@ -71,7 +71,7 @@ export const exampleOf = <T = { data: unknown; meta: Record<string, unknown> }>(
 
 /**
  * What an answer can do without and reads beside its own: a test that is about one serves it. Unserved it is not there
- * (404) and not noted in `calls`, so a test of the answer itself says nothing of them.
+ * (404); it is noted in `calls` like any other, so a read nobody wants is seen.
  */
 const BESIDE: readonly string[] = ["listCoachDepartures", "listRoadContext", "listCityTraffic", "listMotorwayCarParks"];
 
@@ -161,7 +161,7 @@ export function rawHandlerFor(id: string, respond?: (url: URL, request: Request)
   return http[method](mswPath(op.path), async ({ request, params }) => {
     const url = new URL(request.url);
     const beside = respond === undefined && BESIDE.includes(id);
-    if (!beside) calls.push({ operationId: id, url, headers: request.headers });
+    calls.push({ operationId: id, url, headers: request.headers });
     const unknown = [...new Set(url.searchParams.keys())].filter((k) => !op.query.includes(k));
     if (unknown.length > 0) return unknownParameters(url.pathname, unknown);
     const empty = [...new Set(url.searchParams.keys())].filter((k) => url.searchParams.getAll(k).some((v) => v === ""));

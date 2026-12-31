@@ -1278,7 +1278,7 @@ describe("describe_location", () => {
         municipality: null, district: null, state: place("Brandenburg", 52.4, 13.0, "12"), mayLieOutsideGermany: true,
       }));
       const r = await call("describe_location", { ...at, language });
-      expect(ops()).toEqual(["describeLocation"]);
+      expect(ops()).toEqual(["describeLocation", "listRoadContext"]);
       await pinned("handlers", body(r));
     });
     it(`addresses loaded but none near (${language})`, async () => {
@@ -1481,11 +1481,11 @@ describe("find_nearby and find_sharing", () => {
     const two = body(await call("find_sharing", { ...at, language: "de" }));
     expect(two).toContain("2 Stationen im Umkreis, aber keine mit einem ausleihbaren Rad laut aktueller Zählung; ohne die Einschränkung auf ausleihbare Räder gefragt, nenne ich sie alle.");
     // The systems covered are the API's list of sources, read once and kept.
-    expect(ops()).toEqual(["listSharingOptions", "listSources"]);
+    expect(ops()).toEqual(["listSharingOptions", "listRoadContext", "listSources"]);
     serve("listSharingOptions", { stations: [], stationsInRadius: 0, vehicles: fleet() });
     const none = body(await call("find_sharing", { ...at, radius_km: 5, only_available: false, language: "en" }));
     expect(none).toBe("No shared bikes found within 5 km of 52.520, 13.405 — neither at a station nor free-floating. Radius up to 5 km possible. Covered are nextbike and Donkey Republic; e-scooters and operators without an open licence are not.");
-    expect(ops()).toEqual(["listSharingOptions", "listSources", "listSharingOptions", "listSources"]);
+    expect(ops()).toEqual(["listSharingOptions", "listRoadContext", "listSources", "listSharingOptions", "listRoadContext", "listSources"]);
   });
   it("find_sharing: nothing listed credits nothing; the nearest station past the radius credits its own publisher alone", async () => {
     const ex = exampleOf<{ meta: { attribution: Record<string, unknown>[] } }>("listSharingOptions");

@@ -648,18 +648,19 @@ describe("the car parks at a motorway's exits", () => {
     expect(within).toEqual([25]);
   });
   /** The pages of the exits' list, one after the other; a page that is undefined cannot be read. */
-  const paged = async (pages: (Answer | undefined)[], args: Row = {}) => {
-    const cursors: unknown[] = [];
+  const paged = async (pages: (Answer | undefined)[], args: Row = {}, { limitMs, takesMs = 0 }: { limitMs?: number; takesMs?: number } = {}) => {
+    const cursors: unknown[] = [], limits: number[] = [];
     const get = async (op: string, params: Row) => {
       if (op === "listMotorwayParking") return sites(1);
       const page = pages[cursors.length];
       cursors.push(params["cursor"]);
+      if (takesMs > 0) await new Promise((done) => { setTimeout(done, takesMs); });
       if (page === undefined) throw new ApiError("unavailable", op, 503);
       return page;
     };
-    const client: Row = { get, config: {}, within: () => client };
+    const client: Row = { get, config: limitMs === undefined ? {} : { optionalReadMs: limitMs }, within: (ms: number) => { limits.push(ms); return client; } };
     const r = await HANDLERS["find_parking"]!({ road: "A3", language: "en", ...args }, { tool: "find_parking", language: "en", api: client } as never);
-    return { cursors, text: (r.content[0] as { text: string }).text, ids: ((r.structuredContent!["exitCarParks"] ?? []) as Row[]).map((c) => c["id"]) };
+    return { cursors, limits, text: (r.content[0] as { text: string }).text, ids: ((r.structuredContent!["exitCarParks"] ?? []) as Row[]).map((c) => c["id"]) };
   };
   const page = (ids: string[], nextCursor: string | null): Answer => answerOf("listMotorwayCarParks", (a) => {
     a.data.carParks = ids.map((id) => exit({ id, name: `Hof ${id}` }));
@@ -676,6 +677,24 @@ describe("the car parks at a motorway's exits", () => {
     const long = await paged([page(["1"], "b"), page([], "c"), page([], "d"), page([], "e"), page(["2"], null)]);
     expect(long).toMatchObject({ cursors: [undefined, "b", "c", "d"], ids: ["1"] });
     expect(long.text).toContain("More are mapped");
+  });
+  it("the pages share one time limit: each is given what is left of it, and none is asked for after it", async () => {
+    const { cursors, limits, ids } = await paged([page(["1"], "b"), page(["2"], "c"), page(["3"], null)], {}, { limitMs: 400, takesMs: 250 });
+    expect([cursors, ids]).toEqual([[undefined, "b"], ["1", "2"]]);
+    expect(limits[1]!).toBeLessThanOrEqual(155);
+  });
+  it("none but the sites already listed on every page read, and more to come: that there are more is said, and no car park", async () => {
+    const same = (next: string | null): Answer => answerOf("listMotorwayCarParks", (a) => {
+      a.data.carParks = [exit({ location: { lat: 51, lon: 10 } })];
+      a.data.notListed = 0;
+      a.meta.page = { ...a.meta.page, hasMore: next !== null, nextCursor: next };
+    });
+    const read = await paged([same("b"), same("c"), same("d"), same("e")]);
+    expect(read).toMatchObject({ cursors: [undefined, "b", "c", "d"], ids: [] });
+    expect(read.text).toContain("\n\nMore are mapped at the exits; for one exit please ask with its town (place).");
+    expect(read.text).not.toContain("Car parks at the exits");
+    // The list ends there: nothing is said of it.
+    expect((await paged([same("b"), same(null)])).text).not.toContain("at the exits");
   });
   it("a later page that cannot be read leaves those before it, and says that there are more", async () => {
     const read = await paged([page(["1"], "b"), undefined]);
@@ -701,6 +720,9 @@ describe("the car parks at a motorway's exits", () => {
         expect(text, JSON.stringify([where, filter])).toMatch(/^No car parks found\./u);
         expect(text).toContain(termsAvailable(TERMS, "en"));
         expect(r.structuredContent).toMatchObject({ occupancyNote: termsAvailable(TERMS, "en") });
+        // Accepted in the call, they wait no more.
+        expect(((await answer({ accept_terms: TERMS.accept })).content[0] as { text: string }).text).not.toContain(termsAvailable(TERMS, "en"));
+        if (filter === filters[0]) expect(((await answer({ kind: "truck" })).content[0] as { text: string }).text).toContain(termsAvailable(TERMS, "en"));
         // Lorry parks are what waits: a question for car parks is not answered with them.
         if (filter === filters[0]) expect(((await answer({ kind: "car_park" })).content[0] as { text: string }).text).not.toContain(termsAvailable(TERMS, "en"));
       }

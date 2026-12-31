@@ -356,7 +356,8 @@ describe("the person's own connection states the acceptance", () => {
     const s = await session(SID.accept);
     const r = await s.park({ language: "en" });
     expect(r.text).toContain("Rastplatz Nur Hier");
-    expect(calls.map((c) => c.url.searchParams.get("accept_terms")).sort()).toEqual([null, SID.accept]);
+    expect(calls.map((c) => [c.operationId, c.url.searchParams.get("accept_terms")])).toEqual(expect.arrayContaining([["listMotorwayParking", null], ["listMotorwayParking", SID.accept], ["listMotorwayCarParks", null]]));
+    expect(calls).toHaveLength(3);
     await s.close();
   });
   for (const language of LANGUAGES) {
@@ -388,7 +389,7 @@ describe("the person's own connection states the acceptance", () => {
     gate([CAR_PARK]);
     const s = await session(SID.accept);
     const r = await s.park({ kind: "car_park" });
-    expect(calls).toHaveLength(1);
+    expect(calls.map((c) => c.operationId).sort()).toEqual(["listMotorwayCarParks", "listMotorwayParking"]);
     expect(r.meta["conditionNote"]).toBeUndefined();
     await s.close();
   });

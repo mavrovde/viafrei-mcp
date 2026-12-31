@@ -154,7 +154,7 @@ describe("listStopBoards: the stops around a place in one read", () => {
     koeln();
     boards({ location, window: { from: soon, until: soon }, stops: [{ id: "1:de:1:2", name: "Köln Hbf", stopId: "000009", distanceM: 552, departures: [dep({ plannedAt: soon, line: "RB30", destination: "Remagen" })] }, { id: "1:de:3", name: "Köln Rathaus", stopId: "de:3_G", distanceM: 200, departures: [] }] });
     const r = await call("get_departures", { place: "Köln", language: "en" });
-    expect(ops()).toEqual(["resolvePlace", "listStopBoards"]);
+    expect(ops()).toEqual(["resolvePlace", "listStopBoards", "listCoachDepartures"]);
     expect(Object.fromEntries(calls[1]!.url.searchParams)).toEqual({ at: "50.9,6.9", radius_m: "5000", limit: "8", per_stop: "4", duration_min: "60", lang: "en" });
     const t = textOf(r);
     expect(t).toMatch(/^The nearest stops around Köln \(within 5 km\)/u);
@@ -182,7 +182,7 @@ describe("listStopBoards: the stops around a place in one read", () => {
     expect(calls[0]!.url.searchParams.get("at")).toBe("50.9,6.9");
     expect(calls[0]!.url.searchParams.get("q")).toBeNull();
     expect(calls[0]!.url.searchParams.get("per_stop")).toBe("4");
-    expect(ops()).toEqual(["listStopBoards"]);
+    expect(ops()).toEqual(["listStopBoards", "listCoachDepartures"]);
     expect(textOf(r)).not.toContain("stop_id");
   });
   it("read one by one, each stop's board holds today's 4 departures whatever limit the client sends (its default 10)", async () => {
@@ -195,15 +195,15 @@ describe("listStopBoards: the stops around a place in one read", () => {
   it("not offered (404) or no boards for the point (null): the stops are read one by one as before; another failure is the API's", async () => {
     mockServer.use(handlerFor("listStopBoards", () => problem(404, "not_found")));
     await call("get_departures", { place: "Köln", language: "en" });
-    expect(ops().slice(0, 3)).toEqual(["resolvePlace", "listStopBoards", "listStations"]);
+    expect(ops().slice(0, 4)).toEqual(["resolvePlace", "listStopBoards", "listCoachDepartures", "listStations"]);
     calls.length = 0;
     boards(null);
     await call("get_departures", { place: "Köln", language: "en" });
-    expect(ops().slice(0, 3)).toEqual(["resolvePlace", "listStopBoards", "listStations"]);
+    expect(ops().slice(0, 4)).toEqual(["resolvePlace", "listStopBoards", "listCoachDepartures", "listStations"]);
     calls.length = 0;
     mockServer.use(handlerFor("listStopBoards", () => problem(503, "unavailable")));
     const r = await call("get_departures", { place: "Köln", language: "en" });
     expect(r.isError).toBe(true);
-    expect(ops()).toEqual(["resolvePlace", "listStopBoards"]);
+    expect(ops()).toEqual(["resolvePlace", "listStopBoards", "listCoachDepartures"]);
   });
 });

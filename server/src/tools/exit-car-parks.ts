@@ -45,12 +45,13 @@ export async function readExitCarParks(road: string, limit: number | undefined, 
   return read;
 }
 
-/** The ones to list, without the sites already listed; undefined where there is none. */
+/** The ones to list, without the sites already listed; none to list, yet more on pages not read, is said too. Undefined where there is none. */
 export function exitCarParks(read: readonly Envelope<T.MotorwayCarParks>[], sites: readonly T.ParkingSite[], limit: number | undefined): ExitCarParks | undefined {
   const own = read.flatMap((p) => p.data.carParks).filter((c) => !isSite(c, sites));
   const parks = own.slice(0, limit ?? EXIT_PARKS), last = read.at(-1);
-  return last === undefined || parks.length === 0 ? undefined
-    : { parks, more: own.length > parks.length || last.meta.page?.hasMore === true || read.some((p) => p.data.notListed > 0), metas: read.map((p) => p.meta) };
+  const unread = last?.meta.page?.hasMore === true;
+  return parks.length === 0 && !unread ? undefined
+    : { parks, more: unread || own.length > parks.length || read.some((p) => p.data.notListed > 0), metas: read.map((p) => p.meta) };
 }
 
 export function exitCarParkLines({ parks, more }: ExitCarParks, road: string, language: Language, now: Date): string[] {
@@ -61,12 +62,12 @@ export function exitCarParkLines({ parks, more }: ExitCarParks, road: string, la
     return pick(language, { de: `Ausfahrt ${at}`, en: `exit ${at}`, ru: `съезд ${at}`, bg: `изход ${at}`, uk: `з'їзд ${at}`, ro: `ieșirea ${at}`, tr: `${at} çıkışı` }).trim();
   };
   return [
-    pick(language, {
+    ...(parks.length === 0 ? [] : [pick(language, {
       de: `Parkplätze an den Ausfahrten der ${road}, abseits der Autobahn, laut OpenStreetMap (ODbL, separat geführt), ohne Belegung:`, en: `Car parks at the exits of the ${road}, off the motorway, per OpenStreetMap (ODbL, held separately), with no occupancy:`,
       ru: `Парковки у съездов с ${road}, вне автомагистрали, по данным OpenStreetMap (ODbL, хранятся отдельно), без занятости:`, bg: `Паркинги при изходите на ${road}, извън магистралата, според OpenStreetMap (ODbL, води се отделно), без заетост:`,
       uk: `Парковки біля з'їздів з ${road}, поза автомагістраллю, за даними OpenStreetMap (ODbL, зберігаються окремо), без зайнятості:`, ro: `Parcări la ieșirile de pe ${road}, în afara autostrăzii, conform OpenStreetMap (ODbL, ținut separat), fără grad de ocupare:`,
       tr: `OpenStreetMap'e göre (ODbL, ayrı tutulur) ${road} çıkışlarında, otoyol dışındaki otoparklar, doluluk olmadan:`,
-    }),
+    })]),
     ...parks.map((c, i) => {
       const place = [exit(c), kmText(c.distanceM, language), addressLine({ street: c.street, number: c.houseNumber, postcode: null, place: null })].filter((x) => x !== null).join(", ");
       return `${i + 1}. ${withRule(osmParkName(c, language), c, language)} — ${withFacts(place, placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !more }, language, now))}`;
