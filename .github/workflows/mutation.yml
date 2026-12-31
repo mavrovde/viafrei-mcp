@@ -57,7 +57,7 @@ jobs:
         run: |
           since=$(scripts/night.sh since mutation)
           echo "commit=$since" >> "$GITHUB_OUTPUT"
-      - name: Every mutant, or the shards a repeat has to judge again
+      - name: Prepare the plan, every mutant or the shards a repeat has to judge again
         id: plan
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
