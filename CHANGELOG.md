@@ -7,6 +7,25 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.26.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.25.0...v2.26.0) (2026-12-31)
+
+
+### Added
+
+* every kind of place says what is stated of it, by one formatter from data ([96db796](https://github.com/mavrovde/viafrei-mcp/commit/96db7961508f7c12473ef2eb223877fef5fcb220))
+* **server:** built on viafrei-api 2.40.0, with the car parks at exits read page by page ([7d13083](https://github.com/mavrovde/viafrei-mcp/commit/7d13083067701abf7aeaf9021e4835e23a8ea6ca))
+* the assistant says all that is stated of a place, whatever its kind ([36651c6](https://github.com/mavrovde/viafrei-mcp/commit/36651c67344e37c436b493401a658c825adc0e8c))
+
+
+### Fixed
+
+* conditions, rules and kinds are said as they are stated, and the car parks at a motorway's exits ([4bd50b4](https://github.com/mavrovde/viafrei-mcp/commit/4bd50b4aa612fdf52b8df29b999e044facad519a))
+* **facts:** a word never says more, or something else, than is stated ([4b200ed](https://github.com/mavrovde/viafrei-mcp/commit/4b200ed8da9e31c1ea687d35abce5fa385808809))
+* **facts:** the same words as the site, and a meeting point of car pools is no P+R ([9bed4c4](https://github.com/mavrovde/viafrei-mcp/commit/9bed4c4fdc784a2ecf9c7ddf2b6f7fb2f250568b))
+* **facts:** what holds in general is never lost beside a condition, and sites behind terms are not none ([c3c933b](https://github.com/mavrovde/viafrei-mcp/commit/c3c933b3c813b1d3128e809bca16a34c36b0a8f5))
+* **parking:** sites that wait behind terms are said first, in a town as on a road ([7465d0e](https://github.com/mavrovde/viafrei-mcp/commit/7465d0efde1a8bd928b86c3d26bef1def7dd47a7))
+* **stations:** a side of the rail lamp not known here is said as trains ([731e3a3](https://github.com/mavrovde/viafrei-mcp/commit/731e3a3dd2ad8d6a40c07ea7ef35953d579e0d65))
+
 ## [2.25.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.24.2...v2.25.0) (2026-12-30)
 
 
