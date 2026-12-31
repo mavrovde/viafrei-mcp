@@ -7,6 +7,30 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.27.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.26.2...v2.27.0) (2026-12-31)
+
+
+### Added
+
+* **server:** what an empty answer may be taken for, one step for every tool ([0ce6457](https://github.com/mavrovde/viafrei-mcp/commit/0ce6457a464ef8fd28e0cd39e8929dbeae42dac3))
+* **server:** what an empty answer may be taken for, one step for every tool ([2ea25b8](https://github.com/mavrovde/viafrei-mcp/commit/2ea25b844824bb593f5c5d2012351ca52eeb0afb))
+
+
+### Fixed
+
+* **departures:** no timetable loaded is not "nothing leaves" ([d2d0608](https://github.com/mavrovde/viafrei-mcp/commit/d2d0608b938ab7d5888dc474b0adc10966488a55))
+* **departures:** what a board does not know stands before what it lists ([4a0f863](https://github.com/mavrovde/viafrei-mcp/commit/4a0f86373e1da4e8b13909773f5303f3d7e4c897))
+* **departures:** what a board does not know stands before what it lists ([c40733f](https://github.com/mavrovde/viafrei-mcp/commit/c40733fa39008857e7799f882b791ee32d63f68d))
+* **server:** data is out of date only where every source asked is behind ([ab11045](https://github.com/mavrovde/viafrei-mcp/commit/ab110452d5e06ca807752e24ca62f927db5b5490))
+* **weather:** one warnings feed behind is enough to doubt an all-clear ([f273062](https://github.com/mavrovde/viafrei-mcp/commit/f273062ff2d17594c86ab65f0388b60b66435fe2))
+
+
+### Build and CI
+
+* an outside service is asked again inside the step ([ab5f806](https://github.com/mavrovde/viafrei-mcp/commit/ab5f806f704a9529d7f50f14865eb274dd78a49a))
+* an outside service that does not answer once makes no run red ([08388fe](https://github.com/mavrovde/viafrei-mcp/commit/08388fec0d7882d4668f3b3fb79c2736a3a30136))
+* automatic updates take no machine from a release ([cf51b09](https://github.com/mavrovde/viafrei-mcp/commit/cf51b0902e4d0eed7ac4b3b0674d53b44c3340cd))
+
 ## [2.26.2](https://github.com/mavrovde/viafrei-mcp/compare/v2.26.1...v2.26.2) (2026-12-31)
 
 
