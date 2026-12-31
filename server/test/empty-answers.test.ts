@@ -5,8 +5,11 @@
 import { HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { LANGUAGES } from "../src/presentation.js";
-import { calls, exampleOf, handlerFor, mockServer, problem } from "./api-mock.js";
+import { LOOKUPS, rowsIn } from "../src/tools/empty-answers.js";
+import type { OperationId } from "../src/api/operations.js";
+import { calls, exampleOf, handlerFor, mockServer, OPS, problem } from "./api-mock.js";
 import { connect, textOf } from "./harness.js";
+import { itReadsSources, sourceFiles, sourceText } from "./source-text.js";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 afterEach(() => mockServer.resetHandlers());
@@ -185,6 +188,138 @@ describe("old data and data read in part", () => {
     where(true);
     expect((await ask("find_parking", { ...PARIS, cursor: "10" })).text).not.toMatch(/I cannot say|outside Germany/u);
   });
+});
+
+describe("departure boards: the departures are the rows, not the stops", () => {
+  const PART = { warnings: [{ code: "partial", detail: "d" }] };
+  const SAID = /^I cannot say whether there is really nothing: a part of the data could not be read\.\n\n/u;
+  const STOP = { id: "1:de:1", name: "Musterplatz", stopId: "de:1", distanceM: 90 };
+  const LEAVES = { line: "2", category: null, destination: "Musterdorf", plannedAt: "2030-01-05T10:00:00Z", expectedAt: null, delayMin: null, platform: null, plannedPlatform: null, platformChanged: false, cancelled: false, mode: "bus" };
+  const stops = (departures: unknown[], meta: Row): void => serve("listStopBoards", { ...(dataOf("listStopBoards") as Row), stops: [{ ...STOP, departures }] }, meta);
+  const WINDOW = { from: "2030-01-05T09:30:00Z", until: "2030-01-05T10:30:00Z", matched: 0 };
+  const board = (departures: unknown[], window: Row = {}, meta: Row = {}): void => serve("listStationDepartures", { ...(dataOf("listStationDepartures") as Row), window: { ...WINDOW, ...window }, departures }, meta);
+  it("one stop near without a departure, read in part: not known, as the stop's own board says it", async () => {
+    where(true);
+    stops([], PART);
+    const near = await ask("get_departures", PARIS);
+    expect(near.text).toMatch(SAID);
+    // A stop stands there: the point is covered, and is not looked up.
+    expect(near.ops).not.toContain("describeLocation");
+    board([], {}, PART);
+    expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(SAID);
+    expect((await ask("get_departures", { stop: "Schömpingbach" })).text).toMatch(SAID);
+  });
+  it("a departure, or a whole read: nothing is said", async () => {
+    where(true);
+    stops([LEAVES], PART);
+    expect((await ask("get_departures", PARIS)).text).not.toMatch(/I cannot say|outside Germany/u);
+    stops([], {});
+    expect((await ask("get_departures", PARIS)).text).not.toMatch(/I cannot say|outside Germany/u);
+    board([LEAVES], {}, PART);
+    expect((await ask("get_departures", { stop: "Schömpingbach" })).text).not.toContain("I cannot say");
+  });
+  it("no stop near is an empty answer of the station search itself", async () => {
+    where(false);
+    mockServer.use(handlerFor("listStopBoards", () => problem(404, "not_found")));
+    serve("listStations", [], PART);
+    expect((await ask("get_departures", PARIS)).text).toMatch(SAID);
+  });
+  it("a train board that says how far it was read says it once", async () => {
+    const b = dataOf("getTrainBoard") as Row;
+    serve("getTrainBoard", { ...b, departures: [], degraded: true }, PART);
+    serve("getRefresh", { ...(dataOf("getRefresh") as Row) });
+    expect((await ask("get_train_departures", { eva_no: "8001001" })).text).not.toMatch(/^I cannot say/u);
+  });
+
+  describe("beyond the loaded timetable", () => {
+    const REACH = "2030-01-04T23:00:00Z";
+    it("nothing found there is no \"nothing leaves\", in every language", async () => {
+      board([], { timetableUntil: REACH });
+      const { text } = await ask("get_departures", { stop_id: "1:de:1" });
+      expect(text).toMatch(/^No timetable data for [^\n]*10:30 to [^\n]*11:30: the loaded timetable ends at 2030-01-05 00:00\. Whether anything leaves Pienköckheim Nord then is not known\./u);
+      expect(text).not.toContain("Nothing is scheduled");
+      const said = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
+      expect(new Set(said).size).toBe(LANGUAGES.length);
+      // Departures held all the same (realtime) are listed: what else leaves is not known.
+      board([LEAVES], { timetableUntil: REACH });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^No timetable data for [^\n]* Whether anything else leaves Pienköckheim Nord then is not known\.\nDepartures from/u);
+      // One sentence, not two, where the board was read in part as well.
+      board([], { timetableUntil: REACH }, PART);
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^No timetable data/u);
+      // Its last instant is excluded: a window that starts with the end lies beyond it, one that ends there does not.
+      board([], { timetableUntil: WINDOW.from });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^No timetable data/u);
+      board([], { timetableUntil: WINDOW.until });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/^Nothing is scheduled/u);
+    });
+    it("no timetable loaded: not known either, in every language", async () => {
+      board([], { timetableUntil: null });
+      const said = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
+      expect(said[LANGUAGES.indexOf("en")]).toBe("No timetable is loaded. Whether anything leaves Pienköckheim Nord then is not known.");
+      expect(new Set(said).size).toBe(LANGUAGES.length);
+      board([LEAVES], { timetableUntil: null });
+      const other = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
+      expect(other[LANGUAGES.indexOf("en")]).toBe("No timetable is loaded. Whether anything else leaves Pienköckheim Nord then is not known.");
+      expect(new Set([...said, ...other]).size).toBe(2 * LANGUAGES.length);
+    });
+    it("coaches listed after an empty board are known: what else leaves is not", async () => {
+      const coaches = dataOf("listCoachDepartures") as { departures: Row[] };
+      serve("listCoachDepartures", { ...coaches, departures: coaches.departures.map((c) => ({ ...c, vehicle: "coach" })) });
+      board([], { timetableUntil: REACH });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toMatch(/Whether anything else leaves [^\n]* then is not known\.\n\S/u);
+      board([], { timetableUntil: "2030-01-05T10:15:00Z" });
+      expect((await ask("get_departures", { stop_id: "1:de:1" })).text).toContain("what leaves after that is not fully known.");
+    });
+    it("a realtime departure after the timetable's end: what leaves then is not fully known, in every language", async () => {
+      const late = { ...LEAVES, plannedAt: "2030-01-05T10:15:00Z" };
+      const first = async (rows: Row[]): Promise<string[]> => { board(rows, { timetableUntil: "2030-01-05T10:15:00Z" }); return Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!)); };
+      const [none, some] = [await first([LEAVES]), await first([late])];
+      expect(some[LANGUAGES.indexOf("en")]).toBe("The loaded timetable ends at 2030-01-05 11:15, before the end of the time asked: what leaves after that is not fully known.");
+      expect(new Set([...none, ...some]).size).toBe(2 * LANGUAGES.length);
+    });
+    it("a window that passes its end: said first, with and without departures", async () => {
+      const ends = "The loaded timetable ends at 2030-01-05 11:15, before the end of the time asked: what leaves after that is not known.";
+      for (const departures of [[], [LEAVES]]) {
+        board(departures, { timetableUntil: "2030-01-05T10:15:00Z" });
+        const lines = (await ask("get_departures", { stop_id: "1:de:1" })).text.split("\n");
+        expect(lines[0]).toBe(ends);
+        expect(lines[1]).toMatch(departures.length === 0 ? /^Nothing is scheduled/u : /^Departures from/u);
+      }
+      const said = await Promise.all(LANGUAGES.map(async (language) => (await ask("get_departures", { stop_id: "1:de:1", language })).text.split("\n")[0]!));
+      expect(new Set(said).size).toBe(LANGUAGES.length);
+    });
+    it("a railway station without a number of its own answers from the same timetable", async () => {
+      const s = (dataOf("listStations") as Row[])[0]!;
+      serve("listStations", [{ ...s, eva: null, evaNumbers: [] }]);
+      const trains = async (): Promise<string> => (await ask("get_train_departures", { station: String(s["name"]) })).text;
+      board([], { timetableUntil: REACH });
+      expect(await trains()).toMatch(/^No timetable data/u);
+      board([LEAVES], { timetableUntil: "2030-01-05T10:15:00Z" });
+      expect((await trains()).split("\n").slice(0, 2)).toEqual([expect.stringMatching(/^The loaded timetable ends/u), "Pienköckheim Nord:"]);
+      board([], { timetableUntil: "2030-01-06T23:00:00Z" });
+      expect(await trains()).toMatch(/^Pienköckheim Nord: no departures in the window\./u);
+      board([], { timetableUntil: null });
+      expect(await trains()).toMatch(/^No timetable is loaded\. Whether anything leaves Pienköckheim Nord then is not known\./u);
+    });
+  });
+});
+
+describe("every read of a tool", () => {
+  /** The examples that hold no row: what stands in them when there is one. */
+  const FILLED: Record<string, Row> = {
+    listStationDepartures: { departures: [{}] }, listStopBoards: { stops: [{ distanceM: 1, departures: [{}] }] }, listSharingOptions: { stations: [{ distanceM: 1 }] },
+  };
+  itReadsSources("is a look-up, or its rows can be counted in the API's example", () => {
+    const words = new Set(sourceFiles().filter((f) => f.startsWith("src/tools/")).flatMap((f) => [...sourceText(f).matchAll(/"([a-z]+[A-Za-z]+)"/gu)].map((m) => m[1]!)));
+    const read = OPS.map((op) => op.operationId).filter((op) => words.has(op) && !LOOKUPS.has(op as OperationId));
+    expect(read.length).toBeGreaterThan(20);
+    expect(read.filter((op) => {
+      const { data, ...beside } = exampleOf<{ data: unknown; meta?: unknown }>(op);
+      delete beside.meta;
+      return rowsIn(FILLED[op] === undefined ? data : { ...(data as Row), ...FILLED[op] }) + rowsIn(beside) === 0;
+    }), "neither a look-up nor countable").toEqual([]);
+  });
+  it("a row that names several sources is a row", () => expect(rowsIn({ alerts: [{ sourceFamilies: ["a", "b"] }, { count: 3 }] })).toBe(1));
 });
 
 describe("a Land asked where one point is searched around", () => {

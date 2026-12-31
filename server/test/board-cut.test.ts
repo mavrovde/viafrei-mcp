@@ -41,7 +41,11 @@ describe("a board read that ends before the asked window", () => {
   it.each(LANGS)("cut by its size: the trains read, and how far the read went (%s)", async (language) => {
     const r = await ask({ language }, CAPPED);
     expect(textOf(r)).toContain("ICE 1");
-    expect(textOf(r).split("\n").filter((l) => l.startsWith(CUT[language]) && l.includes("02:12"))).toHaveLength(1);
+    // The limit comes first: the trains below are not all of the time asked.
+    const lines = textOf(r).split("\n");
+    expect(lines[0]!.startsWith(CUT[language]) && lines[0]!.includes("02:12")).toBe(true);
+    expect(lines.filter((l) => l.startsWith(CUT[language]))).toHaveLength(1);
+    expect(lines.findIndex((l) => l.includes("ICE 1"))).toBeGreaterThan(0);
     expect(r.structuredContent).toMatchObject({ readUntil: "2026-03-30T00:12:00Z" });
   });
 

@@ -4,7 +4,7 @@
  * API's live refresher for a fresh board. A tool whose operation the API contract lacks answers `notAvailable` and is listed in GAPS.
  */
 import { departuresRefusal } from "./departures-input.js";
-import { anyLive, BOARD, boardLine, boardNote, liveShareAlikeSubject, timeBeside } from "./departure-words.js";
+import { anyLive, beyondTimetable, BOARD, boardLine, boardNote, liveShareAlikeSubject, noTimetable, timeBeside } from "./departure-words.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orInstead, orUnknown, refusesValue, ApiError, type DataMeta, type Envelope, type LatLon, type TermsOffer } from "../api/client.js";
 import { log } from "../log.js";
@@ -3040,11 +3040,15 @@ function boardAnswer(r: Envelope<T.Board>, read: DataMeta[], language: Language,
   const noted = note === undefined ? {} : { note };
   const beside = besideBoards(coaches, departures, now, language);
   const metas = [...read, ...beside.metas];
+  // What the answer does not know stands before what it lists, or finds none of.
+  const beyond = beyondTimetable(window, station.name, departures, beside.lines.length > 0, now, language);
+  const first = beyond === undefined ? [] : [beyond];
+  if (departures.length === 0 && noTimetable(window)) return toolResult([...first, ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
   if (departures.length === 0) {
-    return toolResult([pick(language, { de: `Ab ${station.name} fährt zwischen ${from} und ${to} planmäßig nichts ab.`, en: `Nothing is scheduled to leave ${station.name} between ${from} and ${to}.`, ru: `С ${station.name} между ${from} и ${to} по расписанию ничего не отправляется.`, bg: `От ${station.name} между ${from} и ${to} по разписание не заминава нищо.`, uk: `З ${station.name} між ${from} і ${to} за розкладом нічого не відправляється.`, ro: `Nu este programată nicio plecare din ${station.name} între ${from} și ${to}.`, tr: `${station.name} istasyonundan ${from} ile ${to} arasında tarifeli kalkış yok.` }), ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
+    return toolResult([...first, pick(language, { de: `Ab ${station.name} fährt zwischen ${from} und ${to} planmäßig nichts ab.`, en: `Nothing is scheduled to leave ${station.name} between ${from} and ${to}.`, ru: `С ${station.name} между ${from} и ${to} по расписанию ничего не отправляется.`, bg: `От ${station.name} между ${from} и ${to} по разписание не заминава нищо.`, uk: `З ${station.name} між ${from} і ${to} за розкладом нічого не відправляється.`, ro: `Nu este programată nicio plecare din ${station.name} între ${from} și ${to}.`, tr: `${station.name} istasyonundan ${from} ile ${to} arasında tarifeli kalkış yok.` }), ...beside.lines].join("\n"), metas, language, { asOf, ...noted });
   }
   const c = BOARD[language];
-  const lines = [c.head(station.name, from, to, live), ...departures.map((d) => boardLine(d, live, now, language))];
+  const lines = [...first, c.head(station.name, from, to, live), ...departures.map((d) => boardLine(d, live, now, language))];
   const more = (window.matched ?? departures.length) - departures.length;
   if (more > 0) lines.push(c.more(more));
   if (station.stopCode) lines.push(c.stopId(station.stopCode));

@@ -310,7 +310,7 @@ describe("which station", () => {
       const d = (o: Record<string, unknown>) => ({ line: "RB 5", category: "RB", mode: "rail", destination: "Ulm", plannedAt: "2026-03-30T06:05:00Z", delayMin: null, cancelled: false, platform: "2", platformChanged: false, ...o });
       mockServer.use(
         handlerFor("listStations", () => HttpResponse.json({ ...list, data: [list.data[1]] })),
-        handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, departures: [d({}), d({ delayMin: 6, platform: null, line: null }), d({ cancelled: true, line: null, category: null, destination: null }), d({ delayMin: 0, otherNames: ["RB 6"] })] } })),
+        handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, window: { ...(board.data as unknown as { window: object }).window, timetableUntil: "2026-03-31T22:00:00Z" }, departures: [d({}), d({ delayMin: 6, platform: null, line: null }), d({ cancelled: true, line: null, category: null, destination: null }), d({ delayMin: 0, otherNames: ["RB 6"] })] } })),
       );
       const r = await ask({ station: "Schömpingbach Mitte", when: "2026-03-30T08:00:00+02:00", duration_min: 30, categories: ["RB"], limit: 4, language });
       expect(Object.fromEntries(calls.find((c) => c.operationId === "listStationDepartures")!.url.searchParams)).toEqual({ from: "2026-03-30T08:00:00+02:00", duration_min: "30", categories: "RB", modes: "rail", limit: "4", lang: language });
@@ -324,6 +324,8 @@ describe("which station", () => {
     it(`a stop that is no DB station, nothing in the window (${language})`, async () => {
       const list = exampleOf<Body & { data: Record<string, unknown>[] }>("listStations");
       mockServer.use(handlerFor("listStations", () => HttpResponse.json({ ...list, data: [list.data[1]] })));
+      const board = exampleOf<{ data: { window: Record<string, unknown> } }>("listStationDepartures");
+      mockServer.use(handlerFor("listStationDepartures", () => HttpResponse.json({ ...board, data: { ...board.data, window: { ...board.data.window, timetableUntil: "2026-03-31T22:00:00Z" } } })));
       expect(body(await ask({ station: "Schömpingbach Mitte", language }))).toBe(`Pienköckheim Nord: ${language === "de" ? "keine Abfahrten im Zeitfenster." : "no departures in the window."}`);
     });
   }
