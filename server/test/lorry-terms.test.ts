@@ -12,7 +12,7 @@ import { LANGUAGES, type Language } from "../src/presentation.js";
 import { loadCatalogue } from "../src/catalogue.js";
 import { depsFromEnv } from "../src/deps.js";
 import { afterYes, SID_CONDITION_NOTE, statedTerms, termsAvailable, termsQuestion, termsUnknown } from "../src/sid-consent.js";
-import type { TermsOffer } from "../src/api/client.js";
+import { ApiError, type TermsOffer } from "../src/api/client.js";
 import { NOT_FULL_NOTE } from "../src/tools/parking-words.js";
 import { HANDLERS, parkingBehindTerms } from "../src/tools/handlers.js";
 import { TOOL_CASES } from "./tool-cases.js";
@@ -206,19 +206,59 @@ describe("asked how full the lorry parks are", () => {
     }
     await s.close();
   });
-  it("only sites behind the terms, beside OpenStreetMap's car parks or the town's street bays: those, and the question", async () => {
-    const here = { lat: 52.52, lon: 13.405 };
-    const osm = { id: "way/1", name: "Parkplatz Markt", operator: null, street: null, houseNo: null, zip: null, town: null, location: here, distanceM: 50 };
-    const bays = [{ id: "b1", kind: "street_parking", name: "Rehhoffstraße", facts: { rule: "ticket" }, count: 3, countsByVariant: { ticket: 3 }, radiusM: 300, distanceM: 90, sourceFamily: "town_bays", validTo: null, variant: "ticket" }];
-    for (const [around, named] of [[{ osmCarParks: [osm], osmDataAsOf: null, roadContext: [] }, "Parkplatz Markt"], [{ osmCarParks: [], osmDataAsOf: null, roadContext: bays }, "Rehhoffstraße"]] as const) {
+  const MAPPED = { id: "way/1", name: "Parkplatz Markt", operator: null, street: null, houseNo: null, zip: null, town: null, location: { lat: 52.52, lon: 13.405 }, distanceM: 50 };
+  const BAYS = [{ id: "b1", kind: "street_parking", name: "Rehhoffstraße", facts: { rule: "ticket" }, count: 3, countsByVariant: { ticket: 3 }, radiusM: 300, distanceM: 90, sourceFamily: "town_bays", validTo: null, variant: "ticket" }];
+  for (const language of LANGUAGES) it(`${language}: only sites behind the terms, beside OpenStreetMap's car parks, the town's street bays or both: that is said first, never that none is held`, async () => {
+    const start = parkingBehindTerms(language, { place: "52.520, 13.405", radiusKm: 10 });
+    const town = { road: undefined, lat: 52.52, lon: 13.405, language };
+    for (const { osmCarParks, roadContext } of [{ osmCarParks: [MAPPED], roadContext: [] }, { osmCarParks: [], roadContext: BAYS }, { osmCarParks: [MAPPED], roadContext: BAYS }]) for (const args of [{}, { lorry_occupancy: true }]) {
+      const around = { osmCarParks, osmDataAsOf: null, roadContext };
       gate([SID_ONLY], report(), { around });
       const s = await session();
-      const r = await s.park({ road: undefined, ...here, lorry_occupancy: true, language: "en" });
-      expect(r.text).toContain(named);
-      expect(r.text).toContain(question("en"));
-      expect(r.s).toMatchObject({ facilities: [], occupancyTerms: [{ accept: SID.accept }] });
+      const r = await s.park({ ...town, ...args });
+      const note = "lorry_occupancy" in args ? question(language) : termsAvailable(SID, language);
+      expect(r.text.startsWith(`${start}\n${note}\n\n`), r.text).toBe(true);
+      expect([r.text.includes("Parkplatz Markt"), r.text.includes("Rehhoffstraße")]).toEqual([osmCarParks.length > 0, roadContext.length > 0]);
+      expect(r.s).toMatchObject({ facilities: [], occupancyWithheld: true, occupancyNote: note, radiusKm: 10 });
+      expect("osmFacilities" in r.s).toBe(osmCarParks.length > 0);
+      // Without an offer the same place holds none, and no terms are named.
+      gate([], report(), { around });
+      const none = await s.park({ ...town, ...args });
+      expect(none.text).not.toContain(start);
+      expect(none.text).not.toContain(note);
+      expect(none.s).not.toHaveProperty("occupancyNote");
       await s.close();
     }
+  });
+  it("a page that is empty beside an offer says what the terms hold back; one of the mapped car parks alone does not", async () => {
+    const read = (osmCarParks: Row[], cursor: string, terms: TermsOffer[] = [SID]) => {
+      const answer = { data: [], meta: { ...exampleOf<{ meta: Row }>("listParkingOptions").meta, around: { osmCarParks, osmDataAsOf: null, roadContext: [] }, page: { limit: 20, hasMore: false }, terms } };
+      const client = { get: async (op: string) => { if (op !== "listParkingOptions") throw new ApiError("not_offered", op, 404); return answer; }, config: {}, takes: async () => true };
+      return HANDLERS["find_parking"]!({ lat: 52.52, lon: 13.405, cursor }, { tool: "find_parking", language: "en", api: { ...client, within: () => client } } as never);
+    };
+    const text = (r: { content: unknown[] }) => (r.content[0] as { text: string }).text;
+    const note = termsAvailable(SID, "en");
+    const empty = await read([], "-10"), mixed = await read([MAPPED], "10-10");
+    expect(text(empty).startsWith(`No further car parks.\n${note}`), text(empty)).toBe(true);
+    expect(text(mixed).startsWith(`${note}\n\n`), text(mixed)).toBe(true);
+    expect(text(mixed)).toContain("Parkplatz Markt");
+    for (const r of [empty, mixed]) expect(r.structuredContent).toMatchObject({ occupancyNote: note });
+    for (const r of [await read([], "10"), await read([MAPPED], "10"), await read([], "-10", []), await read([MAPPED], "10-10", [])]) {
+      expect(text(r)).not.toContain(note);
+      expect(text(r)).not.toMatch(/^\n/u);
+      expect(r.structuredContent ?? {}).not.toHaveProperty("occupancyNote");
+    }
+  });
+  it("a filter that leaves nothing: 'I know of none' only where nothing waits behind the terms either", async () => {
+    const said = async (terms: TermsOffer[]) => {
+      mockServer.use(handlerFor("listMotorwayParking", (url) => HttpResponse.json({ data: [], meta: { ...exampleOf<{ meta: Row }>("listMotorwayParking").meta, scope: undefined, page: { limit: 20, hasMore: false }, terms: url.searchParams.has("facilities") ? [] : terms } })));
+      const s = await session();
+      const { text } = await s.park({ facilities: ["shower"], language: "en" });
+      await s.close();
+      return text;
+    };
+    expect(await said([])).toMatch(/^I know of no parking along the A7/u);
+    expect(await said([SID])).not.toMatch(/I know of no/u);
   });
   it("a no-longer-valid acceptance beside only sites behind the terms: said, and asked again", async () => {
     gate([SID_ONLY]);

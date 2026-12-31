@@ -2457,12 +2457,14 @@ const findParking: Handler = async (args, ctx) => {
   const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
   if (cursor !== undefined) {
     const sites = pages.sites === undefined ? [] : r.data;
-    if (osm.length === 0 && sites.length === 0) return toolResult(pick(language, { de: "Keine weiteren Parkplätze.", en: "No further car parks.", ru: "Больше парковок нет.", bg: "Няма повече паркинги.", uk: "Більше парковок немає.", ro: "Nu mai sunt alte parcări.", tr: "Başka otopark yok." }), [r.meta], language, { nextCursor: null });
+    // A page of sites that is empty beside an offer says so: what the terms hold back is not listed.
+    const [waiting, waitingStructured] = pages.sites !== undefined && sites.length === 0 ? [withheld, withheldStructured] : [[], {}];
+    if (osm.length === 0 && sites.length === 0) return toolResult([pick(language, { de: "Keine weiteren Parkplätze.", en: "No further car parks.", ru: "Больше парковок нет.", bg: "Няма повече паркинги.", uk: "Більше парковок немає.", ro: "Nu mai sunt alte parcări.", tr: "Başka otopark yok." }), ...waiting].join("\n"), [r.meta], language, { nextCursor: null, ...(waiting.length === 0 ? {} : { structured: waitingStructured }) });
     const at = new Date();
-    const siteLines = sites.length === 0 ? [] : [parkingHead(where, language), ...sites.map((p, i) => parkingLine(p, Number(pages.sites) + i, language, at)), ...moreLines, ...withheld];
-    return toolResult([...siteLines, ...(osm.length === 0 ? [] : [...(sites.length === 0 ? [] : [""]), osmText(true)])].join("\n"), [r.meta], language, {
+    const siteLines = sites.length === 0 ? waiting : [parkingHead(where, language), ...sites.map((p, i) => parkingLine(p, Number(pages.sites) + i, language, at)), ...moreLines, ...withheld];
+    return toolResult([...siteLines, ...(osm.length === 0 ? [] : [...(siteLines.length === 0 ? [] : [""]), osmText(true)])].join("\n"), [r.meta], language, {
       nextCursor, ...(sites.length === 0 ? {} : { note: notFullNote(language, sites), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }), ...(read.sid && (read.conditionNote !== undefined || sites.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}) }),
-      structured: { ...(sites.length === 0 ? { place: "place" in where ? where.place : null, kind: kind ?? "any" } : { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, at), ...withheldStructured }), ...osmStructured },
+      structured: { ...(sites.length === 0 ? { place: "place" in where ? where.place : null, kind: kind ?? "any", ...waitingStructured } : { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, at), ...withheldStructured }), ...osmStructured },
     });
   }
   const roadCode = "road" in where ? where.road : "";
@@ -2470,22 +2472,24 @@ const findParking: Handler = async (args, ctx) => {
   const exitLines = exits === undefined ? [] : ["", ...exitCarParkLines(exits, roadCode, language, new Date())];
   const exitStructured = exits === undefined ? {} : exitCarParksData(exits);
   if (exits !== undefined) metas.push(exits.meta);
+  if (r.data.length === 0 && read.note !== undefined) {
+    // Sites that wait behind terms are not none: said before all else that is there. No branch below meets such a list, so
+    // each of them may say that no site is held.
+    return toolResult([...gapLine, parkingBehindTerms(language, where), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...factLines, ...bayLines, ...exitLines].join("\n"), metas, language, {
+      ...dated, ...(osm.length === 0 ? {} : { nextCursor }),
+      structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.heldBack, new Date()), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured, ...exitStructured },
+    });
+  }
   if (r.data.length === 0 && exits !== undefined) {
-    // Sites that wait behind terms are not none.
-    const [lead, sites] = read.note === undefined ? [noSiteOnRoad(roadCode, language), { place: null, road: roadCode, kind: kind ?? "any", facilities: [] }]
-      : [parkingBehindTerms(language, where), parkingStructured(where, kind ?? "any", false, r, read.heldBack, new Date())];
-    return toolResult([lead, ...withheld, ...exitLines].join("\n"), metas, language, { ...dated, structured: { ...sites, ...withheldStructured, ...exitStructured } });
+    return toolResult([noSiteOnRoad(roadCode, language), ...exitLines].join("\n"), metas, language, { ...dated, structured: { place: null, road: roadCode, kind: kind ?? "any", facilities: [], ...exitStructured } });
   }
   if (r.data.length === 0 && osm.length > 0) {
     // No publisher's site there, but OpenStreetMap maps car parks: those are the answer, never "no parking".
-    return toolResult([...gapLine, osmText(false), ...factLines, ...withheld, ...bayLines].join("\n"), metas, language, { ...dated, nextCursor, structured: { ...withheldStructured, place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
+    return toolResult([...gapLine, osmText(false), ...factLines, ...bayLines].join("\n"), metas, language, { ...dated, nextCursor, structured: { place: "place" in where ? where.place : null, kind: kind ?? "any", facilities: [], ...osmStructured, ...bayStructured, ...gapStructured } });
   }
   if (r.data.length === 0 && bays.length > 0) {
     const noSite = noneText(language, pick(language, { de: "Parkplätze", en: "car parks", ru: `парковки`, bg: `паркинги`, uk: `парковки`, ro: `parcări`, tr: `otoparklar` }), "place" in where ? searchedLine(where.radiusKm, where.place, language) : undefined);
-    return toolResult([...gapLine, noSite, ...withheld, ...bayLines].join("\n"), metas, language, { ...dated, structured: { ...withheldStructured, place: "place" in where ? where.place : null, kind: "any", facilities: [], ...bayStructured, ...gapStructured } });
-  }
-  if (r.data.length === 0 && read.note !== undefined) {
-    return toolResult([...gapLine, parkingBehindTerms(language, where), ...withheld].join("\n"), metas, language, { ...dated, structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.heldBack, new Date()), ...withheldStructured, ...gapStructured } });
+    return toolResult([...gapLine, noSite, ...bayLines].join("\n"), metas, language, { ...dated, structured: { place: "place" in where ? where.place : null, kind: "any", facilities: [], ...bayStructured, ...gapStructured } });
   }
   if (r.data.length === 0) {
     const facilities = common.facilities !== undefined;
@@ -2496,7 +2500,8 @@ const findParking: Handler = async (args, ctx) => {
     // filter (free spaces around a place: no site publishes an occupancy); where sites are held, its sentence
     // counts them by kind and stated facility, which the API does not carry yet.
     const any = await ctx.api.get<T.ParkingSite[]>(op, { ...scope, limit: 1 } as never);
-    if (any.data.length === 0) {
+    // One that waits behind terms is held too.
+    if (any.data.length === 0 && (any.meta.terms ?? []).length === 0) {
       if ("place" in where && freeOnly) return gapFirst(toolResult(parkingNoOccupancy(language, where), [], language, { asOf: r.meta.generatedAt }), gap, language);
       return gapFirst(parkingEmpty(language, where, kind ?? null, false, freeOnly, common.facilities)!(r.meta, await publishersOf(ctx, r.meta, kind)), gap, language);
     }
