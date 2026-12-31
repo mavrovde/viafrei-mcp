@@ -1,7 +1,8 @@
 # Mutation testing of the server (StrykerJS; server/scripts/mutation.mjs): every
 # mutant, once a night on main (mutation-nightly.yml). No pull request, push,
 # release or tag runs it. The plan counts the mutants of every shard and the gate
-# holds the reports to it, so none is lost or skipped.
+# holds the reports to it, so none is lost or skipped. The same reports judge what
+# changed since the last night that passed, more strictly than the whole.
 #
 # The repeat of a red night on the very tree it judged runs the shards that left
 # no report and keeps the reports of the others (scripts/mutation-repeat.sh); on
@@ -47,6 +48,15 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - name: Pull the packages
         run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
+      # What changed after the last night that judged the mutants is held to more than the floor (server/scripts/mutation.mjs).
+      - name: Pull the commit the mutants passed on last
+        id: since
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          since=$(scripts/night.sh since mutation)
+          echo "commit=$since" >> "$GITHUB_OUTPUT"
       - name: Every mutant, or the shards a repeat has to judge again
         id: plan
         env:
@@ -54,11 +64,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REPEAT: ${{ inputs.repeat }}
           FROM: ${{ inputs.from }}
+          SINCE: ${{ steps.since.outputs.commit }}
         run: |
           set -euo pipefail
           mkdir -p mutation-plan
           if [[ -n $REPEAT ]] && scripts/mutation-repeat.sh "$REPEAT" "$FROM" mutation-plan; then exit 0; fi
-          node server/scripts/mutation.mjs plan mutation-plan/mutation-plan.json | tee -a "$GITHUB_STEP_SUMMARY"
+          node server/scripts/mutation.mjs plan mutation-plan/mutation-plan.json "" "$SINCE" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-plan

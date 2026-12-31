@@ -131,7 +131,7 @@ function faults(files) {
     if (judge !== undefined) out.push(`mutation.yml: ${judge} is missing or out of order`);
     if (!textOf('mutation.yml', 'shards').includes('if-no-files-found: error')) out.push('mutation.yml: a shard may end without a report');
     if (/^ {2}(?:pull_request|push|workflow_dispatch):/mu.test(files['mutation.yml'] ?? '')) out.push('mutation.yml runs by itself');
-    const plan = outOfOrder(textOf('mutation.yml', 'plan'), ['if [[ -n $REPEAT ]] && scripts/mutation-repeat.sh "$REPEAT" "$FROM" mutation-plan; then exit 0; fi', 'scripts/mutation.mjs plan mutation-plan/mutation-plan.json |', 'path: mutation-plan/']);
+    const plan = outOfOrder(textOf('mutation.yml', 'plan'), ['since=$(scripts/night.sh since mutation)', 'SINCE: ${{ steps.since.outputs.commit }}', 'if [[ -n $REPEAT ]] && scripts/mutation-repeat.sh "$REPEAT" "$FROM" mutation-plan; then exit 0; fi', 'scripts/mutation.mjs plan mutation-plan/mutation-plan.json "" "$SINCE" |', 'path: mutation-plan/']);
     if (plan !== undefined) out.push(`mutation.yml: ${plan} is missing or out of order`);
     if (!textOf('mutation.yml', 'shards').includes('"mutation-shard/mutation-shard-$SHARD"')) out.push('mutation.yml: a shard alone would lose its folder');
 
@@ -191,6 +191,7 @@ console.log('the wiring of CI and the release');
         ['a red later day nobody hears of', 'opens no issue', plant('mutation-nightly.yml', ' later-days=${{ needs.later-days.result }}', '')],
         ['a second right to write', 'more than the report', plant('mutation-nightly.yml', '  actions: read # the earlier', '  actions: write # the earlier')],
         ['a command without a name', 'a command has no name', plant('mutation-nightly.yml', '      - name: 5 days later\n        run:', '      - run:')],
+        ['a night that does not judge the change by itself', 'missing or out of order', plant('mutation.yml', 'mutation-plan.json "" "$SINCE"', 'mutation-plan.json')],
         ['a shard whose folder is lost', 'lose its folder', plant('mutation.yml', '"mutation-shard/mutation-shard-$SHARD"', 'mutation-shard')],
         ['a repeat that forgets what passed', 'missing or out of order', plant('mutation.yml', 'cp -R "$RUNNER_TEMP/kept/." mutation/', 'true')],
         ['a night without the later days', 'on later days', plant('mutation-nightly.yml', 'shifted-clock.mjs 400', 'shifted-clock.mjs 40')],

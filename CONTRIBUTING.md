@@ -54,7 +54,7 @@ kill. The scope is every `.ts` file under `server/src` except the generated ones
 
 | Run | When | Red |
 |---|---|---|
-| full | once a night on `main` (`mutation-nightly.yml`), or by hand | below 70 %; above it a survivor is listed and turns nothing red |
+| full | once a night on `main` (`mutation-nightly.yml`), or by hand | below 70 %; or, for what changed since the last night that passed, judged by itself from the same reports, what is red in the row below. Any other survivor is listed and turns nothing red |
 | changed | by hand only, on this machine (below) | below what the same files scored in the last full run less 5 points, 70 % at most; or a changed statement with 10 mutants or more and none noticed |
 
 No pull request, release or tag runs a mutant.
