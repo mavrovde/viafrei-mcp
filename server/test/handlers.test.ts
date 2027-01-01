@@ -2975,7 +2975,7 @@ describe("watch_situation on a charger named by a place: the nearest listed site
     place: { ...(ex<{ place?: Record<string, unknown> }[]>("listChargingOptions")[0]!.place ?? {}), siteId, siteIds: [siteId], status, sourceEnded } });
   const live = { free: 3, occupied: 2, outOfOrder: 0, total: 5, stale: false, observedAt: "2026-11-27T11:00:00Z" };
   it("a place the finder shows live is watched by its id, though no record summary is live", async () => {
-    serve("listChargingOptions", [place("p1", null, 300), place("p2", null, 900, true), place("p3", live, 1500, true)]);
+    serve("listChargingOptions", [place("p1", null, 300), place("p2", live, 900, true), place("p3", live, 1500)]);
     serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "p3", condition: {}, note: null });
     const r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
     expect(query("getWatch")[0]).toMatchObject({ kind: "charger", target: "afir_x:p3" });
@@ -2986,6 +2986,9 @@ describe("watch_situation on a charger named by a place: the nearest listed site
     let r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "de" });
     expect(textOf(r)).toContain("kenne ich einen Ladestandort, er meldet keine Live-Belegung");
     expect(r.structuredContent).toMatchObject({ watchOpened: false, reason: "no_live_site", sites: 1 });
+    // Another record's counts beside an ended first one: the watch would read the ended one.
+    serve("listChargingOptions", [place("p1", live, 300, true)]);
+    expect((await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" })).structuredContent).toMatchObject({ watchOpened: false, reason: "no_live_site" });
     serve("listChargingOptions", [place("p1", null, 300), place("p2", null, 400)]);
     r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
     expect(textOf(r)).toContain("I know 2 charging sites within 10 km of");

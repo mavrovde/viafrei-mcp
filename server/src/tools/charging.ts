@@ -164,8 +164,12 @@ export function publishedText(value: string | null | undefined, language: Langua
   return [pick(language, { de: `Standortdaten veröffentlicht am ${at}`, en: `address and charge points published on ${at}`, ru: `адрес и зарядные точки опубликованы: ${at}`, bg: `адрес и зарядни точки, публикувани: ${at}`, uk: `адресу й зарядні точки опубліковано: ${at}`, ro: `adresa și punctele de încărcare publicate: ${at}`, tr: `adres ve şarj noktalarının yayım tarihi: ${at}` })];
 }
 
-/** Whether any record of a place reports a status: one whose first record's source was ended may have it from another. */
-export const reportsStatus = (p: T.ChargingPlace): boolean => p.status !== null;
+/**
+ * Whether a watch on a place can fire. It reads the place's first record alone, whose id it takes: one of an ended source
+ * reports nothing more, though another record of the place may. Where several records are one place, the API does not say
+ * which of them reports.
+ */
+export const canBeWatched = (p: T.ChargingPlace): boolean => p.status !== null && !p.sourceEnded;
 
 /** The place's facts after its distance: plugs, power, price, live status, the register flag, the address-located point. */
 function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, now: Date): string[] {
@@ -179,7 +183,7 @@ function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, n
     ...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]),
     ...(price === null ? [] : [price, ...pricedPoints(s, language)]),
     ...termsText(s, price !== null, language, now),
-    p.sourceEnded && !reportsStatus(p) ? (pick(language, { de: "Quelle vom Betreiber eingestellt, ohne Status", en: "source ended by its publisher, no status", ru: `источник прекращён оператором, без статуса`, bg: `източникът е спрян от оператора, без статус`, uk: `джерело припинене оператором, без статусу`, ro: `sursă oprită de operator, fără stare`, tr: `kaynak işletmecisi tarafından sonlandırıldı, durum yok` })) : placeStatusText(p.status, language, now),
+    p.sourceEnded && p.status === null ? (pick(language, { de: "Quelle vom Betreiber eingestellt, ohne Status", en: "source ended by its publisher, no status", ru: `источник прекращён оператором, без статуса`, bg: `източникът е спрян от оператора, без статус`, uk: `джерело припинене оператором, без статусу`, ro: `sursă oprită de operator, fără stare`, tr: `kaynak işletmecisi tarafından sonlandırıldı, durum yok` })) : placeStatusText(p.status, language, now),
     ...(p.fromRegister ? [pick(language, { de: "laut Ladesäulenregister", en: "per charging point register", ru: `по реестру зарядных станций`, bg: `според регистъра на зарядните станции`, uk: `за реєстром зарядних станцій`, ro: `conform registrului punctelor de încărcare`, tr: `şarj noktası siciline göre` })] : []),
     ...(p.reportedLocation === undefined ? [] : [pick(language, { de: "Lage nach Anschrift", en: "located by its address", ru: `расположение по адресу`, bg: `местоположение по адрес`, uk: `розташування за адресою`, ro: `amplasare după adresă`, tr: `konum adrese göre` })]),
     // A register row's release is said once, under the list.
@@ -280,7 +284,7 @@ function chargingNotes(rows: readonly { s: T.ChargingSite; t: Tally }[], meta: R
     notes.push(pick(language, { de: `Von den nächstgelegenen Standorten wurden ${dropped.notFree} als belegt oder außer Betrieb, ${dropped.stale} wegen veralteter Statusdaten und ${dropped.noStatus} mangels Statusdaten ausgeblendet — die beiden Letzteren können frei sein.`, en: `Of the nearest sites, ${dropped.notFree} were hidden as occupied or out of order, ${dropped.stale} for an out-of-date status and ${dropped.noStatus} for having no status data — the last two may well be free.`, ru: `Из ближайших станций скрыты: ${dropped.notFree} как занятые или неработающие, ${dropped.stale} из-за устаревшего статуса и ${dropped.noStatus} из-за отсутствия данных о статусе — последние две группы вполне могут быть свободны.`, bg: `От най-близките станции са скрити: ${dropped.notFree} като заети или неработещи, ${dropped.stale} заради остарял статус и ${dropped.noStatus} поради липса на данни за статуса — последните две групи може и да са свободни.`, uk: `З найближчих станцій приховано: ${dropped.notFree} як зайняті або непрацюючі, ${dropped.stale} через застарілий статус і ${dropped.noStatus} через відсутність даних про статус — останні дві групи цілком можуть бути вільні.`, ro: `Dintre cele mai apropiate stații, ${dropped.notFree} au fost ascunse ca ocupate sau defecte, ${dropped.stale} din cauza unei stări depășite și ${dropped.noStatus} din lipsa datelor de stare — ultimele două pot fi foarte bine libere.`, tr: `En yakın noktalardan ${dropped.notFree} tanesi dolu veya arızalı olduğu için, ${dropped.stale} tanesi güncel olmayan durum nedeniyle ve ${dropped.noStatus} tanesi durum verisi olmadığı için gizlendi — son ikisi pekâlâ boş olabilir.` }));
   }
   // The id a charger watch takes, for the lines whose place reports a live status (a watch on one that never reports never fires).
-  const watchable = rows.map(({ s }, i) => ({ n: i + 1, id: s.id, p: s.place })).filter((x): x is { n: number; id: string; p: T.ChargingPlace } => x.p !== undefined && reportsStatus(x.p));
+  const watchable = rows.map(({ s }, i) => ({ n: i + 1, id: s.id, p: s.place })).filter((x): x is { n: number; id: string; p: T.ChargingPlace } => x.p !== undefined && canBeWatched(x.p));
   if (watchable.length > 0) notes.push(`${pick(language, { de: 'Standort-ID für watch_situation (kind "charger")', en: 'Site id for watch_situation (kind "charger")', ru: `ID станции для watch_situation (kind "charger")`, bg: `ID на станцията за watch_situation (kind "charger")`, uk: `ID станції для watch_situation (kind "charger")`, ro: `ID-ul stației pentru watch_situation (kind "charger")`, tr: `watch_situation için nokta kimliği (kind "charger")` })}: ${watchable.map((x) => `${x.n} = ${x.id}`).join("; ")}`);
   return notes;
 }

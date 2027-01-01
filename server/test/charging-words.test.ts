@@ -199,11 +199,13 @@ describe("N4: every state the API counts, per place, and the age of a status no 
     const ended = await run([site("Alt", place({ sourceEnded: true, status: null }))]);
     expect(ended.lines[1]).toContain("source ended by its publisher, no status");
     expect(ended.text).not.toContain("watch_situation");
-    // The first record's source ended, another record of the place reports: its counts are said, and it can be watched.
+    // The first record's source ended, another record of the place reports: its counts are said; a watch reads the first record alone and would stay silent.
     const other = await run([site("Alt", place({ sourceEnded: true }))]);
     expect(other.lines[1]).toContain("2 of 3 free (as of 18:48)");
     expect(other.text).not.toContain("source ended");
-    expect(other.text).toContain("watch_situation");
+    expect(other.text).not.toContain("watch_situation");
+    const both = await run([site("Alt", place({ sourceEnded: true })), site("Neu", place(), { id: "afir_x:live" })]);
+    expect(both.lines.find((l) => l.includes("watch_situation"))).toMatch(/: 2 = afir_x:live$/u);
   });
   it("the unknown-is-not-free note where a place has points without status", async () => {
     expect((await run([site("A", place({ status: null }))])).text).toContain('"no status data" means unknown, not free.');

@@ -23,7 +23,7 @@ import { roadStatusData, roadStatusOf, roadStatusText } from "./road-status-word
 import { findPlace, kreisWord, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
-import { findChargingStation, reportsStatus, siteNaming } from "./charging.js";
+import { canBeWatched, findChargingStation, siteNaming } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
 import { cityTrafficStructured, cityTrafficText, jamMeasured, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
@@ -3225,7 +3225,7 @@ const CHARGER_RADIUS_KM = 10;
 
 /** A site a charger watch can wait on: its place reports a live status (find_charging_station's "Site id" rule), else its record does. */
 function chargerLive(s: T.ChargingSite): boolean {
-  return s.place === undefined ? s.summary.availableNow !== null : reportsStatus(s.place);
+  return s.place === undefined ? s.summary.availableNow !== null : canBeWatched(s.place);
 }
 
 /**
