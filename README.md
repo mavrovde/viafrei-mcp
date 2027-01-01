@@ -299,10 +299,10 @@ Restart the client and ask one of the questions above.
 | tool | what it answers |
 |---|---|
 | [`find_place`](API.md#find_place--look-up-a-place) — Look up a place | Looks up a place name and returns every match, each with its kind, population, English name and coordinate; the official key (AGS/RS) only in the structured result. |
-| [`find_poi`](API.md#find_poi--find-a-named-place) — Find a named place | Finds a business or landmark by name or kind (company, shop, clinic, hotel) with address, coordinate and what is stated of it: hours, phone, website, payment, wheelchair access. |
-| [`find_address`](API.md#find_address--look-up-a-street-address) — Look up a street address | Looks up a street address: its coordinate, and the named OpenStreetMap objects at it (shop, office) with hours and phone, or that none are. |
+| [`find_poi`](API.md#find_poi--find-a-named-place) — Find a named place | Finds a business or landmark by name or kind (company, shop, clinic, hotel) with address, coordinate and what is stated: hours, phone, website, payment, wheelchair access. |
+| [`find_address`](API.md#find_address--look-up-a-street-address) — Look up a street address | Looks up a street address: its coordinate, and the OpenStreetMap objects at it (shop, office) with hours and phone, or that none are; one without a name shows kind and operator: invent no name. |
 | [`describe_location`](API.md#describe_location--describe-a-coordinate) — Describe a coordinate | Turns a coordinate into words: the nearest address, settlement and motorway junction with their distances, and the Gemeinde, Kreis and Land the point lies in; also any low-emission zone or one-way street. |
-| [`find_nearby`](API.md#find_nearby--what-is-nearby) — What is nearby | What is around a place or coordinate: fuel, EV charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. |
+| [`find_nearby`](API.md#find_nearby--what-is-nearby) — What is nearby | What is around a place or coordinate: fuel, charging, parking, railway station, motorway junction; everyday places (shop, pharmacy, cash, food, hotel, workshop, police, taxi rank, bike parking/repair, mobility station) only when named in categories. |
 
 #### 🚲 Sharing
 

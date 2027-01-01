@@ -91,7 +91,7 @@ describe("find_parking lists OpenStreetMap's car parks the API gives in meta.aro
       "Around 52.520, 13.405 (within 10 km) we hold no car park or P+R data from an operator or a city. OpenStreetMap (ODbL, held separately) lists these car parks there — with no capacity and no occupancy:",
       "1. Parkhaus Rathauspassagen (Contipark) — 0.4 km, Rathausstraße 5, 10117 Berlin",
       "2. Friedrichstadt-Passagen (Q 207) — 0.7 km, Jägerstraße",
-      "3. Car park — 0.8 km",
+      "3. Car park, details are unknown — 0.8 km",
       "4. Alexa — 0.9 km",
       "5. Spittelmarkt — 1.0 km",
       "OpenStreetMap data as of 2026-11-20",

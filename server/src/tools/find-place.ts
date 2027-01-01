@@ -200,7 +200,7 @@ export const findPlace: Handler = async (args, ctx) => {
       const { at: point, label, name, kind, code, poi } = taken(found);
       const what = poi === undefined ? [] : poiSaid(poi, true, language, new Date());
       return toolResult([c.one(query), `1. ${line({ id: "", name: label ?? name ?? query, kind: KIND_WORD()[kind ?? ""] === undefined ? "" : kind!, location: point, districtCode: code ?? null, sourceFamily: "", ...(distanceM === undefined ? {} : { distanceM }) }, language, true)}`, ...(what.length === 0 ? [] : [`   ${what.join("; ")}`])].join("\n"), [NO_META], language, {
-        asOf: null, ...(poi === undefined ? {} : { structured: { found: 1, query, results: [{ name: label ?? name ?? query, kind: poi.kind, category: poi.category, lat: point.lat, lon: point.lon, ...poiData(poi) }] } }),
+        asOf: null, ...(poi === undefined ? {} : { structured: { found: 1, query, results: [{ ...(poi.name === null ? { name: null, label } : { name: label ?? name ?? query }), kind: poi.kind, category: poi.category, lat: point.lat, lon: point.lon, ...poiData(poi) }] } }),
       });
     }
     if (found.place === undefined && found.why === "outside_germany") return unnamedAnswer(query, found, language)!;

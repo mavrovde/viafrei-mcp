@@ -10,6 +10,7 @@
  * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
  * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
+import { nameData, placeName, type Naming } from "./place-name.js";
 import { asArguments } from "../api/client.js";
 import { feesData, feesUnread, pricesOfPoints, pricesText, taxNotStated } from "./charging-fees.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -189,8 +190,10 @@ function recordPrices(s: T.ChargingSite, language: Language, now: Date): string[
   return text === null ? [] : [text];
 }
 
-/** A record's label: its name, else its operator, else what it is; never its id (a register row's id is its point and a hash). */
-const recordLabel = (s: T.ChargingSite, language: Language): string => s.name?.trim() || s.operator?.trim() || (pick(language, { de: "Ladestandort", en: "Charging site", ru: `Зарядная станция`, bg: `Зарядна станция`, uk: `Зарядна станція`, ro: `Stație de încărcare`, tr: `Şarj noktası` }));
+/** A record's label: its name, else what it is and its operator; never its id (a register row's id is its point and a hash). The line states its points. */
+function siteNaming(): Naming {
+  return { kind: "amenity=charging_station", streetSaid: true };
+}
 
 /** The API's place grouping takes neither an upper power limit, an operator nor the conditions. */
 const placeGrouping = (args: Args): boolean => num(args["max_power_kw"]) === undefined && str(args["operator"]) === undefined && (strs(args["conditions"]) ?? []).length === 0;
@@ -260,7 +263,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
   const rows = r.data.map((s) => ({ s, t: tally(s) })).sort((a, b) => lastOne(a.s, a.t) - lastOne(b.s, b.t));
   const head = pick(language, { de: `Laden um ${around} (Umkreis ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), nächste zuerst, Standorte ganz außer Betrieb zuletzt:`, en: `Charging around ${around} (within ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), nearest first, sites wholly out of order last:`, ru: `Зарядка вокруг ${around} (радиус ${radiusKm} км${words.length === 0 ? "" : `, ${words.join(", ")}`}), сначала ближайшие, полностью неработающие станции — в конце:`, bg: `Зареждане около ${around} (радиус ${radiusKm} км${words.length === 0 ? "" : `, ${words.join(", ")}`}), първо най-близките, напълно неработещите станции — накрая:`, uk: `Заряджання навколо ${around} (радіус ${radiusKm} км${words.length === 0 ? "" : `, ${words.join(", ")}`}), спершу найближчі, повністю непрацюючі станції — наприкінці:`, ro: `Încărcare în jurul ${around} (rază ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), cele mai apropiate întâi, stațiile complet defecte la final:`, tr: `${around} çevresinde şarj (yarıçap ${radiusKm} km${words.length === 0 ? "" : `, ${words.join(", ")}`}), önce en yakınlar, tamamen arızalı noktalar en sonda:` });
   const lines = rows.map(({ s, t }, i) => {
-    const label = recordLabel(s, language);
+    const label = placeName(s, siteNaming(), language);
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
     const facts = s.place === undefined
@@ -275,7 +278,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     structured: {
       place: around, radiusKm,
       sites: rows.map(({ s }) => ({
-        name: recordLabel(s, language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw, ...factsData(s),
+        ...nameData(s, siteNaming(), language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw, ...factsData(s),
         ...(s.place === undefined
           ? { siteId: s.id, ...feesData(pricesOfPoints(s.chargePoints ?? [])) }
           : { siteId: s.id, address: s.place.address, connectors: s.place.connectors, price: s.place.price, ...(s.place.furtherFee === undefined ? {} : { furtherFee: s.place.furtherFee }), ...feesData((s.place.priceWithFees ?? null) === null ? null : { prices: s.place.priceWithFees!, from: s.place.pricesDiffer === true, feesDiffer: s.place.feesDiffer === true }), status: s.place.status, fromRegister: s.place.fromRegister }),

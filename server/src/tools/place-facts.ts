@@ -11,6 +11,7 @@ import { ruleData, ruleText, vehiclesText } from "./car-park-words.js";
 import { wordOf } from "./closed-list.js";
 import { FACT_WORDS } from "./fact-words.js";
 import { openingNow, openingSaid, publisherWords } from "./opening-words.js";
+import { operatorMark, ownName, saidInName } from "./place-name.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { displayNames, numberFormat } from "../formatters.js";
 
@@ -267,7 +268,9 @@ function factText(p: T.PlaceFacts, fact: string, language: Language, now: Date):
     case "brand": case "operator": case "phone": case "website": {
       const stated = p[fact] ?? "";
       const text = excerpt(fact === "website" ? websiteText(stated) : stated, 200);
-      return text === "" ? undefined : `${nameOf(fact, language)!}: ${text}`;
+      // An operator withheld is one all the same: that it is not shown is said, and never that there is none.
+      if (text === "") return fact === "operator" ? operatorMark(p, language) : undefined;
+      return `${nameOf(fact, language)!}: ${text}`;
     }
     default: {
       const name = nameOf(fact, language);
@@ -374,21 +377,15 @@ export function factsData(p: T.ParkingFacts): Record<string, unknown> {
   return Object.fromEntries(keys.flatMap((k) => (p[k] === undefined ? [] : [[k, p[k]]])));
 }
 
-/** "Car park near Marktweg" for one without a name whose street, or the next one, is known; undefined where neither is. */
-export function nearStreetName(p: { readonly nearStreet?: string | null }, language: Language): string | undefined {
-  const street = p.nearStreet?.trim() ?? "";
-  return street === "" ? undefined : phrase("near", language).replace("{street}", () => street);
-}
-
-/** What a place of interest is, on a car park who may park there, and what it states: the pieces beside its name in a line of its own. */
+/** What a place of interest is, on a car park who may park there, and what it states: the pieces beside its name in a line of its own; one without a name is called by what it is. */
 export function poiSaid(p: T.Poi, whole: boolean, language: Language, now: Date): string[] {
   const rule = p.kind === "parking" ? ruleText(p, language) : null;
-  return [poiCategoryWord(p.category, p.kind ?? "", language), ...(rule === null ? [] : [rule]), ...poiFacts(p, whole, language, now)];
+  return [...(ownName(p) === null ? [] : [poiCategoryWord(p.category, p.kind ?? "", language)]), ...(rule === null ? [] : [rule]), ...poiFacts(p, whole, language, now)];
 }
 
-/** What a place of interest states of itself; its brand is no news where it is its name. */
+/** What a place of interest states of itself; its brand stands beside its name, or is what it is called by. */
 export const poiFacts = (p: T.Poi, whole: boolean, language: Language, now: Date): string[] =>
-  placeFacts(p, { kind: p.kind, category: p.category, whole, said: ["brand"] }, language, now);
+  placeFacts(p, { kind: p.kind, category: p.category, whole, said: ownName(p) === null ? saidInName(p) : ["brand"] }, language, now);
 
 /** The same as data. */
 export const poiData = (p: T.Poi): Record<string, unknown> => ({ ...(p.kind === "parking" ? ruleData(p) : {}), ...(p.nearStreet == null ? {} : { nearStreet: p.nearStreet }), ...factsData(p) });

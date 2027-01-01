@@ -23,7 +23,7 @@ export type PlaceFacts = OpeningFacts & {
   wheelchair?: string | null; payment?: Payment | null; cuisine?: string[] | null; brand?: string | null; operator?: string | null; phone?: string | null; website?: string | null;
   moreFacts?: Readonly<Record<string, unknown>> | null; factsStatedOn?: string | null;
 };
-/** A car park without a name lies near this street: its own, or one of the nearest within 100 m. */
+/** A place without a name lies near this street: its own, or one of the nearest within 100 m. */
 export type NearStreet = { nearStreet?: string | null };
 /** API 2.39: who may park on a car park, with what, and what says so (OSMCarPark, Poi); null: not stated; absent before that release. */
 export type CarParkRule = { whoMayPark?: string[] | null; forVehicles?: string[] | null; ruleStatedBy?: string[] | null };
@@ -62,9 +62,9 @@ export type PlaceItem = { id: string; name: string; kind: string; location: LatL
   match?: "exact" | "similar";
 };
 /** SuggestedPlace: a place resolvePlace names beside no answer (meta.suggestions), never the answer itself. */
-export type SuggestedPlace = { name: string; kind: string; location: LatLon; districtCode?: string | null; /** What it is and states, where it is a place of interest. */ poi?: Poi | null };
+export type SuggestedPlace = { /** Null: a place of interest without a name of its own. */ name: string | null; kind: string; location: LatLon; districtCode?: string | null; /** What it is and states, where it is a place of interest. */ poi?: Poi | null };
 /** resolvePlace: the one place a text names, as today's resolver says it (label), with its alternatives. */
-export type ResolvedPlace = { name: string; label: string; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[]; poi?: Poi | null } | null;
+export type ResolvedPlace = { name: string | null; label: string | null; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[]; poi?: Poi | null } | null;
 /** StopBoardsData (listStopBoards): the stops around the position asked, chosen as today's server chooses them, each with its next departures. */
 export type StopBoards = {
   location: LatLon; window: { from: string; until: string };
@@ -85,7 +85,7 @@ export type Address = {
   objects?: AddressObject[];
 };
 /** A named thing OpenStreetMap maps at an address. */
-export type AddressObject = CarParkRule & PlaceFacts & { /** Car parks of this name there have different rules: the rule is then null. */ hasSeveralRules?: boolean; name: string; alsoNamed: string[]; /** "office=ngo", in the order met. */ kinds: string[]; distanceM: number; ownAddress: boolean };
+export type AddressObject = CarParkRule & PlaceFacts & NearStreet & { /** Car parks of this name there have different rules: the rule is then null. */ hasSeveralRules?: boolean; name: string | null; alsoNamed: string[]; /** "office=ngo", in the order met. */ kinds: string[]; distanceM: number; ownAddress: boolean };
 export type AddressData = { addresses: Address[] };
 /** FuelStation */
 export type FuelPrice = { fuel: string; priceEur: number; reportedAt: string; current: boolean };
@@ -97,7 +97,7 @@ export type FuelStationData = OpeningFacts & { id: string; name: string | null; 
   hoursRefreshedAt?: string | null; hoursFreshness?: "fresh" | "stale" | null;
 };
 /** OSMFuelStation (listFuelOptions osmWithoutPrice): a station OpenStreetMap maps and the price feed does not hold. */
-export type OsmFuelStation = PlaceFacts & { name: string; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
+export type OsmFuelStation = PlaceFacts & NearStreet & { name: string | null; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
 /** A price as the operator publishes it, never converted (API 2.28.0). `tax`: included, excluded or not_stated. */
 export type ChargingAmount = { amount: number; currency: string; tax: string; taxRate: number | null };
 /** A fee by time: from and until which minute, and what the minutes count from only as the operator says it. */
@@ -219,9 +219,9 @@ export type Poi = CarParkRule & PlaceFacts & NearStreet & {
 };
 /** NearbyData */
 export type NearbyNeed = { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number };
-export type NeedPlace = PlaceFacts & { name: string; kind: string; street: string | null; houseNo: string | null; distanceM: number };
+export type NeedPlace = PlaceFacts & NearStreet & { name: string | null; kind: string; street: string | null; houseNo: string | null; distanceM: number };
 export type NearbyFuelStation = { name: string | null; brand: string | null; distanceM: number; prices: FuelPrice[] };
-export type NearbyJunction = { name: string; road: string | null; number: string | null; distanceM: number; location: LatLon };
+export type NearbyJunction = { name: string | null; road: string | null; number: string | null; distanceM: number; location: LatLon };
 /** NearbyPartStatus (NearbyMeta.parts) */
 export type NearbyPart = "fuel" | "charging" | "parking" | "station" | "junction" | "motorways" | "needs" | "city_places";
 export type NearbyPartStatus = { part: NearbyPart; status: PartStatus; problemType?: string };

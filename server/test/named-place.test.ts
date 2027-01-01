@@ -827,13 +827,13 @@ describe("words for a station alone name none, in every tool that takes a stop",
 describe("a road beside a town, and a road alone", () => {
   it("a small word between them, in the seven languages: the town", () => {
     const said = {
-      "A3 near Frankfurt": "Frankfurt", "A1 bei Köln": "Köln", "a 3 in der Nähe von Bad Homburg": "Bad Homburg", "BAB 3, nahe Köln": "Köln", "Autobahn 9 close to Halle (Saale)": "Halle (Saale)", "A8 at Ulm": "Ulm", "B 4 bei Mannheim": "Mannheim", "A 61 in Köln": "Köln", "L1025 bei Göttingen": "Göttingen",
+      "A3 near Frankfurt": "Frankfurt", "A1 bei Köln": "Köln", "a 3 in der Nähe von Bad Homburg": "Bad Homburg", "BAB 3, nahe Köln": "Köln", "Autobahn 9 close to Halle (Saale)": "Halle (Saale)", "A8 at Ulm": "Ulm", "B 4 bei Mannheim": "Mannheim", "A 61 in Köln": "Köln", "L1025 bei Göttingen": "Göttingen", "L 15 bei Mannheim": "Mannheim", "K 102 in Köln": "Köln",
       "A3 около Франкфурта": "Франкфурта", "A3 недалеко от Кёльна": "Кёльна", "A3 близо до Кьолн": "Кьолн", "A3 до Кьолн": "Кьолн", "A3 біля Кельна": "Кельна", "A3 lângă Köln": "Köln", "A3 în apropiere de Köln": "Köln",
       "A3 Frankfurt yakınında": "Frankfurt", "A3 Frankfurt'un yakınında": "Frankfurt", "Frankfurt yakınlarında A3": "Frankfurt",
     };
     expect(Object.fromEntries(Object.keys(said).map((q) => [q, besideRoad(q)]))).toEqual(said);
     // Neither a road nor a small word: the text is a name, and the search reads it whole.
-    for (const q of ["A3", "Köln", "B 4 Mannheim", "B 4, 12 Mannheim", "Waschpark B27, Tübingen", "A3 bei", "A3 bei 7", "Bei Köln", "B 4 in Mannheim", "a5, in Mannheim", "A 10, Brandenburg", "A1234 bei Köln", "A3 Beimerstetten"]) expect(besideRoad(q), q).toBeUndefined();
+    for (const q of ["A3", "Köln", "B 4 Mannheim", "B 4, 12 Mannheim", "Waschpark B27, Tübingen", "A3 bei", "A3 bei 7", "Bei Köln", "B 4 in Mannheim", "a5, in Mannheim", "L 15 in Mannheim", "K 1 in Mannheim", "K 12, in Mannheim", "L15 в Мангейме", "A 10, Brandenburg", "A1234 bei Köln", "A3 Beimerstetten"]) expect(besideRoad(q), q).toBeUndefined();
   });
   it("the search is asked for the town alone", async () => {
     world();

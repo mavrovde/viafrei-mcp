@@ -304,7 +304,7 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
     }
     if (r.data.length === 0) {
       return toolResult([emptyAnswerText(language, around, grade, radiusKm, cover, area), ...osmFuelLines(language, withoutPrice(r))].join("\n"), [r.meta], language, {
-        structured: { ...osmFuelData(withoutPrice(r)).structured, place: around, fuel, radiusKm, stations: [], stationsInRadius: cover.stationsInRadius, nearestPricedKm: cover.nearestPricedM === null ? null : Math.round(cover.nearestPricedM) / 1000, maxRadiusKm: FUEL_MAX_RADIUS_KM, areaState: area ?? null, areaCoverage: cover.coverage },
+        structured: { ...osmFuelData(withoutPrice(r), language).structured, place: around, fuel, radiusKm, stations: [], stationsInRadius: cover.stationsInRadius, nearestPricedKm: cover.nearestPricedM === null ? null : Math.round(cover.nearestPricedM) / 1000, maxRadiusKm: FUEL_MAX_RADIUS_KM, areaState: area ?? null, areaCoverage: cover.coverage },
       });
     }
   }
@@ -358,7 +358,7 @@ export const findCheapestFuel: Handler = async (args, ctx): Promise<CallToolResu
   // Today's stamp: the oldest price observation ranked (oldestObservedAt), not the feed's last write.
   const stamp = observed.length === 0 ? {} : { asOf: observed[0]! };
   const refreshing = refreshingText(refreshed, language).map((x) => `\n${x}`).join("");
-  return toolResult(`${head}\n${lines.join("\n")}${older}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, { ...stamp, ...osmFuelData(withoutPrice(r)) });
+  return toolResult(`${head}\n${lines.join("\n")}${older}${short}${uncovered}${osm.length === 0 ? "" : `\n${osm.join("\n")}`}${refreshing}`, [r.meta], language, { ...stamp, ...osmFuelData(withoutPrice(r), language) });
 };
 
 /** The mapped stations the answer names beside its priced ones. */
@@ -454,7 +454,7 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
     }
     const advice = area === undefined ? "" : ` ${fuelAreaText(language, area)}`;
     return toolResult([empty + advice, ...notes, ...osmFuelLines(language, withoutPrice(r))].join("\n"), [r.meta], language, {
-      structured: { ...osmFuelData(withoutPrice(r)).structured, place: around, stations: [], radiusKm, fuel: fuel ?? null, sort: str(args["sort"]) ?? "distance", areaCoverage: cover.coverage, stationsInRadius: cover.stationsInRadius, areaState: area ?? null },
+      structured: { ...osmFuelData(withoutPrice(r), language).structured, place: around, stations: [], radiusKm, fuel: fuel ?? null, sort: str(args["sort"]) ?? "distance", areaCoverage: cover.coverage, stationsInRadius: cover.stationsInRadius, areaState: area ?? null },
     });
   }
   const details = await detailsOf(ctx, r.data);
@@ -470,5 +470,5 @@ export const findFuelStation: Handler = async (args, ctx): Promise<CallToolResul
   const newest = r.data.flatMap((s) => s.prices.filter((p) => fuel === undefined || p.fuel === fuel).map((p) => p.reportedAt)).sort().at(-1);
   const older = r.data.some((s) => s.prices.some((p) => (fuel === undefined || p.fuel === fuel) && !p.current)) ? [olderPricesNote(language)] : [];
   const refreshing = refreshingText(refreshed, language);
-  return toolResult([head, ...lines, ...older, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, { ...(newest === undefined ? {} : { asOf: newest }), ...osmFuelData(withoutPrice(r)) });
+  return toolResult([head, ...lines, ...older, ...notes, ...osm, ...refreshing].join("\n"), [r.meta], language, { ...(newest === undefined ? {} : { asOf: newest }), ...osmFuelData(withoutPrice(r), language) });
 };

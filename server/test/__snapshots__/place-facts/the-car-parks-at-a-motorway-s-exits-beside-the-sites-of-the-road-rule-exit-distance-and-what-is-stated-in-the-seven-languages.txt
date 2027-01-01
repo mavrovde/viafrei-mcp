@@ -1,41 +1,41 @@
 Parkplätze an den Ausfahrten der A3, abseits der Autobahn, laut OpenStreetMap (ODbL, separat geführt), ohne Belegung:
 1. Rasthof Nord, nur für Kunden — Ausfahrt 1 Sausneskamp, 0,4 km, Ring 2; nicht für Lkw; Höchstparkdauer 2 h
-2. Parkplatz nahe Marktweg — Ausfahrt 1 Sausneskamp, 0,4 km
+2. Parkplatz, nahe Marktweg, Betreiber unbekannt — Ausfahrt 1 Sausneskamp, 0,4 km
 Steht neben einem Namen nicht, wer dort parken darf, ist es nicht angegeben.
 An den Ausfahrten sind weitere kartiert; für eine Ausfahrt bitte mit ihrem Ort (place) fragen.
 
 Car parks at the exits of the A3, off the motorway, per OpenStreetMap (ODbL, held separately), with no occupancy:
 1. Rasthof Nord, only for customers — exit 1 Sausneskamp, 0.4 km, Ring 2; not for lorries; longest stay 2 h
-2. Car park near Marktweg — exit 1 Sausneskamp, 0.4 km
+2. Car park, near Marktweg, operator unknown — exit 1 Sausneskamp, 0.4 km
 Where it is not said beside a name who may park there, it is not stated.
 More are mapped at the exits; for one exit please ask with its town (place).
 
 Парковки у съездов с A3, вне автомагистрали, по данным OpenStreetMap (ODbL, хранятся отдельно), без занятости:
 1. Rasthof Nord, только для клиентов — съезд 1 Sausneskamp, 0,4 km, Ring 2; не для грузовиков; стоянка не дольше 2 ч
-2. Парковка рядом с Marktweg — съезд 1 Sausneskamp, 0,4 km
+2. Парковка, рядом с Marktweg, оператор неизвестен — съезд 1 Sausneskamp, 0,4 km
 Если рядом с названием не сказано, кому можно там парковаться, это не указано.
 У съездов отмечены и другие; для одного съезда спросите с его населённым пунктом (place).
 
 Паркинги при изходите на A3, извън магистралата, според OpenStreetMap (ODbL, води се отделно), без заетост:
 1. Rasthof Nord, само за клиенти — изход 1 Sausneskamp, 0,4 km, Ring 2; не е за камиони; най-дълъг престой 2 ч
-2. Паркинг близо до Marktweg — изход 1 Sausneskamp, 0,4 km
+2. Паркинг, близо до Marktweg, операторът е неизвестен — изход 1 Sausneskamp, 0,4 km
 Където до името не пише кой може да паркира там, това не е посочено.
 При изходите са отбелязани и други; за един изход попитайте с неговото населено място (place).
 
 Парковки біля з'їздів з A3, поза автомагістраллю, за даними OpenStreetMap (ODbL, зберігаються окремо), без зайнятості:
 1. Rasthof Nord, лише для клієнтів — з'їзд 1 Sausneskamp, 0,4 km, Ring 2; не для вантажівок; стоянка не довше 2 год
-2. Парковка поблизу Marktweg — з'їзд 1 Sausneskamp, 0,4 km
+2. Парковка, поблизу Marktweg, оператор невідомий — з'їзд 1 Sausneskamp, 0,4 km
 Якщо поруч із назвою не сказано, кому можна там паркуватися, це не вказано.
 Біля з'їздів позначено й інші; для одного з'їзду запитайте з його населеним пунктом (place).
 
 Parcări la ieșirile de pe A3, în afara autostrăzii, conform OpenStreetMap (ODbL, ținut separat), fără grad de ocupare:
 1. Rasthof Nord, numai pentru clienți — ieșirea 1 Sausneskamp, 0,4 km, Ring 2; nu pentru camioane; durata maximă 2 h
-2. Parcare lângă Marktweg — ieșirea 1 Sausneskamp, 0,4 km
+2. Parcare, lângă Marktweg, operator necunoscut — ieșirea 1 Sausneskamp, 0,4 km
 Unde lângă nume nu scrie cine poate parca acolo, acest lucru nu este precizat.
 La ieșiri sunt cartografiate și altele; pentru o ieșire întrebați cu localitatea ei (place).
 
 OpenStreetMap'e göre (ODbL, ayrı tutulur) A3 çıkışlarında, otoyol dışındaki otoparklar, doluluk olmadan:
 1. Rasthof Nord, yalnızca müşteriler için — 1 Sausneskamp çıkışı, 0,4 km, Ring 2; kamyonlar için değil; en uzun park süresi 2 sa
-2. Marktweg yakınında otopark — 1 Sausneskamp çıkışı, 0,4 km
+2. Otopark, Marktweg yakınında, işletmeci bilinmiyor — 1 Sausneskamp çıkışı, 0,4 km
 Adın yanında kimin park edebileceği yazmıyorsa, bu belirtilmemiştir.
 Çıkışlarda başka otoparklar da var; tek bir çıkış için yerini (place) belirterek sorun.

@@ -1,5 +1,5 @@
 "Text" in Musterstadt:
-1. Toilette — Marktweg 1, 10001 Kansilkamp, 0,2 km von Musterstadt, 50.00000, 10.00000
+1. Toilette, Betreiber unbekannt — Marktweg 1, 10001 Kansilkamp, 0,2 km von Musterstadt, 50.00000, 10.00000
    offen bis 20:00 (Mo–Sa 08:00–20:00, an Feiertagen geschlossen); Gebühr: 0,50 EUR; rollstuhlgerecht: eigens für Rollstühle; Wickeltisch
 
 Stand der OpenStreetMap-Daten: 2026-02-26
@@ -7,7 +7,7 @@ Stand der OpenStreetMap-Daten: 2026-02-26
 Quelle: OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright; Lizenz: ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/) · Stand 30.03. 02:00
 
 "Text" in Musterstadt:
-1. toilets — Marktweg 1, 10001 Kansilkamp, 0.2 km from Musterstadt, 50.00000, 10.00000
+1. Toilets, operator unknown — Marktweg 1, 10001 Kansilkamp, 0.2 km from Musterstadt, 50.00000, 10.00000
    open until 20:00 (Mon–Sat 08:00–20:00, closed on public holidays); fee: "0,50 EUR"; wheelchair access: made for wheelchairs; baby changing table
 
 OpenStreetMap data as of 2026-02-26
