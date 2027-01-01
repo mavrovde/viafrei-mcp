@@ -4,10 +4,11 @@
  * and release, the prices published, the hidden sites under only_available and the ids a charger watch takes.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { ApiError } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { HANDLERS } from "../src/tools/handlers.js";
-import { placeStatusText, priceText, publishedText } from "../src/tools/charging.js";
+import { isCard, placeStatusText, priceText, publishedText } from "../src/tools/charging.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -112,6 +113,11 @@ describe("a place's terms, with the points they are stated of", () => {
     expect(await line(paid({ accepted: ["cash"], refused: ["cards"] }), "en", place())).not.toContain("card at the charger");
     expect(await line({ terms: terms({ free: true }), chargePoints: points({ free: true }, {}) }, "en", place())).toContain("free of charge at 1 of 2 points");
   });
+  it("every means of payment the API names is a card or is known to be none", () => {
+    const { lists } = JSON.parse(readFileSync(new URL("./fixtures/api-closed-lists.json", import.meta.url), "utf8")) as { lists: Record<string, string[]> };
+    const none = ["account_cards", "app", "apple_pay", "cash", "coins", "contactless", "electronic_purses", "fuel_cards", "google_pay", "invoice", "notes", "other"];
+    for (const means of ["accepted", "refused"]) expect(lists[`ChargingSite.payment.${means}`]!.filter((m) => !isCard(m)).sort()).toEqual(none);
+  });
   it("a price published for some of the points alone says for how many", async () => {
     const amount = { amount: 0.5, currency: "EUR", tax: "included" } as never;
     const priced = { perKwh: amount, perMinute: null, perSession: null, timeFees: [], updatedAt: null };
@@ -186,13 +192,18 @@ describe("N4: every state the API counts, per place, and the age of a status no 
     expect(placeStatusText(status({ stale: true, observedAt: "2026-11-23T17:52:30Z" }), "en", NOW)).toBe("2 free, 1 occupied, status from 18:52 (under 1 min ago) — possibly out of date");
     expect(placeStatusText(status({ stale: true, observedAt: "2026-11-20T08:36:00Z" }), "en", NOW)).toBe("2 free, 1 occupied, status from 2026-11-20 09:36 — possibly out of date");
   });
-  it("a place wholly out of order goes last; an ended source says so, with no status and no watch id", async () => {
+  it("a place wholly out of order goes last; an ended source says so where no record reports a status, and gives no watch id", async () => {
     const { lines } = await run([site("Kaputt", place({ status: status({ free: 0, occupied: 0, outOfOrder: 3 }) })), site("Gut", place({ siteId: "s-2" }))]);
     expect(lines[1]).toMatch(/^1\. Gut /u);
     expect(lines[2]).toMatch(/^2\. Kaputt .*out of order \(as of 18:48\)$/u);
-    const ended = await run([site("Alt", place({ sourceEnded: true }))]);
+    const ended = await run([site("Alt", place({ sourceEnded: true, status: null }))]);
     expect(ended.lines[1]).toContain("source ended by its publisher, no status");
     expect(ended.text).not.toContain("watch_situation");
+    // The first record's source ended, another record of the place reports: its counts are said, and it can be watched.
+    const other = await run([site("Alt", place({ sourceEnded: true }))]);
+    expect(other.lines[1]).toContain("2 of 3 free (as of 18:48)");
+    expect(other.text).not.toContain("source ended");
+    expect(other.text).toContain("watch_situation");
   });
   it("the unknown-is-not-free note where a place has points without status", async () => {
     expect((await run([site("A", place({ status: null }))])).text).toContain('"no status data" means unknown, not free.');
