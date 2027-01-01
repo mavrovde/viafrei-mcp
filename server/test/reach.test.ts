@@ -206,7 +206,7 @@ describe("what is nearest is named, however slight it is", () => {
     const head = lines.indexOf("Not listed above, but nearest:");
     expect(listed(lines.slice(0, head)).map(nameOf)).toEqual(Array.from({ length: 20 }, (_, i) => `Work far${i}`));
     expect(lines.slice(head + 1, head + 4).map(nameOf)).toEqual(["Work near", "Work far20", "Work far21"]);
-    expect(lines[head + 4]).toBe(`… ${far + 1 - 23} more reports within the radius, not listed here.`);
+    expect(lines[head + 4]).toBe(`… ${far + 1 - 23} more traffic messages within the radius, not listed here.`);
     expect(text).not.toContain("were read");
     expect(s).toMatchObject({ more: true, notListed: far + 1 - 20, counts: { entries: far + 1 } });
     expect([s.events.length, s.nearest.map((x) => x.id)]).toEqual([20, ["near", "far20", "far21"]]);

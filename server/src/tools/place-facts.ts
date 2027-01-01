@@ -348,6 +348,9 @@ export function placeFacts(stated: T.PlaceFacts, how: Telling, language: Languag
   return old === undefined ? all : [...all, old];
 }
 
+/** Whether the facts of a place say one of its hours ("open") at all. */
+export const hoursSaid = (p: T.PlaceFacts, language: Language, now: Date): boolean => factText(p, "open", language, now) !== undefined;
+
 /** What a line says of a place already, with what it states after it: "0.3 km; open until 20:00; cuisine: pizza". */
 export const withFacts = (said: string, facts: readonly string[]): string => [said, ...facts].join("; ");
 

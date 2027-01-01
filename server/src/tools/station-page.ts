@@ -8,11 +8,11 @@
  * and DB's own parking facts ("laut DB: Parkplatz, Taxistand").
  */
 import { stopName } from "./place-name.js";
-import { unitLabel } from "./facilities.js";
+import { unitCalled } from "./facilities.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { berlinTime, standTime, type Language } from "../presentation.js";
-import { alsoNamed } from "./departure-words.js";
+import { alsoNamed, shownDestination, trainName } from "./departure-words.js";
 import { LAENDER as PLACE_LAENDER } from "./find-place.js";
 import { collator } from "../formatters.js";
 
@@ -123,11 +123,11 @@ const kindIndex = (k: string): number => {
 const liftOrder = (a: Unit, b: Unit): number => rank(a) - rank(b) || kindIndex(a.kind) - kindIndex(b.kind) || firstTrack(a) - firstTrack(b)
   || collator("de", { numeric: true }).compare(a.position ?? "", b.position ?? "") || a.id.localeCompare(b.id);
 
-/** A German answer names the unit by DB's words; an English one by its kind and tracks. */
+/** The unit by its kind and place as the API gives them; before it did, a German answer names it by DB's words, another by its kind and tracks. */
 function liftLabel(u: Unit, language: Language): string {
   const w = W()[language];
   const kind = w.kind[u.kind] ?? w.kind["other"]!;
-  if (language === "de" && u.position !== null && u.position !== "") return unitLabel(language, kind, u.position, undefined);
+  if (u.position !== null && u.position !== "" && (language === "de" || u.place !== undefined || u.descriptionShown === false)) return unitCalled(language, kind, u);
   if (u.tracks.length > 0) return `${kind} (${w.track} ${u.tracks.join("/")})`;
   return `${kind} (${w.noLocation})`;
 }
@@ -138,7 +138,7 @@ function departureLine(d: T.Departure, language: Language): string {
   const moved = d.platformChanged && typeof d.plannedPlatform === "string" && d.plannedPlatform !== d.platform ? ` (${w.instead} ${d.plannedPlatform})` : "";
   const platform = d.platform === null ? "" : `, ${w.track} ${d.platform}${moved}`;
   // A row without a live figure is the timetable's ("nach Fahrplan"); the contract does not tell a live row without a forecast apart.
-  return `- ${[berlinTime(d.plannedAt), d.line ?? ""].filter((x) => x !== "").join(" ")}${alsoNamed(d, language)}${d.destination === null ? "" : ` → ${d.destination}`}${platform}: ${state}`;
+  return `- ${[berlinTime(d.plannedAt), trainName(d) ?? d.line ?? ""].filter((x) => x !== "").join(" ")}${alsoNamed(d, language)} → ${shownDestination(d.destination, language)}${platform}: ${state}`;
 }
 
 const standOf = (meta: DataMeta, language: Language, now: Date): string => standTime(meta.asOf ?? meta.generatedAt, language, now);

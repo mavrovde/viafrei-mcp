@@ -122,6 +122,26 @@ export function unitLabel(language: Language, kind: string, name: string, t: T.M
   return says || (own !== null && !quoted) ? place.slice(0, 1).toLocaleUpperCase(language) + place.slice(1) : `${kind} ${place}`;
 }
 
+/**
+ * What a unit is called in a list: its kind and where it is, neither said twice; its kind and number where its
+ * description says nothing else, or where its source asks that the description is not shown. An API before 2.42.0 gives
+ * the description alone (unitLabel).
+ */
+export function unitCalled(language: Language, kind: string, u: T.UnitName): string {
+  const numbered = (n: string | null | undefined): string => ((n ?? "").trim() === "" ? kind : `${kind} ${n!.trim()}`);
+  if (u.descriptionShown === false) return numbered(u.label);
+  const position = (u.position ?? "").trim();
+  if (position === "") return kind;
+  if (u.place === undefined) return unitLabel(language, kind, position, u.positionTranslation);
+  return u.place === null ? numbered(/\d+\s?\p{Lu}?$/u.exec(position)?.[0]) : unitLabel(language, kind, u.place, u.placeTranslation);
+}
+
+/** Whether a unit is called by a machine's translation (unitCalled). */
+export function machineCalled(u: T.UnitName, language: Language): boolean {
+  if (u.descriptionShown === false || u.position === null || u.place === null) return false;
+  return byMachine(u.place === undefined ? u.positionTranslation : u.placeTranslation, language);
+}
+
 /** Today's EXPLANATION: an operator's state word in the answer's language; null where it only repeats the state. */
 function EXPLANATION(): Readonly<Record<string, Words | null>> {
   return {
@@ -160,14 +180,19 @@ function kindCounts(language: Language, facilities: readonly Facility[]): string
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")}${c.and}${parts[parts.length - 1]!}`;
 }
 
-/** The unit's number as today prints it: the operator's equipment number, without the API's id prefix. */
-export const unitNumber = (id: string): string => id.replace(/^(?:fasta|equipment):/u, "");
+/** The operator's number of a unit: as the API gives it, else the equipment number its id is made of; undefined for any other id, which is ours and names nothing. */
+export const unitNumber = (f: Pick<Facility, "id" | "equipmentNo">): string | undefined => f.equipmentNo ?? /^(?:fasta|equipment):(.+)$/u.exec(f.id)?.[1];
+
+const kindWord = (language: Language, f: Facility): string => {
+  const c = COPY()[language];
+  return f.kind === "elevator" ? c.elevator : f.kind === "escalator" ? c.escalator : c.other;
+};
 
 export function facilityLine(language: Language, f: Facility, withUnit: boolean, credits: readonly Attribution[] = []): string {
   const c = COPY()[language];
-  const kind = f.kind === "elevator" ? c.elevator : f.kind === "escalator" ? c.escalator : c.other;
-  const unit = withUnit ? ` (${c.unit(unitNumber(f.id))})` : "";
-  const named = f.position === null ? kind : unitLabel(language, kind, f.position, f.positionTranslation);
+  const number = withUnit ? unitNumber(f) : undefined;
+  const unit = number === undefined ? "" : ` (${c.unit(number)})`;
+  const named = unitCalled(language, kindWord(language, f), f);
   const state = f.state === "active" ? c.active : f.state === "inactive" ? c.inactive : c.unknownState;
   const raw = f.stateExplanation ?? null;
   const said = raw !== null && f.state !== "active" ? explanationIn(language, raw) : null;
@@ -179,8 +204,10 @@ function outFirst(facilities: readonly Facility[]): Facility[] {
   return [...facilities].sort((a, b) => (STATE_ORDER[a.state] ?? 1) - (STATE_ORDER[b.state] ?? 1) || (a.position ?? "").localeCompare(b.position ?? ""));
 }
 
-/** Where a unit is, as data: as the text says it, and of a translation the operator's German beside it. */
-export function placeData(language: Language, position: string | null, t: T.MessageTranslation | undefined): Record<string, unknown> {
+/** Where a unit is, as data: as the text says it, and of a translation the operator's German beside it; its number alone where its source asks that. */
+export function placeData(language: Language, u: T.UnitName): Record<string, unknown> {
+  if (u.descriptionShown === false) return { position: null, label: u.label ?? null };
+  const { position, positionTranslation: t } = u;
   const said = position === null ? undefined : translated(t, language);
   return { position: said ?? position, ...(said === undefined ? {} : { positionOriginal: position, positionMachineTranslated: byMachine(t, language) }) };
 }
@@ -189,7 +216,7 @@ export function placeData(language: Language, position: string | null, t: T.Mess
 export function facilitiesData(language: Language, d: StationFacilitiesData, limit: number): Record<string, unknown> {
   const total = d.counts.active + d.counts.inactive + d.counts.unknown;
   const units = outFirst(d.facilities).slice(0, limit);
-  return { station: d.station.name, counts: d.counts, more: total > units.length, units: units.map((f) => ({ id: f.id, kind: f.kind, ...placeData(language, f.position, f.positionTranslation), state: f.state })) };
+  return { station: d.station.name, counts: d.counts, more: total > units.length, units: units.map((f) => ({ id: f.id, kind: f.kind, ...placeData(language, f), state: f.state })) };
 }
 
 /**
@@ -212,13 +239,14 @@ export function facilitiesText(language: Language, d: StationFacilitiesData, kin
   const summary = [head, unknown > 0 ? ofOperator(c.someUnknown(unknown), d.facilities.filter((f) => f.state !== "active" && f.state !== "inactive"), credits) : "", operators.length === 0 ? c.scope : operatorsLine(language, d.facilities, operators, credits), platformsScope,
     operators.length === 0 ? c.noCityOperator : "", levelsLine(language, d.facilities, d.facilities.length >= total)].filter((x) => x !== "").join(" ");
   const sorted = outFirst(d.facilities);
-  const key = (f: Facility): string => `${f.kind}\u0000${f.position ?? ""}`;
+  // By what is said of them: two units may differ only in what is not (their own number).
+  const key = (f: Facility): string => unitCalled(language, kindWord(language, f), f);
   const same = new Map<string, number>();
   for (const f of sorted) same.set(key(f), (same.get(key(f)) ?? 0) + 1);
   const shown = sorted.slice(0, limit);
   const lines = [summary, ...shown.map((f) => facilityLine(language, f, f.nameShared === true || (same.get(key(f)) ?? 0) > 1, credits))];
   if (total > shown.length) lines.push(c.more(total - shown.length));
-  lines.push(...machineNote(shown.some((f) => f.position !== null && byMachine(f.positionTranslation, language)), language));
+  lines.push(...machineNote(shown.some((f) => machineCalled(f, language)), language));
   return [lines.join("\n"), ...platforms.map((p) => platformText(language, p, s))].join("\n\n");
 }
 

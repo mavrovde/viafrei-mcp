@@ -126,7 +126,7 @@ describe("check_autobahn_traffic", () => {
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
     expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "100", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 roadworks site or restriction.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
+    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 roadworks site or restriction.\ntraffic light yellow: traffic message.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {
@@ -181,7 +181,7 @@ describe("check_road_status", () => {
     const de = await call("check_road_status", { road: "L1025", place: "Lower Saxony", language: "de" });
     expect(body(de)).toBe("L1025 in Niedersachsen: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.");
     const en = await call("check_road_status", { road: "L1025", place: "Lower Saxony", language: "en" });
-    expect(body(en)).toBe("L1025 in Lower Saxony: there is no report — which explicitly does not mean the road is clear.");
+    expect(body(en)).toBe("L1025 in Lower Saxony: there is no traffic message — which explicitly does not mean the road is clear.");
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/03/road-conditions", "/v1/states/03/road-conditions"]);
   });
 
@@ -198,7 +198,7 @@ describe("check_road_status", () => {
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "5000", horizon_days: "2", limit: "100", road_class: "federal", lang: "en" }]);
     // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
-    expect(body(r)).toBe("No jam among the listed reports. Searched within 5 km of 52.520, 13.405.\n- B 27: Baustelle · place not given");
+    expect(body(r)).toBe("No jam among the listed traffic messages. Searched within 5 km of 52.520, 13.405.\n- B 27: Baustelle · place not given");
   });
 
   it("no road at a position keeps every situation", async () => {
@@ -303,11 +303,11 @@ describe("check_road_status", () => {
       serve("getMotorwayConditions", roads([]));
       expect(body(await call("check_road_status", { road: "b 27", language }))).toBe(language === "de"
         ? "B27: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist."
-        : "B27: there is no report — which explicitly does not mean the road is clear.");
+        : "B27: there is no traffic message — which explicitly does not mean the road is clear.");
       serve("listRoadConditions", roads([]));
       expect(body(await call("check_road_status", { ...at, road: "s 177", language }))).toBe(language === "de"
         ? "S177 bei 52.520, 13.405: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist. Gesucht im Umkreis von 5 km um 52.520, 13.405."
-        : "S177 near 52.520, 13.405: there is no report — which explicitly does not mean the road is clear. Searched within 5 km of 52.520, 13.405.");
+        : "S177 near 52.520, 13.405: there is no traffic message — which explicitly does not mean the road is clear. Searched within 5 km of 52.520, 13.405.");
     });
   }
 
@@ -344,7 +344,7 @@ describe("check_autobahn_traffic leads with the jams", () => {
   it("no jam is said, never left out; without the API's reasons only the listed reports are known; a jam's place falls back to its road position", async () => {
     expect((await lines([works], reasons(0)))[0]).toBe("A3 — Kein Stau gemeldet.");
     expect((await lines([works], reasons(0), "en"))[0]).toBe("A3 — No jam reported.");
-    expect((await lines([works], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+    expect((await lines([works], undefined, "en"))[0]).toBe("A3 — No jam among the listed traffic messages.");
     expect((await lines([works], undefined))[0]).toBe("A3 — Kein Stau unter den gelisteten Meldungen.");
     expect((await lines([jam({ position: { junctionFrom: "Deggendorf", junctionTo: "Hengersberg" }, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — 1 jam: A3 between Deggendorf and Hengersberg.");
     // A headline that is only the road's number says no place.
@@ -359,13 +359,13 @@ describe("check_autobahn_traffic leads with the jams", () => {
     // The jam block is proposed, not yet in the API contract: the headline reads it where it comes.
     const blocked = { ...hazard, headline: "Stau", subtitle: null, delayMin: null, jam: { lengthKm: 2, endText: null, endPlace: null, trend: null, usual: null, howLong: null } } as T.RoadSituation;
     expect(jamHeadline({ lampReason: null }, [blocked], "de")).toBe("1 Stau: A3 Ort nicht angegeben.");
-    expect((await lines([situation({ ...hazard, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+    expect((await lines([situation({ ...hazard, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — No jam among the listed traffic messages.");
     // An accident or an unmapped message with a delay is one too; roadworks and a closure never are (#289 AC 6).
     for (const kind of ["accident", "other"] as const) expect((await lines([situation({ ...hazard, kind })], undefined, "en"))[0]).toBe("A3 — 1 jam: A3 AS Metten +15 min.");
     for (const kind of ["roadworks", "closure"] as const) {
       const own = situation({ ...hazard, kind, headline: kind === "roadworks" ? "Baustelle" : "Sperrung", delayMin: 8 });
-      expect((await lines([own], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
-      expect(jamHeadline({ lampReason: null }, [{ ...own, jam: blocked.jam } as T.RoadSituation], "en")).toBe("No jam among the listed reports.");
+      expect((await lines([own], undefined, "en"))[0]).toBe("A3 — No jam among the listed traffic messages.");
+      expect(jamHeadline({ lampReason: null }, [{ ...own, jam: blocked.jam } as T.RoadSituation], "en")).toBe("No jam among the listed traffic messages.");
     }
   });
   it("a jam the API's lamp names but this read does not list is said, not denied", async () => {
@@ -411,13 +411,13 @@ describe("check_autobahn_traffic with a place beside the road (#289 AC 7)", () =
     expect(l[1]).toBe("2 Meldungen im Umkreis von 20 km um Frankfurt, 41 auf der gesamten A3.");
     expect(l.filter((x) => x.startsWith("• ")).map((x) => (x.includes("Frankfurt-Süd") ? "near1" : x.includes("Offenbach") ? "near2" : x.includes("Altdorf") ? "far" : x))).toEqual(["near1", "near2", "far"]);
     expect(query("listRoadConditions")).toEqual([{ at: "50.1,8.7", radius_m: "20000", limit: "100", road_class: "motorway", lang: "de" }]);
-    expect((await ask("en", []))[1]).toBe("2 reports within 20 km of Frankfurt, 2 on the whole A3.");
+    expect((await ask("en", []))[1]).toBe("2 traffic messages within 20 km of Frankfurt, 2 on the whole A3.");
   });
   it("one report, and a position without a place's name", async () => {
     serve("getMotorwayConditions", roads([far]));
     serve("listRoadConditions", roads([near1]));
     const l = body(await call("check_autobahn_traffic", { roads: ["a 3"], lat: 50.1, lon: 8.7, language: "en" })).split("\n");
-    expect(l[1]).toBe("1 report within 25 km, 8 on the whole A3.");
+    expect(l[1]).toBe("1 traffic message within 25 km, 8 on the whole A3.");
     expect(l.filter((x) => x.startsWith("• "))).toHaveLength(2);
   });
   it("a place given by its name alone beside the roads is resolved, never refused as no place (prod 2026-11-30, corpus Q3)", async () => {
@@ -581,7 +581,7 @@ describe("find_charging_station", () => {
         site({ name: null, operator: null, id: "cs-9" }, { chargePoints: 1, availableNow: 0, maxPowerKw: 22 }),
       ]);
       const r = await call("find_charging_station", { ...at, radius_km: 1, connector: "ccs2", min_power_kw: 50, max_power_kw: 350, operator: "Strom AG", conditions: ["free", "open247"], only_available: true, limit: 3, language });
-      expect(query("listChargingOptions")).toEqual([{ at: "52.52,13.405", radius_m: "1000", connector: "ccs2", min_kw: "50", max_kw: "350", operator: "Strom AG", conditions: "free,open247", only_available: "true", limit: "3", lang: language }]);
+      expect(query("listChargingOptions")).toEqual([{ at: "52.52,13.405", radius_m: "1000", connector: "ccs2", min_kw: "50", max_kw: "350", operator: "Strom AG", conditions: "free,open247", only_available: "true", limit: "3", lang: language, group: "place" }]);
       await pinned("handlers", body(r));
     });
     it(`none held in the radius (${language}): today's sentence, the 10 km default sent and said`, async () => {
@@ -1557,7 +1557,7 @@ describe("get_driving_rules", () => {
     expect(query("getDrivingRules")).toEqual(["lez", "speed", "winter", "alcohol", "toll", "truck_ban", "equipment", "emergency", "ev"].map((t) => (t === "lez" ? { topic: t, city: "Köln", lang: "de" } : { topic: t, lang: "de" })));
     const lines = body(r).split("\n");
     expect(lines[0]).toBe("Autofahren in Deutschland — das Wichtigste in neun Themen (topic=… für Details):");
-    expect(lines[1]).toBe("• Köln: Zone im Autobahnring. Erforderlich: die grüne Plakette (Schadstoffgruppe 4). Sie gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.");
+    expect(lines[1]).toBe("• Köln: Zone im Autobahnring. Erforderlich: die grüne Plakette (Schadstoffgruppe 4); ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette. Die Plakette gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.");
     expect(lines[2]).toBe('• Titel lez (topic="lez"): Text lez.1. (§ lez.1 StVO)');
     expect(lines[10]).toBe('• Titel ev (topic="ev"): Text ev.1. (§ ev.1 StVO)');
     expect(lines).toHaveLength(11);
@@ -1579,13 +1579,13 @@ describe("get_driving_rules", () => {
       serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Stuttgart", zone: "Ganzes Stadtgebiet.", plakette: "green", covered: true } }));
       const r = await call("get_driving_rules", { topic: "lez", city: "Stuttgart", language });
       expect(body(r).split("\n")).toEqual(language === "de" ? [
-        "Umweltzone Stuttgart: Ja, Sie brauchen die grüne Feinstaubplakette.",
-        "• Stuttgart: Ganzes Stadtgebiet. Erforderlich: die grüne Plakette (Schadstoffgruppe 4). Sie gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.",
+        "Umweltzone Stuttgart: Ja, Sie brauchen die grüne Feinstaubplakette; ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette.",
+        "• Stuttgart: Ganzes Stadtgebiet.",
         "• Text lez.1. (§ lez.1 StVO)",
         "• Diese Liste ist unsere Abschrift der Liste des Umweltbundesamts, nicht das amtliche Verzeichnis: Fehlt eine Stadt hier, heißt das nicht, dass sie keine Umweltzone hat. Die maßgebliche Liste führt das Umweltbundesamt.",
       ] : [
-        "Low-emission zone Stuttgart: yes, you need the green Feinstaubplakette.",
-        "• Stuttgart: Ganzes Stadtgebiet. Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).",
+        "Low-emission zone Stuttgart: yes, you need the green Feinstaubplakette; exempt are, among others, vehicles with an E plate or E sticker.",
+        "• Stuttgart: Ganzes Stadtgebiet.",
         "• Text lez.1. (§ lez.1 StVO)",
         "• This list is our copy of the Umweltbundesamt's list, not the official register: a city missing here is not a city without a zone. The authoritative list is kept by the Umweltbundesamt.",
       ]);
@@ -1595,18 +1595,19 @@ describe("get_driving_rules", () => {
   it("a city under a closed licence: there is a zone, we may not say where; a city with no entry: no entry is not no zone", async () => {
     serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Düsseldorf", zone: "Düsseldorf hat eine Umweltzone.", plakette: null, covered: false } }));
     const closed = body(await call("get_driving_rules", { topic: "lez", city: "Düsseldorf", language: "de" })).split("\n");
-    expect(closed[0]).toBe("Umweltzone Düsseldorf: von uns nicht abgedeckt (geschlossene Lizenz) — es gibt dort eine Zone, also nicht ohne grüne Plakette hineinfahren.");
-    expect(closed[1]).toBe("• Düsseldorf: Düsseldorf hat eine Umweltzone. Die Zonendaten für Düsseldorf stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt: ohne grüne Plakette besser nicht hineinfahren und die Angaben der Stadt Düsseldorf sowie die Liste des Umweltbundesamts prüfen.");
+    expect(closed[0]).toBe("Umweltzone Düsseldorf: von uns nicht abgedeckt (geschlossene Lizenz) — es gibt dort eine Zone, also nicht ohne grüne Plakette hineinfahren (ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette).");
+    expect(closed[1]).toBe("• Düsseldorf: Düsseldorf hat eine Umweltzone. Die Zonendaten für Düsseldorf stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt: ohne grüne Plakette besser nicht hineinfahren (ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette) und die Angaben der Stadt Düsseldorf sowie die Liste des Umweltbundesamts prüfen.");
     serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Atlantis", zone: null, plakette: null, covered: false } }));
     const none = body(await call("get_driving_rules", { topic: "lez", city: "Atlantis", language: "en" })).split("\n");
     expect(none[0]).toBe("Low-emission zone Atlantis: no entry with us — that does not mean there is no zone.");
     expect(none[1]?.startsWith('• We have no zone entry for "Atlantis" — that does not mean the city has no low-emission zone.')).toBe(true);
   });
 
-  it("an electric car in a city: the city decides, said first; another topic in a city: the same nationwide rules, said last", async () => {
-    serve("getDrivingRules", rulesOf("ev", [rule("ev.1")]));
-    const ev = body(await call("get_driving_rules", { topic: "ev", city: "München", language: "de" })).split("\n");
-    expect(ev[1]).toBe("• Für München gilt: Ob und wo dort mit E-Kennzeichen kostenlos oder ermäßigt geparkt werden darf, entscheidet die Stadt selbst — es zählt das Zusatzzeichen am Parkplatz, nicht das Kennzeichen allein.");
+  it("an electric car in a city: the API's rule on what an E plate brings where, said first, and no sentence of ours beside it; another topic in a city: the same nationwide rules, said last", async () => {
+    serve("getDrivingRules", rulesOf("ev", [rule("ev.e_kennzeichen"), rule("ev.privileges_per_city"), rule("ev.plugs")]));
+    const ev = async (args: Record<string, unknown>): Promise<string[]> => ((await call("get_driving_rules", { topic: "ev", language: "de", ...args })).structuredContent as { lines: { key: string }[] }).lines.map((l) => l.key);
+    expect(await ev({ city: "München" })).toEqual(["ev.privileges_per_city", "ev.e_kennzeichen", "ev.plugs"]);
+    expect(await ev({})).toEqual(["ev.e_kennzeichen", "ev.privileges_per_city", "ev.plugs"]);
     serve("getDrivingRules", rulesOf("speed", [rule("speed.1")]));
     const speed = body(await call("get_driving_rules", { topic: "speed", city: "München", language: "en" })).split("\n");
     expect(speed.at(-1)).toBe('• The same nationwide rules apply in München; the only city-specific topic here is the low-emission zone (topic="lez").');
@@ -1663,6 +1664,11 @@ describe("get_driving_rules", () => {
     expect(placeZoneVerdict(v, [{ key: "k", name: " ", city: "Köln", inside: false, distanceM: 1_200 }], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
     // A register's own key is no name.
     expect(placeZoneVerdict(v, [{ key: "k", name: "DE_NW_23", city: "Köln", inside: false, distanceM: 1_200 }], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the low-emission zone Köln; its boundary is 1.2 km away.");
+    // The name the API says to show goes before both; one that is a key itself is none.
+    const row = { key: "k", name: "DE_NW_23", city: "Köln", inside: false, distanceM: 1_200 };
+    expect(placeZoneVerdict(v, [{ ...row, label: "Umweltzone Köln" }], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the Umweltzone Köln; its boundary is 1.2 km away.");
+    expect(placeZoneVerdict({ ...v, zoneName: "Umweltzone Köln" }, [], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
+    expect(placeZoneVerdict({ ...v, zoneName: "DE_NW_23" }, [{ ...row, label: " " }], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
     expect(placeZoneVerdict(v, [], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the low-emission zone; its boundary is 1.2 km away.");
     expect(placeZoneVerdict({ kind: "unknown", distanceM: null }, [], "X", "de")).toBeNull();
     expect(placeZoneVerdict(undefined, [], "X", "de")).toBeNull();
@@ -1671,8 +1677,9 @@ describe("get_driving_rules", () => {
   it("a list entry that carries no description yet is still an entry: green plaque, not 'no entry'", async () => {
     serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Berlin", zone: null, plakette: "green", covered: true } }));
     const lines = body(await call("get_driving_rules", { topic: "lez", city: "Berlin", language: "en" })).split("\n");
-    expect(lines[0]).toBe("Low-emission zone Berlin: yes, you need the green Feinstaubplakette.");
-    expect(lines[1]).toBe("• Berlin: Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).");
+    expect(lines[0]).toBe("Low-emission zone Berlin: yes, you need the green Feinstaubplakette; exempt are, among others, vehicles with an E plate or E sticker.");
+    expect(lines[1]).toBe("• Text lez.1. (§ lez.1 StVO)");
+    expect(body(await call("get_driving_rules", { city: "Berlin", language: "en" })).split("\n")[1]).toMatch(/^• Berlin: Required: the green plaque \(emission group 4\); exempt are, /u);
   });
 });
 
@@ -2648,7 +2655,7 @@ describe("stations", () => {
     expect(ops().sort()).toEqual(["getStationPage", "listStationFacilities", "listStations"]);
     expect(body(r)).toBe([
       "Schömpingbach Hbf", "Schleswig-Holstein · EVA 8001001", "",
-      "Lifts and escalators (As of 01:52):", "- Escalator (Platform 1): state unknown", "- Escalator (Platform 2): state unknown", "",
+      "Lifts and escalators (As of 01:52):", "- Escalator to platform 1: state unknown", "- Escalator to platform 2: state unknown", "",
       "Parking and charging:", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 48.38815, lon 7.51821.",
     ].join("\n"));
     calls.length = 0;
@@ -2979,6 +2986,9 @@ describe("watch_situation on a charger named by a place: the nearest listed site
     let r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "de" });
     expect(textOf(r)).toContain("kenne ich einen Ladestandort, er meldet keine Live-Belegung");
     expect(r.structuredContent).toMatchObject({ watchOpened: false, reason: "no_live_site", sites: 1 });
+    // Another record's counts beside an ended first one: the watch would read the ended one.
+    serve("listChargingOptions", [place("p1", live, 300, true)]);
+    expect((await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" })).structuredContent).toMatchObject({ watchOpened: false, reason: "no_live_site" });
     serve("listChargingOptions", [place("p1", null, 300), place("p2", null, 400)]);
     r = await call("watch_situation", { kind: "charger", key: "Würzburg", language: "en" });
     expect(textOf(r)).toContain("I know 2 charging sites within 10 km of");

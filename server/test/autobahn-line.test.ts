@@ -35,6 +35,6 @@ describe("check_autobahn_traffic's entry, as today's line", () => {
   it("a provider code is said by its kind; nothing quoted, no road, the road stands in German", () => {
     expect(autobahnLine(sit({ kind: "jam", headline: "abnormalTraffic", validity: { from: null, until: null } }), "en", now)).toBe("• Jam (Stau): A9, place not given");
     expect(autobahnLine(sit({ kind: "jam", headline: "abnormalTraffic", validity: { from: null, until: null } }), "de", now)).toBe("• Stau: A9, Ort nicht angegeben");
-    expect(autobahnLine(sit({ kind: "other", road: null, headline: "Meldung", distanceM: 2500, validity: { from: null, until: null } }), "en", now)).toBe("• Report (Meldung): about 2.5 km away — Provider text (German): \"Meldung\"");
+    expect(autobahnLine(sit({ kind: "other", road: null, headline: "Meldung", distanceM: 2500, validity: { from: null, until: null } }), "en", now)).toBe("• Traffic message (Meldung): about 2.5 km away — Provider text (German): \"Meldung\"");
   });
 });

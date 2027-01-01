@@ -4,9 +4,11 @@
  * and release, the prices published, the hidden sites under only_available and the ids a charger watch takes.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { ApiError } from "../src/api/client.js";
 import type * as T from "../src/api/types.js";
 import { HANDLERS } from "../src/tools/handlers.js";
-import { placeStatusText, priceText, publishedText } from "../src/tools/charging.js";
+import { isCard, placeStatusText, priceText, publishedText } from "../src/tools/charging.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -37,11 +39,94 @@ async function run(data: T.ChargingSite[], meta: Record<string, unknown> = {}, a
   return { text: (r.content[0] as { text: string }).text, lines: (r.content[0] as { text: string }).text.split("\n"), seen, r };
 }
 
-describe("find_charging_station asks the place grouping where it may", () => {
-  it("group=place without max_power_kw, operator or conditions; the records otherwise", async () => {
-    expect((await run([])).seen[0]).toMatchObject({ group: "place" });
-    expect((await run([], {}, { connector: "ccs2", min_power_kw: 50, only_available: true })).seen[0]).toMatchObject({ group: "place" });
-    for (const a of [{ max_power_kw: 22 }, { operator: "EnBW" }, { conditions: ["free"] }]) expect((await run([], {}, a)).seen[0]!["group"]).toBeUndefined();
+describe("find_charging_station asks for places, whatever else is asked", () => {
+  const FILTERS = [{}, { connector: "ccs2", min_power_kw: 50, only_available: true }, { max_power_kw: 22 }, { operator: "EnBW" }, { conditions: ["free"] }];
+  it("one item a place with every filter", async () => {
+    for (const a of FILTERS) expect((await run([], {}, a)).seen[0], JSON.stringify(a)).toMatchObject({ group: "place" });
+  });
+  it("an API that refuses the grouping with a filter is asked again by record; any other refusal stands", async () => {
+    const refusing = async (parameter: string, filter: Record<string, unknown>) => {
+      const seen: unknown[] = [];
+      const get = async (_: string, q: Record<string, unknown>) => {
+        seen.push(q["group"]);
+        if (q["group"] !== undefined) throw new ApiError("invalid", "m", 400, { errors: [{ parameter: `query.${parameter}`, detail: "not with group=place" }] } as never);
+        return { data: [site("A", undefined)], meta: { generatedAt: NOW.toISOString(), language: "en", asOf: null, freshness: [], attribution: [] } };
+      };
+      const r = await HANDLERS["find_charging_station"]!({ lat: 52.52, lon: 13.405, language: "en", ...filter }, { tool: "find_charging_station", language: "en", api: { get } } as never);
+      return { seen, text: (r.content[0] as { text: string }).text };
+    };
+    for (const [parameter, filter] of [["max_kw", { max_power_kw: 22 }], ["operator", { operator: "x" }], ["conditions", { conditions: ["free"] }], ["group", {}]] as const) {
+      const { seen, text } = await refusing(parameter, filter);
+      expect(seen, parameter).toEqual(["place", undefined]);
+      expect(text, parameter).toContain("1. A (Löckbrau Strom)");
+    }
+    await expect(refusing("radius_m", {})).rejects.toThrow(ApiError);
+  });
+});
+
+describe("a place's terms, with the points they are stated of", () => {
+  const LANGS: readonly Lang[] = ["de", "en", "ru", "bg", "uk", "ro", "tr"];
+  const terms = (t: Partial<T.ChargeTerms> = {}): T.ChargeTerms => ({ open247: null, card: null, free: null, public: null, ...t });
+  type Points = NonNullable<T.ChargingSite["chargePoints"]>;
+  const points = (...each: Partial<T.ChargeTerms>[]): Points => each.map((t, k) => ({ id: `p${k}`, current: null, maxPowerKw: null, availability: null, terms: terms(t) }));
+  const line = async (o: Partial<T.ChargingSite>, language: Lang = "en", p: T.ChargingPlace | null = place({ price: null })) => (await run([site("A", p ?? undefined, o)], {}, {}, language)).lines[1]!;
+  const YES = { open247: true, card: true, free: true, public: true }, NO = { open247: false, card: false, free: false, public: false };
+
+  it("the plain word only where every point states the same", async () => {
+    expect(await line({ terms: terms(YES), chargePoints: points(YES, YES) })).toContain(", open 24/7, card at the charger, free of charge, open to the public, 2 of 3 free");
+    expect(await line({ terms: terms(NO), chargePoints: points(NO, NO) })).toContain(", not open 24/7, no card payment at the charger, not free of charge, for customers only, 2 of 3 free");
+    expect(await line({ terms: terms({ public: false }), chargePoints: points({ public: false }) }, "en", null)).toContain("for customers only, no status data");
+  });
+  it("one point's word is said of that point: the others say nothing, or the contrary", async () => {
+    for (const others of [[{}, {}], [NO, NO]]) {
+      expect(await line({ terms: terms(YES), chargePoints: points(YES, ...others) })).toContain(", open 24/7 at 1 of 3 points, card at the charger at 1 of 3 points, free of charge at 1 of 3 points, open to the public at 1 of 3 points, ");
+    }
+    expect(await line({ terms: terms({ public: false }), chargePoints: points({ public: false }, {}, {}) })).toContain(", for customers only at 1 of 3 points, ");
+  });
+  it("a term no point holds is another record's: at one or more points", async () => {
+    for (const chargePoints of [points({}, {}), points({}), undefined]) {
+      const said = await line({ terms: terms({ free: true, public: false }), ...(chargePoints === undefined ? {} : { chargePoints }) });
+      expect(said).toContain(", free of charge at one or more points, for customers only at one or more points, ");
+    }
+  });
+  it("in the seven languages, each with the count and the plain word", async () => {
+    const one = { terms: terms({ free: true }), chargePoints: points({ free: true }, {}, {}) }, none = { terms: terms({ free: true }) };
+    expect(await Promise.all(LANGS.map(async (l) => (await line(one, l)).split(", ").find((x) => /1/u.test(x) && /3/u.test(x) && !/Stand|as of|18:/u.test(x) && !/km/u.test(x))))).toEqual([
+      "kostenlos an 1 von 3 Ladepunkten", "free of charge at 1 of 3 points", "бесплатно на 1 из 3 точек", "безплатно на 1 от 3 точки", "безкоштовно на 1 з 3 точок", "gratuit la 1 din 3 puncte", "ücretsiz (3 şarj noktasından 1 tanesinde)"]);
+    const said = ["kostenlos an mindestens einem Ladepunkt", "free of charge at one or more points", "бесплатно как минимум на одной точке", "безплатно на поне една точка", "безкоштовно щонайменше на одній точці", "gratuit la cel puțin un punct", "ücretsiz (en az bir şarj noktasında)"];
+    for (const [k, l] of LANGS.entries()) expect(await line(none, l)).toContain(said[k]);
+    expect(new Set(await Promise.all(LANGS.map((l) => line({ terms: terms(NO), chargePoints: points(NO) }, l)))).size).toBe(7);
+  });
+  it("nothing where none states it, and the site's terms as the API gives them as data", async () => {
+    expect(await line({ terms: terms(), chargePoints: points({}) })).toBe(await line({ chargePoints: points({}) }));
+    const { r } = await run([site("A", place(), { terms: terms(YES) })]);
+    expect((r.structuredContent as { sites: unknown[] }).sites[0]).toMatchObject({ terms: YES });
+  });
+  it("not beside what says the same: a price for not free, the opening hours, a card among the means of payment", async () => {
+    const hours = { alwaysOpen: true, times: null, publicHolidays: "unknown", exceptions: [], text: null };
+    const paid = (payment: T.Payment): Partial<T.ChargingSite> => ({ terms: terms({ open247: true, card: true, free: false }), openingHours: hours, payment });
+    const said = await line(paid({ accepted: ["visa"], refused: [] }), "en", place());
+    for (const words of ["not free of charge", "card at the charger", "open 24/7 at"]) expect(said).not.toContain(words);
+    // Cash says nothing of a card, and a price at one point nothing of another that is free.
+    expect(await line(paid({ accepted: ["cash"], refused: [] }), "en", place())).toContain("card at the charger");
+    expect(await line(paid({ accepted: ["fuel_cards"], refused: [] }), "en", place())).toContain("card at the charger");
+    expect(await line(paid({ accepted: ["cash"], refused: ["cards"] }), "en", place())).not.toContain("card at the charger");
+    expect(await line({ terms: terms({ free: true }), chargePoints: points({ free: true }, {}) }, "en", place())).toContain("free of charge at 1 of 2 points");
+  });
+  it("every means of payment the API names is a card or is known to be none", () => {
+    const { lists } = JSON.parse(readFileSync(new URL("./fixtures/api-closed-lists.json", import.meta.url), "utf8")) as { lists: Record<string, string[]> };
+    const none = ["account_cards", "app", "apple_pay", "cash", "coins", "contactless", "electronic_purses", "fuel_cards", "google_pay", "invoice", "notes", "other"];
+    for (const means of ["accepted", "refused"]) expect(lists[`ChargingSite.payment.${means}`]!.filter((m) => !isCard(m)).sort()).toEqual(none);
+  });
+  it("a price published for some of the points alone says for how many", async () => {
+    const amount = { amount: 0.5, currency: "EUR", tax: "included" } as never;
+    const priced = { perKwh: amount, perMinute: null, perSession: null, timeFees: [], updatedAt: null };
+    const of = (...n: boolean[]): Points => points(...n.map(() => ({}))).map((p, k) => ({ ...p, prices: n[k] === true ? priced : null }));
+    for (const p of [place(), null]) {
+      expect(await line({ chargePoints: of(true, false, false) }, "en", p)).toContain(", price published for 1 of 3 points, ");
+      for (const all of [of(true, true), of(false, false)]) expect(await line({ chargePoints: all }, "en", p)).not.toContain("price published for");
+    }
+    expect(new Set(await Promise.all(LANGS.map((l) => line({ chargePoints: of(true, false) }, l, place())))).size).toBe(7);
   });
 });
 
@@ -107,13 +192,20 @@ describe("N4: every state the API counts, per place, and the age of a status no 
     expect(placeStatusText(status({ stale: true, observedAt: "2026-11-23T17:52:30Z" }), "en", NOW)).toBe("2 free, 1 occupied, status from 18:52 (under 1 min ago) — possibly out of date");
     expect(placeStatusText(status({ stale: true, observedAt: "2026-11-20T08:36:00Z" }), "en", NOW)).toBe("2 free, 1 occupied, status from 2026-11-20 09:36 — possibly out of date");
   });
-  it("a place wholly out of order goes last; an ended source says so, with no status and no watch id", async () => {
+  it("a place wholly out of order goes last; an ended source says so where no record reports a status, and gives no watch id", async () => {
     const { lines } = await run([site("Kaputt", place({ status: status({ free: 0, occupied: 0, outOfOrder: 3 }) })), site("Gut", place({ siteId: "s-2" }))]);
     expect(lines[1]).toMatch(/^1\. Gut /u);
     expect(lines[2]).toMatch(/^2\. Kaputt .*out of order \(as of 18:48\)$/u);
-    const ended = await run([site("Alt", place({ sourceEnded: true }))]);
+    const ended = await run([site("Alt", place({ sourceEnded: true, status: null }))]);
     expect(ended.lines[1]).toContain("source ended by its publisher, no status");
     expect(ended.text).not.toContain("watch_situation");
+    // The first record's source ended, another record of the place reports: its counts are said; a watch reads the first record alone and would stay silent.
+    const other = await run([site("Alt", place({ sourceEnded: true }))]);
+    expect(other.lines[1]).toContain("2 of 3 free (as of 18:48)");
+    expect(other.text).not.toContain("source ended");
+    expect(other.text).not.toContain("watch_situation");
+    const both = await run([site("Alt", place({ sourceEnded: true })), site("Neu", place(), { id: "afir_x:live" })]);
+    expect(both.lines.find((l) => l.includes("watch_situation"))).toMatch(/: 2 = afir_x:live$/u);
   });
   it("the unknown-is-not-free note where a place has points without status", async () => {
     expect((await run([site("A", place({ status: null }))])).text).toContain('"no status data" means unknown, not free.');

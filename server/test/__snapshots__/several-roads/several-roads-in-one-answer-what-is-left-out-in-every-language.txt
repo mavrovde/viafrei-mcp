@@ -1,8 +1,8 @@
 [
   "… 1 weitere Meldung zur A1, hier nicht gelistet; eine Frage nur zur A1 zeigt mehr.",
   "… mindestens 24 weitere Meldungen zur A3, hier nicht gelistet; eine Frage nur zur A3 zeigt mehr.",
-  "… 1 more report on the A1, not listed here; a question about the A1 alone shows more.",
-  "… at least 24 more reports on the A3, not listed here; a question about the A3 alone shows more.",
+  "… 1 more traffic message on the A1, not listed here; a question about the A1 alone shows more.",
+  "… at least 24 more traffic messages on the A3, not listed here; a question about the A3 alone shows more.",
   "… ещё сообщений о A1, не перечисленных здесь: 1; больше покажет вопрос только о A1.",
   "… ещё сообщений о A3, не перечисленных здесь: не менее 24; больше покажет вопрос только о A3.",
   "… още съобщения за A1, неизброени тук: 1; повече показва въпрос само за A1.",

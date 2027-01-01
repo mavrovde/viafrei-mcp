@@ -223,12 +223,13 @@ const discoveryFailure = (err: unknown): ApiError => {
 export const atParam = (p: LatLon): string => `${Number(p.lat.toFixed(6))},${Number(p.lon.toFixed(6))}`;
 
 /**
- * The reads whose publishers' messages the API gives in every language of an answer; every other read knows German and
- * English alone and refuses another. The API's own texts in these reads are German for German, else English.
+ * The reads whose publishers' messages, or whose driving rules, the API gives in every language of an answer; every other
+ * read knows German and English alone and refuses another. The API's own texts in these reads are German for German, else
+ * English. An API before the release that gives a read's texts so refuses the language too: get then asks as of the others.
  * Not among them, though the API answers it in every language: listRoadContext. Its translated text (detailTranslation) is
  * the rule of a loading bay, which binds as the publisher wrote it and is quoted so (quoted in tools/bay-terms.ts).
  */
-export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage", "listStationFacilities"]);
+export const MESSAGE_READS: ReadonlySet<OperationId> = new Set<OperationId>(["getMotorwayConditions", "listRoadConditions", "listStateRoadConditions", "listTransitDisruptions", "getStationPage", "listStationFacilities", "getDrivingRules"]);
 
 /** A read a tool call made and what it brought (ApiClient.noting); `beside`: the lists some answers carry next to their data. */
 export type NotedRead = { readonly op: OperationId; readonly params: Params; readonly data: unknown; readonly beside: unknown; readonly meta: DataMeta };
@@ -289,7 +290,10 @@ export class ApiClient {
   }
 
   async get<D>(op: OperationId, params: Params = {}): Promise<Envelope<D>> {
-    const answer = await this.send<D>(op, params, undefined);
+    const answer = await this.send<D>(op, params, undefined).catch((err: unknown) => {
+      if (!MESSAGE_READS.has(op) || this.messages === this.lang || !refusesValue(err, "lang")) throw err;
+      return this.send<D>(op, { ...params, lang: this.lang }, undefined);
+    });
     if (this.reads !== undefined) {
       const { data, meta, ...beside } = answer;
       this.reads.push({ op, params, data, beside, meta });

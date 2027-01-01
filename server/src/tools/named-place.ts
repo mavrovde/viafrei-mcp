@@ -392,6 +392,12 @@ function bears(s: T.Station, name: string): boolean {
   return own !== null && stationFold(own) === stationFold(name);
 }
 
+/** Whether a station's name is the words asked, turned round at one gap: people say "Neumarkt Köln" or "Neumarkt, Köln", the register "Köln Neumarkt". */
+function bearsTurned(s: T.Station, name: string): boolean {
+  const own = stationFold(ownName(s) ?? ""), words = stationFold(name).split(" ");
+  return words.some((_, gap) => gap > 0 && [...words.slice(gap), ...words.slice(0, gap)].join(" ") === own);
+}
+
 /** The station that stands where the resolver says it does: of its very name, else the nearest whose name holds it. */
 async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContext): Promise<{ station: T.Station | undefined; meta: DataMeta }> {
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: name, at: atParam(at), radius_m: atStationM(), limit: 10, ...only });
@@ -478,6 +484,29 @@ async function townAt(name: string, before: string, place: Position, ctx: ToolCo
   return same || metres(found.at, place.at) <= (ctx.api.config.townReachM ?? TOWN_REACH_M) ? { name, code: found.code } : undefined;
 }
 
+/** The town of a place the resolver gives for a text: the one behind its comma (townAt), else the place by its own name. */
+async function townOf(place: Position, q: string, ctx: ToolContext): Promise<{ readonly town: string; readonly after: readonly string[]; readonly inside: Awaited<ReturnType<typeof townAt>> }> {
+  const [first, ...after] = (place.name ?? q).split(",").map((x) => x.trim());
+  const inside = after.length === 0 ? undefined : await townAt(after.join(", "), first!, place, ctx);
+  return { town: inside?.name ?? first!, after, inside };
+}
+
+/**
+ * Whether a text may mean the stops whose name is its words turned round. Not where the resolver reads the whole text as
+ * something else: a town is often called by two words ("Bad Musterort"), and a stop "Musterort, Bad" is not it. So only
+ * where it knows nothing of the name, where the town it reads is one part of the text ("Neumarkt Köln"), or where what it
+ * names stands at such a stop.
+ */
+async function mayBeTurned(q: string, found: Awaited<ReturnType<typeof lookUp>>, turned: readonly T.Station[], ctx: ToolContext): Promise<boolean> {
+  if (found.place === undefined) return found.why !== "ambiguous" && found.why !== ABROAD;
+  const { place } = found;
+  if (!holdsStations(place.kind)) return turned.some((s) => metres(s.location, place.at) <= atStationM());
+  const ofTown = normalizeName((await townOf(place, q, ctx)).town).split(" ");
+  const words = normalizeName(q).split(" ");
+  const left = words.filter((w) => !ofTown.includes(w)).length;
+  return left > 0 && left < words.length;
+}
+
 /** The stops around a town of the name asked beside it: those of the town (`its`), and those of the bare name of which that is not known. */
 type InTown = { readonly its: readonly T.Station[]; readonly unsure: readonly T.Station[]; readonly meta: DataMeta };
 
@@ -504,7 +533,7 @@ async function stopsInTown(rests: readonly string[], town: { readonly at: LatLon
 /**
  * The station or stop a text names. The place resolver gives no station id and no EVA number, so the station search
  * gives the row. It lists every station whose name holds the text, those that begin with it first, so a row counts only
- * where it bears the very name asked, or stands where the resolver says the station named stands ("Munich Central",
+ * where it bears the very name asked, or its words turned round at one gap (mayBeTurned), or stands where the resolver says the station named stands ("Munich Central",
  * "Berlin, Alexanderplatz"). A name stops in several places bear is asked about ("Rathaus"); a town is answered at its
  * main station where it has one, else asked about.
  */
@@ -513,10 +542,11 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   if (onlyStationWords(q)) return { station: undefined, meta: NO_META, settled: true, refusal: stationOfNoTown(q, ctx.tool, ctx.language) };
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
-  const bearers = data.filter((s) => bears(s, q));
-  const borne = await ofBearers(q, bearers, meta, ctx);
+  const borne = await ofBearers(q, data.filter((s) => bears(s, q)), meta, ctx);
   if (borne !== undefined) return borne;
   const found = await lookUp(q, ctx);
+  const turned = data.filter((s) => bearsTurned(s, q));
+  if (turned.length > 0 && await mayBeTurned(q, found, turned, ctx)) return (await ofBearers(q, turned, meta, ctx))!;
   if (found.place === undefined) {
     // What the station search held is only similar: offered where the resolver has nothing nearer.
     const refusal = unnamedAnswer(q, found, ctx.language) ?? (data[0] === undefined ? undefined : whichOne(q, [offered(data[0])], [meta], ctx.language, "similar"));
@@ -524,9 +554,7 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   }
   const { at, kind, name, code } = found.place;
   if (kind === "municipality") {
-    const [first, ...after] = (name ?? q).split(",").map((x) => x.trim());
-    const inside = after.length === 0 ? undefined : await townAt(after.join(", "), first!, found.place, ctx);
-    const town = inside?.name ?? first!;
+    const { after, inside, town } = await townOf(found.place, q, ctx);
     // The text may name the square alone ("Neumarkt"): then it is all said beside the town.
     const beside = besideTown(q, town);
     const rests = beside.length === 0 && inside !== undefined ? [q] : beside;

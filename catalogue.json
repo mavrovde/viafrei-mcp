@@ -121,7 +121,7 @@
           },
           "limit": {
             "default": 20,
-            "description": "Maximum events to return across all roads (1–50, default 20). Wrong-way drivers, hazards and accidents come first, on whichever road. Then each road's most important item, so every road with something in force is on the first page when limit is at least the number of roads (below it, the gravest); after that jams, then closures, other reports, then roadworks, the roads taking turns within each. The structured events stand in this order, not grouped by road: each names its road. Only what is in force now is listed — closures announced for later are counted apart in the headline.",
+            "description": "Maximum events to return across all roads (1–50, default 20). Wrong-way drivers, hazards and accidents come first, on whichever road. Then each road's most important item, so every road with something in force is on the first page when limit is at least the number of roads (below it, the gravest); after that jams, then closures, other traffic messages, then roadworks, the roads taking turns within each. The structured events stand in this order, not grouped by road: each names its road. Only what is in force now is listed — closures announced for later are counted apart in the headline.",
             "type": "integer",
             "minimum": 1,
             "maximum": 50
@@ -602,7 +602,7 @@
     },
     {
       "name": "find_charging_station",
-      "description": "Returns EV charging sites near a place or coordinate: operator, plugs, max power, opening hours, payment, price per kWh and points free now where published. Filters: plug, power (min/max kW), operator, free now, conditions (24/7, card, free of charge, public). Use when an EV driver asks where to charge (\"Wo kann ich laden?\", \"CCS 150 kW near Leipzig\", \"ist gerade eine Säule frei?\"). Do NOT use for petrol or diesel (find_cheapest_fuel) or E-Kennzeichen rules (get_driving_rules). Radius ≤ 25 km, ≤ 10 sites; missing availability is unknown, never free. Show the attribution line.",
+      "description": "Returns EV charging sites near a place or coordinate: operator, plugs, max power, opening hours, payment, price per kWh and points free now where published. Filters: plug, power (min/max kW), operator, free now, conditions (24/7, card, free of charge, public). Use when an EV driver asks where to charge (\"Wo kann ich laden?\", \"CCS 150 kW near Leipzig\", \"ist gerade eine Säule frei?\"). Do NOT use for petrol or diesel (find_cheapest_fuel) or E-Kennzeichen rules (get_driving_rules). Radius ≤ 25 km, ≤ 10 sites; missing availability is unknown, never free. A site's `terms` are true where ONE point states them, not all. Show the attribution line.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1841,7 +1841,7 @@
             "description": "The thing to watch, in the person's own words — a name is enough and no read tool is needed first; the server resolves it and the answer names the key it resolved to. `road`: a road number (\"A8\", \"B27\"). `place`: a town or address (\"Fulda\"). `weather`: a place name (\"Kiel\"), resolved to the DWD warn cell it lies in — or a warn cell id (\"801002000\"); a Land or Kreis is an area and takes no single cell. `station`: a stop or station name (\"Köln Hbf\", \"München, Marienplatz\"), resolved to its DHID the way get_departures resolves a stop — or a DHID (\"de:14612:28\") or an EVA number from get_train_departures (\"8000207\"). `charger`: a place (\"Würzburg\"), resolved to the nearest charging site that reports live occupancy — or a site id from find_charging_station. `region`: a city, district or Land (\"Hamburg\", \"Landkreis Fulda\"), resolved to its AGS key the way check_transit_disruption resolves its region — or an AGS key (\"14612\"). A name that fits several places or stops gets a which-one list and opens no watch; call again with the chosen line."
           },
           "request": {
-            "description": "The person's request in their own words (\"sag mir Bescheid, wenn sich auf der A7 ein Stau bildet\"). Pass it on every call: a jam asked for on a motorway is watched (the Autobahn GmbH's and the police's jam reports); on another road, and for a `place` watch, closures and restrictions only, never a jam or slow traffic, and the answer says so.",
+            "description": "The person's request in their own words (\"sag mir Bescheid, wenn sich auf der A7 ein Stau bildet\"). Pass it on every call: a jam asked for on a motorway is watched (the Autobahn GmbH's and the police's traffic messages on jams); on another road, and for a `place` watch, closures and restrictions only, never a jam or slow traffic, and the answer says so.",
             "type": "string",
             "maxLength": 200
           },
@@ -2027,7 +2027,7 @@
       "uri": "viafrei://rules/low-emission-zones",
       "name": "rules-low-emission-zones",
       "title": "Low-emission zones (Umweltzonen) — city, zone, plaque, where to buy it (DE/EN)",
-      "description": "Which German cities run a low-emission zone, which Feinstaubplakette they require and where to buy it. Düsseldorf is named but excluded: its zone data is under a closed licence.",
+      "description": "Which German cities run a low-emission zone, which Feinstaubplakette they require, who is exempt and where to buy it. Düsseldorf is named but excluded: its zone data is under a closed licence.",
       "mimeType": "text/markdown"
     },
     {
@@ -2041,7 +2041,7 @@
       "uri": "viafrei://rules/electric-driving",
       "name": "rules-electric-driving",
       "title": "Electric driving in Germany — E plate, charging, payment, plugs (DE/EN)",
-      "description": "What an electric car needs in Germany: the E-Kennzeichen and why its privileges differ per city, the green plaque, the right to ad-hoc card payment, plug standards, how prices are shown, etiquette and what to do in an emergency.",
+      "description": "What an electric car needs in Germany: the E-Kennzeichen and where its privileges hold, when a low-emission zone asks for no plaque, charging without a contract and how it is paid, plug standards, how prices are shown, etiquette and what to do in an emergency.",
       "mimeType": "text/markdown"
     },
     {

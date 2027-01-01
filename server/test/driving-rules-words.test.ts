@@ -5,12 +5,14 @@
  */
 import { describe, expect, it } from "vitest";
 import { LANGUAGES, type Language } from "../src/presentation.js";
-import { lezGreenPlaque, lezListCaveat, overviewHead, unverifiedNote } from "../src/tools/driving-rules.js";
+import { lezListCaveat, overviewHead, unverifiedNote } from "../src/tools/driving-rules.js";
+import { lezGreenPlaque, plaqueExempt } from "../src/tools/location.js";
 
 const TABLES: ReadonlyArray<[string, (l: Language) => string]> = [
   ["overviewHead", overviewHead],
   ["unverifiedNote", (l) => unverifiedNote("DOUBT", l)],
   ["lezGreenPlaque", lezGreenPlaque],
+  ["plaqueExempt", plaqueExempt],
   ["lezListCaveat", lezListCaveat],
 ];
 
@@ -30,8 +32,8 @@ describe("driving-rules word tables", () => {
     expect(overviewHead("en")).toBe("Driving in Germany — the essentials in nine topics (topic=… for detail):");
     expect(unverifiedNote("X", "de")).toBe("nicht bestätigt: X — bitte an der Quelle nachlesen");
     expect(unverifiedNote("X", "en")).toBe("not confirmed: X — check the source");
-    expect(lezGreenPlaque("de")).toMatch(/^Erforderlich: die grüne Plakette \(Schadstoffgruppe 4\)\./);
-    expect(lezGreenPlaque("en")).toMatch(/^Required: the green plaque \(emission group 4\)\./);
+    expect(lezGreenPlaque("de")).toMatch(/^Erforderlich: die grüne Plakette \(Schadstoffgruppe 4\); ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette\. /);
+    expect(lezGreenPlaque("en")).toMatch(/^Required: the green plaque \(emission group 4\); exempt are, among others, vehicles with an E plate or E sticker\. /);
     expect(lezListCaveat("de")).toMatch(/^Diese Liste ist unsere Abschrift der Liste des Umweltbundesamts/);
     expect(lezListCaveat("en")).toMatch(/^This list is our copy of the Umweltbundesamt's list/);
   });

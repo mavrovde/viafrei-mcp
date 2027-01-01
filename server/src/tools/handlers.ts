@@ -20,10 +20,10 @@ import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { askedStreet } from "./asked-street.js";
 import { parkingContextLines, parkingContextStructured, PARKING_ASIDE, PARKING_LISTS, readRoadContext, ROAD_ASIDE, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
 import { roadStatusData, roadStatusOf, roadStatusText } from "./road-status-words.js";
-import { findPlace, LAENDER } from "./find-place.js";
+import { findPlace, kreisWord, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
-import { findChargingStation, siteNaming } from "./charging.js";
+import { canBeWatched, findChargingStation, siteNaming } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
 import { cityTrafficStructured, cityTrafficText, jamMeasured, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
@@ -170,13 +170,39 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
 }
 
 /**
- * Where an entry is whose publisher names no place: near the town the API gives (the nearest of 10,000 people or more
+ * The municipality the API gives an entry that no junction places, with its district where that says more: "in Haan
+ * (Kreis Mettmann)" where the entry lies in it, "near Haan (…)" where its centre is only the nearest. Undefined for none.
+ */
+function municipalityWords(s: T.RoadSituation, language: Language): string | undefined {
+  const near = s.nearMunicipality;
+  const name = near?.name.trim() ?? "";
+  if (near === undefined || name === "") return undefined;
+  const kreis = near.district?.includes(name) === true ? null : kreisWord(near.district, language);
+  const town = kreis === null ? name : `${name} (${kreis})`;
+  return near.inside
+    ? pick(language, { de: `in ${town}`, en: `in ${town}`, ru: `в ${town}`, bg: `в ${town}`, uk: `у ${town}`, ro: `în ${town}`, tr: `${town} içinde` })
+    : nearTown(town, language);
+}
+
+function nearTown(town: string, language: Language): string {
+  return pick(language, { de: `in der Nähe von ${town}`, en: `near ${town}`, ru: `недалеко от ${town}`, bg: `близо до ${town}`, uk: `неподалік від ${town}`, ro: `în apropiere de ${town}`, tr: `${town} yakınında` });
+}
+
+/** That municipality as data. */
+function municipalityData({ nearMunicipality: m }: T.RoadSituation): Record<string, unknown> {
+  return m === undefined ? {} : { municipality: { name: m.name, district: m.district, inside: m.inside, distanceM: m.distanceM } };
+}
+
+/**
+ * Where an entry is whose publisher names no place: in or near the municipality the API gives, else near the town the API gives (the nearest of 10,000 people or more
  * to its junction, within 10 km: a hint, not where it lies), else in its Land, each with the word that the exact place
  * is not given; else that word alone.
  */
 export function unnamedPlace(s: T.RoadSituation, language: Language): string {
+  const municipality = municipalityWords(s, language);
+  if (municipality !== undefined) return municipality;
   const town = s.town?.name.trim() ?? "";
-  const rough = town !== "" ? pick(language, { de: `in der Nähe von ${town}`, en: `near ${town}`, ru: `недалеко от ${town}`, bg: `близо до ${town}`, uk: `неподалік від ${town}`, ro: `în apropiere de ${town}`, tr: `${town} yakınında` })
+  const rough = town !== "" ? nearTown(town, language)
     : s.state === undefined || s.state === null ? undefined : LAENDER()[s.state]?.[language];
   if (rough !== undefined) return pick(language, { de: `${rough}, genauer Ort nicht angegeben`, en: `${rough}, exact place not given`, ru: `${rough}, точное место не указано`, bg: `${rough}, точното място не е посочено`, uk: `${rough}, точне місце не вказано`, ro: `${rough}, locul exact neindicat`, tr: `${rough}, tam yer belirtilmemiş` });
   return pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
@@ -247,7 +273,7 @@ function REASON(): Record<Language, Record<T.LampReasonCode, string>> {
   },
   en: {
     road_closed: "full closure", ramp_closed: "a junction ramp closed", safety: "danger on the road", bridge_closed: "bridge closed",
-    long_jam: "jam", jam: "jam", weather_warning: "DWD warning", slippery: "slippery road", warning: "traffic report",
+    long_jam: "jam", jam: "jam", weather_warning: "DWD warning", slippery: "slippery road", warning: "traffic message",
     narrowing: "roadworks or a restriction", limited_sight: "limited sight — a source is not current or could not be read",
   }, ru: { road_closed: "полное перекрытие", ramp_closed: "закрыт съезд развязки", safety: "опасность на дороге", bridge_closed: "мост закрыт", long_jam: "пробка", jam: "пробка", weather_warning: "предупреждение DWD", slippery: "скользкая дорога", warning: "дорожное сообщение", narrowing: "дорожные работы или ограничение", limited_sight: "ограниченный обзор — один источник не актуален или не читается", }, bg: { road_closed: "пълно затваряне", ramp_closed: "затворен изход на възел", safety: "опасност на пътя", bridge_closed: "затворен мост", long_jam: "задръстване", jam: "задръстване", weather_warning: "предупреждение на DWD", slippery: "хлъзгав път", warning: "пътно съобщение", narrowing: "ремонт или ограничение", limited_sight: "ограничена видимост — един източник не е актуален или не може да бъде прочетен", }, uk: { road_closed: "повне перекриття", ramp_closed: "закритий з'їзд розв'язки", safety: "небезпека на дорозі", bridge_closed: "міст закрито", long_jam: "затор", jam: "затор", weather_warning: "попередження DWD", slippery: "слизька дорога", warning: "дорожнє повідомлення", narrowing: "дорожні роботи або обмеження", limited_sight: "обмежений огляд — одне джерело не актуальне або не читається", }, ro: { road_closed: "închidere totală", ramp_closed: "o bretea de nod închisă", safety: "pericol pe carosabil", bridge_closed: "pod închis", long_jam: "ambuteiaj", jam: "ambuteiaj", weather_warning: "avertizare DWD", slippery: "drum alunecos", warning: "informare de trafic", narrowing: "lucrări sau o restricție", limited_sight: "vizibilitate limitată — o sursă nu este actuală sau nu a putut fi citită", }, tr: { road_closed: "tam kapanma", ramp_closed: "bir kavşak rampası kapalı", safety: "yolda tehlike", bridge_closed: "köprü kapalı", long_jam: "trafik sıkışıklığı", jam: "trafik sıkışıklığı", weather_warning: "DWD uyarısı", slippery: "kaygan yol", warning: "trafik bildirimi", narrowing: "yol çalışması veya kısıtlama", limited_sight: "sınırlı görüş — bir kaynak güncel değil veya okunamadı", },
 };
@@ -475,7 +501,7 @@ function nWords(): Record<Language, Record<"jams" | "warnings" | "closures" | "r
     en: {
       jams: (n) => `${n} ${n === 1 ? "jam" : "jams"}`, warnings: (n) => `${n} ${n === 1 ? "warning" : "warnings"} (accident, hazard etc.)`,
       closures: (n) => `${n} ${n === 1 ? "closure" : "closures"}`, roadworks: (n) => `${n} ${n === 1 ? "roadworks site" : "roadworks sites"}`,
-      reports: (n) => `${n} ${n === 1 ? "report" : "reports"}`, restrictions: (n) => `${n} ${n === 1 ? "restriction" : "restrictions"}`,
+      reports: (n) => `${n} ${n === 1 ? "traffic message" : "traffic messages"}`, restrictions: (n) => `${n} ${n === 1 ? "restriction" : "restrictions"}`,
     }, ru: { jams: (n) => `пробок: ${n}`, warnings: (n) => `предупреждений (авария, опасность и др.): ${n}`, closures: (n) => `перекрытий: ${n}`, roadworks: (n) => `участков дорожных работ: ${n}`, reports: (n) => `сообщений: ${n}`, restrictions: (n) => `ограничений: ${n}`, }, bg: { jams: (n) => `${n} ${n === 1 ? "задръстване" : "задръствания"}`, warnings: (n) => `${n} ${n === 1 ? "предупреждение" : "предупреждения"} (катастрофа, опасност и др.)`, closures: (n) => `${n} ${n === 1 ? "затваряне" : "затваряния"}`, roadworks: (n) => `${n} ${n === 1 ? "ремонтен участък" : "ремонтни участъка"}`, reports: (n) => `${n} ${n === 1 ? "съобщение" : "съобщения"}`, restrictions: (n) => `${n} ${n === 1 ? "ограничение" : "ограничения"}`, }, uk: { jams: (n) => `заторів: ${n}`, warnings: (n) => `попереджень (аварія, небезпека тощо): ${n}`, closures: (n) => `перекриттів: ${n}`, roadworks: (n) => `ділянок дорожніх робіт: ${n}`, reports: (n) => `повідомлень: ${n}`, restrictions: (n) => `обмежень: ${n}`, }, ro: { jams: (n) => `${n} ${n === 1 ? "ambuteiaj" : `${roDe(n)}ambuteiaje`}`, warnings: (n) => `${n} ${n === 1 ? "avertizare" : `${roDe(n)}avertizări`} (accident, pericol etc.)`, closures: (n) => `${n} ${n === 1 ? "închidere" : `${roDe(n)}închideri`}`, roadworks: (n) => `${n} ${n === 1 ? "șantier" : `${roDe(n)}șantiere`}`, reports: (n) => `${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`}`, restrictions: (n) => `${n} ${n === 1 ? "restricție" : `${roDe(n)}restricții`}`, }, tr: { jams: (n) => `${n} trafik sıkışıklığı`, warnings: (n) => `${n} uyarı (kaza, tehlike vb.)`, closures: (n) => `${n} kapanma`, roadworks: (n) => `${n} yol çalışması`, reports: (n) => `${n} bildirim`, restrictions: (n) => `${n} kısıtlama`, },
   };
 }
@@ -625,7 +651,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
   const cover = [...(gap === undefined ? [] : [roadGapLine(gap, language)]), ...(place && gap?.noJams !== true ? [cityJamCover(language)] : [])];
   if (rows.length === 0 && typeof unread === "number") return [`${what}: ${unreadLine(unread, true, language)}${looked}`, ...cover].join("\n");
   if (rows.length === 0) {
-    return [`${pick(language, { de: `${what}: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.`, en: `${what}: there is no report — which explicitly does not mean the road is clear.`, ru: `${what}: сообщений нет — что прямо не означает, что дорога свободна.`, bg: `${what}: няма съобщение — което изрично не означава, че пътят е свободен.`, uk: `${what}: повідомлень немає — що прямо не означає, що дорога вільна.`, ro: `${what}: nu există nicio raportare — ceea ce explicit nu înseamnă că drumul e liber.`, tr: `${what}: bildirim yok — bu, açıkça yolun açık olduğu anlamına gelmez.` })}${looked}`, ...cover].join("\n");
+    return [`${pick(language, { de: `${what}: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.`, en: `${what}: there is no traffic message — which explicitly does not mean the road is clear.`, ru: `${what}: сообщений нет — что прямо не означает, что дорога свободна.`, bg: `${what}: няма съобщение — което изрично не означава, че пътят е свободен.`, uk: `${what}: повідомлень немає — що прямо не означає, що дорога вільна.`, ro: `${what}: nu există nicio raportare — ceea ce explicit nu înseamnă că drumul e liber.`, tr: `${what}: bildirim yok — bu, açıkça yolun açık olduğu anlamına gelmez.` })}${looked}`, ...cover].join("\n");
   }
   // A place or Land asked: whether a jam is reported leads, so a lone closure is never the whole answer (#290 D7, round Q9 "Stau in Köln").
   // For one road of an area (`unread` given: null once read to the end) what the list leaves out is said after it.
@@ -656,7 +682,7 @@ function roadStatusBody(d: RoadRows, language: Language, limit: number | undefin
 export function KIND(): Record<Language, Record<T.RoadKind, string>> {
   return {
   de: { closure: "Sperrung", roadworks: "Baustelle", jam: "Stau", accident: "Unfall", hazard: "Gefahr", restriction: "Einschränkung", weather: "Wetter", recommendation: "Empfehlung des Herausgebers", other: "Meldung" },
-  en: { closure: "Closure (Sperrung)", roadworks: "Roadworks (Baustelle)", jam: "Jam (Stau)", accident: "Accident (Unfall)", hazard: "Hazard (Gefahr)", restriction: "Restriction (Einschränkung)", weather: "Weather (Wetter)", recommendation: "Recommendation by the publisher (Empfehlung)", other: "Report (Meldung)" }, ru: { closure: "Перекрытие (Sperrung)", roadworks: "Дорожные работы (Baustelle)", jam: "Пробка (Stau)", accident: "Авария (Unfall)", hazard: "Опасность (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендация издателя (Empfehlung)", other: "Сообщение (Meldung)" }, bg: { closure: "Затваряне (Sperrung)", roadworks: "Ремонт (Baustelle)", jam: "Задръстване (Stau)", accident: "Катастрофа (Unfall)", hazard: "Опасност (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Време (Wetter)", recommendation: "Препоръка на издателя (Empfehlung)", other: "Съобщение (Meldung)" }, uk: { closure: "Перекриття (Sperrung)", roadworks: "Дорожні роботи (Baustelle)", jam: "Затор (Stau)", accident: "Аварія (Unfall)", hazard: "Небезпека (Gefahr)", restriction: "Обмеження (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендація видавця (Empfehlung)", other: "Повідомлення (Meldung)" }, ro: { closure: "Închidere (Sperrung)", roadworks: "Lucrări (Baustelle)", jam: "Ambuteiaj (Stau)", accident: "Accident (Unfall)", hazard: "Pericol (Gefahr)", restriction: "Restricție (Einschränkung)", weather: "Vreme (Wetter)", recommendation: "Recomandare a editorului (Empfehlung)", other: "Raportare (Meldung)" }, tr: { closure: "Kapanma (Sperrung)", roadworks: "Yol çalışması (Baustelle)", jam: "Trafik sıkışıklığı (Stau)", accident: "Kaza (Unfall)", hazard: "Tehlike (Gefahr)", restriction: "Kısıtlama (Einschränkung)", weather: "Hava (Wetter)", recommendation: "Yayıncının önerisi (Empfehlung)", other: "Bildirim (Meldung)" },
+  en: { closure: "Closure (Sperrung)", roadworks: "Roadworks (Baustelle)", jam: "Jam (Stau)", accident: "Accident (Unfall)", hazard: "Hazard (Gefahr)", restriction: "Restriction (Einschränkung)", weather: "Weather (Wetter)", recommendation: "Recommendation by the publisher (Empfehlung)", other: "Traffic message (Meldung)" }, ru: { closure: "Перекрытие (Sperrung)", roadworks: "Дорожные работы (Baustelle)", jam: "Пробка (Stau)", accident: "Авария (Unfall)", hazard: "Опасность (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендация издателя (Empfehlung)", other: "Сообщение (Meldung)" }, bg: { closure: "Затваряне (Sperrung)", roadworks: "Ремонт (Baustelle)", jam: "Задръстване (Stau)", accident: "Катастрофа (Unfall)", hazard: "Опасност (Gefahr)", restriction: "Ограничение (Einschränkung)", weather: "Време (Wetter)", recommendation: "Препоръка на издателя (Empfehlung)", other: "Съобщение (Meldung)" }, uk: { closure: "Перекриття (Sperrung)", roadworks: "Дорожні роботи (Baustelle)", jam: "Затор (Stau)", accident: "Аварія (Unfall)", hazard: "Небезпека (Gefahr)", restriction: "Обмеження (Einschränkung)", weather: "Погода (Wetter)", recommendation: "Рекомендація видавця (Empfehlung)", other: "Повідомлення (Meldung)" }, ro: { closure: "Închidere (Sperrung)", roadworks: "Lucrări (Baustelle)", jam: "Ambuteiaj (Stau)", accident: "Accident (Unfall)", hazard: "Pericol (Gefahr)", restriction: "Restricție (Einschränkung)", weather: "Vreme (Wetter)", recommendation: "Recomandare a editorului (Empfehlung)", other: "Raportare (Meldung)" }, tr: { closure: "Kapanma (Sperrung)", roadworks: "Yol çalışması (Baustelle)", jam: "Trafik sıkışıklığı (Stau)", accident: "Kaza (Unfall)", hazard: "Tehlike (Gefahr)", restriction: "Kısıtlama (Einschränkung)", weather: "Hava (Wetter)", recommendation: "Yayıncının önerisi (Empfehlung)", other: "Bildirim (Meldung)" },
 };
 }
 
@@ -708,7 +734,7 @@ const closesCarriageway = (s: T.RoadSituation): boolean => {
 function COUNT_WORDS(): Record<Language, Record<Exclude<T.LampReasonCode, "weather_warning" | "slippery" | "limited_sight">, string>> {
   return {
   de: { road_closed: "Vollsperrung", ramp_closed: "Anschlussstelle gesperrt", safety: "Gefahr auf der Fahrbahn", bridge_closed: "Brücke gesperrt", long_jam: "langer Stau", jam: "Stau", warning: "Verkehrsmeldung", narrowing: "Baustelle oder Einschränkung" },
-  en: { road_closed: "full closure", ramp_closed: "junction ramp closed", safety: "danger on the road", bridge_closed: "bridge closed", long_jam: "long jam", jam: "jam", warning: "traffic report", narrowing: "roadworks or a restriction" }, ru: { road_closed: "полное перекрытие", ramp_closed: "закрыт съезд развязки", safety: "опасность на дороге", bridge_closed: "мост закрыт", long_jam: "длинная пробка", jam: "пробка", warning: "дорожное сообщение", narrowing: "дорожные работы или ограничение" }, bg: { road_closed: "пълно затваряне", ramp_closed: "затворен изход на възел", safety: "опасност на пътя", bridge_closed: "затворен мост", long_jam: "дълго задръстване", jam: "задръстване", warning: "пътно съобщение", narrowing: "ремонт или ограничение" }, uk: { road_closed: "повне перекриття", ramp_closed: "закритий з'їзд розв'язки", safety: "небезпека на дорозі", bridge_closed: "міст закрито", long_jam: "довгий затор", jam: "затор", warning: "дорожнє повідомлення", narrowing: "дорожні роботи або обмеження" }, ro: { road_closed: "închidere totală", ramp_closed: "bretea de nod închisă", safety: "pericol pe carosabil", bridge_closed: "pod închis", long_jam: "ambuteiaj lung", jam: "ambuteiaj", warning: "informare de trafic", narrowing: "lucrări sau o restricție" }, tr: { road_closed: "tam kapanma", ramp_closed: "kavşak rampası kapalı", safety: "yolda tehlike", bridge_closed: "köprü kapalı", long_jam: "uzun trafik sıkışıklığı", jam: "trafik sıkışıklığı", warning: "trafik bildirimi", narrowing: "yol çalışması veya kısıtlama" },
+  en: { road_closed: "full closure", ramp_closed: "junction ramp closed", safety: "danger on the road", bridge_closed: "bridge closed", long_jam: "long jam", jam: "jam", warning: "traffic message", narrowing: "roadworks or a restriction" }, ru: { road_closed: "полное перекрытие", ramp_closed: "закрыт съезд развязки", safety: "опасность на дороге", bridge_closed: "мост закрыт", long_jam: "длинная пробка", jam: "пробка", warning: "дорожное сообщение", narrowing: "дорожные работы или ограничение" }, bg: { road_closed: "пълно затваряне", ramp_closed: "затворен изход на възел", safety: "опасност на пътя", bridge_closed: "затворен мост", long_jam: "дълго задръстване", jam: "задръстване", warning: "пътно съобщение", narrowing: "ремонт или ограничение" }, uk: { road_closed: "повне перекриття", ramp_closed: "закритий з'їзд розв'язки", safety: "небезпека на дорозі", bridge_closed: "міст закрито", long_jam: "довгий затор", jam: "затор", warning: "дорожнє повідомлення", narrowing: "дорожні роботи або обмеження" }, ro: { road_closed: "închidere totală", ramp_closed: "bretea de nod închisă", safety: "pericol pe carosabil", bridge_closed: "pod închis", long_jam: "ambuteiaj lung", jam: "ambuteiaj", warning: "informare de trafic", narrowing: "lucrări sau o restricție" }, tr: { road_closed: "tam kapanma", ramp_closed: "kavşak rampası kapalı", safety: "yolda tehlike", bridge_closed: "köprü kapalı", long_jam: "uzun trafik sıkışıklığı", jam: "trafik sıkışıklığı", warning: "trafik bildirimi", narrowing: "yol çalışması veya kısıtlama" },
 };
 }
 
@@ -887,7 +913,7 @@ export function roadPlace(s: T.RoadSituation, language: Language): string | null
   if (p?.junctionFrom && p.junctionFrom === p.junctionTo) return atText(language, p.junctionFrom);
   if (p?.junctionFrom && p.junctionTo) return pick(language, { de: `zwischen ${p.junctionFrom} und ${p.junctionTo}`, en: `between ${p.junctionFrom} and ${p.junctionTo}`, ru: `между ${p.junctionFrom} и ${p.junctionTo}`, bg: `между ${p.junctionFrom} и ${p.junctionTo}`, uk: `між ${p.junctionFrom} і ${p.junctionTo}`, ro: `între ${p.junctionFrom} și ${p.junctionTo}`, tr: `${p.junctionFrom} ile ${p.junctionTo} arasında` });
   if (typeof p?.fromKm === "number") return typeof p.toKm === "number" && p.toKm !== p.fromKm ? `km ${n(p.fromKm)}–${n(p.toKm)}` : `km ${n(p.fromKm)}`;
-  if (s.location) return atText(language, `${s.location.lat.toFixed(3)}, ${s.location.lon.toFixed(3)}`, false);
+  if (s.location) return municipalityWords(s, language) ?? atText(language, `${s.location.lat.toFixed(3)}, ${s.location.lon.toFixed(3)}`, false);
   return null;
 }
 
@@ -1265,7 +1291,7 @@ export function jamHeadline(d: Pick<T.RoadConditionsData, "lampReasons" | "lampR
   }
   // A jam is measured in the city's own traffic, said just before: only the messages hold none.
   if (total === 0 && jamThere) return pick(language, { de: "In den Verkehrsmeldungen steht kein Stau.", en: "There is no jam in the traffic messages.", ru: "В дорожных сообщениях пробок нет.", bg: "В пътните съобщения няма задръстване.", uk: "У дорожніх повідомленнях заторів немає.", ro: "În mesajele de trafic nu apare niciun ambuteiaj.", tr: "Trafik mesajlarında sıkışıklık yok." });
-  if (total === 0) return counted === undefined ? pick(language, { de: "Kein Stau unter den gelisteten Meldungen.", en: "No jam among the listed reports.", ru: `Среди перечисленных сообщений пробок нет.`, bg: `Сред изброените съобщения няма задръстване.`, uk: `Серед перелічених повідомлень заторів немає.`, ro: `Niciun ambuteiaj printre raportările listate.`, tr: `Listelenen bildirimler arasında trafik sıkışıklığı yok.` }) : pick(language, { de: "Kein Stau gemeldet.", en: "No jam reported.", ru: `Пробок не сообщено.`, bg: `Не е съобщено задръстване.`, uk: `Заторів не повідомлено.`, ro: `Niciun ambuteiaj raportat.`, tr: `Trafik sıkışıklığı bildirilmedi.` });
+  if (total === 0) return counted === undefined ? pick(language, { de: "Kein Stau unter den gelisteten Meldungen.", en: "No jam among the listed traffic messages.", ru: `Среди перечисленных сообщений пробок нет.`, bg: `Сред изброените съобщения няма задръстване.`, uk: `Серед перелічених повідомлень заторів немає.`, ro: `Niciun ambuteiaj printre raportările listate.`, tr: `Listelenen bildirimler arasında trafik sıkışıklığı yok.` }) : pick(language, { de: "Kein Stau gemeldet.", en: "No jam reported.", ru: `Пробок не сообщено.`, bg: `Не е съобщено задръстване.`, uk: `Заторів не повідомлено.`, ro: `Niciun ambuteiaj raportat.`, tr: `Trafik sıkışıklığı bildirilmedi.` });
   const said = jams.slice(0, 3).map((s) => {
     const delay = s.delayMin !== null && s.delayMin > 0 ? ` +${s.delayMin} min` : "";
     const place = jamPlace(s, language) ?? unnamedPlace(s, language);
@@ -1308,10 +1334,10 @@ export function localLine(road: string, local: LocalEntries, d: Pick<T.RoadCondi
   if (local.read !== undefined) {
     const { read } = local;
     const more = unreadWords(language);
-    if (n === 0) return pick(language, { de: `Unter den ersten ${read} gelesenen Meldungen ${where} ist keine zur ${name}; ${more}. Auf der gesamten ${name}: ${total}.`, en: `None of the first ${read} reports read ${where} is on the ${name}; ${more}. On the whole ${name}: ${total}.`, ru: `Среди первых ${read} прочитанных сообщений ${where} нет ни одного о ${name}; ${more}. На всей ${name}: ${total}.`, bg: `Сред първите ${read} прочетени съобщения ${where} няма нито едно за ${name}; ${more}. По цялата ${name}: ${total}.`, uk: `Серед перших ${read} прочитаних повідомлень ${where} немає жодного про ${name}; ${more}. На всій ${name}: ${total}.`, ro: `Niciuna dintre primele ${read} ${roDe(read)}raportări citite ${where} nu privește ${name}; ${more}. Pe toată ${name}: ${total}.`, tr: `${where} okunan ilk ${read} bildirimden hiçbiri ${name} ile ilgili değil; ${more}. ${name} genelinde: ${total}.` });
-    return pick(language, { de: `Mindestens ${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where} (${more}), ${total} auf der gesamten ${name}.`, en: `At least ${n} ${n === 1 ? "report" : "reports"} ${where} (${more}), ${total} on the whole ${name}.`, ru: `Сообщений ${where}: не менее ${n} (${more}), на всей ${name}: ${total}.`, bg: `Съобщения ${where}: поне ${n} (${more}), по цялата ${name}: ${total}.`, uk: `Повідомлень ${where}: щонайменше ${n} (${more}), на всій ${name}: ${total}.`, ro: `Cel puțin ${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`} ${where} (${more}), ${total} pe toată ${name}.`, tr: `${where} en az ${n} bildirim (${more}), ${name} genelinde ${total}.` });
+    if (n === 0) return pick(language, { de: `Unter den ersten ${read} gelesenen Meldungen ${where} ist keine zur ${name}; ${more}. Auf der gesamten ${name}: ${total}.`, en: `None of the first ${read} traffic messages read ${where} is on the ${name}; ${more}. On the whole ${name}: ${total}.`, ru: `Среди первых ${read} прочитанных сообщений ${where} нет ни одного о ${name}; ${more}. На всей ${name}: ${total}.`, bg: `Сред първите ${read} прочетени съобщения ${where} няма нито едно за ${name}; ${more}. По цялата ${name}: ${total}.`, uk: `Серед перших ${read} прочитаних повідомлень ${where} немає жодного про ${name}; ${more}. На всій ${name}: ${total}.`, ro: `Niciuna dintre primele ${read} ${roDe(read)}raportări citite ${where} nu privește ${name}; ${more}. Pe toată ${name}: ${total}.`, tr: `${where} okunan ilk ${read} bildirimden hiçbiri ${name} ile ilgili değil; ${more}. ${name} genelinde: ${total}.` });
+    return pick(language, { de: `Mindestens ${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where} (${more}), ${total} auf der gesamten ${name}.`, en: `At least ${n} ${n === 1 ? "traffic message" : "traffic messages"} ${where} (${more}), ${total} on the whole ${name}.`, ru: `Сообщений ${where}: не менее ${n} (${more}), на всей ${name}: ${total}.`, bg: `Съобщения ${where}: поне ${n} (${more}), по цялата ${name}: ${total}.`, uk: `Повідомлень ${where}: щонайменше ${n} (${more}), на всій ${name}: ${total}.`, ro: `Cel puțin ${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`} ${where} (${more}), ${total} pe toată ${name}.`, tr: `${where} en az ${n} bildirim (${more}), ${name} genelinde ${total}.` });
   }
-  return pick(language, { de: `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${name}.`, en: `${n} ${n === 1 ? "report" : "reports"} ${where}, ${total} on the whole ${name}.`, ru: `Сообщений ${where}: ${n}, на всей ${name}: ${total}.`, bg: `${n} ${n === 1 ? "съобщение" : "съобщения"} ${where}, ${total} по цялата ${name}.`, uk: `Повідомлень ${where}: ${n}, на всій ${name}: ${total}.`, ro: `${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`} ${where}, ${total} pe toată ${name}.`, tr: `${where} ${n} bildirim, ${name} genelinde ${total}.` });
+  return pick(language, { de: `${n} ${n === 1 ? "Meldung" : "Meldungen"} ${where}, ${total} auf der gesamten ${name}.`, en: `${n} ${n === 1 ? "traffic message" : "traffic messages"} ${where}, ${total} on the whole ${name}.`, ru: `Сообщений ${where}: ${n}, на всей ${name}: ${total}.`, bg: `${n} ${n === 1 ? "съобщение" : "съобщения"} ${where}, ${total} по цялата ${name}.`, uk: `Повідомлень ${where}: ${n}, на всій ${name}: ${total}.`, ro: `${n} ${n === 1 ? "raportare" : `${roDe(n)}raportări`} ${where}, ${total} pe toată ${name}.`, tr: `${where} ${n} bildirim, ${name} genelinde ${total}.` });
 }
 
 /** How many entries an Autobahn answer lists where no limit is asked (the schema's default). */
@@ -1358,7 +1384,7 @@ function autobahnBody(d: T.RoadConditionsData, read: readonly T.RoadSituation[],
 /** A road with more entries than one read holds, whose dangers beyond it could not be read. */
 function dangersUnreadLine(language: Language): string {
   return pick(language, {
-    de: "Weitere Gefahren- und Unfallmeldungen konnten gerade nicht gelesen werden.", en: "Further hazard and accident reports could not be read just now.",
+    de: "Weitere Gefahren- und Unfallmeldungen konnten gerade nicht gelesen werden.", en: "Further traffic messages on hazards and accidents could not be read just now.",
     ru: "Другие сообщения об опасностях и авариях сейчас прочитать не удалось.", bg: "Други съобщения за опасности и катастрофи не можаха да бъдат прочетени в момента.",
     uk: "Інші повідомлення про небезпеки та аварії зараз прочитати не вдалося.", ro: "Alte raportări de pericole și accidente nu au putut fi citite acum.",
     tr: "Diğer tehlike ve kaza bildirimleri şu anda okunamadı.",
@@ -1395,7 +1421,7 @@ function roadUnlisted(road: string, n: number, more: boolean, language: Language
   const least = !more ? "" : pick(language, { de: "mindestens ", en: "at least ", ru: "не менее ", bg: "поне ", uk: "щонайменше ", ro: "cel puțin ", tr: "en az " });
   return pick(language, {
     de: `… ${least}${n} weitere ${n === 1 ? "Meldung" : "Meldungen"} zur ${road}, hier nicht gelistet; eine Frage nur zur ${road} zeigt mehr.`,
-    en: `… ${least}${n} more ${n === 1 ? "report" : "reports"} on the ${road}, not listed here; a question about the ${road} alone shows more.`,
+    en: `… ${least}${n} more ${n === 1 ? "traffic message" : "traffic messages"} on the ${road}, not listed here; a question about the ${road} alone shows more.`,
     ru: `… ещё сообщений о ${road}, не перечисленных здесь: ${least}${n}; больше покажет вопрос только о ${road}.`,
     bg: `… още съобщения за ${road}, неизброени тук: ${least}${n}; повече показва въпрос само за ${road}.`,
     uk: `… ще повідомлень про ${road}, не перелічених тут: ${least}${n}; більше покаже запитання лише про ${road}.`,
@@ -1409,7 +1435,7 @@ function areaUnlisted(n: number, more: boolean, language: Language): string {
   const least = !more ? "" : pick(language, { de: "mindestens ", en: "at least ", ru: "не менее ", bg: "поне ", uk: "щонайменше ", ro: "cel puțin ", tr: "en az " });
   return pick(language, {
     de: `… ${least}${n} weitere ${n === 1 ? "Meldung" : "Meldungen"}, hier nicht gelistet; eine Frage zu einer einzelnen Autobahn zeigt mehr.`,
-    en: `… ${least}${n} more ${n === 1 ? "report" : "reports"}, not listed here; a question about one motorway shows more.`,
+    en: `… ${least}${n} more ${n === 1 ? "traffic message" : "traffic messages"}, not listed here; a question about one motorway shows more.`,
     ru: `… ещё сообщений, не перечисленных здесь: ${least}${n}; больше покажет вопрос об одной автомагистрали.`,
     bg: `… още съобщения, неизброени тук: ${least}${n}; повече показва въпрос за една автомагистрала.`,
     uk: `… ще повідомлень, не перелічених тут: ${least}${n}; більше покаже запитання про одну автомагістраль.`,
@@ -1651,7 +1677,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
 /** The entries an Autobahn answer lists, as structured rows (the text's lines, in the text's order). */
 function trafficEntries(rows: readonly T.RoadSituation[], language: Language): Record<string, unknown>[] {
   return rows.map((x) => ({
-    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language),
+    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, ...municipalityData(x), headline: structuredHeadline(x, language), ...headlineMark(x, language),
     delayMinutes: x.delayMin, lengthM: x.lengthM, ...(x.positionApproximate === true ? { positionApproximate: true } : {}), from: x.validity.from, until: x.validity.until, ...phaseData(x),
   }));
 }
@@ -1854,8 +1880,8 @@ function unreadWords(language: Language): string {
 /** An area read to its bound, not to its end: how much was read, and that the asked road may have further reports. */
 function unreadLine(read: number, none: boolean, language: Language): string {
   const more = unreadWords(language);
-  if (none) return pick(language, { de: `Unter den ersten ${read} gelesenen Meldungen der Gegend ist keine zu dieser Straße; ${more}. Ob zu ihr eine vorliegt, ist damit offen.`, en: `None of the first ${read} reports read in the area is on this road; ${more}. Whether it has one is therefore not known.`, ru: `Среди первых ${read} прочитанных сообщений района нет ни одного об этой дороге; ${more}. Есть ли о ней сообщение, поэтому неизвестно.`, bg: `Сред първите ${read} прочетени съобщения в района няма нито едно за този път; ${more}. Затова не е известно дали за него има съобщение.`, uk: `Серед перших ${read} прочитаних повідомлень району немає жодного про цю дорогу; ${more}. Тому невідомо, чи є про неї повідомлення.`, ro: `Niciuna dintre primele ${read} ${roDe(read)}raportări citite din zonă nu privește acest drum; ${more}. Prin urmare nu se știe dacă există una despre el.`, tr: `Bölgede okunan ilk ${read} bildirimden hiçbiri bu yolla ilgili değil; ${more}. Bu nedenle bu yol için bildirim olup olmadığı bilinmiyor.` });
-  return pick(language, { de: `Nicht alle Meldungen der Gegend wurden gelesen, nur die ersten ${read}; ${more}, auch zu dieser Straße kann es weitere geben.`, en: `Not every report in the area was read, only the first ${read}; ${more}, and this road may have further ones.`, ru: `Прочитаны не все сообщения района, только первые ${read}; ${more}, и об этой дороге могут быть ещё.`, bg: `Не всички съобщения в района са прочетени, само първите ${read}; ${more}, и за този път може да има още.`, uk: `Прочитано не всі повідомлення району, лише перші ${read}; ${more}, і про цю дорогу можуть бути ще.`, ro: `Nu s-au citit toate raportările din zonă, doar primele ${read}; ${more}, și despre acest drum pot exista altele.`, tr: `Bölgedeki bildirimlerin tümü okunmadı, yalnızca ilk ${read} tanesi; ${more}, bu yol için de başkaları olabilir.` });
+  if (none) return pick(language, { de: `Unter den ersten ${read} gelesenen Meldungen der Gegend ist keine zu dieser Straße; ${more}. Ob zu ihr eine vorliegt, ist damit offen.`, en: `None of the first ${read} traffic messages read in the area is on this road; ${more}. Whether it has one is therefore not known.`, ru: `Среди первых ${read} прочитанных сообщений района нет ни одного об этой дороге; ${more}. Есть ли о ней сообщение, поэтому неизвестно.`, bg: `Сред първите ${read} прочетени съобщения в района няма нито едно за този път; ${more}. Затова не е известно дали за него има съобщение.`, uk: `Серед перших ${read} прочитаних повідомлень району немає жодного про цю дорогу; ${more}. Тому невідомо, чи є про неї повідомлення.`, ro: `Niciuna dintre primele ${read} ${roDe(read)}raportări citite din zonă nu privește acest drum; ${more}. Prin urmare nu se știe dacă există una despre el.`, tr: `Bölgede okunan ilk ${read} bildirimden hiçbiri bu yolla ilgili değil; ${more}. Bu nedenle bu yol için bildirim olup olmadığı bilinmiyor.` });
+  return pick(language, { de: `Nicht alle Meldungen der Gegend wurden gelesen, nur die ersten ${read}; ${more}, auch zu dieser Straße kann es weitere geben.`, en: `Not every traffic message in the area was read, only the first ${read}; ${more}, and this road may have further ones.`, ru: `Прочитаны не все сообщения района, только первые ${read}; ${more}, и об этой дороге могут быть ещё.`, bg: `Не всички съобщения в района са прочетени, само първите ${read}; ${more}, и за този път може да има още.`, uk: `Прочитано не всі повідомлення району, лише перші ${read}; ${more}, і про цю дорогу можуть бути ще.`, ro: `Nu s-au citit toate raportările din zonă, doar primele ${read}; ${more}, și despre acest drum pot exista altele.`, tr: `Bölgedeki bildirimlerin tümü okunmadı, yalnızca ilk ${read} tanesi; ${more}, bu yol için de başkaları olabilir.` });
 }
 
 /** Over the nearest entries of a place that its list, the gravest first, does not hold. */
@@ -1865,7 +1891,7 @@ function nearestHead(language: Language): string {
 
 /** The entries around a place that the answer does not name. */
 function unlistedHere(n: number, language: Language): string {
-  return pick(language, { de: `… ${n} weitere ${n === 1 ? "Meldung" : "Meldungen"} im Umkreis, hier nicht gelistet.`, en: `… ${n} more ${n === 1 ? "report" : "reports"} within the radius, not listed here.`, ru: `… ещё сообщений в этом радиусе, не перечисленных здесь: ${n}.`, bg: `… още съобщения в този радиус, неизброени тук: ${n}.`, uk: `… ще повідомлень у цьому радіусі, не перелічених тут: ${n}.`, ro: `… alte raportări pe această rază, nelistate aici: ${n}.`, tr: `… bu yarıçap içinde ${n} bildirim daha var, burada listelenmedi.` });
+  return pick(language, { de: `… ${n} weitere ${n === 1 ? "Meldung" : "Meldungen"} im Umkreis, hier nicht gelistet.`, en: `… ${n} more ${n === 1 ? "traffic message" : "traffic messages"} within the radius, not listed here.`, ru: `… ещё сообщений в этом радиусе, не перечисленных здесь: ${n}.`, bg: `… още съобщения в този радиус, неизброени тук: ${n}.`, uk: `… ще повідомлень у цьому радіусі, не перелічених тут: ${n}.`, ro: `… alte raportări pe această rază, nelistate aici: ${n}.`, tr: `… bu yarıçap içinde ${n} bildirim daha var, burada listelenmedi.` });
 }
 
 /** A place's area read to its bound: the API gives the gravest first, so a minor entry close by may be among the unread. */
@@ -1881,7 +1907,7 @@ function unreadHere(read: number, language: Language): string {
 
 /** The asked road's entries that `limit` keeps off the list. */
 function unlistedLine(n: number, language: Language): string {
-  return pick(language, { de: `… ${n} weitere ${n === 1 ? "Meldung" : "Meldungen"} zu dieser Straße, hier nicht gelistet.`, en: `… ${n} more ${n === 1 ? "report" : "reports"} on this road, not listed here.`, ru: `… ещё сообщений об этой дороге, не перечисленных здесь: ${n}.`, bg: `… още съобщения за този път, неизброени тук: ${n}.`, uk: `… ще повідомлень про цю дорогу, не перелічених тут: ${n}.`, ro: `… alte raportări despre acest drum, nelistate aici: ${n}.`, tr: `… bu yolla ilgili ${n} bildirim daha var, burada listelenmedi.` });
+  return pick(language, { de: `… ${n} weitere ${n === 1 ? "Meldung" : "Meldungen"} zu dieser Straße, hier nicht gelistet.`, en: `… ${n} more ${n === 1 ? "traffic message" : "traffic messages"} on this road, not listed here.`, ru: `… ещё сообщений об этой дороге, не перечисленных здесь: ${n}.`, bg: `… още съобщения за този път, неизброени тук: ${n}.`, uk: `… ще повідомлень про цю дорогу, не перелічених тут: ${n}.`, ro: `… alte raportări despre acest drum, nelistate aici: ${n}.`, tr: `… bu yolla ilgili ${n} bildirim daha var, burada listelenmedi.` });
 }
 
 const checkRoadStatus: Handler = async (args, ctx) => {
@@ -1983,7 +2009,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
-  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: nearestM(x) ?? null, ...(x.positionApproximate === true ? { positionApproximate: true } : {}), from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
+  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, ...municipalityData(x), headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: nearestM(x) ?? null, ...(x.positionApproximate === true ? { positionApproximate: true } : {}), from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
 }
 
 /** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */
@@ -3199,7 +3225,7 @@ const CHARGER_RADIUS_KM = 10;
 
 /** A site a charger watch can wait on: its place reports a live status (find_charging_station's "Site id" rule), else its record does. */
 function chargerLive(s: T.ChargingSite): boolean {
-  return s.place === undefined ? s.summary.availableNow !== null : s.place.status !== null && !s.place.sourceEnded;
+  return s.place === undefined ? s.summary.availableNow !== null : canBeWatched(s.place);
 }
 
 /**
