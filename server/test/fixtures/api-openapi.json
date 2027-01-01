@@ -1,7 +1,7 @@
 {
   "x-source": {
     "comment": "From the viafrei-api repository, api/openapi.json at the release tag v2.42.0: the operations the server asks and what they refer to (scripts/contract-fixture.mjs). The last part of a junction id has three digits here, not four or five: scripts/check-leaks.mjs takes such a number for a port; a host it does not allow is alpha.example here.",
-    "commit": "36f6a17c185df65189925513eee870389074b6e5"
+    "commit": "2a8ff3f05219d094e043bd1d33bfde59c67de535"
   },
   "components": {
     "headers": {
