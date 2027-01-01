@@ -338,12 +338,12 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   });
   const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""}${alsoNamed(d, language)} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
   const beyond = beyondTimetable(r.data.window, stopName(r.data.station, language, "station"), r.data.departures, false, new Date(), language);
-  const board = rows.length === 0 ? `${stopName(r.data.station, language, "station")}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
+  const board = rows.length === 0 ? `${stopName(r.data.station, language, "station")}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${stopName(r.data.station, language, "station")}:`, ...rows].join("\n");
   const body = beyond === undefined ? board : rows.length === 0 && noTimetable(r.data.window) ? beyond : `${beyond}\n${board}`;
   const categories = strs(args["categories"]);
   return toolResult(body, [found, r.meta], language, {
     structured: {
-      station: r.data.station.name, evaNo: null, evaNos: [], windowMin: num(args["duration_min"]) ?? 60, ...(categories === undefined ? {} : { categories: [...categories] }),
+      station: ownName(r.data.station), evaNo: null, evaNos: [], windowMin: num(args["duration_min"]) ?? 60, ...(categories === undefined ? {} : { categories: [...categories] }),
       departures: r.data.departures.map((d) => ({
         line: d.line ?? d.category, category: d.category, destination: d.destination, plannedAt: d.plannedAt, expectedAt: d.expectedAt, delayMin: d.delayMin,
         platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }),

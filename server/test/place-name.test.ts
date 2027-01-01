@@ -244,7 +244,9 @@ describe("stops, stations and sites without a name", () => {
     expect((r.structuredContent!["stations"] as Row[])[0]).toMatchObject({ name: null, label: "Shared-bike station, Stadtrad" });
   });
   it("a stop without a name is never the one a name asks for; offered, it has its stop_id", async () => {
-    const { text } = await ask("describe_station", { station: "Musterstadt" }, { listStations: coming("listStations", (a) => { a.data = [station(null)]; }), resolvePlace: answerOf("resolvePlace", (a) => { a.data = null; a.meta.unresolved = "not_found"; a.meta.suggestions = []; }) });
-    expect(text).toMatch(/1\. Stop, name unknown — [^\n]* — stop_id /u);
+    const offer = async (o: Row) => (await ask("describe_station", { station: "Musterstadt" }, { listStations: coming("listStations", (a) => { a.data = [{ ...station(null), ...o }]; }), resolvePlace: answerOf("resolvePlace", (a) => { a.data = null; a.meta.unresolved = "not_found"; a.meta.suggestions = []; }) })).text;
+    const text = await offer({ eva: "8000105", evaNumbers: ["8000105"] });
+    expect(text).toMatch(/1\. Station, name unknown — [^\n]* — stop_id /u);
+    expect(await offer({ eva: null, evaNumbers: [] })).toMatch(/1\. Stop, name unknown — /u);
   });
 });

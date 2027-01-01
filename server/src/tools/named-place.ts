@@ -268,7 +268,7 @@ function landOf(p: T.SuggestedPlace, language: Language): string | null {
   return LAENDER()[(p.districtCode ?? "").slice(0, 2)]?.[language] ?? null;
 }
 
-type Offerable = Pick<T.SuggestedPlace, "name" | "kind" | "poi">;
+type Offerable = Pick<Offered, "name" | "kind" | "poi" | "evaNo">;
 const callable = (p: Offerable): T.Poi | { name: string | null } => ({ ...p.poi, name: p.name });
 /** What a place offered is, for one without a name: the place of interest's own kind, else the kind of the search. */
 function naming(p: Offerable, language: Language): Naming {
@@ -281,7 +281,7 @@ export function offerName(p: Offerable, language: Language): { name: string | nu
   const name = ownName(p);
   return name === null ? { name, label: called(p, language) } : { name };
 }
-const called = (p: Offerable, language: Language): string => (p.kind === "stop" && p.poi == null ? stopName(p, language) : placeName(callable(p), naming(p, language), language));
+const called = (p: Offerable, language: Language): string => (p.kind === "stop" && p.poi == null ? stopName(p, language, p.evaNo == null ? "stop" : "station") : placeName(callable(p), naming(p, language), language));
 
 /** "Wienhausen — town, Lower Saxony, 52.58000, 10.18000"; the Land not twice where the name says it already. */
 function offerLine(p: Offered, language: Language): string {
