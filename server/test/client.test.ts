@@ -144,7 +144,7 @@ describe("ApiClient", () => {
   it("the contract fixture is of releases no newer than the one api.pin names, or of a named API pull request head", () => {
     const pin = /^api_version=(\d+\.\d+\.\d+)$/m.exec(readFileSync(new URL("../api.pin", import.meta.url), "utf8"))?.[1];
     const spec = JSON.parse(readFileSync(new URL("./fixtures/api-openapi.json", import.meta.url), "utf8")) as { "x-source": { comment: string; commit: string } };
-    expect(pin).toBe("2.40.0");
+    expect(pin).toBe("2.42.0");
     const { comment, commit } = spec["x-source"];
     const order = (v: string): number => v.split(".").reduce((n, x) => n * 1_000 + Number(x), 0);
     const parts = [...comment.matchAll(/at the release tag v(\d+\.\d+\.\d+)/gu)].map((m) => order(m[1]!));

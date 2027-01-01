@@ -1,7 +1,7 @@
 {
  "x-source": {
-  "comment": "Every closed list in the answers the server reads, from the viafrei-api repository, api/openapi.json at the release tag v2.40.0, by scripts/closed-lists.mjs.",
-  "release": "2.40.0"
+  "comment": "Every closed list in the answers the server reads, from the viafrei-api repository, api/openapi.json at the release tag v2.42.0, by scripts/closed-lists.mjs.",
+  "release": "2.42.0"
  },
  "lists": {
   "AreaPunctuality.level": [

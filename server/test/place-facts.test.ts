@@ -379,13 +379,13 @@ describe("golden prompts, a place of each group of kinds", () => {
     expect((before.r.structuredContent!["results"] as Row[])[0]).not.toHaveProperty("openingState");
   });
   const nearby = (change: (d: Row) => void): Answer => answerOf("listNearby", (a) => { a.data = {}; change(a.data as Row); });
-  const need = (group: string, o: Row = {}): Row => { const { category, kind, name, row } = PLACES[group]!; return { street: null, houseNo: null, distanceM: 320, sourceFamily: "osm", ...point(row), kind: `${category}=${kind}`, name: name ?? "Ort", ...o }; };
+  const need = (group: string, o: Row = {}): Row => { const { category, kind, name, row } = PLACES[group]!; return { nearStreet: null, street: null, houseNo: null, distanceM: 320, sourceFamily: "osm", ...point(row), kind: `${category}=${kind}`, name: name ?? "Ort", ...o }; };
   it("find_nearby: everyday places, car parks without a name, filling and charging stations", async () => {
     const answer = nearby((d) => {
       d["needs"] = [{ need: "groceries", radiusM: 1000, widened: false, places: [need("shop")], total: 1 }, { need: "food", radiusM: 1000, widened: false, places: [need("food"), need("food", { name: "Zur Post", ...NOTHING })], total: 2 }];
       d["osmParking"] = [osmPark({ ...PLACES["carPark"]!.row, whoMayPark: ["public"] })];
       d["osmParkingTotal"] = 1;
-      d["osmFuel"] = [{ ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS }];
+      d["osmFuel"] = [{ nearStreet: null, ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS }];
       d["charging"] = [{ ...(answerOf("listChargingOptions").data as Row[])[0], ...Object.fromEntries(Object.entries(PLACES["charging"]!.row).filter(([k]) => !["fee", "maxStay", "capacityTotal", "capacityDisabled", "cuisine", "brand", "operator"].includes(k))) }];
     });
     const said: string[] = [];
@@ -416,7 +416,7 @@ describe("golden prompts, a place of each group of kinds", () => {
     expect((r.structuredContent!["sites"] as Row[])[0]).toMatchObject({ payment: { accepted: ["app", "fuel_cards"] }, moreFacts: { covered: "yes" } });
   });
   it("find_fuel_station and find_cheapest_fuel: the mapped stations without a price", async () => {
-    const station = { ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS };
+    const station = { nearStreet: null, ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS };
     const answer = answerOf("listFuelOptions", (a) => { (a as unknown as Row)["osmWithoutPrice"] = [station]; });
     for (const [tool, args] of [["find_fuel_station", AT], ["find_cheapest_fuel", { ...AT, fuel: "e10" }]] as const) {
       const { text, r } = await ask(tool, args, { listFuelOptions: answer });
@@ -425,7 +425,7 @@ describe("golden prompts, a place of each group of kinds", () => {
     }
   });
   it("no station has a price: the mapped ones are said all the same", async () => {
-    const station = { ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS };
+    const station = { nearStreet: null, ...point(PLACES["fuel"]!.row), name: "Tank am Ring", distanceM: 900, sourceFamily: "osm", address: NO_ADDRESS };
     const answer = answerOf("listFuelOptions", (a) => { a.data = []; (a as unknown as Row)["osmWithoutPrice"] = [station]; });
     for (const [tool, args] of [["find_fuel_station", AT], ["find_cheapest_fuel", { ...AT, fuel: "e10" }]] as const) {
       const { text, r } = await ask(tool, args, { listFuelOptions: answer });
@@ -450,8 +450,7 @@ describe("golden prompts, a place of each group of kinds", () => {
   });
   const object = (group: string, o: Row = {}): Row => {
     const { category, kind, name, row } = PLACES[group]!;
-    const { nearStreet: _, brand: __, operator: ___, ...facts } = row;
-    return { name: name ?? "Parkhaus Mitte", alsoNamed: [], kinds: [`${category}=${kind}`], distanceM: 0, ownAddress: true, sourceFamily: "osm", location: AT, whoMayPark: null, forVehicles: null, ruleStatedBy: null, hasSeveralRules: false, ...facts, ...o };
+    return { nearStreet: null, brand: null, operator: null, name: name ?? "Parkhaus Mitte", alsoNamed: [], kinds: [`${category}=${kind}`], distanceM: 0, ownAddress: true, sourceFamily: "osm", location: AT, whoMayPark: null, forVehicles: null, ruleStatedBy: null, hasSeveralRules: false, ...row, ...o };
   };
   const address = (objects: Row[]): Answer => answerOf("listAddresses", (a) => { a.data.addresses = [{ ...a.data.addresses[0], objects }]; });
   it("find_address: what stands there, a car park with its rule, several rules said as such", async () => {

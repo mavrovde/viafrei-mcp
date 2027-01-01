@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes test/fixtures/api-openapi.json from the API's own document (api/openapi.json at the release api.pin names):
 // the operations of test/fixtures/api-requests.json, which are those the server asks, with the schemas, parameters and
-// answers they refer to. Usage: node scripts/contract-fixture.mjs <openapi.json of that release> <its commit>. By hand, with api.pin.
+// answers they refer to; and that file anew, their request side alone. Usage: node scripts/contract-fixture.mjs <openapi.json of that release> <its commit>. By hand, with api.pin.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const [source, commit] = process.argv.slice(2);
@@ -42,4 +42,19 @@ const text = JSON.stringify({ "x-source": { comment, commit }, ...api, paths, co
   .replace(/\b(\d\d:\d:)10(5\d\d)\b/gu, "$1$2").replace(/\b(\d\d:\d:1)0(0\d)\b/gu, "$1$2")
   .replace(/(?<=https?:\/\/)[\w.-]+/gu, (host) => (allowed.has(host) ? host : "alpha.example"));
 writeFileSync(at("api-openapi.json"), `${text}\n`);
+// The request side: parameters and bodies with what they refer to, without a text or an example.
+const plain = (node) => (Array.isArray(node) ? node.map(plain) : node === null || typeof node !== "object" ? node
+  : Object.fromEntries(Object.entries(node).filter(([k, v]) => k !== "example" && k !== "examples" && !(typeof v === "string" && (k === "description" || k === "title"))).map(([k, v]) => [k, plain(v)]).sort(([a], [b]) => (a < b ? -1 : 1))));
+const requests = Object.fromEntries(Object.entries(paths).map(([path, item]) => [path, Object.fromEntries(Object.entries(item).filter(([, op]) => op.operationId !== undefined).map(([method, op]) => [method, {
+  operationId: op.operationId,
+  parameters: [...(item.parameters ?? []), ...(op.parameters ?? [])].map((p) => plain(p.$ref === undefined ? p : api.components.parameters[p.$ref.split("/").pop()])),
+  ...(op.requestBody === undefined ? {} : { requestBody: plain(op.requestBody) }),
+}]))]));
+used.clear();
+follow(requests);
+const held = JSON.parse(readFileSync(at("api-requests.json"), "utf8"));
+writeFileSync(at("api-requests.json"), `${JSON.stringify({
+  ...held, "x-source": { comment: held["x-source"].comment.replace(/v\d+\.\d+\.\d+/u, `v${pin}`) }, paths: requests,
+  components: { schemas: Object.fromEntries([...used].map((ref) => ref.split("/")[1]).map((name) => [name, plain(api.components.schemas[name])])) },
+}, null, 1)}\n`);
 console.log(`${asked.size} operations`);
