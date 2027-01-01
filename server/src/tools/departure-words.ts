@@ -82,24 +82,46 @@ const platformWord = (mode: Mode, language: Language): string => {
   return pick(language, { de: rails ? "Gleis" : "Steig", en: rails ? "platform" : "stand", ru: rails ? "путь" : "посадочная площадка", bg: rails ? "коловоз" : "перон", uk: rails ? "колія" : "посадковий майданчик", ro: rails ? "linia" : "peronul", tr: rails ? "peron" : "durak yeri" });
 };
 
-/**
- * A long-distance trip's train number without DELFI's zero padding, after its kind where the timetable names it ("ICE
- * 592"), else the line. A line that is a number alone ("27") names no kind: the number then stands as a long-distance
- * train's (lineLabel).
- */
-function lineShown(d: T.Departure): string {
-  const t = d.trainNumber?.trim() ?? "";
-  const n = /^\d+$/u.test(t) ? t.replace(/^0+/u, "") : t;
-  if (n !== "" && (d.routeType === 101 || d.routeType === 102)) {
-    const kind = [d.category, d.line].map((x) => /^(?:ICE|IC|ECE|EC|RJX|RJ|NJ|EN|FLX|TGV)(?!\p{L})/u.exec((x ?? "").trim())?.[0]).find((x) => x !== undefined);
-    // A number that brings its own letters ("ICE 592") says the kind itself.
-    return kind === undefined || !/^\d+$/u.test(n) ? n : `${kind} ${n}`;
-  }
-  return d.line ?? d.category ?? "";
+/** What a row says of its train; a board of the railway gives no mode and no route type, its rows are all trains. */
+type Named = Pick<T.Departure, "line"> & Partial<Pick<T.Departure, "category" | "mode" | "routeType" | "trainNumber">>;
+
+const isLongDistance = (d: Named): boolean => d.routeType === 101 || d.routeType === 102;
+
+/** A long-distance trip's train number, without DELFI's zero padding; "" for every other. */
+function longDistanceNumber(d: Named): string {
+  const n = isLongDistance(d) ? d.trainNumber?.trim() ?? "" : "";
+  return /^\d+$/u.test(n) ? n.replace(/^0+/u, "") : n;
 }
 
-/** A replacement stop named by a code says it is one (today's shownDestination). */
-function shownDestination(name: string, language: Language): string {
+/**
+ * A train by its kind and number ("ICE 377"): the kind is the API's category, which names no kind it does not know, else
+ * the one a long-distance line brings ("IC 2"). Undefined where the row does not give both.
+ */
+export function trainName(d: Named): string | undefined {
+  const long = longDistanceNumber(d);
+  // A number that brings its own letters ("ICE 592") says the kind itself.
+  if (long !== "" && !/^\d+$/u.test(long)) return long;
+  const number = long !== "" ? long : (d.line ?? "").trim();
+  const kind = /^\p{L}+$/u.exec((d.category ?? "").trim())?.[0] ?? (long === "" ? undefined : /^(?:ICE|IC|ECE|EC|RJX|RJ|NJ|EN|FLX|TGV)(?!\p{L})/u.exec((d.line ?? "").trim())?.[0]);
+  const train = d.mode === undefined || modeOf(d.mode) === "rail";
+  return train && kind !== undefined && /^\d+$/u.test(number) ? `${kind} ${number}` : undefined;
+}
+
+/**
+ * A row's line: its train by name, else a long-distance trip's number, else the line. A line that is a number alone ("27")
+ * names no kind: the number then stands as a long-distance train's (lineLabel).
+ */
+function lineShown(d: T.Departure): string {
+  const number = longDistanceNumber(d);
+  return trainName(d) ?? (number !== "" ? number : d.line ?? d.category ?? "");
+}
+
+/** The word for a train whose line and number nobody gives. */
+export const trainWord = (language: Language): string => MODE_WORDS().rail[language];
+
+/** Where a departure goes; one that names no destination says so, and a replacement stop named by a code that it is one (today's shownDestination). */
+export function shownDestination(name: string | null, language: Language): string {
+  if (name === null || name.trim() === "") return pick(language, { de: "Ziel nicht angegeben", en: "destination not given", ru: `пункт назначения не указан`, bg: `крайната дестинация не е посочена`, uk: `пункт призначення не вказано`, ro: `destinație neindicată`, tr: `varış yeri belirtilmemiş` });
   if (!/^\s*Ersatz(?:\s+\d+)+\s*$/u.test(name)) return name;
   return pick(language, { de: `Ersatzhaltestelle „${name.trim()}“`, en: `replacement stop "${name.trim()}"`, ru: `замещающая остановка «${name.trim()}»`, bg: `заместваща спирка „${name.trim()}“`, uk: `тимчасова зупинка «${name.trim()}»`, ro: `stație înlocuitoare „${name.trim()}”`, tr: `geçici durak "${name.trim()}"` });
 }
@@ -136,9 +158,8 @@ export function alsoNamed(d: { otherNames?: readonly string[] }, language: Langu
 export function boardLine(d: T.Departure, live: boolean, now: Date, language: Language): string {
   const mode = modeOf(d.mode);
   const shown = lineShown(d);
-  const label = shown.trim() === "" ? modeWord(mode, d.routeType, language) : lineLabel(shown, mode, d.routeType, language);
-  const named = d.destination === null || d.destination.trim() === "" ? null : shownDestination(d.destination, language);
-  const head = `${timeBeside(d.plannedAt, now, language)} ${label}${alsoNamed(d, language)} → ${named ?? (pick(language, { de: "Ziel nicht angegeben", en: "destination not given", ru: `пункт назначения не указан`, bg: `не е посочена крайна спирка`, uk: `пункт призначення не вказано`, ro: `destinație neindicată`, tr: `varış yeri belirtilmemiş` }))}`;
+  const label = trainName(d) ?? (shown.trim() === "" ? modeWord(mode, d.routeType, language) : lineLabel(shown, mode, d.routeType, language));
+  const head = `${timeBeside(d.plannedAt, now, language)} ${label}${alsoNamed(d, language)} → ${shownDestination(d.destination, language)}`;
   const platform = d.platform === null || d.platform.trim() === "" ? null : d.platform.trim();
   const at = platform !== null ? `${head}, ${platformWord(mode, language)} ${platform}`
     : isReplacementRow(shown, mode, d.routeType) ? `${head}, ${pick(language, { de: "ab der Ersatzhaltestelle", en: "from the replacement bus stop", ru: `от замещающей остановки`, bg: `от заместващата спирка`, uk: `від тимчасової зупинки`, ro: `de la stația înlocuitoare`, tr: `geçici duraktan` })}` : head;

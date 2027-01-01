@@ -2655,7 +2655,7 @@ describe("stations", () => {
     expect(ops().sort()).toEqual(["getStationPage", "listStationFacilities", "listStations"]);
     expect(body(r)).toBe([
       "Schömpingbach Hbf", "Schleswig-Holstein · EVA 8001001", "",
-      "Lifts and escalators (As of 01:52):", "- Escalator (Platform 1): state unknown", "- Escalator (Platform 2): state unknown", "",
+      "Lifts and escalators (As of 01:52):", "- Escalator to platform 1: state unknown", "- Escalator to platform 2: state unknown", "",
       "Parking and charging:", "- Car parks and charging points nearby: find_parking or find_charging_station with lat 48.38815, lon 7.51821.",
     ].join("\n"));
     calls.length = 0;

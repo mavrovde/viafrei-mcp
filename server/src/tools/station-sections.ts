@@ -8,8 +8,8 @@ import { ownName } from "./place-name.js";
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
-import { alsoNamed, liveShareAlikeSubject, namesList } from "./departure-words.js";
-import { placeData, unitLabel } from "./facilities.js";
+import { alsoNamed, liveShareAlikeSubject, namesList, shownDestination, trainName } from "./departure-words.js";
+import { machineCalled, placeData, unitCalled } from "./facilities.js";
 import { alertHead } from "./transit-words.js";
 import { serviceLines } from "./station-services.js";
 import { byMachine, machineNote } from "./translations.js";
@@ -149,14 +149,21 @@ export function platformLabel(p: { readonly tracks: readonly string[]; readonly 
   return p.tracks.length > 0 ? `${W()[language].track} ${p.tracks.join("/")}` : (ownName(p) ?? W()[language].track);
 }
 
+/** A lift of the page as the units of a station are called (unitCalled). */
+const unitOf = (u: T.StationPageLift): T.UnitName => ({
+  position: u.description, ...(u.descriptionTranslation === undefined ? {} : { positionTranslation: u.descriptionTranslation }),
+  ...(u.place === undefined ? {} : { place: u.place }), ...(u.placeTranslation === undefined ? {} : { placeTranslation: u.placeTranslation }),
+});
+
 /** Today's liftLabel: DB's German words on a German answer, else the kind and tracks, else DB's words (in English where the glossary finishes them, else quoted), "no location given" only where DB gives none. */
 export function liftLabel(u: T.StationPageLift, language: Language): string {
   const kinds: Readonly<Record<string, string>> = W()[language].kind;
   const kind = kinds[u.kind] ?? W()[language].kind.other;
-  if (language === "de" && u.description !== null && u.description !== "") return unitLabel(language, kind, u.description, undefined);
+  const described = u.description !== null && u.description !== "";
+  if (described && (language === "de" || u.place !== undefined)) return unitCalled(language, kind, unitOf(u));
   if (u.tracks.length > 0) return `${kind} (${W()[language].track} ${u.tracks.join("/")})`;
   // No tracks, but DB's position words: those translated, else in English where the glossary finishes them, else quoted.
-  if (u.description !== null && u.description !== "") return unitLabel(language, kind, u.description, u.descriptionTranslation);
+  if (described) return unitCalled(language, kind, unitOf(u));
   return `${kind} (${W()[language].noLocation})`;
 }
 
@@ -166,7 +173,7 @@ export function departureLine(r: T.StationPageDeparture, now: Date, language: La
   const state = r.cancelled ? w.cancelled : r.delayMin !== null && r.delayMin !== 0 ? `${r.delayMin > 0 ? "+" : ""}${String(r.delayMin)} min` : r.delayMin === 0 ? w.onTime : r.noForecast ? w.noForecast : w.plan;
   const platform = r.platform === null ? "" : `, ${w.track} ${r.platform}${r.plannedPlatform === null ? "" : ` (${w.instead} ${r.plannedPlatform})`}`;
   const line = `${r.replacementBus ? `${w.replacement} ` : ""}${r.line ?? ""}`.trim();
-  return `- ${standTime(r.planned, language, now)} ${line}${alsoNamed(r, language)}${r.destination === null ? "" : ` → ${r.destination}`}${platform}: ${state}`;
+  return `- ${standTime(r.planned, language, now)} ${line}${alsoNamed(r, language)} → ${shownDestination(r.destination, language)}${platform}: ${state}`;
 }
 
 /** A lamp's colour; one not known here as none. */
@@ -222,9 +229,9 @@ export function pageFromApi(page: NonNullable<T.ApiStationPage>, stationName: st
         const access = f?.steplessAccess;
         return f === undefined ? base : { ...base, platforms: f.platforms, blocked: f.blocked, steplessAccess: access === "yes" || access === "partial" || access === "no" || access === "unknown" ? access : null };
       }
-      case "lifts": return { ...base, units: (s.lifts ?? []).map((u) => ({ kind: u.kind, description: u.position, ...(u.positionTranslation === undefined ? {} : { descriptionTranslation: u.positionTranslation }), tracks: [], state: u.state, reason: null, resumeAt: null })) };
+      case "lifts": return { ...base, units: (s.lifts ?? []).map((u) => ({ kind: u.kind, description: u.position, ...(u.positionTranslation === undefined ? {} : { descriptionTranslation: u.positionTranslation }), ...(u.place === undefined ? {} : { place: u.place }), ...(u.placeTranslation === undefined ? {} : { placeTranslation: u.placeTranslation }), tracks: [], state: u.state, reason: null, resumeAt: null })) };
       case "platforms": return { ...base, platforms: (s.platforms?.stations ?? []).flatMap((st) => st.list.map((p) => ({ tracks: p.tracks, name: p.name, stepFree: p.stated ? p.facts.stepFree : "unknown", heightCm: p.heightCm }))) };
-      case "departures": return { ...base, rows: (s.departures ?? []).map((d) => ({ planned: d.plannedAt, line: d.line, destination: d.destination, platform: d.platform, plannedPlatform: d.platformChanged ? d.plannedPlatform : null, delayMin: d.delayMin, cancelled: d.cancelled, noForecast: d.noForecast, replacementBus: false, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }) })) };
+      case "departures": return { ...base, rows: (s.departures ?? []).map((d) => ({ planned: d.plannedAt, line: trainName(d) ?? d.line, destination: d.destination, platform: d.platform, plannedPlatform: d.platformChanged ? d.plannedPlatform : null, delayMin: d.delayMin, cancelled: d.cancelled, noForecast: d.noForecast, replacementBus: false, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }) })) };
       case "service_alerts": return { ...base, alerts: s.alerts ?? [] };
       case "parking_charging": {
         const { flags = [], location = null, ...services } = s.facilities ?? {};
@@ -241,7 +248,7 @@ export function stationData(page: NonNullable<T.StationPage>, language: Language
   const units = page.sections.flatMap((s) => (s.id === "lifts" ? s.units ?? [] : []));
   const services = page.sections.flatMap((s) => (s.id === "parking_charging" && s.services?.facilities !== undefined ? [s.services] : []))[0];
   if (units.length === 0 && services === undefined) return {};
-  return { structured: { ...(services === undefined ? {} : { services }), ...(units.length === 0 ? {} : { lifts: units.slice(0, LIST_SHOWN).map((u) => ({ kind: u.kind, ...placeData(language, u.description, u.descriptionTranslation), state: u.state })), moreLifts: units.length > LIST_SHOWN }) } };
+  return { structured: { ...(services === undefined ? {} : { services }), ...(units.length === 0 ? {} : { lifts: units.slice(0, LIST_SHOWN).map((u) => ({ kind: u.kind, ...placeData(language, unitOf(u)), state: u.state })), moreLifts: units.length > LIST_SHOWN }) } };
 }
 
 /** The page's sections in today's words, in the page's order. */
@@ -295,7 +302,7 @@ export function stationPageSectionsText(page: NonNullable<T.StationPage>, langua
           const extra = [u.reason === null ? null : `${w.reason}: ${u.reason}`, u.resumeAt === null ? null : `${w.back} ${standTime(u.resumeAt, language, now)}`].filter((x): x is string => x !== null);
           return `- ${liftLabel(u, language)}: ${wordOf<string>(w.state, u.state) ?? w.state.unknown}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
         };
-        out.push("", `${w.lifts}${dated(s.asOf, language, now)}:`, ...listed(units, liftLine, language), ...machineNote(units.slice(0, LIST_SHOWN).some((u) => u.description !== null && u.tracks.length === 0 && byMachine(u.descriptionTranslation, language)), language));
+        out.push("", `${w.lifts}${dated(s.asOf, language, now)}:`, ...listed(units, liftLine, language), ...machineNote(units.slice(0, LIST_SHOWN).some((u) => (u.place !== undefined || u.tracks.length === 0) && machineCalled(unitOf(u), language)), language));
         break;
       }
       case "platforms": {

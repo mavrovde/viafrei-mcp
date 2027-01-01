@@ -89,7 +89,7 @@ describe("the board, the alerts, parking", () => {
     expect(departureLine(dep({ delayMin: null }), NOW, "en")).toMatch(/: timetable only$/u);
     expect(departureLine(dep({ delayMin: null, noForecast: true }), NOW, "en")).toMatch(/: no delay figure$/u);
     expect(departureLine(dep({ platform: "2", plannedPlatform: "3" }), NOW, "de")).toBe("- 12:05 S11 → Dormagen, Gleis 2 (statt 3): pünktlich");
-    expect(departureLine(dep({ platform: null, destination: null, replacementBus: true, line: "S1" }), NOW, "en")).toBe("- 12:05 rail replacement S1: on time");
+    expect(departureLine(dep({ platform: null, destination: null, replacementBus: true, line: "S1" }), NOW, "en")).toBe("- 12:05 rail replacement S1 → destination not given: on time");
     expect(departureLine(dep({ line: null }), NOW, "en")).toBe("- 12:05  → Dormagen, Platform 11 B-C: on time");
     expect(text([sec("departures", { rows: [dep()] })])).toEqual(["", "Departures (As of 11:58):", "- 12:05 S11 → Dormagen, Platform 11 B-C: on time"]);
     expect(text([sec("departures", { rows: [] })])).toEqual([""]);
