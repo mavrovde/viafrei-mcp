@@ -49,11 +49,13 @@ const PLACES = [
 const STATIONS = [station("Paris (Bercy Seine)", 48.83532, 2.38052), station("Züricher Straße", 48.81043, 9.19991), station("Köln Hbf", 50.943, 6.958), station("Köln Süd", 50.927, 6.936), station("Köln-Geldernstr./Parkgürtel", 50.97, 6.95), station("S+U Alexanderplatz Bhf (Berlin)", 52.5216, 13.4115)];
 
 /** The API over that world: the station search lists what holds the text's first word, the alphabet first, or what stands near a point. */
-function world(abroad: readonly string[] = [], places: readonly T.PlaceItem[] = PLACES, stations: readonly T.Station[] = STATIONS): void {
+function world(abroad: readonly string[] = [], places: readonly T.PlaceItem[] = PLACES, stations: readonly T.Station[] = STATIONS, asWritten = false): void {
   gazetteer(places, abroad);
   mockServer.use(handlerFor("listStations", (url) => {
     const q = url.searchParams.get("q"), at = url.searchParams.get("at")?.split(",").map(Number), km = Number(url.searchParams.get("radius_m")) / 1000;
     const far = (s: T.Station): number => (at === undefined ? 0 : Math.hypot((s.location.lat - at[0]!) * 111, (s.location.lon - at[1]!) * 71));
+    // A search before API 2.42.0 finds no name whose words the text turns round.
+    if (asWritten && at === undefined && q !== null && /[\s,]/u.test(q)) return HttpResponse.json({ ...exampleOf<object>("listStations"), data: [] });
     const word = q === null ? "" : fold(q.split(/[\s,]+/u).at(-1)!);
     const data = stations.filter((s) => fold(s.name!).includes(word) && (url.searchParams.get("railway") === null || s.eva !== null) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name === b.name ? 0 : a.name! > b.name! ? 1 : -1) : far(a) - far(b)));
     return HttpResponse.json({ ...exampleOf<object>("listStations"), data: data.slice(0, Number(url.searchParams.get("limit") ?? 20)) });
@@ -197,14 +199,34 @@ describe("a station in words", () => {
     const tram = station("Köln Neumarkt", 50.936, 6.948, null), other = station("Neumarkt", 49.28, 11.46);
     /** The resolver of production on 2026-12-31: the town, whatever stands beside it. */
     const townOnly = (name = "Köln, Stadt"): void => mockServer.use(handlerFor("resolvePlace", () => HttpResponse.json({ data: { name, label: name, kind: "municipality", location: { lat: 50.938, lon: 6.957 }, districtCode: "05315000", state: null, kreis: null, alternatives: [] }, meta: exampleOf<{ meta: object }>("resolvePlace").meta })));
-    const of = async (tool: string, args: Record<string, unknown>, stations: readonly T.Station[]): Promise<CallToolResult> => {
-      world([], PLACES, stations);
+    const of = async (tool: string, args: Record<string, unknown>, stations: readonly T.Station[], asWritten = false): Promise<CallToolResult> => {
+      world([], PLACES, stations, asWritten);
       townOnly();
       calls.length = 0;
       return call(tool, { ...args, language: "en" });
     };
-    it.each(["Neumarkt Köln", "Neumarkt, Köln", "neumarkt koln"])("%s", async (stop) => {
+    it.each(["Neumarkt Köln", "Neumarkt, Köln", "neumarkt koln"])("%s: the stop whose name is these words turned round, with no question to the resolver", async (stop) => {
       await of("get_departures", { stop }, [...STATIONS, other, tram]);
+      expect(board()).toContain(encodeURIComponent("1:Köln Neumarkt"));
+      expect(calls.map((c) => c.operationId)).not.toContain("resolvePlace");
+    });
+    it("turned round at one gap, wherever it is, and no other order of the words", async () => {
+      const long = station("Bad Beispiel Alte Post", 50.9, 6.9, null);
+      await of("get_departures", { stop: "Alte Post, Bad Beispiel" }, [long]);
+      expect(board()).toContain(encodeURIComponent("1:Bad Beispiel Alte Post"));
+      await of("get_departures", { stop: "Post Alte Bad Beispiel" }, [long]);
+      expect(calls.map((c) => c.operationId)).toContain("resolvePlace");
+    });
+    it("the very name goes before one turned round; several turned round are asked about", async () => {
+      districts();
+      await of("get_departures", { stop: "Neumarkt Köln" }, [tram, station("Neumarkt Köln", 51.5, 7.5, null)]);
+      expect(board()).toContain(encodeURIComponent("1:Neumarkt Köln"));
+      const two = await of("get_departures", { stop: "Neumarkt Köln" }, [tram, station("Köln Neumarkt", 51.5, 7.5, null)]);
+      expect(textOf(two)).toMatch(/1\. Köln Neumarkt[^\n]*\n2\. Köln Neumarkt/u);
+      expect(board()).toBeUndefined();
+    });
+    it.each(["Neumarkt Köln", "Neumarkt, Köln", "neumarkt koln"])("%s, where the search does not turn a name round", async (stop) => {
+      await of("get_departures", { stop }, [...STATIONS, other, tram], true);
       expect(board()).toContain(encodeURIComponent("1:Köln Neumarkt"));
       const near = calls.find((c) => c.operationId === "listStations" && c.url.searchParams.has("at"))!.url.searchParams;
       expect([near.get("q")?.toLowerCase(), near.get("at"), near.get("radius_m")]).toEqual(["neumarkt", "50.938,6.957", "15000"]);
@@ -330,7 +352,7 @@ describe("a station in words", () => {
     });
     it("two of the name in the town are asked about; none of it leaves the question which station is meant", async () => {
       districts();
-      const two = await of("get_departures", { stop: "Neumarkt Köln" }, [tram, station("Neumarkt", 50.99, 6.99, null)]);
+      const two = await of("get_departures", { stop: "Neumarkt Köln" }, [tram, station("Neumarkt", 50.99, 6.99, null)], true);
       expect(textOf(two)).toMatch(/1\. (?:Köln )?Neumarkt[^\n]*\n2\. (?:Köln )?Neumarkt/u);
       expect(board()).toBeUndefined();
       const none = await of("check_station_facilities", { station: "Neumarkt Köln" }, [station("Köln Süd", 50.927, 6.936), station("Köln Neumarktstraße", 50.93, 6.95)]);

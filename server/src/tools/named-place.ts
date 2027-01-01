@@ -392,6 +392,12 @@ function bears(s: T.Station, name: string): boolean {
   return own !== null && stationFold(own) === stationFold(name);
 }
 
+/** Whether a station's name is the words asked, turned round at one gap: people say "Neumarkt Köln" or "Neumarkt, Köln", the register "Köln Neumarkt". */
+function bearsTurned(s: T.Station, name: string): boolean {
+  const own = stationFold(ownName(s) ?? ""), words = stationFold(name).split(" ");
+  return words.some((_, gap) => gap > 0 && [...words.slice(gap), ...words.slice(0, gap)].join(" ") === own);
+}
+
 /** The station that stands where the resolver says it does: of its very name, else the nearest whose name holds it. */
 async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContext): Promise<{ station: T.Station | undefined; meta: DataMeta }> {
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: name, at: atParam(at), radius_m: atStationM(), limit: 10, ...only });
@@ -504,7 +510,7 @@ async function stopsInTown(rests: readonly string[], town: { readonly at: LatLon
 /**
  * The station or stop a text names. The place resolver gives no station id and no EVA number, so the station search
  * gives the row. It lists every station whose name holds the text, those that begin with it first, so a row counts only
- * where it bears the very name asked, or stands where the resolver says the station named stands ("Munich Central",
+ * where it bears the very name asked, else its words turned round at one gap, or stands where the resolver says the station named stands ("Munich Central",
  * "Berlin, Alexanderplatz"). A name stops in several places bear is asked about ("Rathaus"); a town is answered at its
  * main station where it has one, else asked about.
  */
@@ -513,8 +519,8 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   if (onlyStationWords(q)) return { station: undefined, meta: NO_META, settled: true, refusal: stationOfNoTown(q, ctx.tool, ctx.language) };
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
-  const bearers = data.filter((s) => bears(s, q));
-  const borne = await ofBearers(q, bearers, meta, ctx);
+  const very = data.filter((s) => bears(s, q));
+  const borne = await ofBearers(q, very.length > 0 ? very : data.filter((s) => bearsTurned(s, q)), meta, ctx);
   if (borne !== undefined) return borne;
   const found = await lookUp(q, ctx);
   if (found.place === undefined) {
