@@ -205,17 +205,49 @@ describe("a station in words", () => {
       calls.length = 0;
       return call(tool, { ...args, language: "en" });
     };
-    it.each(["Neumarkt Köln", "Neumarkt, Köln", "neumarkt koln"])("%s: the stop whose name is these words turned round, with no question to the resolver", async (stop) => {
+    it.each(["Neumarkt Köln", "Neumarkt, Köln", "neumarkt koln"])("%s: the stop whose name is these words turned round", async (stop) => {
       await of("get_departures", { stop }, [...STATIONS, other, tram]);
       expect(board()).toContain(encodeURIComponent("1:Köln Neumarkt"));
-      expect(calls.map((c) => c.operationId)).not.toContain("resolvePlace");
+      expect(calls.map((c) => c.operationId)).toContain("resolvePlace");
+    });
+    /** The resolver reading any text as this one place, or as none for this reason. */
+    const reads = (place: { name: string; kind: string; lat: number; lon: number } | string): void => mockServer.use(handlerFor("resolvePlace", (url) => {
+      const own = typeof place === "object" && (url.searchParams.get("q") ?? "").toLowerCase() !== place.name.split(", ")[1]?.toLowerCase() ? place : undefined;
+      const named = typeof place === "string" ? null : own ?? { name: place.name.split(", ")[1]!, kind: "municipality", lat: place.lat, lon: place.lon };
+      const data = named === null ? null : { name: named.name, label: named.name, kind: named.kind, location: { lat: named.lat, lon: named.lon }, districtCode: "05315000", state: null, kreis: null, poi: null };
+      return HttpResponse.json({ data, meta: { generatedAt: "2026-12-31T12:00:00Z", language: "de", asOf: null, freshness: [], attribution: [], ...(data === null ? { unresolved: place } : {}) } });
+    }));
+    const ask = async (stop: string, stations: readonly T.Station[], place: Parameters<typeof reads>[0]): Promise<string> => {
+      world([], PLACES, stations);
+      reads(place);
+      calls.length = 0;
+      return textOf(await call("get_departures", { stop, language: "en" }));
+    };
+    const pool = station("Musterort, Bad", 50.9385, 6.957, null), coach = station("Bad Musterort ZOB", 50.94, 6.95, null);
+    it.each([["municipality", "Bad Musterort"], ["locality", "Bad Musterort"], ["municipality", "Bad Musterort, Stadt"]])("a %s the whole text names (%s) goes before a stop of its words turned round: asked, not taken", async (kind, name) => {
+      const said = await ask("Bad Musterort", [pool, coach], { name, kind, lat: 50.938, lon: 6.957 });
+      expect(board()).toBeUndefined();
+      expect(said).toContain('"Bad Musterort"');
+    });
+    it("nor where the resolver knows several of the whole name, one abroad, or a thing of it that stands elsewhere", async () => {
+      for (const place of ["ambiguous", "outside_germany", { name: "Bad Musterort", kind: "street", lat: 51.5, lon: 7.5 }]) {
+        await ask("Bad Musterort", [pool], place);
+        expect(board(), JSON.stringify(place)).toBeUndefined();
+      }
+    });
+    it("taken where the resolver knows nothing of the name, or names what stands at the stop, or the town behind the comma", async () => {
+      for (const place of ["not_found", { name: "Neumarkt", kind: "stop", lat: 50.9361, lon: 6.9481 }, { name: "Neumarkt, Köln", kind: "municipality", lat: 50.936, lon: 6.948 }]) {
+        await ask("Neumarkt, Köln", [tram], place);
+        expect(board(), JSON.stringify(place)).toContain(encodeURIComponent("1:Köln Neumarkt"));
+      }
     });
     it("turned round at one gap, wherever it is, and no other order of the words", async () => {
       const long = station("Bad Beispiel Alte Post", 50.9, 6.9, null);
-      await of("get_departures", { stop: "Alte Post, Bad Beispiel" }, [long]);
+      const town = { name: "Bad Beispiel", kind: "municipality", lat: 50.9, lon: 6.9 };
+      await ask("Alte Post, Bad Beispiel", [long], town);
       expect(board()).toContain(encodeURIComponent("1:Bad Beispiel Alte Post"));
-      await of("get_departures", { stop: "Post Alte Bad Beispiel" }, [long]);
-      expect(calls.map((c) => c.operationId)).toContain("resolvePlace");
+      await ask("Post Alte Bad Beispiel", [long], town);
+      expect(board()).toBeUndefined();
     });
     it("the very name goes before one turned round; several turned round are asked about", async () => {
       districts();
