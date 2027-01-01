@@ -171,7 +171,7 @@ describe("API 2.0.4's roadStatus, as prod sent it for the A7", () => {
     expect(text).toMatch(/^A7 near Seesen/u);
   });
   it("today's list without it", async () => {
-    expect((await run(null)).text.split("\n")[0]).toBe("A7: there is no report — which explicitly does not mean the road is clear.");
+    expect((await run(null)).text.split("\n")[0]).toBe("A7: there is no traffic message — which explicitly does not mean the road is clear.");
   });
 });
 

@@ -113,7 +113,7 @@ describe("describe_location: Gemeinde, junction, plaque source", () => {
     const j = { name: "München-Steinhausen", road: "A94", location: { lat: 48.1382874, lon: 11.6254465 }, from: "osm" as const };
     expect(junctionLines(j, 48.137, 11.575, "en")).toEqual(["- Junction: München-Steinhausen (A94) (3.7 km)"]);
     expect(junctionLines({ ...j, name: "Kreuz A94", road: "A94" }, 48.137, 11.575, "de")).toEqual(["- Autobahnkreuz/-dreieck: Kreuz A94 (3,7 km)"]);
-    expect(junctionLines({ ...j, road: null, from: "gazetteer" }, 48.137, 11.375, "en")).toEqual(["- Junction: München-Steinhausen (18.6 km)", "  The index holds only junctions named in recent traffic reports — a closer one may be missing."]);
+    expect(junctionLines({ ...j, road: null, from: "gazetteer" }, 48.137, 11.375, "en")).toEqual(["- Junction: München-Steinhausen (18.6 km)", "  The index holds only junctions named in recent traffic messages — a closer one may be missing."]);
     expect(junctionLines({ ...j, from: "gazetteer" }, 48.137, 11.575, "en")).toHaveLength(1);
     // An OpenStreetMap junction is where it is, however far.
     expect(junctionLines(j, 48.137, 11.375, "en")).toHaveLength(1);

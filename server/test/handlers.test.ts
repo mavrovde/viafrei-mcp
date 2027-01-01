@@ -126,7 +126,7 @@ describe("check_autobahn_traffic", () => {
     const r = await call("check_autobahn_traffic", { land: "saarland", kinds: ["roadworks"], limit: 1, language: "en" });
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/10/road-conditions"]);
     expect(query("listStateRoadConditions")).toEqual([{ kinds: "roadworks", road_class: "motorway", limit: "100", lang: "en" }]);
-    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 roadworks site or restriction.\ntraffic light yellow: traffic report.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
+    expect(body(r)).toBe("No jam reported.\nCounted, in force and planned: 1 roadworks site or restriction.\ntraffic light yellow: traffic message.\nOutside Saarland on the same roads, counted, not listed: A101 7.\n• Roadworks (Baustelle): A103, since 2026-03-29 21:33");
   });
 
   it("a position: the motorway conditions around it, the radius in metres", async () => {
@@ -181,7 +181,7 @@ describe("check_road_status", () => {
     const de = await call("check_road_status", { road: "L1025", place: "Lower Saxony", language: "de" });
     expect(body(de)).toBe("L1025 in Niedersachsen: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist.");
     const en = await call("check_road_status", { road: "L1025", place: "Lower Saxony", language: "en" });
-    expect(body(en)).toBe("L1025 in Lower Saxony: there is no report — which explicitly does not mean the road is clear.");
+    expect(body(en)).toBe("L1025 in Lower Saxony: there is no traffic message — which explicitly does not mean the road is clear.");
     expect(paths("listStateRoadConditions")).toEqual(["/v1/states/03/road-conditions", "/v1/states/03/road-conditions"]);
   });
 
@@ -198,7 +198,7 @@ describe("check_road_status", () => {
     const r = await call("check_road_status", { ...at, road: "b27", horizon_days: 2, language: "en" });
     expect(query("listRoadConditions")).toEqual([{ at: "52.52,13.405", radius_m: "5000", horizon_days: "2", limit: "100", road_class: "federal", lang: "en" }]);
     // The API's lamp reasons counted every road there: only the asked road's listed reports are known.
-    expect(body(r)).toBe("No jam among the listed reports. Searched within 5 km of 52.520, 13.405.\n- B 27: Baustelle · place not given");
+    expect(body(r)).toBe("No jam among the listed traffic messages. Searched within 5 km of 52.520, 13.405.\n- B 27: Baustelle · place not given");
   });
 
   it("no road at a position keeps every situation", async () => {
@@ -303,11 +303,11 @@ describe("check_road_status", () => {
       serve("getMotorwayConditions", roads([]));
       expect(body(await call("check_road_status", { road: "b 27", language }))).toBe(language === "de"
         ? "B27: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist."
-        : "B27: there is no report — which explicitly does not mean the road is clear.");
+        : "B27: there is no traffic message — which explicitly does not mean the road is clear.");
       serve("listRoadConditions", roads([]));
       expect(body(await call("check_road_status", { ...at, road: "s 177", language }))).toBe(language === "de"
         ? "S177 bei 52.520, 13.405: Es liegt keine Meldung vor — das heißt ausdrücklich nicht, dass die Straße frei ist. Gesucht im Umkreis von 5 km um 52.520, 13.405."
-        : "S177 near 52.520, 13.405: there is no report — which explicitly does not mean the road is clear. Searched within 5 km of 52.520, 13.405.");
+        : "S177 near 52.520, 13.405: there is no traffic message — which explicitly does not mean the road is clear. Searched within 5 km of 52.520, 13.405.");
     });
   }
 
@@ -344,7 +344,7 @@ describe("check_autobahn_traffic leads with the jams", () => {
   it("no jam is said, never left out; without the API's reasons only the listed reports are known; a jam's place falls back to its road position", async () => {
     expect((await lines([works], reasons(0)))[0]).toBe("A3 — Kein Stau gemeldet.");
     expect((await lines([works], reasons(0), "en"))[0]).toBe("A3 — No jam reported.");
-    expect((await lines([works], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+    expect((await lines([works], undefined, "en"))[0]).toBe("A3 — No jam among the listed traffic messages.");
     expect((await lines([works], undefined))[0]).toBe("A3 — Kein Stau unter den gelisteten Meldungen.");
     expect((await lines([jam({ position: { junctionFrom: "Deggendorf", junctionTo: "Hengersberg" }, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — 1 jam: A3 between Deggendorf and Hengersberg.");
     // A headline that is only the road's number says no place.
@@ -359,13 +359,13 @@ describe("check_autobahn_traffic leads with the jams", () => {
     // The jam block is proposed, not yet in the API contract: the headline reads it where it comes.
     const blocked = { ...hazard, headline: "Stau", subtitle: null, delayMin: null, jam: { lengthKm: 2, endText: null, endPlace: null, trend: null, usual: null, howLong: null } } as T.RoadSituation;
     expect(jamHeadline({ lampReason: null }, [blocked], "de")).toBe("1 Stau: A3 Ort nicht angegeben.");
-    expect((await lines([situation({ ...hazard, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
+    expect((await lines([situation({ ...hazard, delayMin: 0 })], undefined, "en"))[0]).toBe("A3 — No jam among the listed traffic messages.");
     // An accident or an unmapped message with a delay is one too; roadworks and a closure never are (#289 AC 6).
     for (const kind of ["accident", "other"] as const) expect((await lines([situation({ ...hazard, kind })], undefined, "en"))[0]).toBe("A3 — 1 jam: A3 AS Metten +15 min.");
     for (const kind of ["roadworks", "closure"] as const) {
       const own = situation({ ...hazard, kind, headline: kind === "roadworks" ? "Baustelle" : "Sperrung", delayMin: 8 });
-      expect((await lines([own], undefined, "en"))[0]).toBe("A3 — No jam among the listed reports.");
-      expect(jamHeadline({ lampReason: null }, [{ ...own, jam: blocked.jam } as T.RoadSituation], "en")).toBe("No jam among the listed reports.");
+      expect((await lines([own], undefined, "en"))[0]).toBe("A3 — No jam among the listed traffic messages.");
+      expect(jamHeadline({ lampReason: null }, [{ ...own, jam: blocked.jam } as T.RoadSituation], "en")).toBe("No jam among the listed traffic messages.");
     }
   });
   it("a jam the API's lamp names but this read does not list is said, not denied", async () => {
@@ -411,13 +411,13 @@ describe("check_autobahn_traffic with a place beside the road (#289 AC 7)", () =
     expect(l[1]).toBe("2 Meldungen im Umkreis von 20 km um Frankfurt, 41 auf der gesamten A3.");
     expect(l.filter((x) => x.startsWith("• ")).map((x) => (x.includes("Frankfurt-Süd") ? "near1" : x.includes("Offenbach") ? "near2" : x.includes("Altdorf") ? "far" : x))).toEqual(["near1", "near2", "far"]);
     expect(query("listRoadConditions")).toEqual([{ at: "50.1,8.7", radius_m: "20000", limit: "100", road_class: "motorway", lang: "de" }]);
-    expect((await ask("en", []))[1]).toBe("2 reports within 20 km of Frankfurt, 2 on the whole A3.");
+    expect((await ask("en", []))[1]).toBe("2 traffic messages within 20 km of Frankfurt, 2 on the whole A3.");
   });
   it("one report, and a position without a place's name", async () => {
     serve("getMotorwayConditions", roads([far]));
     serve("listRoadConditions", roads([near1]));
     const l = body(await call("check_autobahn_traffic", { roads: ["a 3"], lat: 50.1, lon: 8.7, language: "en" })).split("\n");
-    expect(l[1]).toBe("1 report within 25 km, 8 on the whole A3.");
+    expect(l[1]).toBe("1 traffic message within 25 km, 8 on the whole A3.");
     expect(l.filter((x) => x.startsWith("• "))).toHaveLength(2);
   });
   it("a place given by its name alone beside the roads is resolved, never refused as no place (prod 2026-11-30, corpus Q3)", async () => {

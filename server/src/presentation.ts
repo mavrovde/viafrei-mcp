@@ -467,7 +467,7 @@ function wholeEntries(body: string, language: Language): string {
 
 /** How many entries were left out because each is longer than a whole answer. */
 function leftOut(n: number, language: Language): string {
-  return pick(language, { de: `${n} ${n === 1 ? "Meldung" : "Meldungen"} zu lang, hier nicht gezeigt`, en: `${n} ${n === 1 ? "report" : "reports"} too long, not shown here`, ru: `слишком длинные сообщения, здесь не показаны: ${n}`, bg: `твърде дълги съобщения, не са показани тук: ${n}`, uk: `задовгі повідомлення, тут не показані: ${n}`, ro: `mesaje prea lungi, neafișate aici: ${n}`, tr: `${n} mesaj çok uzun, burada gösterilmiyor` });
+  return pick(language, { de: `${n} ${n === 1 ? "Meldung" : "Meldungen"} zu lang, hier nicht gezeigt`, en: `${n} ${n === 1 ? "traffic message" : "traffic messages"} too long, not shown here`, ru: `слишком длинные сообщения, здесь не показаны: ${n}`, bg: `твърде дълги съобщения, не са показани тук: ${n}`, uk: `задовгі повідомлення, тут не показані: ${n}`, ro: `mesaje prea lungi, neafișate aici: ${n}`, tr: `${n} mesaj çok uzun, burada gösterilmiyor` });
 }
 
 /** The licence we release our adaptation of share-alike rows under (CC BY-SA 4.0 § 3(b)(2)). */
