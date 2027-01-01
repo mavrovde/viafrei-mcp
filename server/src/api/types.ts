@@ -300,6 +300,8 @@ export type RoadSituation = {
   /** The nearest town of 10,000 people or more to its junction, within 10 km (near the works, not where they are), and the key of the Land it lies in; null where the API gives none. */
   town?: { name: string } | null;
   state?: string | null;
+  /** API 2.42.0: the municipality of location where no junction places the entry: `inside` it, or its centre is the nearest; absent where none is found. */
+  nearMunicipality?: { name: string; district: string | null; inside: boolean; distanceM: number };
   /** API 2.33.0: true when location is the point of a location code, so approximate; absent otherwise. */
   positionApproximate?: boolean;
   /** API 2.1.1: what a closure closes where its publisher says (a junction's ramp, or the carriageway); null for any other kind and where unsaid. */
@@ -488,18 +490,27 @@ export type TrainBoardData = { eva: string; fresh: boolean; fetchedAt: string | 
 /** RefreshData */
 export type RefreshState = "pending" | "refreshed" | "none_due" | "refused" | "failed";
 export type RefreshData = { id: string; source: string; state: RefreshState; settledAt: string | null; reason: string | null; reused: boolean };
+/**
+ * How a lift or an escalator is called. API 2.42.0 gives `place`, where it is without the word of its kind and its own
+ * number (null: position says nothing else), and its translation. `descriptionShown` false: its source asks that position
+ * is not shown, and `label`, its number, is what to call it.
+ */
+export type UnitName = {
+  position: string | null; positionTranslation?: MessageTranslation; place?: string | null; placeTranslation?: MessageTranslation;
+  descriptionShown?: boolean; label?: string | null; /** DB's equipment number of the unit; null where its source gives none. */ equipmentNo?: string | null;
+};
 /** StationFacilitiesData */
 export type StationFacilitiesData = {
   station: { name: string }; counts: { active: number; inactive: number; unknown: number };
-  facilities: {
-    id: string; kind: string; position: string | null; positionTranslation?: MessageTranslation; state: string;
+  facilities: (UnitName & {
+    id: string; kind: string; state: string;
     /** Proposed (today's): the operator's own explanation of the state ("not monitored", "under maintenance"). */
     stateExplanation?: string | null;
     /** Proposed (today's): another unit at the station has the same kind and name, so the answer names its number. */
     nameShared?: boolean;
     /** The family of the unit's source; its credit is in meta.attribution. */
     sourceFamily?: string;
-  }[];
+  })[];
   /** Proposed (today's platform block, DB OpenStation's inventory): per station, its platforms' accessibility. */
   platforms?: PlatformAccess | null;
 };
@@ -535,7 +546,7 @@ export type StationServices = { facilities?: { facility: string; present: boolea
 /** getStationPage, as describe_station says it (pageFromApi reads the API's StationPageEnvelope.data into it): today's station page, its sections built by the page's own rules. */
 export type RailLamp = "red" | "yellow" | "green" | "unknown";
 export type RailReason = { kind: "late" | "cancelled" | "median" | "platform" | "alert" | "sight" | "line"; n?: number; of?: number; side?: "dep" | "arr" | "both"; min?: number; line?: string; long?: boolean; lamp?: RailLamp };
-export type StationPageLift = { kind: string; description: string | null; descriptionTranslation?: MessageTranslation; tracks: string[]; state: "active" | "inactive" | "unknown"; reason: string | null; resumeAt: string | null };
+export type StationPageLift = { kind: string; description: string | null; descriptionTranslation?: MessageTranslation; place?: string | null; placeTranslation?: MessageTranslation; tracks: string[]; state: "active" | "inactive" | "unknown"; reason: string | null; resumeAt: string | null };
 export type StationPageDeparture = { planned: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; delayMin: number | null; cancelled: boolean; noForecast: boolean; replacementBus: boolean; otherNames?: readonly string[] };
 export type StationPageAlert = { header: string; headerTranslation?: MessageTranslation; lines: string[]; atStation: boolean; until: string | null };
 export type StationPagePlatform = { tracks: string[]; name: string | null; lift?: "ok" | "unknown" | "none" | "out"; stepFree?: Limitation; heightCm?: { min: number; max: number } | null };
@@ -560,9 +571,9 @@ export type ApiPageSection = {
   header?: { name: string; stationNo: string | null; eva: string | null; evaNumbers: string[]; slug: string | null; street: string | null; zipcode: string | null; city: string | null; land: string | null; category: number | null };
   railAmpel?: { lamp: RailLamp; trips: number; reasons: RailReason[]; lines: { line: string; long: boolean; lamp: RailLamp }[] };
   stepFreeNow?: { platforms: ApiPagePlatform[]; blocked: ApiPagePlatform[]; steplessAccess: string | null };
-  lifts?: { id: string; kind: string; position: string | null; positionTranslation?: MessageTranslation; state: "active" | "inactive" | "unknown"; equipmentNo: string | null }[];
+  lifts?: (UnitName & { id: string; kind: string; state: "active" | "inactive" | "unknown"; equipmentNo: string | null })[];
   platforms?: { releasedOn: string | null; stations: { name: string | null; total: number; list: { name: string | null; tracks: string[]; stated: boolean; facts: { stepFree: Access }; heightCm: { min: number; max: number } | null }[] }[] };
-  departures?: { plannedAt: string; line: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; platformChanged: boolean; delayMin: number | null; cancelled: boolean; noForecast: boolean; otherNames?: readonly string[] }[];
+  departures?: { plannedAt: string; line: string | null; category?: string | null; mode?: string; routeType?: number | null; trainNumber?: string | null; destination: string | null; platform: string | null; plannedPlatform: string | null; platformChanged: boolean; delayMin: number | null; cancelled: boolean; noForecast: boolean; otherNames?: readonly string[] }[];
   alerts?: StationPageAlert[];
   facilities?: { flags: string[]; location: LatLon | null } & StationServices;
 };

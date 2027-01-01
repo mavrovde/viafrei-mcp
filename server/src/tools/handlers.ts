@@ -20,7 +20,7 @@ import { findNearby, kmText, nearestFirst } from "./nearby.js";
 import { askedStreet } from "./asked-street.js";
 import { parkingContextLines, parkingContextStructured, PARKING_ASIDE, PARKING_LISTS, readRoadContext, ROAD_ASIDE, roadContextStructured, roadContextText, type RoadContextRead } from "./road-context.js";
 import { roadStatusData, roadStatusOf, roadStatusText } from "./road-status-words.js";
-import { findPlace, LAENDER } from "./find-place.js";
+import { findPlace, kreisWord, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
 import { findChargingStation, siteNaming } from "./charging.js";
@@ -170,13 +170,35 @@ export function situationLine(s: T.RoadSituation, language: Language): string {
 }
 
 /**
- * Where an entry is whose publisher names no place: near the town the API gives (the nearest of 10,000 people or more
+ * The municipality the API gives an entry that no junction places, with its district where that says more: "in Haan
+ * (Kreis Mettmann)" where the entry lies in it, "near Haan (…)" where its centre is only the nearest. Undefined for none.
+ */
+function municipalityWords(s: T.RoadSituation, language: Language): string | undefined {
+  const near = s.nearMunicipality;
+  const name = near?.name.trim() ?? "";
+  if (near === undefined || name === "") return undefined;
+  const kreis = near.district?.includes(name) === true ? null : kreisWord(near.district, language);
+  const town = kreis === null ? name : `${name} (${kreis})`;
+  return near.inside
+    ? pick(language, { de: `in ${town}`, en: `in ${town}`, ru: `в ${town}`, bg: `в ${town}`, uk: `у ${town}`, ro: `în ${town}`, tr: `${town} içinde` })
+    : nearTown(town, language);
+}
+
+const nearTown = (town: string, language: Language): string => pick(language, { de: `in der Nähe von ${town}`, en: `near ${town}`, ru: `недалеко от ${town}`, bg: `близо до ${town}`, uk: `неподалік від ${town}`, ro: `în apropiere de ${town}`, tr: `${town} yakınında` });
+
+/** That municipality as data. */
+const municipalityData = ({ nearMunicipality: m }: T.RoadSituation): Record<string, unknown> => (m === undefined ? {} : { municipality: { name: m.name, district: m.district, inside: m.inside, distanceM: m.distanceM } });
+
+/**
+ * Where an entry is whose publisher names no place: in or near the municipality the API gives, else near the town the API gives (the nearest of 10,000 people or more
  * to its junction, within 10 km: a hint, not where it lies), else in its Land, each with the word that the exact place
  * is not given; else that word alone.
  */
 export function unnamedPlace(s: T.RoadSituation, language: Language): string {
+  const municipality = municipalityWords(s, language);
+  if (municipality !== undefined) return municipality;
   const town = s.town?.name.trim() ?? "";
-  const rough = town !== "" ? pick(language, { de: `in der Nähe von ${town}`, en: `near ${town}`, ru: `недалеко от ${town}`, bg: `близо до ${town}`, uk: `неподалік від ${town}`, ro: `în apropiere de ${town}`, tr: `${town} yakınında` })
+  const rough = town !== "" ? nearTown(town, language)
     : s.state === undefined || s.state === null ? undefined : LAENDER()[s.state]?.[language];
   if (rough !== undefined) return pick(language, { de: `${rough}, genauer Ort nicht angegeben`, en: `${rough}, exact place not given`, ru: `${rough}, точное место не указано`, bg: `${rough}, точното място не е посочено`, uk: `${rough}, точне місце не вказано`, ro: `${rough}, locul exact neindicat`, tr: `${rough}, tam yer belirtilmemiş` });
   return pick(language, { de: "Ort nicht angegeben", en: "place not given", ru: `место не указано`, bg: `място не е посочено`, uk: `місце не вказано`, ro: `loc neindicat`, tr: `yer belirtilmemiş` });
@@ -887,7 +909,7 @@ export function roadPlace(s: T.RoadSituation, language: Language): string | null
   if (p?.junctionFrom && p.junctionFrom === p.junctionTo) return atText(language, p.junctionFrom);
   if (p?.junctionFrom && p.junctionTo) return pick(language, { de: `zwischen ${p.junctionFrom} und ${p.junctionTo}`, en: `between ${p.junctionFrom} and ${p.junctionTo}`, ru: `между ${p.junctionFrom} и ${p.junctionTo}`, bg: `между ${p.junctionFrom} и ${p.junctionTo}`, uk: `між ${p.junctionFrom} і ${p.junctionTo}`, ro: `între ${p.junctionFrom} și ${p.junctionTo}`, tr: `${p.junctionFrom} ile ${p.junctionTo} arasında` });
   if (typeof p?.fromKm === "number") return typeof p.toKm === "number" && p.toKm !== p.fromKm ? `km ${n(p.fromKm)}–${n(p.toKm)}` : `km ${n(p.fromKm)}`;
-  if (s.location) return atText(language, `${s.location.lat.toFixed(3)}, ${s.location.lon.toFixed(3)}`, false);
+  if (s.location) return municipalityWords(s, language) ?? atText(language, `${s.location.lat.toFixed(3)}, ${s.location.lon.toFixed(3)}`, false);
   return null;
 }
 
@@ -1651,7 +1673,7 @@ const checkAutobahnTraffic: Handler = async (args, ctx) => {
 /** The entries an Autobahn answer lists, as structured rows (the text's lines, in the text's order). */
 function trafficEntries(rows: readonly T.RoadSituation[], language: Language): Record<string, unknown>[] {
   return rows.map((x) => ({
-    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language),
+    id: x.id, kind: isJam(x) ? "jam" : x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, ...municipalityData(x), headline: structuredHeadline(x, language), ...headlineMark(x, language),
     delayMinutes: x.delayMin, lengthM: x.lengthM, ...(x.positionApproximate === true ? { positionApproximate: true } : {}), from: x.validity.from, until: x.validity.until, ...phaseData(x),
   }));
 }
@@ -1983,7 +2005,7 @@ const checkRoadStatus: Handler = async (args, ctx) => {
 
 /** One listed entry as data. */
 function eventData(x: T.RoadSituation, language: Language): Record<string, unknown> {
-  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: nearestM(x) ?? null, ...(x.positionApproximate === true ? { positionApproximate: true } : {}), from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
+  return { id: x.id, kind: x.kind, severity: x.severity, road: x.road, direction: x.directionText ?? x.direction, ...municipalityData(x), headline: structuredHeadline(x, language), ...headlineMark(x, language), delayMinutes: x.delayMin, lengthM: x.lengthM, distanceM: nearestM(x) ?? null, ...(x.positionApproximate === true ? { positionApproximate: true } : {}), from: x.validity.from, until: x.validity.until, ...phaseData(x), ...workFactsData(x), ...sectionsData(x) };
 }
 
 /** The measured city traffic around the centre of a Land that is itself a town; the place is looked up for those alone, and credited only with the block. */
