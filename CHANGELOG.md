@@ -7,6 +7,20 @@ release-please writes each release's block from the Conventional Commits merged 
 
 History note: on 2026-12-02 this repository's history was rewritten to remove third-party data from test fixtures; every tag was re-pointed to its rewritten commit, and the commit links and provenance of older releases name the pre-rewrite commits.
 
+## [2.28.0](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.3...v2.28.0) (2027-01-01)
+
+
+### Added
+
+* **places:** a place without a name of its own is shown by its kind, operator and street ([9d2c107](https://github.com/mavrovde/viafrei-mcp/commit/9d2c10784f00df7f09b0c835a2574903ded16201))
+* **places:** a place without a name of its own is shown by what it is, by whom and where ([f037e03](https://github.com/mavrovde/viafrei-mcp/commit/f037e0314e86e4560383bb68291c2b4ca53ddd08))
+
+
+### Fixed
+
+* **places:** no name of a place, junction or stop loses an answer or leaves a hole in its line ([1b7c355](https://github.com/mavrovde/viafrei-mcp/commit/1b7c3557030fe930a3c067bf03e7638f51911587))
+* **places:** the timetable's board of a station without a name; the sweep asks every tool and branch ([14598a6](https://github.com/mavrovde/viafrei-mcp/commit/14598a63bf0f4aa9a0766935dd31bc5491bb84a0))
+
 ## [2.27.3](https://github.com/mavrovde/viafrei-mcp/compare/v2.27.2...v2.27.3) (2026-12-31)
 
 
