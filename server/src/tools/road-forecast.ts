@@ -8,6 +8,7 @@
  * minutes before the answer to 24 hours after it; this file only selects and words. The disclaimer the forecast
  * is shown under is the API's own condition note (meta.notes), shown verbatim by toolResult.
  */
+import { nameUnknown, ownName } from "./place-name.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, type Words, pick } from "../presentation.js";
 import { kmText } from "./nearby.js";
@@ -68,7 +69,7 @@ const segmentWord = (language: Language, s: number | null): string | null =>
 
 function stationLine(language: Language, s: StationForecast, now: Date): string {
   const seg = segmentWord(language, s.station.segmentType);
-  const where = `${s.station.name} (${seg === null ? "" : `${seg}, `}${kmText(s.station.distanceM, language)})`;
+  const where = `${ownName(s.station) ?? nameUnknown(language)} (${seg === null ? "" : `${seg}, `}${kmText(s.station.distanceM, language)})`;
   const at = (iso: string): string => standTime(iso, language, now);
   if (s.next === null) {
     return pick(language, { de: `- Station ${where} — keine aktuelle Prognose: die letzte Prognosestunde dieses Laufs (${at(s.lastValidAt)}) ist vorbei.`, en: `- Station ${where} — no current forecast: this run's last forecast hour (${at(s.lastValidAt)}) has passed.`, ru: `- Станция ${where} — нет актуального прогноза: последний час прогноза этого расчёта (${at(s.lastValidAt)}) прошёл.`, bg: `- Станция ${where} — няма актуална прогноза: последният прогнозен час на това изчисление (${at(s.lastValidAt)}) е минал.`, uk: `- Станція ${where} — немає актуального прогнозу: остання година прогнозу цього розрахунку (${at(s.lastValidAt)}) минула.`, ro: `- Stația ${where} — nicio prognoză actuală: ultima oră de prognoză a acestei rulări (${at(s.lastValidAt)}) a trecut.`, tr: `- İstasyon ${where} — güncel tahmin yok: bu çalışmanın son tahmin saati (${at(s.lastValidAt)}) geçti.` });

@@ -19,6 +19,8 @@ export type Naming = {
   readonly street?: string | null;
   /** The line says beside the name where it is: known, and not said twice. */
   readonly streetSaid?: boolean;
+  /** The line says something else of it beside the name, which the place does not state as a fact of its own. */
+  readonly told?: boolean;
 };
 
 const stated = (text: string | null | undefined): string | null => { const said = text?.trim() ?? ""; return said === "" ? null : said; };
@@ -39,14 +41,37 @@ function kindSaid(how: Naming, language: Language): string {
   return words.charAt(0).toLocaleUpperCase(language) + words.slice(1);
 }
 
+function isStated(v: unknown): boolean {
+  if (v === null || v === undefined || v === false || v === "") return false;
+  return typeof v !== "object" || Object.values(v).some(isStated);
+}
+
+/** Whether a place states anything of itself beside its name, its operator and where it is: then it is not one whose details are unknown. */
+function statesMore(p: object): boolean {
+  const { openingHours, openingState, fee, moreFacts, ...rest } = p as Partial<T.ParkingFacts>;
+  // The marks say why there is no operator, no more.
+  const { operator_withheld: _, operator_private: __, ...facts } = moreFacts ?? {};
+  const keys = new Set(["openUntil", "opensAt", "maxStay", "maxHeight", "note", "addressText", "capacityTotal", "capacityDisabled", "wheelchair", "payment", "cuisine", "phone", "website", "whoMayPark", "forVehicles", "occupancy", "forecast", "prices"]);
+  return openingHours != null || fee != null || ["open", "closed"].includes(openingState ?? "") || isStated(facts) || Object.entries(rest).some(([k, v]) => keys.has(k) && isStated(v));
+}
+
 export function placeName(p: Callable, how: Naming, language: Language): string {
   const own = ownName(p);
   if (own !== null) return own;
   const street = stated(how.street), near = stated(p.nearStreet), by = stated(p.operator) ?? stated(p.brand);
   const beside = how.streetSaid === true;
   const where = beside ? null : street ?? (near === null ? null : phrase("near", language).replace("{street}", () => near));
-  const unsaid = by !== null ? null : operatorMark(p, language) ?? phrase(!beside && where === null ? "detailsUnknown" : "operatorUnknown", language);
+  const unsaid = by !== null ? null : operatorMark(p, language) ?? phrase(!beside && where === null && how.told !== true && !statesMore(p) ? "detailsUnknown" : "operatorUnknown", language);
   return [kindSaid(how, language), by, where, unsaid].filter((x) => x !== null).join(", ");
+}
+
+/** A stop or a station by its name; of one without, that the name is unknown. */
+export function stopName(s: { readonly name: string | null }, language: Language, kind: "stop" | "station" = "stop"): string {
+  return ownName(s) ?? `${phrase(kind, language)}, ${nameUnknown(language)}`;
+}
+/** Said of an entry without a name whose kind stands above it. */
+export function nameUnknown(language: Language): string {
+  return phrase("nameUnknown", language);
 }
 
 /** A junction by its name and road; one without a name by its number and its road, else by what it is. */

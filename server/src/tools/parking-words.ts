@@ -13,7 +13,7 @@ import type * as T from "../api/types.js";
 import { addressLine, berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
 import { ruleData, rulesNote, withRule } from "./car-park-words.js";
 import { factsData, placeFacts, siteFacts } from "./place-facts.js";
-import { nameData, ownName, placeName, saidInName, type Callable } from "./place-name.js";
+import { nameData, ownName, placeName, saidInName, type Callable, type Naming } from "./place-name.js";
 import { kmText } from "./nearby.js";
 import { fill } from "./road-context.js";
 import { NOT_KNOWN, wordOf } from "./closed-list.js";
@@ -32,6 +32,18 @@ function KIND_TERM(): Record<string, Words> {
 export function parkingKindText(kind: string, language: Language): string {
   const t = KIND_TERM()[kind] ?? KIND_TERM()["other"]!;
   return pick(language, { de: t.de, en: `${t.en} (${t.de})`, ru: `${t[language]} (${t.de})`, bg: `${t[language]} (${t.de})`, uk: `${t[language]} (${t.de})`, ro: `${t[language]} (${t.de})`, tr: `${t[language]} (${t.de})` });
+}
+
+/** What a publisher's site is called: one without a name by its own kind, its operator and its address. */
+function siteNaming(p: T.ParkingSite, language: Language): Naming {
+  return { kind: null, words: parkingKindText(p.kind, language), street: addressLine(p.address) ?? ownName({ name: p.addressText ?? null }) };
+}
+export function parkingLabel(p: T.ParkingSite, language: Language): string {
+  return placeName(p, siteNaming(p, language), language);
+}
+/** Its name as data. */
+export function parkingName(p: T.ParkingSite, language: Language): { name: string | null; label?: string } {
+  return nameData(p, siteNaming(p, language), language);
 }
 
 /** The API's occupancy states as today's operator's status words (PARKING_STATUS_TEXT); unknown and other say nothing. */
@@ -186,8 +198,9 @@ export function forecastLine(f: T.ParkingForecast | null | undefined, language: 
 /** One site, and on lines of their own what its publisher states of it and forecasts (`whole`: it is the only one, and all is said): "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
 export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date(), whole = false): string {
   const de = language === "de";
-  const name = p.name ?? p.operator ?? null;
+  const name = ownName(p);
   const kind = parkingKindText(p.kind, language);
+  const naming = siteNaming(p, language);
   // A German name that already says its kind ("Parkhaus Gänsemarkt") is not told it again.
   const kindShown = name !== null && de && name.toLowerCase().includes(kind.toLowerCase()) ? null : kind;
   const total = p.occupancy?.total ?? p.capacityTotal ?? null;
@@ -201,7 +214,7 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
     p.termsRequired && p.occupancy === null ? occupancyHeldBack(language) : parkingOccupancyText(p.occupancy, language, now),
   ].filter((x): x is string => x !== null);
   const more = [siteFacts(p, language, now, whole), forecastLine(p.forecast, language, now)].filter((x) => x !== null);
-  return [`${i + 1}. ${name ?? kind} — ${parts.join(", ")}`, ...more].join("\n   ");
+  return [`${i + 1}. ${name ?? placeName(p, { ...naming, streetSaid: naming.street != null }, language)} — ${parts.join(", ")}`, ...more].join("\n   ");
 }
 
 /** The list's head line, as today's: a place is nearest first, a road list is in its own order. */

@@ -4,12 +4,13 @@
  * One sentence is not given: today's "no station within 100 km either" needs a read past the API's 5 km
  * radius; within 5 km the nearest station is named as today names it.
  */
+import { nameData, ownName, placeName, type Callable, type Naming } from "./place-name.js";
 import { asArguments } from "../api/client.js";
 import { cityListLines, cityListsStructured, readCityLists } from "./city-lists.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
-import { decimalMark, localeOf, standTime, toolResult, type Language } from "../presentation.js";
+import { decimalMark, localeOf, pick, standTime, toolResult, type Language } from "../presentation.js";
 import { publisherIn, sourceList } from "../sources.js";
 import { atParam, bool, isResult, num, position, type Handler, type ToolContext } from "./context.js";
 import { namesList } from "./departure-words.js";
@@ -127,7 +128,13 @@ export const SHARING_WORDS = {
   },
 } as const;
 
-const label = (s: T.SharingStation): string => `${s.name ?? s.id}${s.systemLabel === null ? "" : ` (${s.systemLabel})`}`;
+/** A station without a name is called by what it is and its system, never by its id. */
+function naming(s: T.SharingStation, language: Language): [Callable, Naming] {
+  const words = pick(language, { de: "Leihrad-Station", en: "Shared-bike station", ru: "Станция проката велосипедов", bg: "Станция за велосипеди под наем", uk: "Станція прокату велосипедів", ro: "Stație de biciclete de închiriat", tr: "Kiralık bisiklet istasyonu" });
+  return [{ name: s.name, operator: s.systemLabel }, { kind: null, words, told: s.bikes !== null || s.freeDocks !== null }];
+}
+
+const label = (s: T.SharingStation, language: Language): string => `${placeName(...naming(s, language), language)}${s.systemLabel === null || ownName(s) === null ? "" : ` (${s.systemLabel})`}`;
 
 function stationLine(s: T.SharingStation, language: Language): string {
   const c = SHARING_WORDS[language];
@@ -139,7 +146,7 @@ function stationLine(s: T.SharingStation, language: Language): string {
     if (s.freeDocks !== null && s.virtual !== true) parts.push(c.docks(s.freeDocks));
   }
   parts.push(kmText(s.distanceM, language));
-  return `- ${label(s)} — ${parts.join(" · ")}`;
+  return `- ${label(s, language)} — ${parts.join(" · ")}`;
 }
 
 /**
@@ -183,7 +190,7 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
       const wide = await ctx.api.get<T.SharingData>("listSharingOptions", { at: atParam(pos.at), radius_m: MAX_RADIUS_KM * 1000, limit: 1, only_available: "false" });
       const nearest = wide.data.stations[0];
       if (nearest !== undefined) {
-        text.push(c.nearest(kmText(nearest.distanceM, language), label(nearest)));
+        text.push(c.nearest(kmText(nearest.distanceM, language), label(nearest, language)));
         metas.push({ ...wide.meta, attribution: (wide.meta.attribution ?? []).filter((a: Attribution) => a.family === nearest.sourceFamily) });
       }
     }
@@ -207,7 +214,7 @@ export const findSharing: Handler = async (args, ctx): Promise<CallToolResult> =
       place: where,
       radiusKm,
       stations: stations.map((s) => ({
-        name: s.name, system: s.systemLabel, distanceM: s.distanceM, lat: s.location.lat, lon: s.location.lon,
+        ...nameData(...naming(s, language), language), system: s.systemLabel, distanceM: s.distanceM, lat: s.location.lat, lon: s.location.lon,
         vehiclesAvailable: s.bikes, electricAvailable: s.electricBikes, docksAvailable: s.virtual === true ? null : s.freeDocks,
         isVirtual: s.virtual === true, isRenting: s.renting, countedAt: s.countedAt === null ? null : new Date(s.countedAt).toISOString(),
         stale: s.bikes === null ? null : !s.current, attribution: credit(s.sourceFamily),

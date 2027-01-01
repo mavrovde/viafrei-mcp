@@ -7,6 +7,7 @@
  * street address and DB's station category, the rail Ampel, step-free access and platforms, the service alerts,
  * and DB's own parking facts ("laut DB: Parkplatz, Taxistand").
  */
+import { stopName } from "./place-name.js";
 import { unitLabel } from "./facilities.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
@@ -145,7 +146,7 @@ const standOf = (meta: DataMeta, language: Language, now: Date): string => stand
 export function stationPageText(language: Language, station: T.Station & { districtCode?: string | null },
   fac: { data: T.StationFacilitiesData; meta: DataMeta } | null, board: { data: T.Board; meta: DataMeta } | null, now: Date = new Date()): string {
   const w = W()[language];
-  const text: string[] = [station.name];
+  const text: string[] = [stopName(station, language, "station")];
   const land = station.districtCode === null || station.districtCode === undefined ? undefined : LAENDER()[station.districtCode.slice(0, 2)];
   // German and English by this table; the five further languages say the Land as find_place does.
   const landName = land === undefined ? null : language === "de" ? land[0] : language === "en" ? land[1] : PLACE_LAENDER()[station.districtCode!.slice(0, 2)]?.[language] ?? land[0];

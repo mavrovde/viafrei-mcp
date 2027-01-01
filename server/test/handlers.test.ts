@@ -646,7 +646,7 @@ describe("find_hydrogen_station", () => {
       "Wasserstofftankstellen für Pkw nahe 52.520, 13.405 (Umkreis 100 km), nächste zuerst:",
       "1. H2 Schömpingbach — 62,4 km · Hafenweg 3, 10001 Kansilkamp · 2× 700 bar Pkw, 350 bar Lkw/Bus · Betreiber: H2 Synthetic · Öffnungszeiten: Mo–Fr 06:00–22:00, So 08:00–20:00 · Eintrag zuletzt geändert 13.10.2026 (vor 40 Tagen)",
       "2. Wasserstofftankstelle, Shell — 62,4 km · Wasserstoff (liquidHydrogen) · Öffnungszeiten: nicht veröffentlicht (unbekannt) · Eintrag zuletzt geändert 21.11.2026 (gestern)",
-      "3. Wasserstofftankstelle, nähere Angaben unbekannt — 1,0 km · 700 bar Pkw · Öffnungszeiten: nicht veröffentlicht (unbekannt) · Änderungsdatum des Eintrags unbekannt",
+      "3. Wasserstofftankstelle, Betreiber unbekannt — 1,0 km · 700 bar Pkw · Öffnungszeiten: nicht veröffentlicht (unbekannt) · Änderungsdatum des Eintrags unbekannt",
       "Verfügbarkeit, Preis und Betriebsstatus veröffentlicht der Betreiber nicht — vor der Fahrt prüfen, ob die Station in Betrieb ist.",
     ].join("\n"));
   });
@@ -1378,7 +1378,7 @@ describe("find_nearby and find_sharing", () => {
       expect(query("listNearby")).toEqual([{ at: "52.52,13.405", lang: language }]);
       expect(body(r).split("\n")).toEqual(language === "de" ? [
         "In der Nähe von 52.520, 13.405 (Umkreis 5 km):",
-        "- Tankstellen, Super E5: Aral, 1,789 €/l (0,3 km), aktualisiert vor 10 Minuten (13:50); Tankstelle, nähere Angaben unbekannt, 1,789 €/l (0,4 km), aktualisiert heute um 12:00",
+        "- Tankstellen, Super E5: Aral, 1,789 €/l (0,3 km), aktualisiert vor 10 Minuten (13:50); Tankstelle, Betreiber unbekannt, 1,789 €/l (0,4 km), aktualisiert heute um 12:00",
         "  Ältere Preise können sich seitdem geändert haben.",
         "- Ladepunkte: Ladestation, EnBW (1,8 km)",
         "- Parkplätze: nichts im Umkreis",
@@ -1387,7 +1387,7 @@ describe("find_nearby and find_sharing", () => {
         "- Weitere Anschlussstellen (keiner Autobahn zugeordnet, z. B. autobahnähnliche Bundesstraßen): Ortsumgehung (B2) (40 m)",
       ] : [
         "Near 52.520, 13.405 (within 5 km):",
-        "- fuel stations, Super E5: Aral, 1.789 €/l (0.3 km), refreshed 10 minutes ago (13:50); Filling station, details are unknown, 1.789 €/l (0.4 km), refreshed today at 12:00",
+        "- fuel stations, Super E5: Aral, 1.789 €/l (0.3 km), refreshed 10 minutes ago (13:50); Filling station, operator unknown, 1.789 €/l (0.4 km), refreshed today at 12:00",
         "  Older prices may have changed since then.",
         "- charging: Charging station, EnBW (1.8 km)",
         "- parking: nothing nearby",
@@ -1395,7 +1395,7 @@ describe("find_nearby and find_sharing", () => {
         "- motorway junctions: Musterstadt-Nord (A101) (3.0 km); Musterstadt A101-Süd (3.5 km)",
         "- Other junctions (not on a motorway we can name, e.g. dual-carriageway federal roads): Ortsumgehung (B2) (40 m)",
       ]);
-      expect((r.structuredContent as { fuel: unknown[] }).fuel[1]).toEqual({ name: null, label: language === "de" ? "Tankstelle, nähere Angaben unbekannt" : "Filling station, details are unknown", distanceKm: 0.4, price: 1.789, fuel: "e5", observedAt: old, priceOlderThan24h: true });
+      expect((r.structuredContent as { fuel: unknown[] }).fuel[1]).toEqual({ name: null, label: language === "de" ? "Tankstelle, Betreiber unbekannt" : "Filling station, operator unknown", distanceKm: 0.4, price: 1.789, fuel: "e5", observedAt: old, priceOlderThan24h: true });
     });
   }
 
@@ -2955,8 +2955,8 @@ describe("watch_situation on a charger named by a place: the nearest listed site
       expect(query("getWatch")).toEqual([]);
     });
   }
-  it("a nameless site is named by its operator, else as a charging site, never by its id", async () => {
-    for (const [operator, said] of [["Strom AG", "Strom AG"], [null, "charging site"]] as const) {
+  it("a nameless site is named by what it is and its operator, never by its id", async () => {
+    for (const [operator, said] of [["Strom AG", "Charging station, Strom AG"], [null, "Charging station, operator unknown"]] as const) {
       serve("listChargingOptions", [{ ...site("bnetza_lsr:52.52,13.40:1a6a", 1, 500), name: null, operator }]);
       serve("getWatch", { ...ex<Record<string, unknown>>("getWatch"), kind: "charger", key: "x", condition: {}, note: null });
       const r = await call("watch_situation", { kind: "charger", key: "Leipzig", language: "en" });

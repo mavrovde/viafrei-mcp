@@ -5,6 +5,7 @@
  * a route published or signed for a closure, and the answer says so. A kind or a variant not known here is listed by
  * its name and its distance, never dropped.
  */
+import { nameUnknown } from "./place-name.js";
 import type { DataMeta, Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { localeOf, localDay, standTime, type Language } from "../presentation.js";
@@ -67,7 +68,9 @@ function ownName({ name, detail }: { name: string | null; detail?: string | null
   const rest = name.slice(0, -said.length).replace(/[\s:,;–-]+$/u, "");
   return rest === "" ? name : rest;
 }
-export const nameOf = (x: { name: string | null; ref?: string | null; detail?: string | null }): string => short([x.ref, ownName(x)].filter((s) => s !== null && s !== undefined && s !== "").join(" ") || x.detail || "–");
+export const nameOf = (x: { name: string | null; ref?: string | null; detail?: string | null }): string | null => short([x.ref, ownName(x)].filter((s) => s !== null && s !== undefined && s !== "").join(" ") || x.detail || "") || null;
+/** An entry as its line says it: its kind stands above it, so of one without a name that alone is said. */
+export const calledOf = (x: { name: string | null; ref?: string | null; detail?: string | null }, language: Language): string => nameOf(x) ?? nameUnknown(language);
 /** A phrase of the word list as a sentence of its own. */
 const sentence = (s: string, language: Language): string => `${s.slice(0, 1).toLocaleUpperCase(localeOf(language))}${s.slice(1).replace(/\.$/u, "")}.`;
 export const line = (name: string, parts: readonly (string | null)[]): string => `- ${name} — ${parts.filter((p) => p !== null && p !== "").join(", ")}`;
@@ -155,7 +158,7 @@ export function kindLines(k: ListedKind, language: Language): string[] {
   const stamps = stampsOf(items, language);
   return [
     `${kindHead(k, w, language)}${stamps.all}:`,
-    ...items.map((x) => line(nameOf(x), [...factsOf(k.kind, x, w, language), away(k.kind, x, language)]) + stamps.of(x)),
+    ...items.map((x) => line(calledOf(x, language), [...factsOf(k.kind, x, w, language), away(k.kind, x, language)]) + stamps.of(x)),
     ...cautions(k, w, language).map((s) => sentence(s, language)),
   ];
 }
@@ -197,7 +200,7 @@ export function roadContextText(r: RoadContextRead, language: Language): string 
     ...kinds.filter((k) => !isOneOf(ROAD_ASIDE, k.kind)).flatMap((k) => [...kindLines(k, language), ...(k.kind === WINTER ? askedLines(r.street, w, language) : []), ...(k.kind === ONE_WAY ? oneWayLines(r.oneWay, language) : [])]),
     ...(kinds.some((k) => k.kind === WINTER) ? [] : askedLines(r.street, w, language)),
     ...(cameras.total === 0 ? [] : [`${counted(w.near["cameras"] ?? w.near.other, cameras.total, language, { d: distance(cameras.radiusM, language) })}:`,
-      ...cameras.items.slice(0, SHOWN).map((x) => line(x.label ?? "–", [distance(x.distanceM, language)]))]),
+      ...cameras.items.slice(0, SHOWN).map((x) => line(x.label?.trim() || nameUnknown(language), [distance(x.distanceM, language)]))]),
     ...leftOutLines(r, language),
     ...kinds.filter((k) => isOneOf(ROAD_ASIDE, k.kind)).flatMap((k) => kindLines(k, language)),
   ].join("\n");
@@ -275,7 +278,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
     const stamps = stampsOf(coaches, language);
     out.push(`${w.coachHead}${stamps.all}:`, ...coaches.map((x) => {
       const n = figure(x.facts, "coaches");
-      return line(nameOf(x), [w.coach[x.variant ?? ""] ?? null, n === null ? null : counted(w.coaches, n, language), words(x, language), distance(x.distanceM, language)]) + stamps.of(x);
+      return line(calledOf(x, language), [w.coach[x.variant ?? ""] ?? null, n === null ? null : counted(w.coaches, n, language), words(x, language), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.onSite, language));
   }
   if (bays.length > 0) {
@@ -286,7 +289,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
     const stamps = stampsOf(bays, language);
     out.push(`${w.bayHead}: ${counted(w.inRadius, kindTotal, language, { m: BAY_RADIUS_M })}${rules.length === 0 ? "" : ` (${rules.join(", ")})`}${stamps.all}`, ...bays.map((x) => {
       const max = figure(x.facts, "max_minutes");
-      return line(nameOf(x), [...bayRulesText(x, w, language), max === null ? null : fill(w.maxStay, { min: max }), bayVehiclesText(x.facts, language), distance(x.distanceM, language)]) + stamps.of(x);
+      return line(calledOf(x, language), [...bayRulesText(x, w, language), max === null ? null : fill(w.maxStay, { min: max }), bayVehiclesText(x.facts, language), distance(x.distanceM, language)]) + stamps.of(x);
     }), sentence(w.noOccupancy, language), bayCoverage(language), sentence(w.onSite, language));
   }
   for (const k of [...(loading?.kinds ?? []), ...listsBeside(items, loading)]) out.push(...kindLines(k, language));
@@ -300,7 +303,7 @@ export function parkingContextLines(items: readonly T.ParkingContextItem[], load
 export function parkingContextStructured(items: readonly T.ParkingContextItem[], loading: RoadContextRead | undefined, language: Language): Record<string, unknown> {
   const note = sentence(roadContextWords(language).onSite, language);
   const entry = (x: { distanceM: number; sourceFamily: string; publishedSeenAt?: string; providerUpdatedAt?: string | null }): Record<string, unknown> => ({ distanceM: x.distanceM, source: x.sourceFamily, publishedSeenAt: x.publishedSeenAt ?? null, providerUpdatedAt: x.providerUpdatedAt ?? null });
-  const own = (x: { name: string | null; ref: string | null; detail: string | null }): string | null => (nameOf(x) === "–" ? null : nameOf(x));
+  const own = (x: { name: string | null; ref: string | null; detail: string | null }): string | null => nameOf(x);
   const coaches = items.filter((x) => x.kind === "coach_parking");
   const bays = items.filter((x) => isBay(x));
   const zones = (loading?.data.kinds ?? []).filter((k) => k.kind === "loading_zone");

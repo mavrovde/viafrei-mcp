@@ -18,9 +18,9 @@ describe("find_parking's words, as today's server says them", () => {
     expect(parkingLine(site({ name: "Parkhaus Gänsemarkt" }), 0, "de", now)).toBe("1. Parkhaus Gänsemarkt — 0,2 km, keine Belegungsdaten veröffentlicht");
     expect(parkingLine(site({ name: "Parkhaus Gänsemarkt" }), 0, "en", now)).toBe("1. Parkhaus Gänsemarkt — Car park (Parkhaus), 0.2 km, no occupancy published");
   });
-  it("no name: the operator, else the kind as the head; no distance, none said", () => {
-    expect(parkingLine(site({ name: null, operator: "Q-Park", distanceM: null }), 0, "en", now)).toBe("1. Q-Park — Car park (Parkhaus), no occupancy published");
-    expect(parkingLine(site({ name: null, kind: "lot" }), 0, "en", now)).toBe("1. Parking area (Parkplatz) — 0.2 km, no occupancy published");
+  it("no name: the kind and the operator as the head; no distance, none said", () => {
+    expect(parkingLine(site({ name: null, operator: "Q-Park", distanceM: null }), 0, "en", now)).toBe("1. Car park (Parkhaus), Q-Park — no occupancy published");
+    expect(parkingLine(site({ name: null, kind: "lot" }), 0, "en", now)).toBe("1. Parking area (Parkplatz), details are unknown — 0.2 km, no occupancy published");
   });
   it("a total smaller than the free count is never printed", () => {
     expect(parkingLine(site({ occupancy: occ(90, 80, "unknown") }), 0, "en", now)).toBe("1. Alsterhaus — Car park (Parkhaus), 0.2 km, 90 free (as of 21:56)");

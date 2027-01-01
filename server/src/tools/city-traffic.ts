@@ -7,6 +7,7 @@
  * give; a comparison where the history is too short (the line says so); a count without its interval; a sum of two
  * sites, for one vehicle passes several. An answer that holds nothing here says nothing about the traffic: no block.
  */
+import { nameUnknown, ownName } from "./place-name.js";
 import type { Envelope, LatLon } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { berlinTime, localeOf, pick, standTime, type Language } from "../presentation.js";
@@ -63,6 +64,12 @@ function countedText(c: T.CityCount, w: CityTrafficWords["counts"], language: La
   return `${during === null ? v : counted(w.during, during, language, { v })}${c.heavyVehicles === null ? "" : `, ${counted(w.heavy, c.heavyVehicles, language)}`}${when}`;
 }
 
+/** Where a counter stands: its name and its street, or the one of them that is known. */
+function countedAt(c: T.CityCount, language: Language): string {
+  const name = ownName(c);
+  return [name, c.street === null || name?.includes(c.street) === true ? null : c.street].filter((x) => x !== null).join(", ") || nameUnknown(language);
+}
+
 /** The count as a share of the usual one, the usual one alone, or why there is none. */
 function usualText(c: T.CityCount, w: CityTrafficWords["counts"], language: Language): string | null {
   const u = c.usual;
@@ -87,7 +94,7 @@ function countLines(d: T.CityTrafficData, w: CityTrafficWords["counts"], languag
   if (d.counts.length === 0) return [];
   return [
     `${w.head}:`,
-    ...d.counts.map((c) => `${line(c.street === null || c.name.includes(c.street) ? c.name : `${c.name}, ${c.street}`, [distance(c.distanceM, language)])}: ${[countedText(c, w, language), usualText(c, w, language), directionsText(c, w, language)].filter((x) => x !== null).join("; ")}`),
+    ...d.counts.map((c) => `${line(countedAt(c, language), [distance(c.distanceM, language)])}: ${[countedText(c, w, language), usualText(c, w, language), directionsText(c, w, language)].filter((x) => x !== null).join("; ")}`),
     ...(d.countsTotal > d.counts.length ? [`${fill(w.more, { n: number(d.countsTotal - d.counts.length, language) })}.`] : []),
     ...(d.counts.some((c) => c.usual?.basis === "recorded_counts") ? [w.median] : []),
     ...(d.counts.some((c) => minutes(c) === 15) ? [w.caveat] : []),
@@ -109,7 +116,7 @@ export function cityTrafficStructured({ data: d, at }: CityTrafficRead): Record<
       sections: s.segments.map((x) => ({ street: x.street, streetClass: x.streetClassCode, state: x.level, publisherWord: x.word, speedKmh: x.speed, since: x.since, distanceM: x.distanceM })),
     })),
     countingSites: d.counts.map((c) => ({
-      name: c.name, street: c.street, distanceM: c.distanceM, countedFrom: c.countedFrom, countedTo: c.countedTo, vehicles: c.vehicles, heavyVehicles: c.heavyVehicles,
+      name: ownName(c), street: c.street, distanceM: c.distanceM, countedFrom: c.countedFrom, countedTo: c.countedTo, vehicles: c.vehicles, heavyVehicles: c.heavyVehicles,
       usual: c.usual === null ? null : { vehicles: c.usual.vehicles, basis: c.usual.basis, dayKind: c.usual.dayKind, fromTime: c.usual.fromTime, toTime: c.usual.toTime, month: c.usual.month, days: c.usual.days },
       usualMissing: c.usualMissing, percentOfUsual: c.percentOfUsual,
       directions: c.directions.map((x) => ({ direction: x.direction, towards: x.directionCode, vehicles: x.vehicles, usualVehicles: x.usualVehicles })), sources: c.sourceFamilies,

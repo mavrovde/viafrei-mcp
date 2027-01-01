@@ -55,7 +55,7 @@ function world(abroad: readonly string[] = [], places: readonly T.PlaceItem[] = 
     const q = url.searchParams.get("q"), at = url.searchParams.get("at")?.split(",").map(Number), km = Number(url.searchParams.get("radius_m")) / 1000;
     const far = (s: T.Station): number => (at === undefined ? 0 : Math.hypot((s.location.lat - at[0]!) * 111, (s.location.lon - at[1]!) * 71));
     const word = q === null ? "" : fold(q.split(/[\s,]+/u).at(-1)!);
-    const data = stations.filter((s) => fold(s.name).includes(word) && (url.searchParams.get("railway") === null || s.eva !== null) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name === b.name ? 0 : a.name > b.name ? 1 : -1) : far(a) - far(b)));
+    const data = stations.filter((s) => fold(s.name!).includes(word) && (url.searchParams.get("railway") === null || s.eva !== null) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name === b.name ? 0 : a.name! > b.name! ? 1 : -1) : far(a) - far(b)));
     return HttpResponse.json({ ...exampleOf<object>("listStations"), data: data.slice(0, Number(url.searchParams.get("limit") ?? 20)) });
   }));
 }

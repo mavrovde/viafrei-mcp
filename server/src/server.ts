@@ -31,6 +31,7 @@ import { withCertainty } from "./tools/empty-answers.js";
 import { HANDLERS } from "./tools/handlers.js";
 import { asSummary } from "./tools/weather-words.js";
 import { inputCheck } from "./validate.js";
+import { ownName } from "./tools/place-name.js";
 import { byName, isNamed, lookUp, OFFERED, offerName } from "./tools/named-place.js";
 import { REFRESH_WAIT, type RefreshWait } from "./tools/trains.js";
 
@@ -152,7 +153,7 @@ async function placeRead(query: string, api: ApiClient): Promise<unknown> {
   const named = data.filter(isNamed);
   if (named.length > 0) return named;
   const found = await lookUp(query, { api, language: "de" });
-  if (found.place !== undefined) return [{ name: found.place.label ?? query, kind: found.place.kind, location: found.place.at, districtCode: found.place.code ?? null }];
+  if (found.place !== undefined) return [{ ...(found.place.poi !== undefined && ownName(found.place.poi) === null ? { name: null, label: found.place.label } : { name: found.place.label ?? query }), kind: found.place.kind, location: found.place.at, districtCode: found.place.code ?? null }];
   const candidates = (found.suggestions.length > 0 ? found.suggestions : data).slice(0, OFFERED).map((p) => ({ ...offerName(p, "de"), kind: p.kind, location: p.location, districtCode: p.districtCode ?? null }));
   return { found: 0, query, ...(found.why === "ambiguous" ? { ambiguous: true } : {}), ...(found.why === "outside_germany" ? { outsideGermany: true } : {}), candidates };
 }

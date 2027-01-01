@@ -191,8 +191,8 @@ function recordPrices(s: T.ChargingSite, language: Language, now: Date): string[
 }
 
 /** A record's label: its name, else what it is and its operator; never its id (a register row's id is its point and a hash). The line states its points. */
-function siteNaming(): Naming {
-  return { kind: "amenity=charging_station", streetSaid: true };
+export function siteNaming(): Naming {
+  return { kind: "amenity=charging_station", told: true };
 }
 
 /** The API's place grouping takes neither an upper power limit, an operator nor the conditions. */

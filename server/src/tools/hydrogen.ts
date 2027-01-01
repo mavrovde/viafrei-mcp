@@ -121,7 +121,7 @@ function COPY() {
 /** What a station without a name is; its line says the address. */
 function stationNaming(s: T.HydrogenStation, language: Language): Naming {
   const words = pick(language, { de: "Wasserstofftankstelle", en: "Hydrogen station", ru: "Водородная заправка", bg: "Водородна станция", uk: "Воднева заправка", ro: "Stație de hidrogen", tr: "Hidrojen istasyonu" });
-  return { kind: null, words, streetSaid: addressText(s.address as Address | null) !== null };
+  return { kind: null, words, streetSaid: addressText(s.address as Address | null) !== null, told: [s.refill, s.opening].some((x) => Array.isArray(x) && x.length > 0) };
 }
 
 function stationLine(s: T.HydrogenStation, language: Language, now: Date): string {
@@ -137,7 +137,7 @@ function stationLine(s: T.HydrogenStation, language: Language, now: Date): strin
     opening === null ? c.hoursUnknown : `${c.hours}: ${weekText(opening, language)}`,
     updated === null ? c.updatedUnknown : c.updated(dateText(updated, language), recordAge(updated, now, language)),
   ];
-  return `${placeName(s, stationNaming(s, language), language)} — ${parts.join(" · ")}`;
+  return `${placeName(s, stationNaming(s, language), language)} — ${parts.filter((x) => x !== "").join(" · ")}`;
 }
 
 export const findHydrogenStation: Handler = async (args, ctx): Promise<CallToolResult> => {

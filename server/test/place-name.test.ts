@@ -58,6 +58,14 @@ describe("what a place is called", () => {
     expect(nameData({ name: "" }, { kind: "amenity=atm" }, "en")).toEqual({ name: null, label: "Cash machine, details are unknown" });
     expect(nameData({ name: "Bank am Tor" }, { kind: "amenity=atm" }, "en")).toEqual({ name: "Bank am Tor" });
   });
+  it("the details are unknown only where nothing else is stated: no fact, no rule, no price", () => {
+    const said = (o: object) => placeName({ name: null, ...o }, { kind: "amenity=atm" }, "en").replace("Cash machine, ", "");
+    const empty = { openingHours: null, openingState: "unknown", openUntil: null, fee: null, maxStay: null, payment: { accepted: [], refused: [] }, cuisine: [], phone: null, maxHeight: { centimetres: null, unlimited: false }, moreFacts: {}, prices: [], whoMayPark: null };
+    expect([said({}), said(empty)]).toEqual(["details are unknown", "details are unknown"]);
+    for (const o of [{ openingState: "open" }, { openingState: "closed" }, { openingHours: { alwaysOpen: null, times: null, publicHolidays: "not_stated", exceptions: [], text: null } }, { fee: { charged: false, text: null, hours: null } }, { payment: { accepted: ["cash"], refused: [] } },
+      { phone: "1" }, { capacityDisabled: 0 }, { moreFacts: { lit: "yes" } }, { whoMayPark: ["customers"] }, { prices: [{ fuel: "e5" }] }]) expect(said({ ...empty, ...o }), JSON.stringify(o)).toBe("operator unknown");
+    expect(placeName({ name: null }, { kind: "amenity=atm", told: true }, "en")).toBe("Cash machine, operator unknown");
+  });
   it("which facts the name says already", () => {
     expect(Object.fromEntries(Object.keys(PLANTED).map((k) => [k, saidInName(PLANTED[k]!)]))).toEqual({
       operatorOnly: ["operator"], brandOnly: ["brand"], alike: ["operator", "brand"], street: ["operator"], nothing: ["operator"], withheld: ["operator"], private: ["operator"], withheldBrand: ["brand"], named: [],
@@ -180,5 +188,63 @@ describe("find_address", () => {
     const { text, r } = await ask("find_address", { query: "Marktweg 5, Musterstadt" }, { listAddresses: answer });
     expect(text).toContain("- Cash machine, Sparkasse KölnBonn\n- Cash machine, operator unknown\n- Cash machine / bank, near Marktweg, operator unknown (no address of its own, 12 m away)");
     expect((r.structuredContent!["objects"] as Row[]).map((o) => o["name"])).toEqual([null, null, null]);
+  });
+});
+
+describe("describe_location", () => {
+  const where = async (junction: object, language: Language = "en") => {
+    const answer = coming("describeLocation", (a) => { a.data = { ...a.data, junction: { location: AT, from: "osm", ...junction } }; });
+    return (await ask("describe_location", AT, { describeLocation: answer, getPlacesCoverage: answerOf("getPlacesCoverage") }, language)).lines.filter((l) => /junction|interchange|Anschlussstelle/iu.test(l));
+  };
+  it("a junction without a name, with and without its road and number, is said and loses no answer", async () => {
+    for (const name of [null, "", " "]) {
+      expect(await where({ name, road: "A4", number: "12" })).toEqual(["- Junction 12, A4 (0 m)"]);
+      expect(await where({ name, road: "A4" })).toEqual(["- Junction, A4 (0 m)"]);
+      expect(await where({ name, road: null, number: "12" })).toEqual(["- Junction 12, road unknown (0 m)"]);
+      expect(await where({ name, road: null, number: null })).toEqual(["- Junction, details are unknown (0 m)"]);
+    }
+    expect(await where({ name: null, road: "A4", number: "12" }, "de")).toEqual(["- Anschlussstelle 12, A4 (0 m)"]);
+  });
+  it("one with a name as before", async () => {
+    expect(await where({ name: "Köln-Süd", road: "A4", number: "12" })).toEqual(["- Junction: Köln-Süd (A4) (0 m)"]);
+  });
+});
+
+describe("stops, stations and sites without a name", () => {
+  const station = (name: string | null): Row => ({ ...(coming("listStations", () => undefined).data as Row[])[0], name, distanceM: 200 });
+  it("find_nearby: a station, and a publisher's car park by its kind and operator", async () => {
+    const site = { ...(answerOf("listParkingOptions").data as Row[])[0], name: null, operator: "Stadtwerke", kind: "garage", address: null, addressText: null, distanceM: 300 };
+    const { text, r } = await ask("find_nearby", { ...AT, categories: ["station", "parking"] }, { listNearby: nearby({ stations: [station("")], parking: [site] }) });
+    expect(text).toContain("Station, name unknown (0.2 km)");
+    expect(text).toMatch(/: Car park \(Parkhaus\), Stadtwerke \(/u);
+    expect(r.structuredContent).toMatchObject({ station: [{ name: null, label: "Station, name unknown" }], parking: [{ name: null, label: "Car park (Parkhaus), Stadtwerke" }] });
+  });
+  it("find_parking: the publisher's site in the line and in the data", async () => {
+    const answer = coming("listParkingOptions", (a) => { a.data = [{ ...a.data[0], name: "", operator: null, kind: "garage" }]; });
+    const { text, r } = await ask("find_parking", AT, { listParkingOptions: answer });
+    expect(text).toMatch(/1\. Car park \(Parkhaus\), operator unknown — /u);
+    expect((r.structuredContent!["facilities"] as Row[])[0]).toMatchObject({ name: null, label: expect.stringMatching(/^Car park \(Parkhaus\), /u) as string });
+  });
+  it("get_departures around a place, and the board of one stop", async () => {
+    const boards = coming("listStopBoards", (a) => { a.data.stops = [{ ...a.data.stops[0], name: null, stopId: "1:de:7", departures: [] }]; });
+    expect((await ask("get_departures", AT, { listStopBoards: boards })).text).toMatch(/^Stop, name unknown[^\n]* — stop_id 1:de:7:$/mu);
+    const board = coming("listStationDepartures", (a) => { a.data.station.name = ""; a.data.departures = []; });
+    expect((await ask("get_departures", { stop_id: "1:de:7" }, { listStationDepartures: board })).text).toContain("Stop, name unknown");
+  });
+  it("find_cheapest_fuel and find_fuel_station: in the reader's language, never the German word", async () => {
+    const fuel = coming("listFuelOptions", (a) => { a.data = [{ ...a.data[0], name: null, brand: null }]; });
+    for (const tool of ["find_cheapest_fuel", "find_fuel_station"]) expect((await ask(tool, AT, { listFuelOptions: fuel })).text, tool).toMatch(/1\. Filling station, operator unknown — /u);
+  });
+  it("find_sharing: by its system, never by its id", async () => {
+    const bikes = coming("listSharingOptions", (a) => { const bike = { location: AT, distanceM: 100, sourceFamily: "x", system: "x", bikes: 2, electricBikes: 0, freeDocks: 1, available: true, current: true, renting: true, countedAt: null }; a.data.stations = [{ ...bike, id: "sys:77", name: null, systemLabel: "Stadtrad" }, { ...bike, id: "sys:78", name: "Markt", systemLabel: "Stadtrad" }]; });
+    const { text, r } = await ask("find_sharing", AT, { listSharingOptions: bikes });
+    expect(text).toContain("- Shared-bike station, Stadtrad — ");
+    expect(text).toContain("- Markt (Stadtrad) — ");
+    expect(text).not.toContain("sys:77");
+    expect((r.structuredContent!["stations"] as Row[])[0]).toMatchObject({ name: null, label: "Shared-bike station, Stadtrad" });
+  });
+  it("a stop without a name is never the one a name asks for; offered, it has its stop_id", async () => {
+    const { text } = await ask("describe_station", { station: "Musterstadt" }, { listStations: coming("listStations", (a) => { a.data = [station(null)]; }), resolvePlace: answerOf("resolvePlace", (a) => { a.data = null; a.meta.unresolved = "not_found"; a.meta.suggestions = []; }) });
+    expect(text).toMatch(/1\. Stop, name unknown — [^\n]* — stop_id /u);
   });
 });

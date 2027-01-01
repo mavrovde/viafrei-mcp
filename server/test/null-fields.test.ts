@@ -2,7 +2,8 @@
  * No answer is lost by one field. Every field the contract allows to be null, or to be missing, is taken out of a full
  * answer, one at a time, and every tool that asks for that answer still answers, with no "null" or "undefined" said.
  * The contract is the released one the server is built on. In review of 2.25 a car park
- * without a name lost the whole find_nearby answer.
+ * without a name lost the whole find_nearby answer. A name is taken out everywhere, allowed or not, as null and as "": the
+ * places without one come with a later release, and an empty one leaves a hole in its line.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ const CONTRACT = contractOf("api-openapi.json");
 
 type Step = string | number;
 /** A field that may be null or missing, by its path in the answer. */
-type Gap = { path: Step[]; missing: boolean };
+type Gap = { path: Step[]; missing: boolean; empty?: boolean };
 
 /** An answer that holds every field of its schema, one row a list, and the fields that may be taken out of it. */
 function full(op: string): { answer: Answer; gaps: Gap[] } {
@@ -65,7 +66,7 @@ function without(answer: Answer, gap: Gap): Answer {
   const copy = structuredClone(answer);
   let at = copy as unknown as Record<Step, unknown>;
   for (const step of gap.path.slice(0, -1)) at = at[step] as Record<Step, unknown>;
-  if (gap.missing) delete at[gap.path.at(-1)!]; else at[gap.path.at(-1)!] = null;
+  if (gap.missing) delete at[gap.path.at(-1)!]; else at[gap.path.at(-1)!] = gap.empty === true ? "" : null;
   return copy;
 }
 
@@ -78,6 +79,7 @@ const CALLS: readonly (readonly [tool: string, args: Record<string, unknown>])[]
   ["find_nearby", { ...AT, categories: ["fuel", "charging", "parking", "station", "junction"] }], ["find_nearby", { ...AT, categories: ["groceries", "health", "food"] }],
   ["check_transit_disruption", { region: "Text" }], ["check_weather_warnings", AT], ["get_train_departures", { station: "Text" }], ["get_departures", { stop: "Text" }], ["get_departures", AT],
   ["check_station_facilities", { station: "Text" }], ["describe_station", { station: "Text" }], ["watch_situation", { kind: "road", key: "A1" }],
+  ["watch_situation", { kind: "charger", key: "Text" }], ["watch_situation", { kind: "station", key: "Text" }], ["get_departures", { stop_id: "1:de:7" }], ["get_train_departures", { eva_no: "8000105" }], ["check_road_status", { place: "Bayern" }],
 ];
 
 async function run(tool: string, args: Record<string, unknown>, answerFor: (op: string) => Answer, asked: Set<string>): Promise<CallToolResult> {
@@ -89,6 +91,43 @@ async function run(tool: string, args: Record<string, unknown>, answerFor: (op: 
   const client: Record<string, unknown> = { get: read, post: read, config: {}, within: () => client };
   return HANDLERS[tool]!({ ...args, language: "en" }, { tool, language: "en", api: client, refreshWait: { totalMs: 0, pollMs: 1 }, watches: new SessionWatches() } as never);
 }
+
+/** The name of a thing of the answer itself; what its meta says (credits, sources) is ours and always named. */
+function namesIn(value: unknown, path: Step[] = []): Step[][] {
+  if (typeof value !== "object" || value === null || path[0] === "meta") return [];
+  return Object.entries(value).flatMap(([key, v]) => [
+    ...(key === "name" && typeof v === "string" ? [[...path, key]] : []), ...namesIn(v, [...path, Array.isArray(value) ? Number(key) : key]),
+  ]);
+}
+/** Where a line has a hole: a list's mark, a colon, a comma or a quote with nothing behind it. */
+const HOLE = /^(?:- |\d+\. |• )?(?:\s*[—(,;:]|$)|(?:: |; |, )[—(,;:]|""|\(\)|  \(| ,|\S {2}\S/u;
+
+describe("an answer with a place, a stop or a thing without a name", () => {
+  it.each(CALLS)("%s %j", async (tool, args) => {
+    atMoment("2026-12-29T12:00:00Z");
+    const answerOf = (op: string): Answer => full(op).answer;
+    const asked = new Set<string>();
+    const lines = (r: CallToolResult): string[] => (r.content[0] as { text: string }).text.split("\n").filter((l) => l !== "");
+    const before = new Set(lines(await run(tool, args, answerOf, asked)).filter((l) => HOLE.test(l)));
+    const lost: string[] = [];
+    for (const op of asked) {
+      if (!CONTRACT.answers.has(op)) continue;
+      for (const path of namesIn(answerOf(op))) {
+        for (const empty of [false, true]) {
+          const name = `${op} ${path.join(".")} ${empty ? "empty" : "null"}`;
+          try {
+            const r = await run(tool, args, (o) => (o === op ? without(answerOf(op), { path, missing: false, empty }) : answerOf(o)), new Set());
+            if (r.isError === true) lost.push(`${name}: refused, ${lines(r)[0]!.slice(0, 160)}`);
+            lost.push(...lines(r).filter((l) => /\bnull\b|undefined/u.test(l) || (HOLE.test(l) && !before.has(l))).map((l) => `${name}: ${l.slice(0, 160)}`));
+          } catch (err) {
+            lost.push(`${name}: ${String(err).slice(0, 120)}`);
+          }
+        }
+      }
+    }
+    expect(lost).toEqual([]);
+  }, 60_000);
+});
 
 describe("an answer without one of its fields", () => {
   it.each(CALLS)("%s %j", async (tool, args) => {

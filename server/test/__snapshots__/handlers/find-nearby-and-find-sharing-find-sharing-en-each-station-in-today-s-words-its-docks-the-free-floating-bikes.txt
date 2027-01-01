@@ -1,6 +1,6 @@
 Shared bikes near 52.520, 13.405 (within 1.5 km):
 - Station 1 (Nextbike) — 4 bikes available, 1 of them e-bikes · 2 free docks · 0.3 km
-- st-2 — no current count · 0.3 km
+- Shared-bike station, operator unknown — no current count · 0.3 km
 - Zone (Nextbike) — 4 bikes available · 1.2 km
 - Alt (Nextbike) — last reported 1 bike (as of 2026-03-29 08:00) · 0.3 km
 - Zu (Nextbike) — not renting right now · 2 free docks · 0.3 km

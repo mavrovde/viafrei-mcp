@@ -4,6 +4,7 @@
  * board, the alerts, parking) and said them in these words (describe_station). Here the API returns
  * those sections and the MCP only says them; the rules stay in one place, the API's, so the page and the tool agree.
  */
+import { ownName } from "./place-name.js";
 import type { Attribution } from "../api/client.js";
 import type * as T from "../api/types.js";
 import { standTime, type Language, pick } from "../presentation.js";
@@ -145,7 +146,7 @@ const dated = (iso: string | null, language: Language, now: Date): string => (is
 
 /** Today's platformLabel: the tracks a platform serves ("Platform 4/5"), else the inventory's name. */
 export function platformLabel(p: { readonly tracks: readonly string[]; readonly name: string | null }, language: Language): string {
-  return p.tracks.length > 0 ? `${W()[language].track} ${p.tracks.join("/")}` : (p.name ?? W()[language].track);
+  return p.tracks.length > 0 ? `${W()[language].track} ${p.tracks.join("/")}` : (ownName(p) ?? W()[language].track);
 }
 
 /** Today's liftLabel: DB's German words on a German answer, else the kind and tracks, else DB's words (in English where the glossary finishes them, else quoted), "no location given" only where DB gives none. */
@@ -213,7 +214,7 @@ export function pageFromApi(page: NonNullable<T.ApiStationPage>, stationName: st
     switch (s.id) {
       case "header": {
         const h = s.header;
-        return h === undefined ? base : { ...base, name: h.name, street: h.street, zipcode: h.zipcode, city: h.city, land: h.land, category: h.category, evaNo: h.eva };
+        return h === undefined ? base : { ...base, ...(ownName(h) === null ? {} : { name: h.name }), street: h.street, zipcode: h.zipcode, city: h.city, land: h.land, category: h.category, evaNo: h.eva };
       }
       case "rail_ampel": return s.railAmpel === undefined ? base : { ...base, lamp: s.railAmpel.lamp, reasons: s.railAmpel.reasons, lines: s.railAmpel.lines };
       case "step_free_now": {

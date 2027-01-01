@@ -11,7 +11,7 @@ import { OPTIONAL_READ_MS, optionalRead, type ToolContext } from "./context.js";
 import { haversineM } from "./location.js";
 import { kmText } from "./nearby.js";
 import { osmParkName } from "./parking-words.js";
-import { nameData, saidInName } from "./place-name.js";
+import { nameData, ownName, saidInName } from "./place-name.js";
 import { factsData, placeFacts, withFacts } from "./place-facts.js";
 
 export type ExitCarParks = { readonly parks: readonly T.MotorwayCarPark[]; readonly more: boolean; readonly metas: readonly DataMeta[] };
@@ -25,7 +25,7 @@ const PAGE = 100, PAGES = 4;
 function isSite(c: T.MotorwayCarPark, sites: readonly T.ParkingSite[]): boolean {
   return sites.some((s) => {
     const m = haversineM(c.location.lat, c.location.lon, s.location.lat, s.location.lon);
-    return m <= 75 || (m <= 200 && c.name !== null && s.name !== null && normalizeName(c.name) === normalizeName(s.name));
+    return m <= 75 || (m <= 200 && ownName(c) !== null && ownName(s) !== null && normalizeName(c.name!) === normalizeName(s.name!));
   });
 }
 

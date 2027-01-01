@@ -14,7 +14,7 @@ import { optionalRead, type Position, type ToolContext } from "./context.js";
 import { KIND_WORD, kreisWord, LAENDER } from "./find-place.js";
 import { haversineM } from "./location.js";
 import { poiData, poiSaid } from "./place-facts.js";
-import { nameData, ownName, placeName, type Naming } from "./place-name.js";
+import { ownName, placeName, stopName, type Naming } from "./place-name.js";
 import { displayNames } from "../formatters.js";
 
 /** Whether a row of the place search is one the text names: an API before 2.37.0 does not say; a word not known here is no yes. */
@@ -36,10 +36,12 @@ const ABROAD = "outside_germany";
  * a "not found" is no answer to it. That is an outage, never "I do not know Köln".
  */
 export async function byName<D>(api: ApiClient, op: OperationId, params: Params): Promise<Envelope<D>> {
-  return api.get<D>(op, params).catch((err: unknown) => {
+  const answer = await api.get<D>(op, params).catch((err: unknown) => {
     if (saysUnknown(err)) throw new ApiError("unavailable", err.message, err.status, err.problem);
     throw err;
   });
+  // A town or a district without a name is none a text can name.
+  return op === "listPlaces" && Array.isArray(answer.data) ? { ...answer, data: (answer.data as T.PlaceItem[]).filter((p) => ownName(p) !== null) as D } : answer;
 }
 
 type LookUpContext = Pick<ToolContext, "api" | "language">;
@@ -276,9 +278,10 @@ function naming(p: Offerable, language: Language): Naming {
 }
 /** Its name as data. */
 export function offerName(p: Offerable, language: Language): { name: string | null; label?: string } {
-  return nameData(callable(p), naming(p, language), language);
+  const name = ownName(p);
+  return name === null ? { name, label: called(p, language) } : { name };
 }
-const called = (p: Offerable, language: Language): string => placeName(callable(p), naming(p, language), language);
+const called = (p: Offerable, language: Language): string => (p.kind === "stop" && p.poi == null ? stopName(p, language) : placeName(callable(p), naming(p, language), language));
 
 /** "Wienhausen — town, Lower Saxony, 52.58000, 10.18000"; the Land not twice where the name says it already. */
 function offerLine(p: Offered, language: Language): string {
@@ -383,12 +386,18 @@ const TOWN_REACH_M = 15_000;
 /** The metres a station's halls and forecourts reach. */
 const atStationM = (): number => 1_000;
 
+/** Whether a station is called that; one without a name is called nothing. */
+function bears(s: T.Station, name: string): boolean {
+  const own = ownName(s);
+  return own !== null && stationFold(own) === stationFold(name);
+}
+
 /** The station that stands where the resolver says it does: of its very name, else the nearest whose name holds it. */
 async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContext): Promise<{ station: T.Station | undefined; meta: DataMeta }> {
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: name, at: atParam(at), radius_m: atStationM(), limit: 10, ...only });
   // The search reads a town in the name and then answers with its whole Kreis, however far from the point.
   const here = data.filter((s) => metres(s.location, at) <= atStationM());
-  return { station: here.find((s) => stationFold(s.name) === stationFold(name)) ?? here[0], meta };
+  return { station: here.find((s) => bears(s, name)) ?? here[0], meta };
 }
 
 /**
@@ -483,8 +492,8 @@ async function stopsInTown(rests: readonly string[], town: { readonly at: LatLon
   const located = 8;
   for (const rest of rests) {
     const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: rest, at: atParam(town.at), radius_m: ctx.api.config.townReachM ?? TOWN_REACH_M, limit: STATIONS_READ });
-    const whole = data.filter((s) => stationFold(s.name) === stationFold(`${town.name} ${rest}`));
-    const bare = data.filter((s) => stationFold(s.name) === stationFold(rest));
+    const whole = data.filter((s) => bears(s, `${town.name} ${rest}`));
+    const bare = data.filter((s) => bears(s, rest));
     const rows = await Promise.all(bare.slice(0, located).map((s) => inItsKreis(s, ctx)));
     const known = bare.filter((_, k) => rows[k]?.town !== undefined && rows[k].town === town.code);
     if (whole.length + bare.length > 0) return { its: [...whole, ...known], unsure: bare.filter((s) => !known.includes(s)), meta };
@@ -504,7 +513,7 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   if (onlyStationWords(q)) return { station: undefined, meta: NO_META, settled: true, refusal: stationOfNoTown(q, ctx.tool, ctx.language) };
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
-  const bearers = data.filter((s) => stationFold(s.name) === stationFold(q));
+  const bearers = data.filter((s) => bears(s, q));
   const borne = await ofBearers(q, bearers, meta, ctx);
   if (borne !== undefined) return borne;
   const found = await lookUp(q, ctx);
