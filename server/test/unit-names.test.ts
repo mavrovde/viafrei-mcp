@@ -38,7 +38,7 @@ describe("a lift and an escalator", () => {
   });
   it("is told from its namesake by its operator's number, never by our id", () => {
     expect(unitNumber({ id: "fasta:101" })).toBe("101");
-    expect(unitNumber({ id: "city:hidden-77", equipmentNo: "4711" })).toBe("4711");
+    expect(unitNumber({ id: "city:hidden-77", equipmentNo: "112" })).toBe("112");
     expect(unitNumber({ id: "city:hidden-77", equipmentNo: null })).toBeUndefined();
     expect(facilityLine("en", unit(), true)).not.toContain("hidden");
   });
@@ -59,7 +59,7 @@ describe("a train on a board", () => {
   const said = (o: Partial<T.Departure>): string => boardLine(row(o), false, now, "de");
   it("by its kind and number where the API gives the kind, whatever long-distance kind it is", () => {
     expect(said({})).toBe("14:00 ICE 377 → Basel SBB");
-    expect(said({ category: "EST", trainNumber: "009412" })).toBe("14:00 EST 9412 → Basel SBB");
+    expect(said({ category: "EST", trainNumber: "000412" })).toBe("14:00 EST 412 → Basel SBB");
     expect(said({ category: null })).toBe("14:00 Fernzug 377 → Basel SBB");
   });
   it("a number alone takes the kind of its row; a line with its own letters, and a bus, stay", () => {

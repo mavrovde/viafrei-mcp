@@ -53,12 +53,24 @@ export function localDay(iso: string, language: Language, withYear: boolean): st
 
 const BERLIN = "Europe/Berlin";
 
-/** `HH:MM` in Europe/Berlin. */
+const wallClock = (d: Date): string => dateFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+
+/**
+ * In the night the clocks go back an hour of the clock comes twice, and "02:30 to 02:30" says neither which nor that an
+ * hour lies between: such a time names its offset, " (UTC+2)" the first time and " (UTC+1)" the second. "" for every other.
+ */
+export function whichOfTwo(d: Date): string {
+  const hour = 3_600_000, said = wallClock(d);
+  if (wallClock(new Date(d.getTime() + hour)) === said) return " (UTC+2)";
+  return wallClock(new Date(d.getTime() - hour)) === said ? " (UTC+1)" : "";
+}
+
+/** `HH:MM` in Europe/Berlin; in the hour that comes twice with its offset (whichOfTwo). */
 export function berlinTime(iso: string | null | undefined): string {
   if (iso === null || iso === undefined) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return dateFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return `${wallClock(d)}${whichOfTwo(d)}`;
 }
 
 /** `DD.MM.YYYY, HH:MM` in Europe/Berlin. */
@@ -66,7 +78,7 @@ export function berlinDateTime(iso: string | null | undefined, language: Languag
   if (iso === null || iso === undefined) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return dateFormat(localeOf(language), { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return `${dateFormat(localeOf(language), { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d)}${whichOfTwo(d)}`;
 }
 
 /** `YYYY-MM-DD`, the calendar day in Europe/Berlin. */
@@ -137,10 +149,10 @@ export function refreshedText(iso: string | null | undefined, language: Language
   const hour = parts.findIndex((p) => p.type === "hour");
   // Ukrainian "at" before eleven is "об"; Intl writes "о" before every hour.
   if (language === "uk" && parts[hour]!.value === "11") parts[hour - 1]!.value = parts[hour - 1]!.value.replace(/о $/u, "об ");
-  if (daysAgo < -1) return `${w.head} ${w.date}${parts.map((p) => p.value).join("")}`;
+  if (daysAgo < -1) return `${w.head} ${w.date}${parts.map((p) => p.value).join("")}${whichOfTwo(at)}`;
   // " at 09:15" as the language joins a date and a time.
   const time = parts.slice(hour - 1).map((p) => p.value).join("");
-  return `${w.head} ${relativeTime(locale, { numeric: "auto" }).format(daysAgo, "day")}${time}`;
+  return `${w.head} ${relativeTime(locale, { numeric: "auto" }).format(daysAgo, "day")}${time}${whichOfTwo(at)}`;
 }
 
 /**
