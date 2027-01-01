@@ -83,14 +83,14 @@ describe("the answer is never cut for the credits", () => {
   });
   it("a later entry longer than a whole answer is left out by itself, the entries after it stay", () => {
     const huge = `• ${"h".repeat(TOOL_RESULT_CHARS)}`;
-    expect(bodyOf(`• a\n${huge}\n• b\n• c`)).toBe("• a\n1 report too long, not shown here\n• b\n• c");
+    expect(bodyOf(`• a\n${huge}\n• b\n• c`)).toBe("• a\n1 traffic message too long, not shown here\n• b\n• c");
     expect(bodyOf(`• a\n${huge}\n• b\n${huge}\n${huge}`, "de")).toBe("• a\n1 Meldung zu lang, hier nicht gezeigt\n• b\n2 Meldungen zu lang, hier nicht gezeigt");
     inEveryLanguage((l) => bodyOf(`• a\n${huge}\n${huge}`, l).split("\n")[1], "2");
-    expect(bodyOf(`• a\n${huge}\n${huge}\n• b`)).toBe("• a\n2 reports too long, not shown here\n• b");
+    expect(bodyOf(`• a\n${huge}\n${huge}\n• b`)).toBe("• a\n2 traffic messages too long, not shown here\n• b");
     // The count has its room beside the entries that fit: exactly the limit, then one more character.
-    const rest = TOOL_RESULT_CHARS - "• a\n1 report too long, not shown here\n• \n1 report too long, not shown here\n…".length;
-    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(rest)}\n• b`)).toBe(`• a\n1 report too long, not shown here\n• ${"f".repeat(rest)}\n…`);
-    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(rest + 1)}\n• b`)).toBe("• a\n1 report too long, not shown here\n…");
+    const rest = TOOL_RESULT_CHARS - "• a\n1 traffic message too long, not shown here\n• \n1 traffic message too long, not shown here\n…".length;
+    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(rest)}\n• b`)).toBe(`• a\n1 traffic message too long, not shown here\n• ${"f".repeat(rest)}\n…`);
+    expect(bodyOf(`• a\n${huge}\n• ${"f".repeat(rest + 1)}\n• b`)).toBe("• a\n1 traffic message too long, not shown here\n…");
     // Exactly a whole answer long: no entry left out by itself, the answer ends before it.
     expect(bodyOf(`• a\n${huge.slice(0, TOOL_RESULT_CHARS)}\n• b`)).toBe("• a\n…");
   });

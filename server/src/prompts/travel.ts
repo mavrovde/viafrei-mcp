@@ -113,7 +113,7 @@ export const prepareCarTrip = definePrompt({
             evCall ? "Three calls, at most:" : "Two calls, at most:",
             `1. get_driving_rules with city="${a.destination_city}"${a.topic !== undefined ? ` and topic="${a.topic}"` : " and no topic at all, for the overview of all nine"}.`,
             ...(evCall
-                ? [`2. get_driving_rules again with city="${a.destination_city}" and topic="ev" — the E-Kennzeichen, what charging costs and which plugs are here. No other topic answers it, and it carries the caveat that these are city rules.`]
+                ? [`2. get_driving_rules again with city="${a.destination_city}" and topic="ev" — the E-Kennzeichen, what charging costs and which plugs are here. No other topic answers it, and it says which privileges a city sets and which hold in a whole Land.`]
                 : []),
             vehicle === "electric"
                 ? `${evCall ? "3" : "2"}. Read viafrei://rules/electric-driving for the long form of the charging and parking rules, and viafrei://rules/low-emission-zones for the badge.`
@@ -247,7 +247,7 @@ export const planArrivalParking = definePrompt({
             kind === "park_and_ride"
                 ? "2. get_train_departures from the station that P+R site serves, so they know the onward connection before they park."
                 : "2. Only if they said they are parking in order to travel on: get_train_departures from the nearest station.",
-            `3. get_driving_rules with city="${a.destination}" and topic="lez", unless this conversation has already covered it — the Umweltplakette decides whether they may drive into the city at all, and parking they cannot legally reach is not parking. Use the city name out of the destination; skip this call when the destination is a motorway or a place with no city around it.`,
+            `3. get_driving_rules with city="${a.destination}" and topic="lez", unless this conversation has already covered it — a low-emission zone decides whether they may drive into the city (the rules say who needs no plaque), and parking they cannot legally reach is not parking. Use the city name out of the destination; skip this call when the destination is a motorway or a place with no city around it.`,
             "4. If they named the motorway they arrive on, check_road_status for it once: a closure on the last stretch changes where the car goes. Offer the prepare_car_trip prompt when the badge or the rules turn out to be the real question, and plan_departure when the road is.",
             "",
             "Then answer in at most eight lines: the nearest suitable facility first with its kind, distance and capacity, then the alternatives. For each one, free spaces ONLY where the operator publishes them — a facility with no occupancy data is reported as \"keine Belegungsdaten veröffentlicht\" / \"no occupancy published\", never as 0 free, and a reading that is old is given with its age rather than as \"now\".",

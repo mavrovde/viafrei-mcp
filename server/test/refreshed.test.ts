@@ -39,7 +39,8 @@ describe("refreshedText, the form by age", () => {
     expect(en("2026-03-28T22:30:00Z", "2026-03-29T21:30:00Z")).toBe("refreshed yesterday at 23:30");
     expect(en("2026-03-28T23:30:00Z", "2026-03-29T22:30:00Z")).toBe("refreshed yesterday at 00:30");
     // 2026-10-25, 25 h long: 03:00 becomes 02:00 at 01:00Z.
-    expect(en("2026-10-25T00:50:00Z", "2026-10-25T01:10:00Z")).toBe("refreshed 20 minutes ago (02:50)");
+    expect(en("2026-10-25T00:50:00Z", "2026-10-25T01:10:00Z")).toBe("refreshed 20 minutes ago (02:50 (UTC+2))");
+    expect(en("2026-10-25T01:50:00Z", "2026-10-25T21:10:00Z")).toBe("refreshed today at 02:50 (UTC+1)");
     expect(en("2026-10-24T22:30:00Z", "2026-10-25T22:30:00Z")).toBe("refreshed today at 00:30");
     expect(en("2026-10-24T21:30:00Z", "2026-10-25T22:30:00Z")).toBe("refreshed yesterday at 23:30");
     expect(en("2026-10-24T22:30:00Z", "2026-10-25T23:30:00Z")).toBe("refreshed yesterday at 00:30");

@@ -64,8 +64,8 @@ describe("the board's lines", () => {
       const r = await ask({ eva_no: "8001001", language });
       // Today's words (main get_train_departures.ts departureLine); a time on another day than today carries its date.
       expect(body(r)).toBe(language === "de"
-        ? "Abfahrten ab Schömpingbach Hbf (30.03. 02:00 bis 03:00):\n30.03. 02:12 S → Ziel nicht angegeben, pünktlich\n30.03. 02:20 RE 1 → Hamburg-Altona, Gleis 4, fällt aus\n30.03. 02:30 ICE 578 → Hamburg-Altona, Gleis 7 (statt 4), +5 min (ca. 30.03. 02:35)\n30.03. 02:40 ? → Hamburg-Altona, Gleis 4, pünktlich"
-        : "Departures from Schömpingbach Hbf (2026-03-30 02:00 to 03:00):\n2026-03-30 02:12 S → destination not given, on time\n2026-03-30 02:20 RE 1 → Hamburg-Altona, platform 4, cancelled\n2026-03-30 02:30 ICE 578 → Hamburg-Altona, platform 7 (instead of 4), +5 min (expected 2026-03-30 02:35)\n2026-03-30 02:40 ? → Hamburg-Altona, platform 4, on time");
+        ? "Abfahrten ab Schömpingbach Hbf (30.03. 02:00 bis 03:00):\n30.03. 02:12 S → Ziel nicht angegeben, pünktlich\n30.03. 02:20 RE 1 → Hamburg-Altona, Gleis 4, fällt aus\n30.03. 02:30 ICE 578 → Hamburg-Altona, Gleis 7 (statt 4), +5 min (ca. 30.03. 02:35)\n30.03. 02:40 Zug → Hamburg-Altona, Gleis 4, pünktlich"
+        : "Departures from Schömpingbach Hbf (2026-03-30 02:00 to 03:00):\n2026-03-30 02:12 S → destination not given, on time\n2026-03-30 02:20 RE 1 → Hamburg-Altona, platform 4, cancelled\n2026-03-30 02:30 ICE 578 → Hamburg-Altona, platform 7 (instead of 4), +5 min (expected 2026-03-30 02:35)\n2026-03-30 02:40 train → Hamburg-Altona, platform 4, on time");
       expect(textOf(r).endsWith(language === "de" ? "Stand 30.03. 02:00" : "As of 2026-03-30 02:00")).toBe(true);
     });
   }
@@ -316,7 +316,7 @@ describe("which station", () => {
       const r = await ask({ station: "Schömpingbach Mitte", when: "2026-03-30T08:00:00+02:00", duration_min: 30, categories: ["RB"], limit: 4, language });
       expect(Object.fromEntries(calls.find((c) => c.operationId === "listStationDepartures")!.url.searchParams)).toEqual({ from: "2026-03-30T08:00:00+02:00", duration_min: "30", categories: "RB", modes: "rail", limit: "4", lang: language });
       const [pl, gone] = language === "de" ? ["Gl.", "fällt aus"] : ["pl.", "cancelled"];
-      expect(body(r)).toBe(`Pienköckheim Nord:\n- 08:05 RB 5 → Ulm · ${pl} 2\n- 08:05 RB → Ulm · +6\n- 08:05  → ? · ${gone} · ${pl} 2\n- 08:05 RB 5 (${language === "de" ? "auch" : "also"} RB 6) → Ulm · ${pl} 2`);
+      expect(body(r)).toBe(`Pienköckheim Nord:\n- 08:05 RB 5 → Ulm · ${pl} 2\n- 08:05 RB → Ulm · +6\n- 08:05 ${language === "de" ? "Zug → Ziel nicht angegeben" : "train → destination not given"} · ${gone} · ${pl} 2\n- 08:05 RB 5 (${language === "de" ? "auch" : "also"} RB 6) → Ulm · ${pl} 2`);
       const rows = r.structuredContent!["departures"] as Record<string, unknown>[];
       expect([rows[0], rows[3]].map((x) => x!["otherNames"])).toEqual([undefined, ["RB 6"]]);
       expect(rows[0]).not.toHaveProperty("otherNames");

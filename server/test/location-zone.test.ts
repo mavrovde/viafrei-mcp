@@ -8,11 +8,11 @@ const green: T.ZonePlaque = { from: "curated_entry", entry: "München", plakette
 describe("describe_location's zone lines under the head, as today's lezAnswerLines says them", () => {
   it("inside: the green plaque, then the day the boundary was last read", () => {
     expect(zoneDetail(zone({ plaque: green, boundaryReadAt: "2026-11-17T23:30:00Z" }), "en")).toEqual([
-      "Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).",
+      "Required: the green plaque (emission group 4); exempt are, among others, vehicles with an E plate or E sticker. You can buy the plaque at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).",
       "Zone boundary last read on 2026-11-18.",
     ]);
     expect(zoneDetail(zone({ plaque: green, boundaryReadAt: "2026-11-17T23:30:00Z" }), "de")).toEqual([
-      "Erforderlich: die grüne Plakette (Schadstoffgruppe 4). Sie gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.",
+      "Erforderlich: die grüne Plakette (Schadstoffgruppe 4); ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette. Die Plakette gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.",
       "Zonengrenze zuletzt abgerufen am 18.11.2026.",
     ]);
   });

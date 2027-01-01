@@ -943,7 +943,7 @@ line omitted.*
 ```text
 Low-emission zone and plaque — Essen Hbf:
 Essen Hbf lies inside the Umweltzone Essen (Umweltzone).
-Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I). (Umweltbundesamt, Umweltzonen in Deutschland; not confirmed: exactly which cities belong to the Ruhr zone today — check the source)
+…
 Zone boundary last read on 2026-10-19.
 …
 ```
@@ -951,7 +951,8 @@ New in 2.2.10, for Essen and Bochum. The point is checked against the city's own
 polygon, credited "Umweltzone: Datenquelle: Stadt Essen – opendata.essen.de,
 Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet", with the
 Umweltbundesamt's agreeing zone credited beside it.
-*Edited: the general rules that follow and the source line omitted.*
+*Edited: the general rules that follow and the source line omitted, and the line on the
+plaque, which did not say yet who needs none (vehicles with an E plate or E sticker, among others).*
 </details>
 
 <details>
@@ -1054,14 +1055,15 @@ clear the road. The third line is the ODbL offer for the SEVAS rows (see
 ```text
 Low-emission zone and plaque — München Marienplatz:
 München Marienplatz lies inside the Umweltzone München (Umweltzone).
-Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I). (Umweltbundesamt, Umweltzonen in Deutschland; not confirmed: whether an additional diesel ban applies and to which Euro classes — check the source)
+…
 Zone boundary last read on 2026-10-19.
 …
 ```
 The point is checked against the city's own zone polygon. München's line,
 "Datenquelle: dl-de/by-2-0: Landeshauptstadt München – opendata.muenchen.de
 (bearbeitet)", is credited beside our rules text.
-*Edited: the general rules that follow and the source line omitted.*
+*Edited: the general rules that follow and the source line omitted, and the line on the
+plaque, which did not say yet who needs none (vehicles with an E plate or E sticker, among others).*
 </details>
 
 <details>
@@ -1177,8 +1179,6 @@ page itself, so the two cannot disagree.
 ```text
 Regeln in Deutschland — Sonntags- und Feiertagsfahrverbot für Lkw:
 • Nächster Fahrverbotstag: Sonntag, 18. Oktober, 0–22 Uhr, bundesweit. (Kalender nach § 30 Abs. 3 und 4 StVO, Feiertage geprüft am 2026-10-08)
-• Sonntags und an Feiertagen dürfen Lkw über 7,5 t sowie Lkw mit Anhänger von 0 bis 22 Uhr nicht fahren. (§ 30 Abs. 3 StVO)
-• Für Pkw, Wohnmobile und Transporter unter 7,5 t gilt das Verbot nicht — der Sonntag ist für sie ein normaler Fahrtag. (§ 30 Abs. 3 StVO)
 …
 • Ein Feiertag nur einzelner Länder ist nur dort ein Fahrverbotstag: Am 31. Oktober gilt das Lkw-Verbot von 0 bis 22 Uhr in den neun genannten Ländern; in Baden-Württemberg, Bayern, Berlin, Hessen, Nordrhein-Westfalen, Rheinland-Pfalz und im Saarland ist der Tag kein Feiertag nach § 30 Abs. 4 — außer er fällt auf einen Sonntag. (§ 30 Abs. 3 und 4 StVO)
 …
@@ -1187,7 +1187,7 @@ Stand 19.09.2026 · Quelle: Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus
 The answer now opens with the next ban day, dated, before the rule itself, and a
 holiday kept only in some Länder names them. The motorway pages print the same
 calendar for the Länder each motorway crosses.
-*Edited: the list of holidays and four further rules omitted, and the English half of the source line cut.*
+*Edited: the list of holidays and six further rules omitted, two of them reworded since, and the English half of the source line cut.*
 </details>
 
 <details>

@@ -35,7 +35,7 @@ describe("the lamp's folded reasons", () => {
 
 describe("the road-wide headline", () => {
   it("the road's counts, the police/Land messages, the announced ones from their time, the Stand", () => {
-    expect(roadWideLine("A9", wide(), "en", now)).toBe("A9, road-wide: 0 jams; counted, in force and planned: 2 closures, 23 roadworks sites; plus police/Land messages: 1 roadworks site, 1 report; announced from 15:00: 22 roadworks sites — As of 11:06.");
+    expect(roadWideLine("A9", wide(), "en", now)).toBe("A9, road-wide: 0 jams; counted, in force and planned: 2 closures, 23 roadworks sites; plus police/Land messages: 1 roadworks site, 1 traffic message; announced from 15:00: 22 roadworks sites — As of 11:06.");
   });
   it("in German, the warnings beside the jams, every police kind, NRW's measured state", () => {
     const w = wide({
@@ -51,7 +51,7 @@ describe("the road-wide headline", () => {
       jams: 1, warnings: 3, closures: 1, roadworks: 1, police: { jams: 0, closures: 0, restrictions: 1, roadworks: 0, reports: 0 }, announced: { from: null, closures: 1, roadworks: 0, reports: 2 },
       measured: { sites: 1, standstill: 0, slow: 0, heavy: 0, free: 1, laneSites: 0, near: [], measuredAt: null },
     });
-    expect(roadWideLine("A3", w, "en", now)).toBe("A3, road-wide: 1 jam, 2 warnings (accident, hazard etc.); counted, in force and planned: 1 closure, 1 roadworks site; plus police/Land messages: 1 restriction; announced: 1 closure, 2 reports — As of 11:06. Traffic state at 1 measuring site (NRW): 1 free-flowing.");
+    expect(roadWideLine("A3", w, "en", now)).toBe("A3, road-wide: 1 jam, 2 warnings (accident, hazard etc.); counted, in force and planned: 1 closure, 1 roadworks site; plus police/Land messages: 1 restriction; announced: 1 closure, 2 traffic messages — As of 11:06. Traffic state at 1 measuring site (NRW): 1 free-flowing.");
     expect(roadWideLine("A3", wide({ police: { jams: 0, closures: 0, restrictions: 0, roadworks: 0, reports: 0 }, announced: { from: null, closures: 0, roadworks: 0, reports: 0 } }), "de", now))
       .toBe("A3, gesamte Strecke: 0 Staus; gezählt, in Kraft und geplant: 2 Sperrungen, 23 Baustellen — Stand 11:06.");
     expect(roadWideLine("A3", wide({ police: { jams: 0, closures: 0, restrictions: 1, roadworks: 0, reports: 0 } }), "de", now)).toMatch(/; dazu Polizei-\/Landesmeldungen: 1 Einschränkung;/u);
@@ -83,7 +83,7 @@ describe("check_autobahn_traffic's head and last line", () => {
   it("neither without the figures and a next page, and several roads say what each leaves out", async () => {
     expect((await run({ roadWide: null }, null))[2]).toBe("");
     expect((await run({}, null))[2]).toBe("");
-    expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual(["A9", "A7"].map((x) => `… at least 1 more report on the ${x}, not listed here; a question about the ${x} alone shows more.`));
+    expect((await run({}, "5", ["A9", "A7"])).filter((l) => l.startsWith("…"))).toEqual(["A9", "A7"].map((x) => `… at least 1 more traffic message on the ${x}, not listed here; a question about the ${x} alone shows more.`));
   });
 });
 

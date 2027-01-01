@@ -5,7 +5,7 @@
   "version": "1.0.0-draft"
  },
  "x-source": {
-  "comment": "The request side alone (parameters and bodies, no text and no example) of the operations the server asks, from the viafrei-api repository, api/openapi.json at the release tag v2.40.0, the release server/api.pin names."
+  "comment": "The request side alone (parameters and bodies, no text and no example) of the operations the server asks, from the viafrei-api repository, api/openapi.json at the release tag v2.42.0, the release server/api.pin names."
  },
  "paths": {
   "/healthz": {
@@ -464,7 +464,27 @@
       "schema": {
        "enum": [
         "de",
-        "en"
+        "en",
+        "ru",
+        "bg",
+        "uk",
+        "ro",
+        "tr",
+        "fr",
+        "es",
+        "nl",
+        "pl",
+        "it",
+        "lt",
+        "cs",
+        "hu",
+        "sk",
+        "da",
+        "pt",
+        "hr",
+        "sr",
+        "el",
+        "lv"
        ],
        "type": "string"
       }

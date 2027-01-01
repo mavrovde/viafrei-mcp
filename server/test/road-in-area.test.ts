@@ -58,7 +58,7 @@ const sc = (r: CallToolResult) => r.structuredContent as { lamp: string | null; 
 const queries = (op: AreaOp) => calls.filter((c) => c.operationId === op).map((c) => Object.fromEntries(c.url.searchParams));
 const other = row({ id: "other", kind: "closure", severity: "road_closed" });
 const b27 = row({ id: "b27", road: "B 27", sourceFamily: "road_feed", subtitle: "Fahrbahnerneuerung" });
-const NO_REPORT = { de: "keine Meldung vor", en: "there is no report", ru: "сообщений нет", bg: "няма съобщение", uk: "повідомлень немає", ro: "nu există nicio raportare", tr: "bildirim yok" };
+const NO_REPORT = { de: "keine Meldung vor", en: "there is no traffic message", ru: "сообщений нет", bg: "няма съобщение", uk: "повідомлень немає", ro: "nu există nicio raportare", tr: "bildirim yok" };
 const UNREAD = { de: "es gibt mehr, als gelesen wurden", en: "there are more than were read", ru: "их больше, чем прочитано", bg: "те са повече от прочетените", uk: "їх більше, ніж прочитано", ro: "sunt mai multe decât s-au citit", tr: "okunandan daha fazlası var" };
 
 describe.each([["a Land", LAND], ["a place", POINT]])("a road in %s", (_name, area) => {
@@ -221,7 +221,7 @@ describe("check_autobahn_traffic with roads and a place", () => {
       await close();
     }
   };
-  const FLOOR = { de: "Mindestens 1 Meldung im Umkreis", en: "At least 1 report within", ru: "не менее 1", bg: "поне 1", uk: "щонайменше 1", ro: "Cel puțin 1", tr: "en az 1" };
+  const FLOOR = { de: "Mindestens 1 Meldung im Umkreis", en: "At least 1 traffic message within", ru: "не менее 1", bg: "поне 1", uk: "щонайменше 1", ro: "Cel puțin 1", tr: "en az 1" };
 
   it("counts the road's reports of every page around the place", async () => {
     pages(op, [[row({ road: "A5" })], [a3("one")], [a3("two")]]);
