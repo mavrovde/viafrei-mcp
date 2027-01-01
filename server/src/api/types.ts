@@ -388,14 +388,19 @@ export type RoadWide = {
 /** LorryRule */
 export type LorryRule = { layer: string; kind: string | null; road: string | null; street: string | null; municipality: string | null; publishedText: string | null; value: number | null; unit: string | null; direction?: string | null };
 /** DrivingRulesData */
-export type DrivingRule = { id: string; text: string; legalBasis: string | null; sourceUrl: string | null; reviewedOn: string; unconfirmed: string | null };
+export type DrivingRule = { id: string; text: string; legalBasis: string | null; sourceUrl: string | null; reviewedOn: string; unconfirmed: string | null;
+  /** What is to be known of the legal basis ("the per-mille values come from case law"); null for nothing. */
+  basisNote?: string | null;
+  /** API 2.42.0: the texts in the language asked, from the API's own reviewed table, never a machine's; absent for de and en, and in a release before. */
+  textTranslation?: MessageTranslation; basisNoteTranslation?: MessageTranslation; unconfirmedTranslation?: MessageTranslation;
+};
 /** With topic lez and a city: the curated list's entry, or the asked city uncovered (zone null). */
 export type ZoneCity = { name: string; zone: string | null; plakette: string | null; covered: boolean };
 /** With topic lez and a position: the platform's verdict. */
-export type ZoneVerdict = { kind: "inside" | "transfer" | "outside" | "unknown"; distanceM: number | null; zone?: string | null; liftedOn?: string | null };
+export type ZoneVerdict = { kind: "inside" | "transfer" | "outside" | "unknown"; distanceM: number | null; zone?: string | null; /** The zone's name to show. */ zoneName?: string | null; liftedOn?: string | null };
 /** RulesZone: a published zone row of a rules answer with a position (its key is `zone` of the verdict). */
-export type RulesZone = { key: string; name: string | null; city: string; inside: boolean; distanceM: number; role?: string };
-export type DrivingRulesData = { topic: string; title: string; rules: DrivingRule[]; reviewedOn: string; disclaimer: string; zoneCity?: ZoneCity; zoneVerdict?: ZoneVerdict; zones?: RulesZone[] };
+export type RulesZone = { key: string; name: string | null; /** API 2.42.0: the name to show, never the register's key. */ label?: string; city: string; inside: boolean; distanceM: number; role?: string };
+export type DrivingRulesData = { topic: string; title: string; /** API 2.42.0, as textTranslation. */ titleTranslation?: MessageTranslation; rules: DrivingRule[]; reviewedOn: string; disclaimer: string; zoneCity?: ZoneCity; zoneVerdict?: ZoneVerdict; zones?: RulesZone[] };
 /** DisruptionData */
 export type DisruptionAlert = { header: string | null; headerTranslation?: MessageTranslation; lines: string[]; inForceFrom: string | null; inForceUntil: string | null };
 /**

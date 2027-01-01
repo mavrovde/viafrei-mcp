@@ -11,7 +11,7 @@
     "+ Prepare a driver for a trip into Stuttgart with a vehicle of type: electric.",
     "+ Three calls, at most:",
     "+ 1. get_driving_rules with city=\"Stuttgart\" and topic=\"lez\".",
-    "+ 2. get_driving_rules again with city=\"Stuttgart\" and topic=\"ev\" — the E-Kennzeichen, what charging costs and which plugs are here. No other topic answers it, and it carries the caveat that these are city rules.",
+    "+ 2. get_driving_rules again with city=\"Stuttgart\" and topic=\"ev\" — the E-Kennzeichen, what charging costs and which plugs are here. No other topic answers it, and it says which privileges a city sets and which hold in a whole Land.",
     "+ 3. Read viafrei://rules/electric-driving for the long form of the charging and parking rules, and viafrei://rules/low-emission-zones for the badge.",
     "- Prepare a driver for a trip into Stuttgart.",
     "- Two calls, at most:",

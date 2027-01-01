@@ -1557,7 +1557,7 @@ describe("get_driving_rules", () => {
     expect(query("getDrivingRules")).toEqual(["lez", "speed", "winter", "alcohol", "toll", "truck_ban", "equipment", "emergency", "ev"].map((t) => (t === "lez" ? { topic: t, city: "Köln", lang: "de" } : { topic: t, lang: "de" })));
     const lines = body(r).split("\n");
     expect(lines[0]).toBe("Autofahren in Deutschland — das Wichtigste in neun Themen (topic=… für Details):");
-    expect(lines[1]).toBe("• Köln: Zone im Autobahnring. Erforderlich: die grüne Plakette (Schadstoffgruppe 4). Sie gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.");
+    expect(lines[1]).toBe("• Köln: Zone im Autobahnring. Erforderlich: die grüne Plakette (Schadstoffgruppe 4); ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette. Die Plakette gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.");
     expect(lines[2]).toBe('• Titel lez (topic="lez"): Text lez.1. (§ lez.1 StVO)');
     expect(lines[10]).toBe('• Titel ev (topic="ev"): Text ev.1. (§ ev.1 StVO)');
     expect(lines).toHaveLength(11);
@@ -1579,13 +1579,13 @@ describe("get_driving_rules", () => {
       serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Stuttgart", zone: "Ganzes Stadtgebiet.", plakette: "green", covered: true } }));
       const r = await call("get_driving_rules", { topic: "lez", city: "Stuttgart", language });
       expect(body(r).split("\n")).toEqual(language === "de" ? [
-        "Umweltzone Stuttgart: Ja, Sie brauchen die grüne Feinstaubplakette.",
-        "• Stuttgart: Ganzes Stadtgebiet. Erforderlich: die grüne Plakette (Schadstoffgruppe 4). Sie gibt es bei Zulassungsstellen, TÜV/DEKRA/GTÜ/KÜS und anerkannten Werkstätten gegen Vorlage der Zulassungsbescheinigung Teil I.",
+        "Umweltzone Stuttgart: Ja, Sie brauchen die grüne Feinstaubplakette; ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette.",
+        "• Stuttgart: Ganzes Stadtgebiet.",
         "• Text lez.1. (§ lez.1 StVO)",
         "• Diese Liste ist unsere Abschrift der Liste des Umweltbundesamts, nicht das amtliche Verzeichnis: Fehlt eine Stadt hier, heißt das nicht, dass sie keine Umweltzone hat. Die maßgebliche Liste führt das Umweltbundesamt.",
       ] : [
-        "Low-emission zone Stuttgart: yes, you need the green Feinstaubplakette.",
-        "• Stuttgart: Ganzes Stadtgebiet. Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).",
+        "Low-emission zone Stuttgart: yes, you need the green Feinstaubplakette; exempt are, among others, vehicles with an E plate or E sticker.",
+        "• Stuttgart: Ganzes Stadtgebiet.",
         "• Text lez.1. (§ lez.1 StVO)",
         "• This list is our copy of the Umweltbundesamt's list, not the official register: a city missing here is not a city without a zone. The authoritative list is kept by the Umweltbundesamt.",
       ]);
@@ -1595,18 +1595,19 @@ describe("get_driving_rules", () => {
   it("a city under a closed licence: there is a zone, we may not say where; a city with no entry: no entry is not no zone", async () => {
     serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Düsseldorf", zone: "Düsseldorf hat eine Umweltzone.", plakette: null, covered: false } }));
     const closed = body(await call("get_driving_rules", { topic: "lez", city: "Düsseldorf", language: "de" })).split("\n");
-    expect(closed[0]).toBe("Umweltzone Düsseldorf: von uns nicht abgedeckt (geschlossene Lizenz) — es gibt dort eine Zone, also nicht ohne grüne Plakette hineinfahren.");
-    expect(closed[1]).toBe("• Düsseldorf: Düsseldorf hat eine Umweltzone. Die Zonendaten für Düsseldorf stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt: ohne grüne Plakette besser nicht hineinfahren und die Angaben der Stadt Düsseldorf sowie die Liste des Umweltbundesamts prüfen.");
+    expect(closed[0]).toBe("Umweltzone Düsseldorf: von uns nicht abgedeckt (geschlossene Lizenz) — es gibt dort eine Zone, also nicht ohne grüne Plakette hineinfahren (ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette).");
+    expect(closed[1]).toBe("• Düsseldorf: Düsseldorf hat eine Umweltzone. Die Zonendaten für Düsseldorf stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt: ohne grüne Plakette besser nicht hineinfahren (ausgenommen sind unter anderem Fahrzeuge mit E-Kennzeichen oder E-Plakette) und die Angaben der Stadt Düsseldorf sowie die Liste des Umweltbundesamts prüfen.");
     serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Atlantis", zone: null, plakette: null, covered: false } }));
     const none = body(await call("get_driving_rules", { topic: "lez", city: "Atlantis", language: "en" })).split("\n");
     expect(none[0]).toBe("Low-emission zone Atlantis: no entry with us — that does not mean there is no zone.");
     expect(none[1]?.startsWith('• We have no zone entry for "Atlantis" — that does not mean the city has no low-emission zone.')).toBe(true);
   });
 
-  it("an electric car in a city: the city decides, said first; another topic in a city: the same nationwide rules, said last", async () => {
-    serve("getDrivingRules", rulesOf("ev", [rule("ev.1")]));
-    const ev = body(await call("get_driving_rules", { topic: "ev", city: "München", language: "de" })).split("\n");
-    expect(ev[1]).toBe("• Für München gilt: Ob und wo dort mit E-Kennzeichen kostenlos oder ermäßigt geparkt werden darf, entscheidet die Stadt selbst — es zählt das Zusatzzeichen am Parkplatz, nicht das Kennzeichen allein.");
+  it("an electric car in a city: the API's rule on what an E plate brings where, said first, and no sentence of ours beside it; another topic in a city: the same nationwide rules, said last", async () => {
+    serve("getDrivingRules", rulesOf("ev", [rule("ev.e_kennzeichen"), rule("ev.privileges_per_city"), rule("ev.plugs")]));
+    const ev = async (args: Record<string, unknown>): Promise<string[]> => ((await call("get_driving_rules", { topic: "ev", language: "de", ...args })).structuredContent as { lines: { key: string }[] }).lines.map((l) => l.key);
+    expect(await ev({ city: "München" })).toEqual(["ev.privileges_per_city", "ev.e_kennzeichen", "ev.plugs"]);
+    expect(await ev({})).toEqual(["ev.e_kennzeichen", "ev.privileges_per_city", "ev.plugs"]);
     serve("getDrivingRules", rulesOf("speed", [rule("speed.1")]));
     const speed = body(await call("get_driving_rules", { topic: "speed", city: "München", language: "en" })).split("\n");
     expect(speed.at(-1)).toBe('• The same nationwide rules apply in München; the only city-specific topic here is the low-emission zone (topic="lez").');
@@ -1663,6 +1664,11 @@ describe("get_driving_rules", () => {
     expect(placeZoneVerdict(v, [{ key: "k", name: " ", city: "Köln", inside: false, distanceM: 1_200 }], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
     // A register's own key is no name.
     expect(placeZoneVerdict(v, [{ key: "k", name: "DE_NW_23", city: "Köln", inside: false, distanceM: 1_200 }], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the low-emission zone Köln; its boundary is 1.2 km away.");
+    // The name the API says to show goes before both; one that is a key itself is none.
+    const row = { key: "k", name: "DE_NW_23", city: "Köln", inside: false, distanceM: 1_200 };
+    expect(placeZoneVerdict(v, [{ ...row, label: "Umweltzone Köln" }], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the Umweltzone Köln; its boundary is 1.2 km away.");
+    expect(placeZoneVerdict({ ...v, zoneName: "Umweltzone Köln" }, [], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
+    expect(placeZoneVerdict({ ...v, zoneName: "DE_NW_23" }, [{ ...row, label: " " }], "Ehrenfeld", "de")).toBe("Ehrenfeld liegt außerhalb der Umweltzone Köln; ihre Grenze ist 1,2 km entfernt.");
     expect(placeZoneVerdict(v, [], "Ehrenfeld", "en")).toBe("Ehrenfeld lies outside the low-emission zone; its boundary is 1.2 km away.");
     expect(placeZoneVerdict({ kind: "unknown", distanceM: null }, [], "X", "de")).toBeNull();
     expect(placeZoneVerdict(undefined, [], "X", "de")).toBeNull();
@@ -1671,8 +1677,9 @@ describe("get_driving_rules", () => {
   it("a list entry that carries no description yet is still an entry: green plaque, not 'no entry'", async () => {
     serve("getDrivingRules", rulesOf("lez", [rule("lez.1")], { zoneCity: { name: "Berlin", zone: null, plakette: "green", covered: true } }));
     const lines = body(await call("get_driving_rules", { topic: "lez", city: "Berlin", language: "en" })).split("\n");
-    expect(lines[0]).toBe("Low-emission zone Berlin: yes, you need the green Feinstaubplakette.");
-    expect(lines[1]).toBe("• Berlin: Required: the green plaque (emission group 4). You can buy it at vehicle registration offices, TÜV/DEKRA/GTÜ/KÜS and approved garages on presentation of the vehicle registration document (part I).");
+    expect(lines[0]).toBe("Low-emission zone Berlin: yes, you need the green Feinstaubplakette; exempt are, among others, vehicles with an E plate or E sticker.");
+    expect(lines[1]).toBe("• Text lez.1. (§ lez.1 StVO)");
+    expect(body(await call("get_driving_rules", { city: "Berlin", language: "en" })).split("\n")[1]).toMatch(/^• Berlin: Required: the green plaque \(emission group 4\); exempt are, /u);
   });
 });
 

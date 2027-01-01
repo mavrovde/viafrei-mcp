@@ -167,10 +167,11 @@ describe("ApiClient", () => {
   });
 
   it("the reads asked in seven languages are among those the API's release answers in them", () => {
-    // `lang` of these operations takes the site's languages in api/openapi.json of viafrei-api v2.25.1; any other read
-    // refuses a language but de and en with a 400.
-    const answered = ["getGermanyNow", "listLorryRules", "listMotorwayAlong", "getMotorwayAround", "getMotorwayConditions", "listMotorwayParking", "listMotorwayPlans", "listParkingBays", "listParkingOptions", "listPlaceCards", "listRoadConditions", "listRoadContext", "listRoadSituations", "listStateRoadConditions", "listStateServiceAlerts", "listStationFacilities", "getStationPage", "listStopBoards", "listTransitDisruptions"];
+    // Those whose `lang` takes the site's languages in the contract; any other read refuses a language but de and en with a 400.
+    type Requests = { paths: Record<string, Record<string, { operationId: string; parameters: { name: string; schema: { enum?: string[] } }[] }>> };
+    const { paths } = JSON.parse(readFileSync(new URL("./fixtures/api-requests.json", import.meta.url), "utf8")) as Requests;
+    const answered = Object.values(paths).flatMap((item) => Object.values(item)).filter((op) => op.parameters.some((p) => p.name === "lang" && p.schema.enum?.includes("ru"))).map((op) => op.operationId);
     expect([...MESSAGE_READS].filter((op) => !answered.includes(op))).toEqual([]);
-    expect([...MESSAGE_READS].sort()).toEqual(["getMotorwayConditions", "getStationPage", "listRoadConditions", "listStateRoadConditions", "listStationFacilities", "listTransitDisruptions"]);
+    expect([...MESSAGE_READS].sort()).toEqual(["getDrivingRules", "getMotorwayConditions", "getStationPage", "listRoadConditions", "listStateRoadConditions", "listStationFacilities", "listTransitDisruptions"]);
   });
 });
