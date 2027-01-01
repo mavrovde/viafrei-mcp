@@ -12,7 +12,8 @@
 import type * as T from "../api/types.js";
 import { addressLine, berlinTime, localDay, standTime, type Language, type Words, pick } from "../presentation.js";
 import { ruleData, rulesNote, withRule } from "./car-park-words.js";
-import { factsData, nearStreetName, placeFacts, siteFacts } from "./place-facts.js";
+import { factsData, placeFacts, siteFacts } from "./place-facts.js";
+import { nameData, ownName, placeName, saidInName, type Callable, type Naming } from "./place-name.js";
 import { kmText } from "./nearby.js";
 import { fill } from "./road-context.js";
 import { NOT_KNOWN, wordOf } from "./closed-list.js";
@@ -31,6 +32,18 @@ function KIND_TERM(): Record<string, Words> {
 export function parkingKindText(kind: string, language: Language): string {
   const t = KIND_TERM()[kind] ?? KIND_TERM()["other"]!;
   return pick(language, { de: t.de, en: `${t.en} (${t.de})`, ru: `${t[language]} (${t.de})`, bg: `${t[language]} (${t.de})`, uk: `${t[language]} (${t.de})`, ro: `${t[language]} (${t.de})`, tr: `${t[language]} (${t.de})` });
+}
+
+/** What a publisher's site is called: one without a name by its own kind, its operator and its address. */
+function siteNaming(p: T.ParkingSite, language: Language): Naming {
+  return { kind: null, words: parkingKindText(p.kind, language), street: addressLine(p.address) ?? ownName({ name: p.addressText ?? null }) };
+}
+export function parkingLabel(p: T.ParkingSite, language: Language): string {
+  return placeName(p, siteNaming(p, language), language);
+}
+/** Its name as data. */
+export function parkingName(p: T.ParkingSite, language: Language): { name: string | null; label?: string } {
+  return nameData(p, siteNaming(p, language), language);
 }
 
 /** The API's occupancy states as today's operator's status words (PARKING_STATUS_TEXT); unknown and other say nothing. */
@@ -185,8 +198,9 @@ export function forecastLine(f: T.ParkingForecast | null | undefined, language: 
 /** One site, and on lines of their own what its publisher states of it and forecasts (`whole`: it is the only one, and all is said): "1. Alsterhaus — Car park (Parkhaus), 0.2 km, 87 spaces, 84 free, 3 % occupied, operator's status: spaces available (as of 21:56)". */
 export function parkingLine(p: T.ParkingSite, i: number, language: Language, now: Date = new Date(), whole = false): string {
   const de = language === "de";
-  const name = p.name ?? p.operator ?? null;
+  const name = ownName(p);
   const kind = parkingKindText(p.kind, language);
+  const naming = siteNaming(p, language);
   // A German name that already says its kind ("Parkhaus Gänsemarkt") is not told it again.
   const kindShown = name !== null && de && name.toLowerCase().includes(kind.toLowerCase()) ? null : kind;
   const total = p.occupancy?.total ?? p.capacityTotal ?? null;
@@ -200,7 +214,7 @@ export function parkingLine(p: T.ParkingSite, i: number, language: Language, now
     p.termsRequired && p.occupancy === null ? occupancyHeldBack(language) : parkingOccupancyText(p.occupancy, language, now),
   ].filter((x): x is string => x !== null);
   const more = [siteFacts(p, language, now, whole), forecastLine(p.forecast, language, now)].filter((x) => x !== null);
-  return [`${i + 1}. ${name ?? kind} — ${parts.join(", ")}`, ...more].join("\n   ");
+  return [`${i + 1}. ${name ?? placeName(p, { ...naming, streetSaid: naming.street != null }, language)} — ${parts.join(", ")}`, ...more].join("\n   ");
 }
 
 /** The list's head line, as today's: a place is nearest first, a road list is in its own order. */
@@ -226,7 +240,7 @@ function OSM_PARK() {
     also: "Außerdem laut OpenStreetMap (ODbL, separat geführt; was oben schon steht, ist ausgelassen) — Parkplätze und Parkhäuser, ohne Platzzahl und ohne Belegung:",
     free: "Ob dort Plätze frei sind, kann ich bei den folgenden Parkplätzen nicht prüfen — OpenStreetMap führt keine Belegung; sie stehen deshalb ohne diese Einschränkung hier, nicht als „keine freien Plätze“.",
     amenities: "Die gefragte Ausstattung kann ich bei den folgenden Parkplätzen nicht prüfen — OpenStreetMap führt dazu keine Angaben; sie stehen deshalb ohne diese Einschränkung hier.",
-    unnamed: "Parkplatz", stand: (d: string) => `Stand der OpenStreetMap-Daten: ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`,
+    stand: (d: string) => `Stand der OpenStreetMap-Daten: ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`,
   },
   en: {
     notHeld: (where: string) => `${where} we hold no car park or P+R data from an operator or a city.`,
@@ -234,13 +248,13 @@ function OSM_PARK() {
     also: "Also, from OpenStreetMap (ODbL, held separately; what is listed above is left out) — car parks, with no capacity and no occupancy:",
     free: "Whether spaces are free I cannot check for the car parks below — OpenStreetMap holds no occupancy; they are listed without that filter, not as \"no free spaces\".",
     amenities: "The facilities asked for I cannot check for the car parks below — OpenStreetMap holds no such data; they are listed without that filter.",
-    unnamed: "Car park", stand: (d: string) => `OpenStreetMap data as of ${d}`,
-  }, ru: { notHeld: (where: string) => `${where}: данных о паркингах или P+R от операторов или города у нас нет.`, alone: "По данным OpenStreetMap (ODbL, хранятся отдельно) там есть эти парковки и паркинги — без числа мест и без занятости:", also: "Кроме того, по данным OpenStreetMap (ODbL, хранятся отдельно; уже перечисленное выше пропущено) — парковки и паркинги, без числа мест и без занятости:", free: "Есть ли свободные места, я для парковок ниже проверить не могу — OpenStreetMap не ведёт занятость; поэтому они перечислены без этого условия, а не как «нет свободных мест».", amenities: "Запрошенное оснащение я для парковок ниже проверить не могу — OpenStreetMap таких данных не ведёт; поэтому они перечислены без этого условия.", unnamed: "Парковка", stand: (d: string) => `Данные OpenStreetMap по состоянию на ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, bg: { notHeld: (where: string) => `${where}: нямаме данни за паркинги или P+R от оператор или град.`, alone: "Според OpenStreetMap (ODbL, води се отделно) там има тези паркинги — без брой места и без заетост:", also: "Освен това според OpenStreetMap (ODbL, води се отделно; изброеното по-горе е пропуснато) — паркинги, без брой места и без заетост:", free: "Дали има свободни места, не мога да проверя за паркингите по-долу — OpenStreetMap не води заетост; затова са изброени без това условие, а не като „няма свободни места“.", amenities: "Търсеното оборудване не мога да проверя за паркингите по-долу — OpenStreetMap не води такива данни; затова са изброени без това условие.", unnamed: "Паркинг", stand: (d: string) => `Данни от OpenStreetMap към ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, uk: { notHeld: (where: string) => `${where}: даних про паркінги чи P+R від операторів або міста в нас немає.`, alone: "За даними OpenStreetMap (ODbL, зберігаються окремо) там є ці парковки й паркінги — без кількості місць і без зайнятості:", also: "Крім того, за даними OpenStreetMap (ODbL, зберігаються окремо; уже перелічене вище пропущено) — парковки й паркінги, без кількості місць і без зайнятості:", free: "Чи є вільні місця, я для парковок нижче перевірити не можу — OpenStreetMap не веде зайнятість; тому вони перелічені без цієї умови, а не як «немає вільних місць».", amenities: "Запитане оснащення я для парковок нижче перевірити не можу — OpenStreetMap таких даних не веде; тому вони перелічені без цієї умови.", unnamed: "Парковка", stand: (d: string) => `Дані OpenStreetMap станом на ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, ro: { notHeld: (where: string) => `${where}: nu deținem date de parcare sau P+R de la un operator sau un oraș.`, alone: "Conform OpenStreetMap (ODbL, ținut separat) acolo există aceste parcări — fără capacitate și fără grad de ocupare:", also: "De asemenea, conform OpenStreetMap (ODbL, ținut separat; ce apare mai sus este omis) — parcări, fără capacitate și fără grad de ocupare:", free: "Dacă sunt locuri libere nu pot verifica pentru parcările de mai jos — OpenStreetMap nu ține gradul de ocupare; de aceea sunt listate fără acest filtru, nu ca „fără locuri libere”.", amenities: "Dotările cerute nu le pot verifica pentru parcările de mai jos — OpenStreetMap nu ține astfel de date; de aceea sunt listate fără acest filtru.", unnamed: "Parcare", stand: (d: string) => `Date OpenStreetMap la ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, tr: { notHeld: (where: string) => `${where}: bir işletmeciden veya şehirden otopark ya da P+R verimiz yok.`, alone: "OpenStreetMap'e göre (ODbL, ayrı tutulur) orada şu otoparklar var — kapasite ve doluluk olmadan:", also: "Ayrıca OpenStreetMap'e göre (ODbL, ayrı tutulur; yukarıda olanlar çıkarıldı) — otoparklar, kapasite ve doluluk olmadan:", free: "Aşağıdaki otoparklarda boş yer olup olmadığını kontrol edemiyorum — OpenStreetMap doluluk tutmuyor; bu yüzden \"boş yer yok\" olarak değil, bu filtre olmadan listelendiler.", amenities: "İstenen donanımı aşağıdaki otoparklar için kontrol edemiyorum — OpenStreetMap bu tür veri tutmuyor; bu yüzden bu filtre olmadan listelendiler.", unnamed: "Otopark", stand: (d: string) => `OpenStreetMap veri tarihi: ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, },
+    stand: (d: string) => `OpenStreetMap data as of ${d}`,
+  }, ru: { notHeld: (where: string) => `${where}: данных о паркингах или P+R от операторов или города у нас нет.`, alone: "По данным OpenStreetMap (ODbL, хранятся отдельно) там есть эти парковки и паркинги — без числа мест и без занятости:", also: "Кроме того, по данным OpenStreetMap (ODbL, хранятся отдельно; уже перечисленное выше пропущено) — парковки и паркинги, без числа мест и без занятости:", free: "Есть ли свободные места, я для парковок ниже проверить не могу — OpenStreetMap не ведёт занятость; поэтому они перечислены без этого условия, а не как «нет свободных мест».", amenities: "Запрошенное оснащение я для парковок ниже проверить не могу — OpenStreetMap таких данных не ведёт; поэтому они перечислены без этого условия.", stand: (d: string) => `Данные OpenStreetMap по состоянию на ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, bg: { notHeld: (where: string) => `${where}: нямаме данни за паркинги или P+R от оператор или град.`, alone: "Според OpenStreetMap (ODbL, води се отделно) там има тези паркинги — без брой места и без заетост:", also: "Освен това според OpenStreetMap (ODbL, води се отделно; изброеното по-горе е пропуснато) — паркинги, без брой места и без заетост:", free: "Дали има свободни места, не мога да проверя за паркингите по-долу — OpenStreetMap не води заетост; затова са изброени без това условие, а не като „няма свободни места“.", amenities: "Търсеното оборудване не мога да проверя за паркингите по-долу — OpenStreetMap не води такива данни; затова са изброени без това условие.", stand: (d: string) => `Данни от OpenStreetMap към ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, uk: { notHeld: (where: string) => `${where}: даних про паркінги чи P+R від операторів або міста в нас немає.`, alone: "За даними OpenStreetMap (ODbL, зберігаються окремо) там є ці парковки й паркінги — без кількості місць і без зайнятості:", also: "Крім того, за даними OpenStreetMap (ODbL, зберігаються окремо; уже перелічене вище пропущено) — парковки й паркінги, без кількості місць і без зайнятості:", free: "Чи є вільні місця, я для парковок нижче перевірити не можу — OpenStreetMap не веде зайнятість; тому вони перелічені без цієї умови, а не як «немає вільних місць».", amenities: "Запитане оснащення я для парковок нижче перевірити не можу — OpenStreetMap таких даних не веде; тому вони перелічені без цієї умови.", stand: (d: string) => `Дані OpenStreetMap станом на ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, ro: { notHeld: (where: string) => `${where}: nu deținem date de parcare sau P+R de la un operator sau un oraș.`, alone: "Conform OpenStreetMap (ODbL, ținut separat) acolo există aceste parcări — fără capacitate și fără grad de ocupare:", also: "De asemenea, conform OpenStreetMap (ODbL, ținut separat; ce apare mai sus este omis) — parcări, fără capacitate și fără grad de ocupare:", free: "Dacă sunt locuri libere nu pot verifica pentru parcările de mai jos — OpenStreetMap nu ține gradul de ocupare; de aceea sunt listate fără acest filtru, nu ca „fără locuri libere”.", amenities: "Dotările cerute nu le pot verifica pentru parcările de mai jos — OpenStreetMap nu ține astfel de date; de aceea sunt listate fără acest filtru.", stand: (d: string) => `Date OpenStreetMap la ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, }, tr: { notHeld: (where: string) => `${where}: bir işletmeciden veya şehirden otopark ya da P+R verimiz yok.`, alone: "OpenStreetMap'e göre (ODbL, ayrı tutulur) orada şu otoparklar var — kapasite ve doluluk olmadan:", also: "Ayrıca OpenStreetMap'e göre (ODbL, ayrı tutulur; yukarıda olanlar çıkarıldı) — otoparklar, kapasite ve doluluk olmadan:", free: "Aşağıdaki otoparklarda boş yer olup olmadığını kontrol edemiyorum — OpenStreetMap doluluk tutmuyor; bu yüzden \"boş yer yok\" olarak değil, bu filtre olmadan listelendiler.", amenities: "İstenen donanımı aşağıdaki otoparklar için kontrol edemiyorum — OpenStreetMap bu tür veri tutmuyor; bu yüzden bu filtre olmadan listelendiler.", stand: (d: string) => `OpenStreetMap veri tarihi: ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`, },
 } as const;
 }
 
-/** A mapped car park's name; one without is said near its street, or by the word for one. */
-export const osmParkName = (c: { readonly name: string | null } & T.NearStreet, language: Language): string => c.name?.trim() || (nearStreetName(c, language) ?? OSM_PARK()[language].unnamed);
+/** What a mapped car park is called; `street`: its own, said beside the name already. */
+export const osmParkName = (c: Callable, language: Language, street: string | null = null): string => placeName(c, { kind: "amenity=parking", streetSaid: street !== null }, language);
 
 /** The words "no capacity and no occupancy" for an API that states the capacity: no occupancy alone. */
 export function withCapacity(text: string, parks: readonly T.PlaceFacts[], language: Language): string {
@@ -277,12 +291,12 @@ export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark
   const w = OSM_PARK()[language];
   const lead = withCapacity(notJudged !== null ? `${w[notJudged]} ${held ? w.also : w.alone}` : held ? w.also : `${w.notHeld(`${where.charAt(0).toUpperCase()}${where.slice(1)}`)} ${w.alone}`, parks, language);
   const lines = parks.map((c, i) => {
-    const name = osmParkName(c, language);
+    const name = osmParkName(c, language, c.street);
     const op = c.operator?.trim() ?? "";
-    const operator = op !== "" && op !== name ? ` (${op})` : "";
+    const operator = ownName(c) !== null && op !== "" && op !== name ? ` (${op})` : "";
     const called = withRule(`${name}${operator}`, c, language);
     const address = osmCarParkAddress(c);
-    const facts = placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !held, said: ["operator"] }, language, now);
+    const facts = placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !held, said: op === "" ? saidInName(c) : ["operator"] }, language, now);
     return [`${before + i + 1}. ${called} — ${[kmText(c.distanceM, language), address].filter((x): x is string => x !== null).join(", ")}`, ...(facts.length === 0 ? [] : [facts.join("; ")])].join("\n   ");
   });
   const note = rulesNote(parks, language);
@@ -291,9 +305,9 @@ export function osmCarParkBlock(language: Language, parks: readonly T.OsmCarPark
 }
 
 /** One OpenStreetMap car park as structured JSON: capacity and free spaces null, never read as zero or full. */
-export function osmCarParkFacility(c: T.OsmCarPark, asOf: string | null, licence: string | null): Record<string, unknown> {
+export function osmCarParkFacility(c: T.OsmCarPark, asOf: string | null, licence: string | null, language: Language): Record<string, unknown> {
   return {
-    id: c.id, name: c.name, operator: c.operator, address: osmCarParkAddress(c), lat: c.location.lat, lon: c.location.lon,
+    id: c.id, ...nameData(c, { kind: "amenity=parking", street: osmCarParkAddress(c) }, language), operator: c.operator, address: osmCarParkAddress(c), lat: c.location.lat, lon: c.location.lon,
     distanceM: Math.round(c.distanceM), distanceKm: Math.round(c.distanceM / 100) / 10, capacityTotal: null, spacesFree: null, ...ruleData(c), ...(c.nearStreet == null ? {} : { nearStreet: c.nearStreet }), ...factsData(c), extractDate: asOf, license: licence,
   };
 }

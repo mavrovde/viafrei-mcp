@@ -8,6 +8,7 @@
  * fields. Whether the level was derived is not in the contract and is not said. An API without the text gets the
  * block before it: the headline quoted, our words, the summary credit.
  */
+import { ownName } from "./place-name.js";
 import type * as T from "../api/types.js";
 import { datedTime, sameBerlinDay, standTime, type Language, pick } from "../presentation.js";
 
@@ -176,7 +177,7 @@ export function windowText(language: Language, w: Pick<T.WeatherWarning, "validi
 }
 
 function areaText(language: Language, a: T.WeatherWarning["area"]): string {
-  const name = a?.name ?? (pick(language, { de: "Warnzelle", en: "warn cell", ru: `ячейка предупреждений`, bg: `клетка за предупреждения`, uk: `комірка попереджень`, ro: `celulă de avertizare`, tr: `uyarı hücresi` }));
+  const name = ownName(a ?? {}) ?? (pick(language, { de: "Warnzelle", en: "warn cell", ru: `ячейка предупреждений`, bg: `клетка за предупреждения`, uk: `комірка попереджень`, ro: `celulă de avertizare`, tr: `uyarı hücresi` }));
   const cell = a?.cellId ?? null;
   return cell === null ? name : pick(language, { de: `${name} (Warnzelle ${cell})`, en: `${name} (warn cell ${cell})`, ru: `${name} (ячейка предупреждений ${cell})`, bg: `${name} (клетка за предупреждения ${cell})`, uk: `${name} (комірка попереджень ${cell})`, ro: `${name} (celula de avertizare ${cell})`, tr: `${name} (uyarı hücresi ${cell})` });
 }

@@ -172,8 +172,8 @@ export async function regionOf(args: Args, ctx: ToolContext): Promise<Region> {
       return keyed({ code: row?.districtCode ?? undefined, label: row?.name, fromPoint: false, metas: [regions.meta] });
     }
     const there = await ctx.api.get<T.LocationData>("describeLocation", { at: atParam(at) });
-    if (kind === "state") return keyed({ code: there.data.state?.code ?? undefined, label: there.data.state?.name, fromPoint: false, metas: [credits, there.meta] });
-    return keyed({ code: there.data.district?.code ?? undefined, label: there.data.district?.name, town: name, fromPoint: false, metas: [credits, there.meta] });
+    if (kind === "state") return keyed({ code: there.data.state?.code ?? undefined, label: there.data.state?.name ?? undefined, fromPoint: false, metas: [credits, there.meta] });
+    return keyed({ code: there.data.district?.code ?? undefined, label: there.data.district?.name ?? undefined, town: name, fromPoint: false, metas: [credits, there.meta] });
   }
   const lat = num(args["lat"]);
   const lon = num(args["lon"]);

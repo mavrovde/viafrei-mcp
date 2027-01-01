@@ -4,6 +4,7 @@
  * line naming what was left out, the review date as the Stand and the disclaimer as the last line.
  * The rules, their order, the zone list's entry and the review dates are the API's; the words are ours.
  */
+import { ownName } from "./place-name.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataMeta } from "../api/client.js";
 import type * as T from "../api/types.js";
@@ -22,7 +23,7 @@ import { dateFormat } from "../formatters.js";
 export function placeZoneVerdict(v: T.ZoneVerdict | undefined, zones: readonly T.RulesZone[] | undefined, place: string, language: Language): string | null {
   if (v === undefined || v.kind === "unknown") return null;
   const row = zones?.find((z) => z.key === v.zone) ?? (v.kind === "outside" ? undefined : zones?.find((z) => z.inside));
-  const name = row === undefined ? null : row.name.trim() !== "" && !isCode(row.name) ? row.name : row.city.trim() === "" ? null : pick(language, { de: `Umweltzone ${row.city}`, en: `low-emission zone ${row.city}`, ru: `экологическая зона ${row.city}`, bg: `екологична зона ${row.city}`, uk: `екологічна зона ${row.city}`, ro: `zonă cu emisii reduse ${row.city}`, tr: `düşük emisyon bölgesi ${row.city}` });
+  const name = row === undefined ? null : ownName(row) !== null && !isCode(row.name!) ? row.name : row.city.trim() === "" ? null : pick(language, { de: `Umweltzone ${row.city}`, en: `low-emission zone ${row.city}`, ru: `экологическая зона ${row.city}`, bg: `екологична зона ${row.city}`, uk: `екологічна зона ${row.city}`, ro: `zonă cu emisii reduse ${row.city}`, tr: `düşük emisyon bölgesi ${row.city}` });
   return zoneHead({ verdict: v.kind, zone: name, distanceM: v.distanceM, liftedOn: v.liftedOn ?? null }, language, place);
 }
 

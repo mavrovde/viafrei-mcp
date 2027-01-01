@@ -3,6 +3,7 @@
  * listCoachDepartures: a list of its own, whose timetable is never joined to the stops' boards. The operators are
  * named as the API names them; no operator is known here.
  */
+import { stopName } from "./place-name.js";
 import type * as T from "../api/types.js";
 import { localeOf, type Language } from "../presentation.js";
 import { timeBeside } from "./departure-words.js";
@@ -65,7 +66,7 @@ export function coachLine(d: T.CoachDeparture, live: boolean, now: Date, languag
     : d.delayMinutes !== null && d.expected !== null
       ? ` — ${c.delay(d.delayMinutes)}${d.delayMinutes === 0 ? "" : ` (${c.expected} ${timeBeside(d.expected, now, language)})`}`
       : live ? ` — ${c.timetable}` : "";
-  return `- ${timeBeside(d.planned, now, language)} ${vehicle}${where}, ${c.from} ${d.stop.name} (${d.stop.distanceM} m)${state}`;
+  return `- ${timeBeside(d.planned, now, language)} ${vehicle}${where}, ${c.from} ${stopName(d.stop, language)} (${d.stop.distanceM} m)${state}`;
 }
 
 /** The block: nothing where no such departure is near, which is no claim that no coach stops there. */

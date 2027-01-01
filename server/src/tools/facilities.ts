@@ -1,3 +1,4 @@
+import { ownName, stopName } from "./place-name.js";
 import { localDay, pick } from "../presentation.js";
 /**
  * check_station_facilities' answer for a station the API knows, in today's server's words (main
@@ -198,7 +199,7 @@ export function facilitiesData(language: Language, d: StationFacilitiesData, lim
  */
 export function facilitiesText(language: Language, d: StationFacilitiesData, kind: string | undefined, limit: number, others: readonly Facility[] = [], credits: readonly Attribution[] = []): string {
   const c = COPY()[language];
-  const s = d.station.name;
+  const s = stopName(d.station, language, "station");
   const total = d.counts.active + d.counts.inactive + d.counts.unknown;
   if (total === 0) return kind === undefined ? c.none(s) : c.noneFiltered(s, kind, kindCounts(language, others.filter((f) => f.kind !== kind)));
   const { active, inactive, unknown } = d.counts;
@@ -281,7 +282,7 @@ const said = (words: Readonly<Record<T.Limitation, string>>, answer: string): st
 /** Today's platformLine: "Platforms 1, 2: step-free · wheelchair accessible · platform height 96 cm · …". */
 export function platformLine(language: Language, p: Platform): string {
   const c = PLATFORM_COPY()[language];
-  const named = p.name === null ? null : facilityNameIn(language, p.name);
+  const named = ownName(p) === null ? null : facilityNameIn(language, p.name!);
   const name = named !== null && language !== "de" && p.tracks.length > 0 && /^platforms? [\d\s/a-z,]*$/iu.test(named) ? null : named;
   const label = p.tracks.length > 0 ? `${c.tracks(p.tracks)}${name === null ? "" : ` (${name})`}` : (name ?? c.platform);
   const height = p.heightCm === null ? null : c.height(p.heightCm.min, p.heightCm.max);
@@ -294,7 +295,7 @@ export function platformText(language: Language, s: PlatformStation, fallbackNam
   const c = PLATFORM_COPY()[language];
   const order: readonly T.Limitation[] = ["yes", "partial", "no", "unknown"];
   const counts = order.filter((k) => s.stepFreeCounts[k] > 0).map((k) => c.countStepFree(k, s.stepFreeCounts[k], s.total)).join(", ");
-  const head = c.head(s.name ?? fallbackName, counts === "" ? c.noFacts : counts);
+  const head = c.head(ownName(s) ?? fallbackName, counts === "" ? c.noFacts : counts);
   const station = s.station === null ? null : c.station(`${said(c.stepFree, s.station.stepFree)}, ${said(c.wheelchair, s.station.wheelchair)}`);
   const shown = s.list.slice(0, PLATFORMS_MAX);
   const lines = [[head, station].filter((x): x is string => x !== null).join(" "), ...shown.map((p) => platformLine(language, p))];

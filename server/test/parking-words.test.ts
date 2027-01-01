@@ -18,9 +18,9 @@ describe("find_parking's words, as today's server says them", () => {
     expect(parkingLine(site({ name: "Parkhaus Gänsemarkt" }), 0, "de", now)).toBe("1. Parkhaus Gänsemarkt — 0,2 km, keine Belegungsdaten veröffentlicht");
     expect(parkingLine(site({ name: "Parkhaus Gänsemarkt" }), 0, "en", now)).toBe("1. Parkhaus Gänsemarkt — Car park (Parkhaus), 0.2 km, no occupancy published");
   });
-  it("no name: the operator, else the kind as the head; no distance, none said", () => {
-    expect(parkingLine(site({ name: null, operator: "Q-Park", distanceM: null }), 0, "en", now)).toBe("1. Q-Park — Car park (Parkhaus), no occupancy published");
-    expect(parkingLine(site({ name: null, kind: "lot" }), 0, "en", now)).toBe("1. Parking area (Parkplatz) — 0.2 km, no occupancy published");
+  it("no name: the kind and the operator as the head; no distance, none said", () => {
+    expect(parkingLine(site({ name: null, operator: "Q-Park", distanceM: null }), 0, "en", now)).toBe("1. Car park (Parkhaus), Q-Park — no occupancy published");
+    expect(parkingLine(site({ name: null, kind: "lot" }), 0, "en", now)).toBe("1. Parking area (Parkplatz), details are unknown — 0.2 km, no occupancy published");
   });
   it("a total smaller than the free count is never printed", () => {
     expect(parkingLine(site({ occupancy: occ(90, 80, "unknown") }), 0, "en", now)).toBe("1. Alsterhaus — Car park (Parkhaus), 0.2 km, 90 free (as of 21:56)");
@@ -91,7 +91,7 @@ describe("find_parking lists OpenStreetMap's car parks the API gives in meta.aro
       "Around 52.520, 13.405 (within 10 km) we hold no car park or P+R data from an operator or a city. OpenStreetMap (ODbL, held separately) lists these car parks there — with no capacity and no occupancy:",
       "1. Parkhaus Rathauspassagen (Contipark) — 0.4 km, Rathausstraße 5, 10117 Berlin",
       "2. Friedrichstadt-Passagen (Q 207) — 0.7 km, Jägerstraße",
-      "3. Car park — 0.8 km",
+      "3. Car park, details are unknown — 0.8 km",
       "4. Alexa — 0.9 km",
       "5. Spittelmarkt — 1.0 km",
       "OpenStreetMap data as of 2026-11-20",

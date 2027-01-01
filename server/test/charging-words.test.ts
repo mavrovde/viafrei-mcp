@@ -52,12 +52,12 @@ describe("N1/N2: a place is named by its name and address, its operator after it
   });
   it("a record without name and operator says what it is; no line carries the record id", async () => {
     const { text, lines } = await run([site(null, undefined, { operator: null })], {}, { operator: "x" });
-    expect(lines[1]).toBe("1. Charging site — 0.3 km, up to 150 kW, no status data");
+    expect(lines[1]).toBe("1. Charging station, operator unknown — 0.3 km, up to 150 kW, no status data");
     expect(text).not.toContain("bnetza_lsr:");
     const de = await run([site(null, undefined, { operator: null })], {}, { operator: "x" }, "de");
-    expect(de.lines[1]).toBe("1. Ladestandort — 0,3 km, bis 150 kW, keine Statusdaten");
+    expect(de.lines[1]).toBe("1. Ladestation, Betreiber unbekannt — 0,3 km, bis 150 kW, keine Statusdaten");
     // A nameless record with an operator is named by it, not repeated after it.
-    expect((await run([site(null, undefined)], {}, { operator: "x" })).lines[1]).toBe("1. Löckbrau Strom — 0.3 km, up to 150 kW, no status data");
+    expect((await run([site(null, undefined)], {}, { operator: "x" })).lines[1]).toBe("1. Charging station, Löckbrau Strom — 0.3 km, up to 150 kW, no status data");
   });
   it("an operator the label already names is not said twice", async () => {
     expect((await run([site("Löckbrau Strom Laden, Hauptstr. 1", place({ connectors: [], price: null }))])).lines[1]).toBe("1. Löckbrau Strom Laden, Hauptstr. 1 — 0.3 km, up to 150 kW, 2 of 3 free (as of 18:48)");

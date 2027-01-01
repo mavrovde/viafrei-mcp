@@ -143,7 +143,7 @@ beforeAll(async () => {
     const road = [...roads].sort((a, b) => b.situations - a.situations)[0]?.road;
     if (road === undefined) throw new Error("the API lists no motorway: the fixture world was not seeded");
     const stops = (await api.get<Station[]>("listStations", { q: "Bf", limit: 60 })).data;
-    const withDistrict = stops.filter((s): s is Station & { districtCode: string } => typeof s.districtCode === "string");
+    const withDistrict = stops.filter((s): s is Station & { name: string; districtCode: string } => typeof s.districtCode === "string" && s.name !== null);
     const stop = withDistrict.find((s) => s.eva !== null) ?? withDistrict[0];
     if (stop === undefined) throw new Error("the API lists no \"… Bf\" stop with a district: the fixture world was not seeded");
     fixture = { road, station: stop.name, region: stop.districtCode };

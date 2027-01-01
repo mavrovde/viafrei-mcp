@@ -11,6 +11,7 @@ import { OPTIONAL_READ_MS, optionalRead, type ToolContext } from "./context.js";
 import { haversineM } from "./location.js";
 import { kmText } from "./nearby.js";
 import { osmParkName } from "./parking-words.js";
+import { nameData, ownName, saidInName } from "./place-name.js";
 import { factsData, placeFacts, withFacts } from "./place-facts.js";
 
 export type ExitCarParks = { readonly parks: readonly T.MotorwayCarPark[]; readonly more: boolean; readonly metas: readonly DataMeta[] };
@@ -24,7 +25,7 @@ const PAGE = 100, PAGES = 4;
 function isSite(c: T.MotorwayCarPark, sites: readonly T.ParkingSite[]): boolean {
   return sites.some((s) => {
     const m = haversineM(c.location.lat, c.location.lon, s.location.lat, s.location.lon);
-    return m <= 75 || (m <= 200 && c.name !== null && s.name !== null && normalizeName(c.name) === normalizeName(s.name));
+    return m <= 75 || (m <= 200 && ownName(c) !== null && ownName(s) !== null && normalizeName(c.name!) === normalizeName(s.name!));
   });
 }
 
@@ -70,7 +71,7 @@ export function exitCarParkLines({ parks, more }: ExitCarParks, road: string, la
     })]),
     ...parks.map((c, i) => {
       const place = [exit(c), kmText(c.distanceM, language), addressLine({ street: c.street, number: c.houseNumber, postcode: null, place: null })].filter((x) => x !== null).join(", ");
-      return `${i + 1}. ${withRule(osmParkName(c, language), c, language)} — ${withFacts(place, placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !more }, language, now))}`;
+      return `${i + 1}. ${withRule(osmParkName(c, language, c.street), c, language)} — ${withFacts(place, placeFacts(c, { kind: "amenity=parking", whole: parks.length === 1 && !more, said: saidInName(c) }, language, now))}`;
     }),
     ...(note === undefined ? [] : [note]),
     ...(more ? [pick(language, {
@@ -80,9 +81,9 @@ export function exitCarParkLines({ parks, more }: ExitCarParks, road: string, la
   ];
 }
 
-export const exitCarParksData = ({ parks }: ExitCarParks): Record<string, unknown> => ({
+export const exitCarParksData = ({ parks }: ExitCarParks, language: Language): Record<string, unknown> => ({
   exitCarParks: parks.map((c) => ({
-    id: c.id, name: c.name, exitNumber: c.junction.number, exitName: c.junction.name, distanceFromExitM: c.distanceM, lat: c.location.lat, lon: c.location.lon, street: c.street, houseNumber: c.houseNumber,
+    id: c.id, ...nameData(c, { kind: "amenity=parking", street: addressLine({ street: c.street, number: c.houseNumber, postcode: null, place: null }) }, language), exitNumber: c.junction.number, exitName: c.junction.name, distanceFromExitM: c.distanceM, lat: c.location.lat, lon: c.location.lon, street: c.street, houseNumber: c.houseNumber,
     ...ruleData(c), ...(c.nearStreet == null ? {} : { nearStreet: c.nearStreet }), ...factsData(c),
   })),
 });

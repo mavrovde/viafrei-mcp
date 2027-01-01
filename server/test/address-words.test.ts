@@ -96,8 +96,8 @@ describe("find_address with the proposed object types and objects at the address
     expect(addressAnswer("q", [a({ objects: nine })], "de").split("\n")).not.toContain("- O8 — NGO");
     expect(addressAnswer("q", [a({ objects: [] })], "en").split("\n")).toContain("OpenStreetMap maps no named object at this address — none carries this address, and none without an address of its own lies within 30 m.");
     expect(addressAnswer("q", [a()], "en")).not.toContain("Mapped at");
-    expect(objectsData("q", [obj()])).toEqual({});
-    expect(objectsData("q", undefined)).toEqual({});
+    expect(objectsData("q", [obj()], "en")).toEqual({});
+    expect(objectsData("q", undefined, "en")).toEqual({});
   });
   it("of several addresses, what stands at each beneath it, and nothing where nothing named does", () => {
     const far = a({ street: "Ring", number: "9", location: { lat: 53, lon: 14 } });

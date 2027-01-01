@@ -11,7 +11,7 @@ import { toolError, toolResult, type Language } from "../presentation.js";
 import { streetKey } from "./asked-street.js";
 import { cityListName, cityListWords } from "./city-list-words.js";
 import { atParam, isResult, optionalRead, position, type Args, type ToolContext } from "./context.js";
-import { contextEntry, creditedBy, entryStamp, fill, kindLines, kindsLeftOut, nameOf, SHOWN, words } from "./road-context.js";
+import { contextEntry, creditedBy, entryStamp, fill, kindLines, kindsLeftOut, calledOf, SHOWN, words } from "./road-context.js";
 
 export type CityLists = Envelope<T.RoadContextData>;
 
@@ -81,7 +81,7 @@ export function oneWayHere(lists: CityLists | undefined, street: string | null |
   if (x === undefined) return undefined;
   const said = words(x, language);
   return {
-    line: `- ${cityListWords(language).oneWay}: ${nameOf(x)}${said === null ? "" : `, ${said}`}${entryStamp(x, language)}`,
+    line: `- ${cityListWords(language).oneWay}: ${calledOf(x, language)}${said === null ? "" : `, ${said}`}${entryStamp(x, language)}`,
     entry: contextEntry(x), meta: creditedBy(lists.meta, new Set([x.sourceFamily])),
   };
 }

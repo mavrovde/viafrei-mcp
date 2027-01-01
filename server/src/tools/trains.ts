@@ -12,6 +12,7 @@
  * platformChanged, cancelled); a board that is not current lists none and says
  * `dbTimetables: { answered: false, reason: "unavailable" }`.
  */
+import { ownName, stopName } from "./place-name.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { asArguments, ApiError, refusesValue, type DataMeta, type Envelope } from "../api/client.js";
 import type * as T from "../api/types.js";
@@ -322,7 +323,7 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
   // Only the DB stations of a name, as today's server resolves a train station (the API's railway).
   if (eva !== undefined) {
     const known = await ctx.api.get<T.Station[]>("listStations", { code: eva, limit: 1, railway: "true" });
-    return liveBoard([eva], known.data[0]?.name ?? null, args, ctx, [known.meta]);
+    return liveBoard([eva], known.data[0] === undefined ? null : ownName(known.data[0]), args, ctx, [known.meta]);
   }
   const { station, meta: found, refusal } = await stationNamed(name!, ctx, true);
   if (refusal !== undefined) return refusal;
@@ -331,18 +332,18 @@ export const getTrainDepartures: Handler = async (args, ctx) => {
     return toolError(pick(language, { de: `Den Bahnhof "${q}" kenne ich nicht. Bitte den Namen so nennen, wie er am Bahnhof steht (z. B. "Hamburg Hbf", "Köln Hbf").`, en: `I do not know a station called "${q}". Please give the name as it appears at the station (e.g. "Hamburg Hbf", "Köln Hbf").`, ru: `Вокзал «${q}» мне не известен. Назовите его так, как написано на вокзале (напр. "Hamburg Hbf", "Köln Hbf").`, bg: `Не познавам гара „${q}“. Посочете името така, както е изписано на гарата (напр. "Hamburg Hbf", "Köln Hbf").`, uk: `Вокзал «${q}» мені не відомий. Назвіть його так, як написано на вокзалі (напр. "Hamburg Hbf", "Köln Hbf").`, ro: `Nu cunosc nicio gară numită „${q}”. Vă rugăm să dați numele așa cum apare la gară (de ex. "Hamburg Hbf", "Köln Hbf").`, tr: `"${q}" adlı bir istasyon bilmiyorum. Lütfen adı istasyonda yazdığı gibi verin (örn. "Hamburg Hbf", "Köln Hbf").` }), "not_found");
   }
   const evas = station.evaNumbers.length > 0 ? station.evaNumbers : station.eva === null ? [] : [station.eva];
-  if (evas.length > 0) return liveBoard(evas, station.name, args, ctx, [found]);
+  if (evas.length > 0) return liveBoard(evas, ownName(station), args, ctx, [found]);
   const r = await ctx.api.get<T.Board>("listStationDepartures", {
     stationId: station.id, from: str(args["when"]), duration_min: num(args["duration_min"]), categories: strs(args["categories"]), modes: ["rail"], limit: num(args["limit"]), ...asArguments({ from: "when" }),
   });
   const rows = r.data.departures.map((d) => `- ${berlinTime(d.plannedAt)} ${d.line ?? d.category ?? ""}${alsoNamed(d, language)} → ${d.destination ?? "?"}${d.cancelled ? pick(language, { de: " · fällt aus", en: " · cancelled", ru: ` · отменён`, bg: ` · отменен`, uk: ` · скасовано`, ro: ` · anulat`, tr: ` · iptal` }) : d.delayMin ? ` · +${d.delayMin}` : ""}${d.platform === null ? "" : `${pick(language, { de: " · Gl. ", en: " · pl. ", ru: ` · путь `, bg: ` · кол. `, uk: ` · колія `, ro: ` · linia `, tr: ` · peron ` })}${d.platform}`}`);
-  const beyond = beyondTimetable(r.data.window, r.data.station.name, r.data.departures, false, new Date(), language);
-  const board = rows.length === 0 ? `${r.data.station.name}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${r.data.station.name}:`, ...rows].join("\n");
+  const beyond = beyondTimetable(r.data.window, stopName(r.data.station, language, "station"), r.data.departures, false, new Date(), language);
+  const board = rows.length === 0 ? `${stopName(r.data.station, language, "station")}: ${pick(language, { de: "keine Abfahrten im Zeitfenster.", en: "no departures in the window.", ru: `нет отправлений в этом интервале.`, bg: `няма заминавания в интервала.`, uk: `немає відправлень у цьому інтервалі.`, ro: `nicio plecare în interval.`, tr: `zaman aralığında kalkış yok.` })}` : [`${stopName(r.data.station, language, "station")}:`, ...rows].join("\n");
   const body = beyond === undefined ? board : rows.length === 0 && noTimetable(r.data.window) ? beyond : `${beyond}\n${board}`;
   const categories = strs(args["categories"]);
   return toolResult(body, [found, r.meta], language, {
     structured: {
-      station: r.data.station.name, evaNo: null, evaNos: [], windowMin: num(args["duration_min"]) ?? 60, ...(categories === undefined ? {} : { categories: [...categories] }),
+      station: ownName(r.data.station), evaNo: null, evaNos: [], windowMin: num(args["duration_min"]) ?? 60, ...(categories === undefined ? {} : { categories: [...categories] }),
       departures: r.data.departures.map((d) => ({
         line: d.line ?? d.category, category: d.category, destination: d.destination, plannedAt: d.plannedAt, expectedAt: d.expectedAt, delayMin: d.delayMin,
         platform: d.platform, plannedPlatform: d.plannedPlatform, platformChanged: d.platformChanged, cancelled: d.cancelled, ...(d.otherNames === undefined ? {} : { otherNames: d.otherNames }),

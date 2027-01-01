@@ -302,7 +302,16 @@
   }
  },
  "phrases": {
-  "near": {"de": "Parkplatz nahe {street}", "en": "Car park near {street}", "ru": "Парковка рядом с {street}", "bg": "Паркинг близо до {street}", "uk": "Парковка поблизу {street}", "ro": "Parcare lângă {street}", "tr": "{street} yakınında otopark"},
+  "near": {"de": "nahe {street}", "en": "near {street}", "ru": "рядом с {street}", "bg": "близо до {street}", "uk": "поблизу {street}", "ro": "lângă {street}", "tr": "{street} yakınında"},
+  "operatorUnknown": {"de": "Betreiber unbekannt", "en": "operator unknown", "ru": "оператор неизвестен", "bg": "операторът е неизвестен", "uk": "оператор невідомий", "ro": "operator necunoscut", "tr": "işletmeci bilinmiyor"},
+  "operatorWithheld": {"de": "Betreiber wird nicht angezeigt", "en": "operator not shown", "ru": "оператор не показан", "bg": "операторът не се показва", "uk": "оператора не показано", "ro": "operatorul nu este afișat", "tr": "işletmeci gösterilmiyor"},
+  "operatorPrivate": {"de": "privat betrieben", "en": "privately run", "ru": "частное управление", "bg": "частно управление", "uk": "приватне управління", "ro": "administrat privat", "tr": "özel işletme"},
+  "detailsUnknown": {"de": "nähere Angaben unbekannt", "en": "details are unknown", "ru": "подробности неизвестны", "bg": "подробностите са неизвестни", "uk": "подробиці невідомі", "ro": "detalii necunoscute", "tr": "ayrıntılar bilinmiyor"},
+  "nameUnknown": {"de": "Name unbekannt", "en": "name unknown", "ru": "название неизвестно", "bg": "името е неизвестно", "uk": "назва невідома", "ro": "nume necunoscut", "tr": "ad bilinmiyor"},
+  "stop": {"de": "Haltestelle", "en": "Stop", "ru": "Остановка", "bg": "Спирка", "uk": "Зупинка", "ro": "Stație", "tr": "Durak"},
+  "station": {"de": "Bahnhof", "en": "Station", "ru": "Вокзал", "bg": "Гара", "uk": "Вокзал", "ro": "Gară", "tr": "İstasyon"},
+  "junction": {"de": "Anschlussstelle", "en": "Junction", "ru": "Съезд", "bg": "Изход", "uk": "З'їзд", "ro": "Ieșirea", "tr": "Kavşak"},
+  "roadUnknown": {"de": "Straße unbekannt", "en": "road unknown", "ru": "дорога неизвестна", "bg": "пътят е неизвестен", "uk": "дорога невідома", "ro": "drum necunoscut", "tr": "yol bilinmiyor"},
   "stay": {"de": "Parkdauer", "en": "length of stay", "ru": "время стоянки", "bg": "престой", "uk": "час стоянки", "ro": "durata staționării", "tr": "park süresi"},
   "refused": {"de": "nicht: {list}", "en": "not: {list}", "ru": "не принимают: {list}", "bg": "не се приемат: {list}", "uk": "не приймають: {list}", "ro": "nu: {list}", "tr": "geçersiz: {list}"},
   "updated": {"de": "Stand der Angaben", "en": "Details as of", "ru": "Сведения на дату", "bg": "Данни към", "uk": "Відомості станом на", "ro": "Date valabile la", "tr": "Bilgilerin tarihi"},

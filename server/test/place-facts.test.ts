@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type * as T from "../src/api/types.js";
 import { ApiError, type TermsOffer } from "../src/api/client.js";
 import { LANGUAGES, withPlaceCredits, type Language } from "../src/presentation.js";
-import { conditionText, factsData, groupOf, nearStreetName, placeFacts, poiSaid, siteFacts } from "../src/tools/place-facts.js";
+import { conditionText, factsData, groupOf, placeFacts, poiSaid, siteFacts } from "../src/tools/place-facts.js";
 import { severalRules, vehiclesText } from "../src/tools/car-park-words.js";
-import { withCapacity } from "../src/tools/parking-words.js";
+import { osmParkName, withCapacity } from "../src/tools/parking-words.js";
 import { railReasonLine } from "../src/tools/station-sections.js";
 import { HANDLERS, parkingBehindTerms } from "../src/tools/handlers.js";
 import { termsAvailable } from "../src/sid-consent.js";
@@ -473,11 +473,11 @@ describe("golden prompts, a place of each group of kinds", () => {
 
 describe("a car park without a name", () => {
   it("is said near its street, in the seven languages, and never in it", async () => {
-    expect(nearStreetName({ nearStreet: "Am $& Tor" }, "en")).toBe("Car park near Am $& Tor");
-    expect([nearStreetName({ nearStreet: " " }, "en"), nearStreetName({ nearStreet: null }, "en"), nearStreetName({}, "en")]).toEqual([undefined, undefined, undefined]);
-    await pinned("place-facts", LANGUAGES.map((l) => nearStreetName({ nearStreet: "Marktweg" }, l)).join("\n"));
+    expect(osmParkName({ nearStreet: "Am $& Tor" }, "en")).toBe("Car park, near Am $& Tor, operator unknown");
+    expect([{ nearStreet: " " }, { nearStreet: null }, {}].map((c) => osmParkName(c, "en"))).toEqual(Array(3).fill("Car park, details are unknown"));
+    await pinned("place-facts", LANGUAGES.map((l) => osmParkName({ nearStreet: "Marktweg" }, l)).join("\n"));
     const { text, r } = await ask("find_parking", AT, { listParkingOptions: parks([osmPark({ nearStreet: "Marktweg", capacityTotal: 40 }), osmPark({ id: "way/2" })]) });
-    expect(text).toMatch(/1\. Car park near Marktweg — 0\.2 km\n {3}Spaces: 40\n2\. Car park — 0\.2 km/u);
+    expect(text).toMatch(/1\. Car park, near Marktweg, operator unknown — 0\.2 km\n {3}Spaces: 40\n2\. Car park, details are unknown — 0\.2 km/u);
     expect((r.structuredContent!["osmFacilities"] as Row[])[0]).toMatchObject({ name: null, nearStreet: "Marktweg", capacityTotal: 40 });
   });
   it("no capacity is said to be missing only of an API that states none", () => {
@@ -610,7 +610,7 @@ describe("the car parks at a motorway's exits", () => {
       expect(r.structuredContent!["exitCarParks"]).toMatchObject([{ name: "Rasthof Nord", exitName: "Sausneskamp", distanceFromExitM: 400, whoMayPark: ["customers"] }, { name: null, nearStreet: "Marktweg", whoMayPark: null }]);
       expect(lines.join()).toContain("© OpenStreetMap-Mitwirkende, ODbL 1.0");
     }
-    expect(said[1]).toContain("1. Rasthof Nord, only for customers — exit 1 Sausneskamp, 0.4 km, Ring 2; not for lorries; longest stay 2 h\n2. Car park near Marktweg — exit 1 Sausneskamp, 0.4 km\nWhere it is not said");
+    expect(said[1]).toContain("1. Rasthof Nord, only for customers — exit 1 Sausneskamp, 0.4 km, Ring 2; not for lorries; longest stay 2 h\n2. Car park, near Marktweg, operator unknown — exit 1 Sausneskamp, 0.4 km\nWhere it is not said");
     expect(new Set(said).size).toBe(LANGUAGES.length);
     await pinned("place-facts", said.join("\n\n"));
   });

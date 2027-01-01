@@ -55,7 +55,7 @@ function world(abroad: readonly string[] = [], places: readonly T.PlaceItem[] = 
     const q = url.searchParams.get("q"), at = url.searchParams.get("at")?.split(",").map(Number), km = Number(url.searchParams.get("radius_m")) / 1000;
     const far = (s: T.Station): number => (at === undefined ? 0 : Math.hypot((s.location.lat - at[0]!) * 111, (s.location.lon - at[1]!) * 71));
     const word = q === null ? "" : fold(q.split(/[\s,]+/u).at(-1)!);
-    const data = stations.filter((s) => fold(s.name).includes(word) && (url.searchParams.get("railway") === null || s.eva !== null) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name === b.name ? 0 : a.name > b.name ? 1 : -1) : far(a) - far(b)));
+    const data = stations.filter((s) => fold(s.name!).includes(word) && (url.searchParams.get("railway") === null || s.eva !== null) && (at === undefined || far(s) <= km)).sort((a, b) => (at === undefined ? (a.name === b.name ? 0 : a.name! > b.name! ? 1 : -1) : far(a) - far(b)));
     return HttpResponse.json({ ...exampleOf<object>("listStations"), data: data.slice(0, Number(url.searchParams.get("limit") ?? 20)) });
   }));
 }
@@ -827,13 +827,13 @@ describe("words for a station alone name none, in every tool that takes a stop",
 describe("a road beside a town, and a road alone", () => {
   it("a small word between them, in the seven languages: the town", () => {
     const said = {
-      "A3 near Frankfurt": "Frankfurt", "A1 bei Köln": "Köln", "a 3 in der Nähe von Bad Homburg": "Bad Homburg", "BAB 3, nahe Köln": "Köln", "Autobahn 9 close to Halle (Saale)": "Halle (Saale)", "A8 at Ulm": "Ulm", "B 4 bei Mannheim": "Mannheim", "A 61 in Köln": "Köln", "L1025 bei Göttingen": "Göttingen",
+      "A3 near Frankfurt": "Frankfurt", "A1 bei Köln": "Köln", "a 3 in der Nähe von Bad Homburg": "Bad Homburg", "BAB 3, nahe Köln": "Köln", "Autobahn 9 close to Halle (Saale)": "Halle (Saale)", "A8 at Ulm": "Ulm", "B 4 bei Mannheim": "Mannheim", "A 61 in Köln": "Köln", "L1025 bei Göttingen": "Göttingen", "L 15 bei Mannheim": "Mannheim", "K 102 in Köln": "Köln",
       "A3 около Франкфурта": "Франкфурта", "A3 недалеко от Кёльна": "Кёльна", "A3 близо до Кьолн": "Кьолн", "A3 до Кьолн": "Кьолн", "A3 біля Кельна": "Кельна", "A3 lângă Köln": "Köln", "A3 în apropiere de Köln": "Köln",
       "A3 Frankfurt yakınında": "Frankfurt", "A3 Frankfurt'un yakınında": "Frankfurt", "Frankfurt yakınlarında A3": "Frankfurt",
     };
     expect(Object.fromEntries(Object.keys(said).map((q) => [q, besideRoad(q)]))).toEqual(said);
     // Neither a road nor a small word: the text is a name, and the search reads it whole.
-    for (const q of ["A3", "Köln", "B 4 Mannheim", "B 4, 12 Mannheim", "Waschpark B27, Tübingen", "A3 bei", "A3 bei 7", "Bei Köln", "B 4 in Mannheim", "a5, in Mannheim", "A 10, Brandenburg", "A1234 bei Köln", "A3 Beimerstetten"]) expect(besideRoad(q), q).toBeUndefined();
+    for (const q of ["A3", "Köln", "B 4 Mannheim", "B 4, 12 Mannheim", "Waschpark B27, Tübingen", "A3 bei", "A3 bei 7", "Bei Köln", "B 4 in Mannheim", "a5, in Mannheim", "L 15 in Mannheim", "K 1 in Mannheim", "K 12, in Mannheim", "L15 в Мангейме", "A 10, Brandenburg", "A1234 bei Köln", "A3 Beimerstetten"]) expect(besideRoad(q), q).toBeUndefined();
   });
   it("the search is asked for the town alone", async () => {
     world();

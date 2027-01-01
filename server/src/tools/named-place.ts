@@ -14,6 +14,7 @@ import { optionalRead, type Position, type ToolContext } from "./context.js";
 import { KIND_WORD, kreisWord, LAENDER } from "./find-place.js";
 import { haversineM } from "./location.js";
 import { poiData, poiSaid } from "./place-facts.js";
+import { ownName, placeName, stopName, type Naming } from "./place-name.js";
 import { displayNames } from "../formatters.js";
 
 /** Whether a row of the place search is one the text names: an API before 2.37.0 does not say; a word not known here is no yes. */
@@ -35,13 +36,15 @@ const ABROAD = "outside_germany";
  * a "not found" is no answer to it. That is an outage, never "I do not know Köln".
  */
 export async function byName<D>(api: ApiClient, op: OperationId, params: Params): Promise<Envelope<D>> {
-  return api.get<D>(op, params).catch((err: unknown) => {
+  const answer = await api.get<D>(op, params).catch((err: unknown) => {
     if (saysUnknown(err)) throw new ApiError("unavailable", err.message, err.status, err.problem);
     throw err;
   });
+  // A town or a district without a name is none a text can name.
+  return op === "listPlaces" && Array.isArray(answer.data) ? { ...answer, data: (answer.data as T.PlaceItem[]).filter((p) => ownName(p) !== null) as D } : answer;
 }
 
-type LookUpContext = Pick<ToolContext, "api">;
+type LookUpContext = Pick<ToolContext, "api" | "language">;
 /** The look-ups of one tool call, each text asked once however many of the tool's steps ask it. */
 const asked = new WeakMap<LookUpContext, Map<string, Promise<Named | Unnamed>>>();
 
@@ -65,8 +68,8 @@ export function besideRoad(q: string): string | undefined {
   const near = "bei|nahe|nähe|in der nähe von|in der nähe|im raum|rund um|um|in|near|close to|next to|around|at|by|около|возле|у|под|рядом с|недалеко от|вблизи|в районе|до|край|при|близо до|в района на|в|біля|поблизу|коло|неподалік від|недалеко від|поруч з|lângă|aproape de|în apropiere de|în apropierea|la|în";
   const found = new RegExp(`^${ROAD()},? (?<word>${near}) (?<town>\\p{L}.*)$`, "iu").exec(text)?.groups;
   const beside = found?.["town"];
-  // "B 4 in Mannheim" is a block of houses as well as a road: one digit and "in" do not say which.
-  if (beside !== undefined) return /^[ab]\s?\d,? /iu.test(text) && ["in", "в", "în"].includes(found?.["word"]?.toLowerCase() ?? "") ? undefined : beside;
+  // "B 4 in Mannheim" and "L 15 in Mannheim" are blocks of houses as well as roads: so few digits and "in" do not say which.
+  if (beside !== undefined) return /^(?:[ab]\s?\d|[lk]\s?\d{1,2}),? /iu.test(text) && ["in", "в", "în"].includes(found?.["word"]?.toLowerCase() ?? "") ? undefined : beside;
   // Turkish says it after the town, with the case behind an apostrophe ("Frankfurt'un yakınında").
   const after = "yakınında|yakınlarında|yakını|civarında|çevresinde";
   const turkish = new RegExp(`^(?:${ROAD()},? (?<behind>\\p{L}.*?) (?:${after})|(?<before>\\p{L}.*?) (?:${after}),? ${ROAD()})$`, "iu").exec(text)?.groups;
@@ -77,14 +80,14 @@ export function besideRoad(q: string): string | undefined {
 export function lookUp(q: string, ctx: LookUpContext): Promise<Named | Unnamed> {
   const held = asked.get(ctx) ?? new Map<string, Promise<Named | Unnamed>>();
   asked.set(ctx, held);
-  const found = held.get(q) ?? resolved(besideRoad(q) ?? q, ctx.api);
+  const found = held.get(q) ?? resolved(besideRoad(q) ?? q, ctx);
   held.set(q, found);
   return found;
 }
 
-async function resolved(q: string, api: ApiClient): Promise<Named | Unnamed> {
+async function resolved(q: string, { api, language }: LookUpContext): Promise<Named | Unnamed> {
   const { data, meta } = await byName<T.ResolvedPlace>(api, "resolvePlace", { q });
-  if (data !== null) return { place: { at: data.location, label: data.label, name: data.name, code: data.districtCode, kind: data.kind, ...(data.poi == null ? {} : { poi: data.poi }) }, credits: meta.attribution ?? [] };
+  if (data !== null) return { place: { at: data.location, label: ownName({ name: data.label }) ?? called(data, language), ...(ownName(data) === null ? {} : { name: data.name! }), code: data.districtCode, kind: data.kind, ...(data.poi == null ? {} : { poi: { ...data.poi, name: ownName(data) } }) }, credits: meta.attribution ?? [] };
   const why = (meta["unresolved"] as string | null | undefined) ?? "not_found";
   if (why === "gazetteer_empty") throw new ApiError("unavailable", "resolvePlace: the API holds no places to look a name up in (gazetteer_empty)");
   return { place: undefined, why, suggestions: (meta["suggestions"] as T.SuggestedPlace[] | undefined) ?? [], meta };
@@ -130,7 +133,7 @@ function abroad(q: string, suggestions: readonly T.SuggestedPlace[], language: L
     ro: `ViaFrei acoperă numai Germania. „${q}” numește o altă țară${there}, pentru care nu am date.`,
     tr: `ViaFrei yalnızca Almanya'yı kapsar. "${q}" başka bir ülkeyi${there} adlandırıyor; orası için verim yok.`,
   });
-  const names = suggestions.slice(0, OFFERED).map((p) => p.name).join("; ");
+  const names = suggestions.flatMap((p) => ownName(p) ?? []).slice(0, OFFERED).join("; ");
   if (names === "") return toolError(said, "not_found");
   const offer = pick(language, {
     de: `Ähnlich heißt in Deutschland: ${names}. Ist das gemeint?`,
@@ -163,7 +166,7 @@ export function whichOne(q: string, places: readonly Offered[], metas: readonly 
     structured: {
       ...(why === "alike" || why === "stops" || why === "several" || why === "unsure" ? { ambiguous: true } : { found: 0 }), query: q,
       candidates: shown.map((p) => ({
-        name: p.name, kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, land: landOf(p, language), lat: p.location.lat, lon: p.location.lon,
+        ...offerName(p, language), kind: p.kind, districtCode: p.districtCode ?? null, kreis: p.kreis ?? null, land: landOf(p, language), lat: p.location.lat, lon: p.location.lon,
         ...(p.stopId == null ? {} : { stopId: p.stopId }), ...(p.evaNo == null ? {} : { evaNo: p.evaNo }), ...(p.poi == null ? {} : { category: p.poi.category, osmKind: p.poi.kind, ...poiData(p.poi) }),
       })),
     },
@@ -265,12 +268,28 @@ function landOf(p: T.SuggestedPlace, language: Language): string | null {
   return LAENDER()[(p.districtCode ?? "").slice(0, 2)]?.[language] ?? null;
 }
 
+type Offerable = Pick<Offered, "name" | "kind" | "poi" | "evaNo">;
+const callable = (p: Offerable): T.Poi | { name: string | null } => ({ ...p.poi, name: p.name });
+/** What a place offered is, for one without a name: the place of interest's own kind, else the kind of the search. */
+function naming(p: Offerable, language: Language): Naming {
+  if (p.poi != null) return { kind: p.poi.kind, category: p.poi.category, street: p.poi.street === null ? null : [p.poi.street, p.poi.number].filter((x) => x !== null).join(" ") };
+  const word = KIND_WORD()[p.kind]?.[language];
+  return { kind: null, ...(word === undefined ? {} : { words: word }) };
+}
+/** Its name as data. */
+export function offerName(p: Offerable, language: Language): { name: string | null; label?: string } {
+  const name = ownName(p);
+  return name === null ? { name, label: called(p, language) } : { name };
+}
+const called = (p: Offerable, language: Language): string => (p.kind === "stop" && p.poi == null ? stopName(p, language, p.evaNo == null ? "stop" : "station") : placeName(callable(p), naming(p, language), language));
+
 /** "Wienhausen — town, Lower Saxony, 52.58000, 10.18000"; the Land not twice where the name says it already. */
 function offerLine(p: Offered, language: Language): string {
   const land = landOf(p, language);
-  const kreis = p.kreis == null || p.kreis === land || p.name.includes(p.kreis) ? null : kreisWord(p.kreis, language);
-  const parts = [KIND_WORD()[p.kind]?.[language], ...(p.poi == null ? [] : poiSaid(p.poi, false, language, new Date())), land !== null && p.name.includes(land) ? null : land, kreis, `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`];
-  return `${p.name} — ${parts.filter((x): x is string => typeof x === "string").join(", ")}${p.stopId == null ? "" : ` — stop_id ${p.stopId}`}`;
+  const name = called(p, language);
+  const kreis = p.kreis == null || p.kreis === land || name.includes(p.kreis) ? null : kreisWord(p.kreis, language);
+  const parts = [ownName(p) === null ? null : KIND_WORD()[p.kind]?.[language], ...(p.poi == null ? [] : poiSaid({ ...p.poi, name: p.name }, false, language, new Date())), land !== null && name.includes(land) ? null : land, kreis, `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`];
+  return `${name} — ${parts.filter((x): x is string => typeof x === "string").join(", ")}${p.stopId == null ? "" : ` — stop_id ${p.stopId}`}`;
 }
 
 /** A country's name as it is compared: the place names' fold, no article, ae, oe and ue read as umlauts, the Turkish dotless i as i. */
@@ -367,12 +386,18 @@ const TOWN_REACH_M = 15_000;
 /** The metres a station's halls and forecourts reach. */
 const atStationM = (): number => 1_000;
 
+/** Whether a station is called that; one without a name is called nothing. */
+function bears(s: T.Station, name: string): boolean {
+  const own = ownName(s);
+  return own !== null && stationFold(own) === stationFold(name);
+}
+
 /** The station that stands where the resolver says it does: of its very name, else the nearest whose name holds it. */
 async function stationAt(name: string, at: LatLon, only: Params, ctx: ToolContext): Promise<{ station: T.Station | undefined; meta: DataMeta }> {
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: name, at: atParam(at), radius_m: atStationM(), limit: 10, ...only });
   // The search reads a town in the name and then answers with its whole Kreis, however far from the point.
   const here = data.filter((s) => metres(s.location, at) <= atStationM());
-  return { station: here.find((s) => stationFold(s.name) === stationFold(name)) ?? here[0], meta };
+  return { station: here.find((s) => bears(s, name)) ?? here[0], meta };
 }
 
 /**
@@ -445,7 +470,7 @@ function stationOfNoTown(name: string, tool: string | undefined, language: Langu
  */
 async function townAt(name: string, before: string, place: Position, ctx: ToolContext): Promise<{ readonly name: string; readonly code: string | null | undefined } | undefined> {
   // Read past the call's notes: this town is no place the person asked for, and no sentence of the answer is about it.
-  const found = (await lookUp(name, { api: ctx.api.noting([]) })).place;
+  const found = (await lookUp(name, { ...ctx, api: ctx.api.noting([]) })).place;
   if (found?.kind !== "municipality") return undefined;
   const [own, ...more] = (found.name ?? name).split(",").map(normalizeName);
   if (own !== normalizeName(name) || more.includes(normalizeName(before))) return undefined;
@@ -467,8 +492,8 @@ async function stopsInTown(rests: readonly string[], town: { readonly at: LatLon
   const located = 8;
   for (const rest of rests) {
     const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q: rest, at: atParam(town.at), radius_m: ctx.api.config.townReachM ?? TOWN_REACH_M, limit: STATIONS_READ });
-    const whole = data.filter((s) => stationFold(s.name) === stationFold(`${town.name} ${rest}`));
-    const bare = data.filter((s) => stationFold(s.name) === stationFold(rest));
+    const whole = data.filter((s) => bears(s, `${town.name} ${rest}`));
+    const bare = data.filter((s) => bears(s, rest));
     const rows = await Promise.all(bare.slice(0, located).map((s) => inItsKreis(s, ctx)));
     const known = bare.filter((_, k) => rows[k]?.town !== undefined && rows[k].town === town.code);
     if (whole.length + bare.length > 0) return { its: [...whole, ...known], unsure: bare.filter((s) => !known.includes(s)), meta };
@@ -488,7 +513,7 @@ export async function stationNamed(q: string, ctx: ToolContext, railway: boolean
   if (onlyStationWords(q)) return { station: undefined, meta: NO_META, settled: true, refusal: stationOfNoTown(q, ctx.tool, ctx.language) };
   const only: Params = railway ? { railway: "true" } : {};
   const { data, meta } = await byName<T.Station[]>(ctx.api, "listStations", { q, limit: STATIONS_READ, ...only });
-  const bearers = data.filter((s) => stationFold(s.name) === stationFold(q));
+  const bearers = data.filter((s) => bears(s, q));
   const borne = await ofBearers(q, bearers, meta, ctx);
   if (borne !== undefined) return borne;
   const found = await lookUp(q, ctx);

@@ -23,7 +23,7 @@ import { roadStatusData, roadStatusOf, roadStatusText } from "./road-status-word
 import { findPlace, LAENDER } from "./find-place.js";
 import { COACH_LIMIT, COACH_RADIUS_M, COACH_STOP_RADIUS_M, coachBlock } from "./coach-words.js";
 import { findCheapestFuel, findFuelStation } from "./fuel.js";
-import { findChargingStation } from "./charging.js";
+import { findChargingStation, siteNaming } from "./charging.js";
 import { findHydrogenStation } from "./hydrogen.js";
 import { cityTrafficStructured, cityTrafficText, jamMeasured, readCityTraffic, type CityTrafficRead } from "./city-traffic.js";
 import { facilitiesData, facilitiesText } from "./facilities.js";
@@ -48,11 +48,12 @@ import { describeLocation, haversineM } from "./location.js";
 import { roadGapLine, roadGapOf, type RoadGap } from "./road-gaps.js";
 import { findDisabledBays } from "./parking-bays.js";
 import { figureSources, gapFirst, parkingGapLine, parkingGapOf } from "./parking-gaps.js";
-import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine } from "./parking-words.js";
+import { forecastStretches, isStale, notFullNote, osmCarParkBlock, osmCarParkFacility, parkingHead, parkingLine, parkingName } from "./parking-words.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { factsNotKnown, rulesNote, withRule } from "./car-park-words.js";
 import { exitCarParkLines, exitCarParks, exitCarParksData, readExitCarParks } from "./exit-car-parks.js";
-import { factsData, nearStreetName, poiData, poiFacts } from "./place-facts.js";
+import { factsData, poiData, poiFacts } from "./place-facts.js";
+import { nameData, ownName, placeName, stopName, type Naming } from "./place-name.js";
 import { addressAnswer, normalizeName, objectsAt, objectsData } from "./address-words.js";
 import { hasEnglish, hazardLabel, VERBATIM_BUDGET_CHARS, warningsList } from "./weather-block.js";
 import { roadFamilies, roadForecastAnswer } from "./road-forecast.js";
@@ -2490,7 +2491,7 @@ const findParking: Handler = async (args, ctx) => {
   const unknownFacts = factsNotKnown(r.data, osm, language);
   const factLines = unknownFacts === undefined ? [] : [unknownFacts];
   const osmLicence = (r.meta.attribution ?? []).find((a) => a.text.includes("OpenStreetMap"))?.licence ?? null;
-  const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence)) };
+  const osmStructured = osm.length === 0 ? {} : { osmFacilities: osm.map((c) => osmCarParkFacility(c, osmAsOf, osmLicence, language)) };
   if (cursor !== undefined) {
     const sites = pages.sites === undefined ? [] : r.data;
     // A page of sites that is empty beside an offer says so: what the terms hold back is not listed.
@@ -2500,20 +2501,20 @@ const findParking: Handler = async (args, ctx) => {
     const siteLines = sites.length === 0 ? waiting : [parkingHead(where, language), ...sites.map((p, i) => parkingLine(p, Number(pages.sites) + i, language, at)), ...moreLines, ...withheld];
     return toolResult([...siteLines, ...(osm.length === 0 ? [] : [...(siteLines.length === 0 ? [] : [""]), osmText(true)])].join("\n"), [r.meta], language, {
       nextCursor, ...(sites.length === 0 ? {} : { note: notFullNote(language, sites), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }), ...(read.sid && (read.conditionNote !== undefined || sites.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}) }),
-      structured: { ...(sites.length === 0 ? { place: "place" in where ? where.place : null, kind: kind ?? "any", ...waitingStructured } : { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, at), ...withheldStructured }), ...osmStructured },
+      structured: { ...(sites.length === 0 ? { place: "place" in where ? where.place : null, kind: kind ?? "any", ...waitingStructured } : { ...parkingStructured(language, where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, at), ...withheldStructured }), ...osmStructured },
     });
   }
   const roadCode = "road" in where ? where.road : "";
   const exits = exitCarParks(exitRead, r.data, common.limit);
   const exitLines = exits === undefined ? [] : ["", ...exitCarParkLines(exits, roadCode, language, new Date())];
-  const exitStructured = exits === undefined ? {} : exitCarParksData(exits);
+  const exitStructured = exits === undefined ? {} : exitCarParksData(exits, language);
   if (exits !== undefined) metas.push(...exits.metas);
   if (r.data.length === 0 && read.note !== undefined) {
     // Sites that wait behind terms are not none: said before all else that is there. No branch below meets such a list, so
     // each of them may say that no site is held.
     return toolResult([...gapLine, parkingBehindTerms(language, where), ...withheld, ...(osm.length === 0 ? [] : ["", osmText(true)]), ...factLines, ...bayLines, ...exitLines].join("\n"), metas, language, {
       ...dated, ...(osm.length === 0 ? {} : { nextCursor }),
-      structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined, r, read.heldBack, new Date()), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured, ...exitStructured },
+      structured: { ...parkingStructured(language, where, kind ?? "any", common.free_min !== undefined, r, read.heldBack, new Date()), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured, ...exitStructured },
     });
   }
   if (r.data.length === 0 && exits !== undefined) {
@@ -2553,7 +2554,7 @@ const findParking: Handler = async (args, ctx) => {
     // A site the SID publishes is the register's toll_collect_sid whether or not its occupancy was given.
     note: notFullNote(language, r.data), ...(read.conditionNote === undefined ? {} : { conditionNote: read.conditionNote }),
     ...(read.sid && (read.conditionNote !== undefined || r.data.some((p) => p.termsRequired)) ? { registerSources: [SID_REGISTER_ID] } : {}),
-    structured: { ...parkingStructured(where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured, ...exitStructured },
+    structured: { ...parkingStructured(language, where, kind ?? "any", common.free_min !== undefined && !read.unfiltered, r, read.heldBack, now), ...withheldStructured, ...osmStructured, ...bayStructured, ...gapStructured, ...exitStructured },
   });
 };
 
@@ -2566,7 +2567,7 @@ const findParking: Handler = async (args, ctx) => {
  * where the read is whole (no next page), and there, unlike the scope, a SID site whose occupancy was withheld is no
  * site without occupancy (it publishes, it was not given). `occupancyWithheld`: the SID's occupancy was not given.
  */
-function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean, r: Envelope<T.ParkingSite[]>, withheld: boolean, now: Date): Record<string, unknown> {
+function parkingStructured(language: Language, where: ParkingWhere, kind: string, freeOnly: boolean, r: Envelope<T.ParkingSite[]>, withheld: boolean, now: Date): Record<string, unknown> {
   const whole = r.meta.page?.hasMore !== true;
   const scope = parkingScope(r.meta["scope"]);
   // The API counts a report without a number of free spaces as none; one that states how full the site is, is an occupancy.
@@ -2578,7 +2579,7 @@ function parkingStructured(where: ParkingWhere, kind: string, freeOnly: boolean,
     facilities: r.data.map((p) => {
       const o = p.occupancy;
       return {
-        id: p.id, name: p.name ?? p.operator, operator: p.operator, kind: p.kind, lat: p.location.lat, lon: p.location.lon,
+        id: p.id, ...parkingName(p, language), operator: p.operator, kind: p.kind, lat: p.location.lat, lon: p.location.lon,
         distanceM: p.distanceM ?? null, distanceKm: p.distanceM === null || p.distanceM === undefined ? null : Math.round(p.distanceM / 100) / 10,
         spacesFree: o?.free ?? null, spacesTotal: o?.total ?? null, occupancyPercent: o?.percent ?? null, occupancyState: o?.state ?? null, occupancyObservedAt: o?.observedAt ?? null,
         occupancyStale: o?.observedAt === null || o?.observedAt === undefined ? false : isStale(o.observedAt, now), termsRequired: p.termsRequired, ...factsData(p),
@@ -2632,6 +2633,11 @@ const POI_WORDS = {
   }, ru: { head: (name: string, where: string): string => `"${name}"${where}:`, inTown: (t: string): string => ` в ${t}`, around: (t: string, km: number): string => ` в радиусе ${km} км от ${t}`, from: (km: string, t: string): string => `${km} от ${t}`, page: (total: number, a: number, b: number): string => `Совпадений: ${total}, показаны ${a}–${b}.`, pageNext: (total: number, a: number, b: number): string => `Совпадений: ${total}, показаны ${a}–${b} — следующие на следующей странице.`, stand: (d: string): string => `Данные OpenStreetMap по состоянию на ${d}`, nearest: (a: string, m: number): string => `ближайший адрес ${a} (${m} м)`, }, bg: { head: (name: string, where: string): string => `"${name}"${where}:`, inTown: (t: string): string => ` в ${t}`, around: (t: string, km: number): string => ` в радиус от ${km} км около ${t}`, from: (km: string, t: string): string => `${km} от ${t}`, page: (total: number, a: number, b: number): string => `${total} съвпадения, показани ${a}–${b}.`, pageNext: (total: number, a: number, b: number): string => `${total} съвпадения, показани ${a}–${b} — следващите на следващата страница.`, stand: (d: string): string => `Данни от OpenStreetMap към ${d}`, nearest: (a: string, m: number): string => `най-близък адрес ${a} (${m} м)`, }, uk: { head: (name: string, where: string): string => `"${name}"${where}:`, inTown: (t: string): string => ` у ${t}`, around: (t: string, km: number): string => ` у радіусі ${km} км від ${t}`, from: (km: string, t: string): string => `${km} від ${t}`, page: (total: number, a: number, b: number): string => `Збігів: ${total}, показано ${a}–${b}.`, pageNext: (total: number, a: number, b: number): string => `Збігів: ${total}, показано ${a}–${b} — наступні на наступній сторінці.`, stand: (d: string): string => `Дані OpenStreetMap станом на ${d}`, nearest: (a: string, m: number): string => `найближча адреса ${a} (${m} м)`, }, ro: { head: (name: string, where: string): string => `"${name}"${where}:`, inTown: (t: string): string => ` în ${t}`, around: (t: string, km: number): string => ` pe o rază de ${km} km de ${t}`, from: (km: string, t: string): string => `${km} de ${t}`, page: (total: number, a: number, b: number): string => `${total} rezultate, afișate ${a}–${b}.`, pageNext: (total: number, a: number, b: number): string => `${total} rezultate, afișate ${a}–${b} — următoarele pe pagina următoare.`, stand: (d: string): string => `Date OpenStreetMap la ${d}`, nearest: (a: string, m: number): string => `cea mai apropiată adresă ${a} (${m} m)`, }, tr: { head: (name: string, where: string): string => `"${name}"${where}:`, inTown: (t: string): string => ` (${t})`, around: (t: string, km: number): string => ` (${t} çevresinde ${km} km içinde)`, from: (km: string, t: string): string => `${t} noktasına ${km}`, page: (total: number, a: number, b: number): string => `${total} sonuç, ${a}–${b} gösteriliyor.`, pageNext: (total: number, a: number, b: number): string => `${total} sonuç, ${a}–${b} gösteriliyor — sonrakiler bir sonraki sayfada.`, stand: (d: string): string => `OpenStreetMap verileri ${d} itibarıyla`, nearest: (a: string, m: number): string => `en yakın adres ${a} (${m} m)`, },
 } as const;
 
+/** What a place of interest is and its own street, for its name. */
+function poiNaming(p: T.Poi): Naming {
+  return { kind: p.kind, category: p.category, street: addressLine({ street: p.street, number: p.street === null ? null : p.number, postcode: null, place: null }) };
+}
+
 /**
  * One object, as today's line says where it is: what it is (never the OSM tag), its address, its distance from the
  * place it is measured from, and its point. The nearest address of an object without one (named as the nearest,
@@ -2646,11 +2652,14 @@ export function poiLine(p: T.Poi, i: number, from: string | null, language: Lang
   const landShown = land !== null && address.endsWith(` ${land}`) ? null : land;
   const kmShown = p.distanceM === null ? null : kmText(p.distanceM, language);
   const distance = kmShown === null ? null : from === null ? kmShown : POI_WORDS[language].from(kmShown, from);
-  const brand = p.brand === null || p.brand === undefined || p.brand === p.name ? "" : ` (${p.brand})`;
+  const name = ownName(p);
+  // One without a name is called by what it is and by whom, with the street it is near where the address does not say it.
+  const nearSaid = own === "" && near !== null && near.street === (p.nearStreet ?? null);
+  const called = name === null ? placeName(p, { ...poiNaming(p), streetSaid: p.street !== null || nearSaid }, language)
+    : p.brand === null || p.brand === undefined || p.brand === name ? name : `${name} (${p.brand})`;
   const point = `${p.location.lat.toFixed(5)}, ${p.location.lon.toFixed(5)}`;
-  // A nameless object is headed by what it is, which is then not said twice; a car park by the street it is near.
   const facts = poiFacts(p, whole, language, now);
-  return `${i + 1}. ${withRule(`${p.name ?? nearStreetName(p, language) ?? what}${brand}`, p, language)} — ${[p.name === null ? null : what, address === "" ? null : address, landShown, distance, point].filter((x): x is string => x !== null).join(", ")}${facts.length === 0 ? "" : `\n   ${facts.join("; ")}`}`;
+  return `${i + 1}. ${withRule(called, p, language)} — ${[name === null ? null : what, address === "" ? null : address, landShown, distance, point].filter((x): x is string => x !== null).join(", ")}${facts.length === 0 ? "" : `\n   ${facts.join("; ")}`}`;
 }
 
 /**
@@ -2712,7 +2721,7 @@ const findPoi: Handler = async (args, ctx) => {
   ];
   // The whole count where the API gives it; else the page, a floor when more pages follow.
   const counted = total === undefined ? (next === null ? { total: rows.length } : { totalAtLeast: rows.length }) : { total };
-  const results = rows.map((p) => ({ name: p.name, category: p.category, kind: p.kind, street: p.street, houseNumber: p.number, postcode: p.postcode, place: p.place, distanceM: p.distanceM, lat: p.location.lat, lon: p.location.lon, ...poiData(p) }));
+  const results = rows.map((p) => ({ ...nameData(p, poiNaming(p), language), category: p.category, kind: p.kind, street: p.street, houseNumber: p.number, postcode: p.postcode, place: p.place, distanceM: p.distanceM, lat: p.location.lat, lon: p.location.lon, ...poiData(p) }));
   return toolResult(lines.join("\n"), [r.meta], language, { nextCursor: next, structured: { ...query, found: rows.length, ...counted, results } });
 };
 
@@ -2748,7 +2757,7 @@ const findAddress: Handler = async (args, ctx) => {
     if (elsewhere !== undefined) return elsewhere;
     return none(language, [r.meta], pick(language, { de: "Adressen", en: "addresses", ru: `адреса`, bg: `адреси`, uk: `адреси`, ro: `adrese`, tr: `adresler` }));
   }
-  return toolResult(addressAnswer(str(args["query"]) ?? "", r.data.addresses, language), [r.meta], language, objectsData(str(args["query"]) ?? "", objectsAt(r.data.addresses)));
+  return toolResult(addressAnswer(str(args["query"]) ?? "", r.data.addresses, language), [r.meta], language, objectsData(str(args["query"]) ?? "", objectsAt(r.data.addresses), language));
 };
 
 /** The official region code the contract's `area` wants: given as one, a region name through listPlaces, or a position through describeLocation. */
@@ -2915,7 +2924,7 @@ async function stopBoards(at: LatLon, args: Args, ctx: ToolContext): Promise<Env
 }
 
 /** Today's answer around a place: the head with the window's end, each stop with its stop_id and departures, the hint. */
-function nearAnswer(label: string, stops: readonly { name: string; stopId: string; distanceM: number | null | undefined; departures: readonly T.Departure[] | null }[], read: DataMeta[], language: Language, coaches?: Envelope<T.CoachesData>): CallToolResult {
+function nearAnswer(label: string, stops: readonly { name: string | null; stopId: string; distanceM: number | null | undefined; departures: readonly T.Departure[] | null }[], read: DataMeta[], language: Language, coaches?: Envelope<T.CoachesData>): CallToolResult {
   const now = new Date();
   // Today's window around a place: the next 60 minutes from now, one end for the head and every empty stop.
   const to = timeBeside(new Date(now.getTime() + NEAR_WINDOW_MIN * 60_000).toISOString(), now, language);
@@ -2924,7 +2933,7 @@ function nearAnswer(label: string, stops: readonly { name: string; stopId: strin
   const lines = [c.nearHead(label, NEAR_RADIUS_M / 1000, to)];
   for (const s of stops) {
     const dist = s.distanceM === null || s.distanceM === undefined ? "" : ` (${kmText(s.distanceM, language)})`;
-    lines.push(`${s.name}${dist} — stop_id ${s.stopId}:`);
+    lines.push(`${stopName(s, language)}${dist} — stop_id ${s.stopId}:`);
     if (s.departures === null) lines.push(`  ${pick(language, { de: "Abfahrten nicht gelesen.", en: "departures not read.", ru: `отправления не прочитаны.`, bg: `заминаващите не са прочетени.`, uk: `відправлення не прочитано.`, ro: `plecările nu au fost citite.`, tr: `kalkışlar okunmadı.` })}`);
     else if (s.departures.length === 0) lines.push(c.nearNone(to));
     else for (const d of s.departures) lines.push(`  ${boardLine(d, live, now, language)}`);
@@ -3062,7 +3071,8 @@ async function modesElsewhere(args: Args, ctx: ToolContext, first: T.Station): P
 
 function boardAnswer(r: Envelope<T.Board>, read: DataMeta[], language: Language, coaches?: Envelope<T.CoachesData>): CallToolResult {
   const now = new Date();
-  const { station, window, departures } = r.data;
+  const { window, departures } = r.data;
+  const station = { ...r.data.station, name: stopName(r.data.station, language) };
   const from = timeBeside(window.from, now, language), to = timeBeside(window.until, now, language);
   // Today's board is dated by the call, not by the plan's load time (its asOf: now).
   const asOf = now.toISOString();
@@ -3158,7 +3168,7 @@ const describeStation: Handler = async (args, ctx) => {
   }
   const n = num(args["departures"]) ?? STATION_DEPARTURES;
   // The API lists at least one departure (getStationPage's minimum is 1): 0 asks for its least, and the board is left out.
-  const read = await stationPage(station.id, station.name, Math.max(n, 1), ctx);
+  const read = await stationPage(station.id, stopName(station, language, "station"), Math.max(n, 1), ctx);
   const page = read === undefined || n > 0 ? read : { ...read, data: { ...read.data, sections: read.data.sections.filter((s) => s.id !== "departures") } };
   if (page !== undefined) {
     const subject = shareAlikeSubjectOf(page.data, language, page.meta.attribution ?? []);
@@ -3219,7 +3229,7 @@ async function chargerByPlace(key: string, ctx: ToolContext): Promise<{ target: 
     return toolResult(text, [r.meta], language, { structured: { watchOpened: false, reason, sites: n, ...(more ? { more: true } : {}) } });
   }
   for (const a of r.meta.attribution ?? []) creditPlace([a]);
-  const name = site.name?.trim() || site.operator?.trim() || pick(language, { de: "Ladestandort", en: "charging site", ru: `зарядная станция`, bg: `зарядна станция`, uk: `зарядна станція`, ro: `stație de încărcare`, tr: `şarj istasyonu` });
+  const name = placeName(site, siteNaming(), language);
   const away = kmText(site.distanceM ?? 0, language);
   // The record's whole id (family:key), which the watch is found by; the place's own key alone is not.
   const id = site.id;
@@ -3264,7 +3274,9 @@ function manyCells(key: string, language: Language): CallToolResult {
 }
 
 function stopResolved(key: string, stop: T.Station): Resolved {
-  return { from: key, label: stop.name, what: { de: `Haltestelle ${stop.name}`, en: `the stop ${stop.name}`, ru: `остановка ${stop.name}`, bg: `спирка ${stop.name}`, uk: `зупинка ${stop.name}`, ro: `stația ${stop.name}`, tr: `${stop.name} durağı` } };
+  // One without a name by the id it is watched by.
+  const name = ownName(stop) ?? stop.id;
+  return { from: key, label: name, what: { de: `Haltestelle ${name}`, en: `the stop ${name}`, ru: `остановка ${name}`, bg: `спирка ${name}`, uk: `зупинка ${name}`, ro: `stația ${name}`, tr: `${name} durağı` } };
 }
 
 /** watchTarget, with what a station or a region named in words became, for the answer to say it. */

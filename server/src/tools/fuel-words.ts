@@ -7,6 +7,7 @@ import type * as T from "../api/types.js";
 import { kmText } from "./nearby.js";
 import { openAllDay, openingNow } from "./opening-words.js";
 import { factsData, placeFacts, withFacts } from "./place-facts.js";
+import { nameData, ownName, placeName, saidInName, type Naming } from "./place-name.js";
 
 /** Today's berlinTime(when, now): the clock alone today, the date beside it on another day. */
 const stampTime = (iso: string, now: Date, language: Language): string => standTime(iso, language, now);
@@ -34,26 +35,32 @@ export const OSM_FUEL_HEADING: Readonly<Record<Language, string>> = {
   en: "More filling stations mapped by OpenStreetMap — we don't have a price for these stations yet:", ru: `Другие АЗС по данным OpenStreetMap — цены на них у нас пока нет:`, bg: `Още бензиностанции според OpenStreetMap — за тях още нямаме цена:`, uk: `Інші АЗС за даними OpenStreetMap — ціни на них у нас поки немає:`, ro: `Alte benzinării cartografiate în OpenStreetMap — pentru ele nu avem încă un preț:`, tr: `OpenStreetMap'e göre diğer akaryakıt istasyonları — bunlar için henüz fiyatımız yok:`,
 };
 
-/** One station's label (today's osmLabel): name, the brand when the name does not say it, the address. */
-function osmLabel(s: T.OsmFuelStation): string {
-  const brand = s.brand !== null && !s.name.toLowerCase().includes(s.brand.toLowerCase()) ? ` (${s.brand})` : "";
+function osmNaming(s: T.OsmFuelStation): Naming {
+  return { kind: "amenity=fuel", street: addressLine(s.address) };
+}
+
+/** One station's label (today's osmLabel): name, the brand when the name does not say it, the address; one without a name by what it is. */
+function osmLabel(s: T.OsmFuelStation, language: Language): string {
+  const name = ownName(s);
+  if (name === null) return placeName(s, osmNaming(s), language);
+  const brand = s.brand !== null && !name.toLowerCase().includes(s.brand.toLowerCase()) ? ` (${s.brand})` : "";
   const address = addressLine(s.address);
-  return `${s.name}${brand}${address === null ? "" : `, ${address}`}`;
+  return `${name}${brand}${address === null ? "" : `, ${address}`}`;
 }
 
 /** What a mapped station states of itself; its brand and address stand in its label. */
-const osmFacts = (s: T.OsmFuelStation, whole: boolean, language: Language, now: Date): string[] => placeFacts(s, { kind: "amenity=fuel", whole, said: ["brand"] }, language, now);
+const osmFacts = (s: T.OsmFuelStation, whole: boolean, language: Language, now: Date): string[] => placeFacts(s, { kind: "amenity=fuel", whole, said: ownName(s) === null ? saidInName(s) : ["brand"] }, language, now);
 
 /** Today's block of stations OpenStreetMap maps and the price feed does not hold; nothing when none. */
 export function osmFuelLines(language: Language, stations: readonly T.OsmFuelStation[], now: Date = new Date()): string[] {
   if (stations.length === 0) return [];
-  return [OSM_FUEL_HEADING[language], ...stations.map((s, i) => `${i + 1}. ${osmLabel(s)} — ${withFacts(kmText(s.distanceM, language), osmFacts(s, stations.length === 1, language, now))}`)];
+  return [OSM_FUEL_HEADING[language], ...stations.map((s, i) => `${i + 1}. ${osmLabel(s, language)} — ${withFacts(kmText(s.distanceM, language), osmFacts(s, stations.length === 1, language, now))}`)];
 }
 
 /** find_nearby's one-line form (today's osmFuelInline): the heading, then the stations numbered on the same line. */
 export function osmFuelInline(language: Language, stations: readonly T.OsmFuelStation[], now: Date = new Date()): string | null {
   if (stations.length === 0) return null;
-  return `${OSM_FUEL_HEADING[language]} ${stations.map((s, i) => `${String(i + 1)}) ${osmLabel(s)} (${withFacts(kmText(s.distanceM, language), osmFacts(s, false, language, now))})`).join("; ")}`;
+  return `${OSM_FUEL_HEADING[language]} ${stations.map((s, i) => `${String(i + 1)}) ${osmLabel(s, language)} (${withFacts(kmText(s.distanceM, language), osmFacts(s, false, language, now))})`).join("; ")}`;
 }
 
 /**
@@ -75,8 +82,13 @@ export function unrankedLine(language: Language, noCurrent: number, inRadius: nu
   return pick(language, { de: `\n${noCurrent === 1 ? "Eine" : String(noCurrent)} der ${inRadius} Tankstellen im Umkreis ${noCurrent === 1 ? "hat" : "haben"} keinen ${grade}-Preis aus den letzten ${win} (älter oder noch keiner) und ${noCurrent === 1 ? "steht" : "stehen"} nicht in der Rangfolge.`, en: `\n${noCurrent === 1 ? "One" : String(noCurrent)} of the ${inRadius} stations within the radius ${noCurrent === 1 ? "has" : "have"} no ${grade} price from the last ${win} (older, or none yet) and ${noCurrent === 1 ? "is" : "are"} not in the ranking.`, ru: `\nИз ${inRadius} АЗС в радиусе ${noCurrent} не имеют цены ${grade} за последние ${win} (более старая или ещё никакой) и не включены в рейтинг.`, bg: `\nОт ${inRadius} бензиностанции в радиуса ${noCurrent} нямат цена за ${grade} от последните ${win} (по-стара или още няма) и не са в класирането.`, uk: `\nЗ ${inRadius} АЗС у радіусі ${noCurrent} не мають ціни ${grade} за останні ${win} (старіша або ще жодної) і не входять до рейтингу.`, ro: `\n${noCurrent === 1 ? "Una" : String(noCurrent)} dintre cele ${inRadius} ${roDe(inRadius)}benzinării din rază nu ${noCurrent === 1 ? "are" : "au"} preț ${grade} din ultimele ${win} (mai vechi sau încă niciunul) și nu ${noCurrent === 1 ? "este" : "sunt"} în clasament.`, tr: `\nYarıçaptaki ${inRadius} istasyondan ${noCurrent} tanesinin son ${win} içinde ${grade} fiyatı yok (daha eski ya da henüz hiç yok) ve sıralamada yer almıyor.` });
 }
 
+/** A mapped station's name as data. */
+export function osmFuelName(s: T.OsmFuelStation, language: Language): { name: string | null; label?: string } {
+  return nameData(s, osmNaming(s), language);
+}
+
 /** The mapped stations as data, once the API states what they state of themselves; else nothing, as before. */
-export function osmFuelData(stations: readonly T.OsmFuelStation[]): { structured?: Record<string, unknown> } {
+export function osmFuelData(stations: readonly T.OsmFuelStation[], language: Language): { structured?: Record<string, unknown> } {
   if (!stations.some((s) => s.openingState !== undefined)) return {};
-  return { structured: { osmStations: stations.map((s) => ({ name: s.name, distanceM: s.distanceM, lat: s.location.lat, lon: s.location.lon, address: s.address, ...factsData(s) })) } };
+  return { structured: { osmStations: stations.map((s) => ({ ...osmFuelName(s, language), distanceM: s.distanceM, lat: s.location.lat, lon: s.location.lon, address: s.address, ...factsData(s) })) } };
 }

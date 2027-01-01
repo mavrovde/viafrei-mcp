@@ -13,6 +13,7 @@ import { landOf } from "./region.js";
 import { poiCategoryWord } from "./osm-words.js";
 import { wordOf } from "./closed-list.js";
 import { factsData, groupOf, placeFacts } from "./place-facts.js";
+import { nameData, ownName, placeName, saidInName, type Naming } from "./place-name.js";
 
 /** Today's fold: two points of one street and number, no contradicting postcode or town, this close are one door. */
 export const SAME_OBJECT_M = 150;
@@ -145,14 +146,31 @@ function parkingRule(o: T.AddressObject, language: Language): (string | null)[] 
 /** What stands at an address, each thing once however many of its points name it; undefined where the API lists none of any. */
 export function objectsAt(points: readonly T.Address[]): T.AddressObject[] | undefined {
   if (points.every((p) => p.objects === undefined)) return undefined;
-  const key = (o: T.AddressObject): string => JSON.stringify([o.name, o.kinds]);
-  return [...new Map(points.flatMap((p) => p.objects ?? []).reverse().map((o) => [key(o), o])).values()].reverse();
+  // Two of one point are two where neither has a name, however alike they are; the same one at the next point is one.
+  const keyed = points.flatMap((p) => {
+    const met = new Map<string, number>();
+    return (p.objects ?? []).map((o) => {
+      if (ownName(o) !== null) return [JSON.stringify([o.name, o.kinds]), o] as const;
+      const alike = JSON.stringify({ ...o, distanceM: null }), nth = met.get(alike) ?? 0;
+      met.set(alike, nth + 1);
+      return [`${alike}${nth}`, o] as const;
+    });
+  });
+  const first = new Map<string, T.AddressObject>();
+  for (const [key, o] of keyed) if (!first.has(key)) first.set(key, o);
+  return [...first.values()];
+}
+
+const kindsText = (o: T.AddressObject, language: Language): string => [...new Set(o.kinds.map((k) => poiCategoryWord(k.split("=")[0]!, k.split("=").slice(1).join("="), language)))].join(" / ");
+/** What an object without a name is called: every kind it is; where, only for one that does not carry the address asked. */
+function objectNaming(o: T.AddressObject, language: Language): Naming {
+  return { kind: null, words: kindsText(o, language), streetSaid: o.ownAddress };
 }
 
 /** The objects as data, once the API states what they state of themselves; else nothing, as before. */
-export function objectsData(query: string, objects: readonly T.AddressObject[] | undefined): { structured?: Record<string, unknown> } {
+export function objectsData(query: string, objects: readonly T.AddressObject[] | undefined, language: Language): { structured?: Record<string, unknown> } {
   if (!(objects ?? []).some((o) => o.openingState !== undefined)) return {};
-  return { structured: { query, objects: objects!.map((o) => ({ name: o.name, kinds: o.kinds, distanceM: o.distanceM, ...(isCarPark(o) ? { ...ruleData(o), hasSeveralRules: o.hasSeveralRules === true } : {}), ...factsData(o) })) } };
+  return { structured: { query, objects: objects!.map((o) => ({ ...nameData(o, objectNaming(o, language), language), kinds: o.kinds, distanceM: o.distanceM, ...(isCarPark(o) ? { ...ruleData(o), hasSeveralRules: o.hasSeveralRules === true } : {}), ...factsData(o) })) } };
 }
 
 /** Today's objectsLines: a line per object (AT_ADDRESS_SHOWN at most), or the sentence that none is mapped; nothing while the API does not list them. */
@@ -161,9 +179,9 @@ export function objectsLines(objects: readonly T.AddressObject[] | undefined, la
   const c = AT_ADDRESS[language];
   if (objects.length === 0) return [c.none];
   const lines = objects.slice(0, AT_ADDRESS_SHOWN).map((o) => {
-    const extra = [o.ownAddress ? null : c.loose(o.distanceM), o.alsoNamed.length === 0 ? null : c.also(o.alsoNamed.map((n) => `"${n}"`).join(", ")), ...parkingRule(o, language), ...placeFacts(o, { kind: o.kinds.find((k) => groupOf(k) !== "other") ?? null, whole: objects.length === 1 }, language, now)].filter((x): x is string => x !== null);
-    const kinds = [...new Set(o.kinds.map((k) => poiCategoryWord(k.split("=")[0]!, k.split("=").slice(1).join("="), language)))].join(" / ");
-    return `- ${o.name} — ${kinds}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
+    const extra = [o.ownAddress ? null : c.loose(o.distanceM), o.alsoNamed.length === 0 ? null : c.also(o.alsoNamed.map((n) => `"${n}"`).join(", ")), ...parkingRule(o, language), ...placeFacts(o, { kind: o.kinds.find((k) => groupOf(k) !== "other") ?? null, whole: objects.length === 1, said: ownName(o) === null ? saidInName(o) : [] }, language, now)].filter((x): x is string => x !== null);
+    const name = ownName(o);
+    return `- ${name === null ? placeName(o, objectNaming(o, language), language) : `${name} — ${kindsText(o, language)}`}${extra.length === 0 ? "" : ` (${extra.join("; ")})`}`;
   });
   if (objects.length > AT_ADDRESS_SHOWN) lines.push(c.more(objects.length - AT_ADDRESS_SHOWN, objects.length));
   const unstated = rulesNote(objects.slice(0, AT_ADDRESS_SHOWN).filter((o) => isCarPark(o) && o.hasSeveralRules !== true), language);

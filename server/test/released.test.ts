@@ -107,10 +107,10 @@ describe("find_nearby", () => {
     expect(r.structuredContent).toMatchObject({ osmParkingTotal: 57, osmParking: [{ name: "Rewe", distanceKm: 0.2, whoMayPark: ["customers"] }, { name: "Alexa" }, { name: "Hof", whoMayPark: null }] });
     expect((await run((d) => { Object.assign(d, { osmParking: [PARKS[1]], osmParkingTotal: 1 }); }, "de")).text).toContain(": Rewe (nur für Kunden, dem Namen nach, 0,2 km)");
   });
-  it("names one without a name by the word find_parking has for it", async () => {
+  it("calls one without a name by what it is, as find_parking does", async () => {
     const { text, r } = await run((d) => { Object.assign(d, { osmParking: [{ ...PARKS[1], name: null }], osmParkingTotal: 1 }); });
-    expect(text).toContain(": Car park (only for customers, by its name, 0.2 km)");
-    expect(r.structuredContent).toMatchObject({ osmParking: [{ name: null, distanceKm: 0.2 }] });
+    expect(text).toContain(": Car park, operator unknown (only for customers, by its name, 0.2 km)");
+    expect(r.structuredContent).toMatchObject({ osmParking: [{ name: null, label: "Car park, operator unknown", distanceKm: 0.2 }] });
   });
   it("says of a publisher's car park whether it is open now, where that is known", async () => {
     const at = (o: object) => run((d) => { Object.assign(d, { parking: [{ ...site, name: "Dom", distanceM: 300, ...o }] }); });

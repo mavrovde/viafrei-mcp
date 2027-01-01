@@ -6,6 +6,7 @@
  * therefore takes today's shape for a point without a Gemeinde: the place, the district, the Land, each place
  * with its distance as today measures it (a sphere from the asked point to the place's point).
  */
+import { junctionName, ownName } from "./place-name.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { decimalMark, toolError, toolResult, type Language, pick } from "../presentation.js";
@@ -138,8 +139,9 @@ const INTERCHANGE_NAME = /^(autobahn)?(kreuz|dreieck)\b|^a[kd]\s/iu;
 export function junctionLines(j: NonNullable<T.LocationData["junction"]>, lat: number, lon: number, language: Language): string[] {
   const c = LOCATION_WORDS()[language];
   const m = haversineM(lat, lon, j.location.lat, j.location.lon);
-  const name = j.road === null || j.name.includes(j.road) ? j.name : `${j.name} (${j.road})`;
-  const out = [`- ${INTERCHANGE_NAME.test(j.name) ? c.interchange : c.junction}: ${name} (${kmText(m, language)})`];
+  const name = ownName(j), called = junctionName({ name: j.name, road: j.road, number: j.number ?? null }, language);
+  // One without a name is called a junction already.
+  const out = [`- ${name === null ? "" : `${INTERCHANGE_NAME.test(name) ? c.interchange : c.junction}: `}${called} (${kmText(m, language)})`];
   if (j.from === "gazetteer" && m > JUNCTION_HONEST_M) out.push(`  ${c.junctionFar}`);
   return out;
 }
@@ -147,7 +149,7 @@ export function junctionLines(j: NonNullable<T.LocationData["junction"]>, lat: n
 /** Today's areas for a point with its Gemeinde by key: the Gemeinde (no distance), its Kreis (a kreisfreie Stadt said so; a city-state none), the Regierungsbezirk. */
 export function gemeindeLines(g: NonNullable<T.LocationData["gemeinde"]>, language: Language): string[] {
   const c = LOCATION_WORDS()[language];
-  const out = [`- ${g.inside ? `${c.gemeinde}: ${g.name}` : c.nearestGemeinde(g.name)}`];
+  const out = [`- ${g.inside ? `${c.gemeinde}: ${g.name!}` : c.nearestGemeinde(g.name!)}`];
   if (g.code.slice(2) !== "000000" && g.kreis !== null) out.push(`- ${c.district}: ${g.code.endsWith("000") ? `${g.kreis} (${c.kreisfrei})` : g.kreis}`);
   if (g.bezirk !== null) out.push(`- ${c.bezirk}: ${g.bezirk}`);
   return out;
@@ -215,10 +217,10 @@ export const describeLocation: Handler = async (args, ctx): Promise<CallToolResu
   const oneWay = oneWayHere(streets, d.address?.street, language);
   if (oneWay !== undefined) lines.push(oneWay.line);
   const away = (p: T.LocationPlace): string => kmText(haversineM(lat, lon, p.location.lat, p.location.lon), language);
-  if (d.municipality !== null) lines.push(`- ${c.city}: ${d.municipality.name} (${away(d.municipality)})`);
+  if (d.municipality !== null && ownName(d.municipality) !== null) lines.push(`- ${c.city}: ${d.municipality.name} (${away(d.municipality)})`);
   const g = d.gemeinde ?? null;
-  if (g !== null) lines.push(...gemeindeLines(g, language));
-  else if (d.district !== null) lines.push(`- ${c.district}: ${d.district.name} (${away(d.district)})`);
+  if (g !== null && ownName(g) !== null) lines.push(...gemeindeLines(g, language));
+  else if (d.district !== null && ownName(d.district) !== null) lines.push(`- ${c.district}: ${d.district.name} (${away(d.district)})`);
   const land = landName(d, language);
   if (land !== null) lines.push(`- ${c.land}: ${land}`);
   if (d.junction !== undefined && d.junction !== null) lines.push(...junctionLines(d.junction, lat, lon, language));

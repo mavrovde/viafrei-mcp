@@ -23,7 +23,7 @@ export type PlaceFacts = OpeningFacts & {
   wheelchair?: string | null; payment?: Payment | null; cuisine?: string[] | null; brand?: string | null; operator?: string | null; phone?: string | null; website?: string | null;
   moreFacts?: Readonly<Record<string, unknown>> | null; factsStatedOn?: string | null;
 };
-/** A car park without a name lies near this street: its own, or one of the nearest within 100 m. */
+/** A place without a name lies near this street: its own, or one of the nearest within 100 m. */
 export type NearStreet = { nearStreet?: string | null };
 /** API 2.39: who may park on a car park, with what, and what says so (OSMCarPark, Poi); null: not stated; absent before that release. */
 export type CarParkRule = { whoMayPark?: string[] | null; forVehicles?: string[] | null; ruleStatedBy?: string[] | null };
@@ -62,18 +62,18 @@ export type PlaceItem = { id: string; name: string; kind: string; location: LatL
   match?: "exact" | "similar";
 };
 /** SuggestedPlace: a place resolvePlace names beside no answer (meta.suggestions), never the answer itself. */
-export type SuggestedPlace = { name: string; kind: string; location: LatLon; districtCode?: string | null; /** What it is and states, where it is a place of interest. */ poi?: Poi | null };
+export type SuggestedPlace = { /** Null: a place of interest without a name of its own. */ name: string | null; kind: string; location: LatLon; districtCode?: string | null; /** What it is and states, where it is a place of interest. */ poi?: Poi | null };
 /** resolvePlace: the one place a text names, as today's resolver says it (label), with its alternatives. */
-export type ResolvedPlace = { name: string; label: string; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[]; poi?: Poi | null } | null;
+export type ResolvedPlace = { name: string | null; label: string | null; kind: string; location: LatLon; districtCode?: string | null; alternatives?: { name: string; kind: string }[]; poi?: Poi | null } | null;
 /** StopBoardsData (listStopBoards): the stops around the position asked, chosen as today's server chooses them, each with its next departures. */
 export type StopBoards = {
   location: LatLon; window: { from: string; until: string };
-  stops: { id: string; name: string; stopId: string; distanceM: number; departures: Departure[] }[];
+  stops: { id: string; name: string | null; stopId: string; distanceM: number; departures: Departure[] }[];
 } | null;
 /** CoachesData (listCoachDepartures): the long-distance coaches near a point, and the trains of their timetable. */
 export type CoachDeparture = {
   line: string; vehicle: string; operator: string | null; destination: string | null; planned: string; expected: string | null; delayMinutes: number | null; predictedAt: string | null;
-  cancelled: boolean; stop: { id: string; name: string; location: LatLon; distanceM: number }; sourceFamily: string;
+  cancelled: boolean; stop: { id: string; name: string | null; location: LatLon; distanceM: number }; sourceFamily: string;
 };
 export type CoachesData = { radiusM: number; window: { from: string; until: string }; departures: CoachDeparture[] };
 /** Address */
@@ -85,11 +85,11 @@ export type Address = {
   objects?: AddressObject[];
 };
 /** A named thing OpenStreetMap maps at an address. */
-export type AddressObject = CarParkRule & PlaceFacts & { /** Car parks of this name there have different rules: the rule is then null. */ hasSeveralRules?: boolean; name: string; alsoNamed: string[]; /** "office=ngo", in the order met. */ kinds: string[]; distanceM: number; ownAddress: boolean };
+export type AddressObject = CarParkRule & PlaceFacts & NearStreet & { /** Car parks of this name there have different rules: the rule is then null. */ hasSeveralRules?: boolean; name: string | null; alsoNamed: string[]; /** "office=ngo", in the order met. */ kinds: string[]; distanceM: number; ownAddress: boolean };
 export type AddressData = { addresses: Address[] };
 /** FuelStation */
 export type FuelPrice = { fuel: string; priceEur: number; reportedAt: string; current: boolean };
-export type FuelStation = { id: string; name: string; brand: string | null; location: LatLon; distanceM?: number; openingState: string; prices: FuelPrice[] } & OpeningFacts;
+export type FuelStation = { id: string; name: string | null; brand: string | null; location: LatLon; distanceM?: number; openingState: string; prices: FuelPrice[] } & OpeningFacts;
 /** FuelStationData (getFuelStation): one station with its postal address. */
 export type FuelAddress = { street: string | null; number: string | null; postcode: string | null; place: string | null };
 export type FuelStationData = OpeningFacts & { id: string; name: string | null; brand: string | null; location: LatLon; address: FuelAddress | null; aroundTheClock: boolean; openingState: string; prices: FuelPrice[] ;
@@ -97,7 +97,7 @@ export type FuelStationData = OpeningFacts & { id: string; name: string | null; 
   hoursRefreshedAt?: string | null; hoursFreshness?: "fresh" | "stale" | null;
 };
 /** OSMFuelStation (listFuelOptions osmWithoutPrice): a station OpenStreetMap maps and the price feed does not hold. */
-export type OsmFuelStation = PlaceFacts & { name: string; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
+export type OsmFuelStation = PlaceFacts & NearStreet & { name: string | null; brand: string | null; address: FuelAddress | null; location: LatLon; distanceM: number; sourceFamily: string };
 /** A price as the operator publishes it, never converted (API 2.28.0). `tax`: included, excluded or not_stated. */
 export type ChargingAmount = { amount: number; currency: string; tax: string; taxRate: number | null };
 /** A fee by time: from and until which minute, and what the minutes count from only as the operator says it. */
@@ -197,7 +197,7 @@ export type CityTrafficState = {
   segments: { level: string; word: string; speed: number | null; since: string | null; street: string | null; streetClass: string | null; streetClassCode: string | null; distanceM: number }[];
 };
 export type CityCount = {
-  sourceFamilies: string[]; name: string; street: string | null; distanceM: number; countedFrom: string | null; countedTo: string | null;
+  sourceFamilies: string[]; name: string | null; street: string | null; distanceM: number; countedFrom: string | null; countedTo: string | null;
   vehicles: number | null; heavyVehicles: number | null;
   directions: { direction: string | null; directionCode: string | null; vehicles: number | null; usualVehicles: number | null }[];
   usual: { vehicles: number; basis: string; dayKind: string; fromTime: string; toTime: string; days: number; month: string | null } | null;
@@ -219,9 +219,9 @@ export type Poi = CarParkRule & PlaceFacts & NearStreet & {
 };
 /** NearbyData */
 export type NearbyNeed = { need: string; radiusM: number; widened: boolean; places: NeedPlace[]; total?: number };
-export type NeedPlace = PlaceFacts & { name: string; kind: string; street: string | null; houseNo: string | null; distanceM: number };
+export type NeedPlace = PlaceFacts & NearStreet & { name: string | null; kind: string; street: string | null; houseNo: string | null; distanceM: number };
 export type NearbyFuelStation = { name: string | null; brand: string | null; distanceM: number; prices: FuelPrice[] };
-export type NearbyJunction = { name: string; road: string | null; number: string | null; distanceM: number; location: LatLon };
+export type NearbyJunction = { name: string | null; road: string | null; number: string | null; distanceM: number; location: LatLon };
 /** NearbyPartStatus (NearbyMeta.parts) */
 export type NearbyPart = "fuel" | "charging" | "parking" | "station" | "junction" | "motorways" | "needs" | "city_places";
 export type NearbyPartStatus = { part: NearbyPart; status: PartStatus; problemType?: string };
@@ -394,7 +394,7 @@ export type ZoneCity = { name: string; zone: string | null; plakette: string | n
 /** With topic lez and a position: the platform's verdict. */
 export type ZoneVerdict = { kind: "inside" | "transfer" | "outside" | "unknown"; distanceM: number | null; zone?: string | null; liftedOn?: string | null };
 /** RulesZone: a published zone row of a rules answer with a position (its key is `zone` of the verdict). */
-export type RulesZone = { key: string; name: string; city: string; inside: boolean; distanceM: number; role?: string };
+export type RulesZone = { key: string; name: string | null; city: string; inside: boolean; distanceM: number; role?: string };
 export type DrivingRulesData = { topic: string; title: string; rules: DrivingRule[]; reviewedOn: string; disclaimer: string; zoneCity?: ZoneCity; zoneVerdict?: ZoneVerdict; zones?: RulesZone[] };
 /** DisruptionData */
 export type DisruptionAlert = { header: string | null; headerTranslation?: MessageTranslation; lines: string[]; inForceFrom: string | null; inForceUntil: string | null };
@@ -433,7 +433,7 @@ export type WeatherWarning = {
 /** One forecast hour of a road-weather station (the next API release). */
 export type RoadForecastHour = { validAt: string; runAt: string; roadCondition: number | null; surfaceTempC: number | null };
 export type RoadForecastStation = {
-  id: string; name: string; segmentType: number | null; positionSource: string | null; location: LatLon; distanceM: number;
+  id: string; name: string | null; segmentType: number | null; positionSource: string | null; location: LatLon; distanceM: number;
   hours: RoadForecastHour[]; sourceFamily: string; forecastFamily: string;
 };
 /** StateWarningsData: the warnings in force in one Land at level 1 or above, one row an event, worst first. */
@@ -441,7 +441,7 @@ export type StateWarning = { event: string | null; level: number; notices: numbe
 export type StateWarningsData = { state: string; events: StateWarning[] };
 export type WeatherRiskData = { warnings: WeatherWarning[]; /** More warnings hold than the answer lists. */ truncated?: boolean; roadForecast?: RoadForecastStation[] };
 /** LocationData's places: the nearest municipality, the nearest district, the district's Land. */
-export type LocationPlace = { id: string; name: string; code?: string | null; location: { lat: number; lon: number }; distanceM: number | null; sourceFamily: string };
+export type LocationPlace = { id: string; name: string | null; code?: string | null; location: { lat: number; lon: number }; distanceM: number | null; sourceFamily: string };
 /** LocationData.lowEmissionZone: the verdict, and the zone it is in (inside, transfer) or the nearest (outside). */
 export type ZonePlaque = {
   from: "curated_entry" | "national_fact"; entry: string | null; plakette: string | null; covered: boolean | null;
@@ -457,12 +457,12 @@ export type LocationData = {
   address: LocationAddress | null; municipality: LocationPlace | null; district: LocationPlace | null; state: LocationPlace | null;
   lowEmissionZone: LowEmissionZone | null; mayLieOutsideGermany: boolean;
   /** Proposed (today's): the Gemeinde the point lies in (inside) or the nearest Gemeinde point, by its key, with its Kreis and Regierungsbezirk. */
-  gemeinde?: { name: string; code: string; inside: boolean; kreis: string | null; bezirk: string | null } | null;
+  gemeinde?: { name: string | null; code: string; inside: boolean; kreis: string | null; bezirk: string | null } | null;
   /** Proposed (today's): the nearest motorway junction, from OpenStreetMap or the traffic reports' index (gazetteer). */
-  junction?: { name: string; road: string | null; location: LatLon; from: "osm" | "gazetteer" } | null;
+  junction?: { name: string | null; road: string | null; number?: string | null; location: LatLon; from: "osm" | "gazetteer" } | null;
 };
 /** Station */
-export type Station = { id: string; name: string; location: LatLon; stopCode: string | null; eva: string | null; evaNumbers: string[]; modes?: string[]; distanceM?: number | null; districtCode?: string | null };
+export type Station = { id: string; name: string | null; location: LatLon; stopCode: string | null; eva: string | null; evaNumbers: string[]; modes?: string[]; distanceM?: number | null; districtCode?: string | null };
 /** Board */
 export type Departure = {
   line: string | null; category: string | null; destination: string | null; plannedAt: string; expectedAt: string | null; delayMin: number | null;
@@ -472,7 +472,7 @@ export type Departure = {
   realtime?: boolean; noForecast?: boolean; routeType?: number | null; trainNumber?: string | null;
   /** The next API release: the further names of a train DB lists under several numbers (a night train's groups of through coaches); absent for every other. */ otherNames?: readonly string[];
 };
-export type Board = { station: { id: string; name: string; stopCode?: string | null; location?: LatLon | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
+export type Board = { station: { id: string; name: string | null; stopCode?: string | null; location?: LatLon | null }; window: { from: string; until: string; matched?: number; /** Proposed: how far the loaded timetable reaches, and when it was loaded (today's horizon). */ timetableUntil?: string | null; timetableLoadedAt?: string | null }; departures: Departure[] };
 /** TrainBoardData, TrainBoardDeparture */
 export type TrainBoardDeparture = {
   line: string | null; category: string | null; number: string | null; destination: string | null; plannedAt: string; expectedAt: string; delayMin: number;
