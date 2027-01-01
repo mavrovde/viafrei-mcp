@@ -4,19 +4,19 @@
  * site, the note that "keine Statusdaten" is unknown and not free; with nothing matching, the sites the circle
  * holds without the filter ("kenne ich 4 Ladestandorte, aber keinen (CCS2, ≥ 50 kW)").
  *
- * Asked without max_power_kw, operator or conditions (which the API's place grouping does not take), the API folds
- * one place's records into one item (group=place): its label is its name and address, never a record id, with its
- * plugs, price per kWh, live counts and their time, the register flag and release, and the site id a charger watch
- * takes. With those filters each record is a line, named by its name or operator, else "charging site", never by
+ * The API folds one place's records into one item (group=place), whatever is asked: its label is its name and address,
+ * never a record id, with its plugs, price per kWh, terms, live counts and their time, the register flag and release, and
+ * the site id a charger watch takes. An API before 2.42.0 refuses the grouping with max_power_kw, operator or conditions:
+ * then each record is a line, named by its name or operator, else "charging site", never by
  * its id. A site whose data's publication the API gives (sourceVersion) says it, apart from the status time.
  */
 import { nameData, placeName, type Naming } from "./place-name.js";
-import { asArguments } from "../api/client.js";
+import { asArguments, refusesValue, type Envelope, type Params } from "../api/client.js";
 import { feesData, feesUnread, pricesOfPoints, pricesText, taxNotStated } from "./charging-fees.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type * as T from "../api/types.js";
 import { berlinDay, berlinTime, decimalMark, localDay, pick, toolResult, type Language, roDe } from "../presentation.js";
-import { atParam, bool, isResult, num, position, str, strs, type Args, type Handler } from "./context.js";
+import { atParam, bool, isResult, num, position, str, strs, type Args, type Handler, type ToolContext } from "./context.js";
 import { clock, kmText, registerCaveat } from "./nearby.js";
 import { aroundText } from "./weather-words.js";
 import { wordOf } from "./closed-list.js";
@@ -175,6 +175,7 @@ function placeFacts(s: T.ChargingSite, p: T.ChargingPlace, language: Language, n
     ...(plugs.length === 0 ? [] : [plugs.join("/")]),
     ...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]),
     ...(price === null ? [] : [price]),
+    ...termsText(s, price !== null, language),
     p.sourceEnded ? (pick(language, { de: "Quelle vom Betreiber eingestellt, ohne Status", en: "source ended by its publisher, no status", ru: `источник прекращён оператором, без статуса`, bg: `източникът е спрян от оператора, без статус`, uk: `джерело припинене оператором, без статусу`, ro: `sursă oprită de operator, fără stare`, tr: `kaynak işletmecisi tarafından sonlandırıldı, durum yok` })) : placeStatusText(p.status, language, now),
     ...(p.fromRegister ? [pick(language, { de: "laut Ladesäulenregister", en: "per charging point register", ru: `по реестру зарядных станций`, bg: `според регистъра на зарядните станции`, uk: `за реєстром зарядних станцій`, ro: `conform registrului punctelor de încărcare`, tr: `şarj noktası siciline göre` })] : []),
     ...(p.reportedLocation === undefined ? [] : [pick(language, { de: "Lage nach Anschrift", en: "located by its address", ru: `расположение по адресу`, bg: `местоположение по адрес`, uk: `розташування за адресою`, ro: `amplasare după adresă`, tr: `konum adrese göre` })]),
@@ -195,8 +196,31 @@ export function siteNaming(): Naming {
   return { kind: "amenity=charging_station", told: true };
 }
 
-/** The API's place grouping takes neither an upper power limit, an operator nor the conditions. */
-const placeGrouping = (args: Args): boolean => num(args["max_power_kw"]) === undefined && str(args["operator"]) === undefined && (strs(args["conditions"]) ?? []).length === 0;
+/** The filters an API before 2.42.0 refuses together with the place grouping, each by its own name. */
+const UNGROUPED = ["group", "max_kw", "operator", "conditions"] as const;
+
+/** The sites by place; where an API refuses the grouping with a filter, by record. A filter it refuses by itself is refused again. */
+const sitesOf = (ctx: ToolContext, asked: Params): Promise<Envelope<T.ChargingSite[]>> =>
+  ctx.api.get<T.ChargingSite[]>("listChargingOptions", { ...asked, group: "place" }).catch((err: unknown) => {
+    if (!refusesValue(err, ...UNGROUPED)) throw err;
+    return ctx.api.get<T.ChargingSite[]>("listChargingOptions", asked);
+  });
+
+/** What is not so of a site, beside TERM_WORDS. */
+const termsDenied = (): Readonly<Record<keyof T.ChargeTerms, Readonly<Record<Language, string>>>> => ({
+  open247: { de: "nicht rund um die Uhr", en: "not open 24/7", ru: "не круглосуточно", bg: "не е денонощно", uk: "не цілодобово", ro: "nu este non-stop", tr: "7/24 açık değil" },
+  card: { de: "keine Kartenzahlung am Gerät", en: "no card payment at the charger", ru: "без оплаты картой на станции", bg: "без плащане с карта на станцията", uk: "без оплати карткою на станції", ro: "fără plată cu cardul la stație", tr: "şarj cihazında kartla ödeme yok" },
+  free: { de: "kostenpflichtig", en: "not free of charge", ru: "платно", bg: "платено", uk: "платно", ro: "cu plată", tr: "ücretli" },
+  public: { de: "nur für Kundschaft", en: "for customers only", ru: "только для клиентов", bg: "само за клиенти", uk: "лише для клієнтів", ro: "doar pentru clienți", tr: "yalnızca müşteriler için" },
+});
+
+/** The site's terms of use as its points state them, once a site; none the line says by itself: its opening hours, its means of payment, its price. */
+function termsText(s: T.ChargingSite, priced: boolean, language: Language): string[] {
+  const { terms } = s;
+  if (terms === undefined) return [];
+  const said: Partial<Record<keyof T.ChargeTerms, boolean>> = { open247: (s.openingHours ?? null) !== null, card: (s.payment ?? null) !== null, free: priced };
+  return (["open247", "card", "free", "public"] as const).flatMap((t) => (terms[t] === null || said[t] === true ? [] : [terms[t] ? TERM_WORDS()[language][t]! : termsDenied()[t][language]]));
+}
 
 const placeWhollyOutOfOrder = (p: T.ChargingPlace): boolean => p.status !== null && !p.status.stale && p.status.outOfOrder > 0 && p.status.outOfOrder === p.status.total;
 const lastOne = (s: T.ChargingSite, t: Tally): number => Number(s.place === undefined ? wholeOutOfOrder(t) : placeWhollyOutOfOrder(s.place));
@@ -236,10 +260,9 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
   // Today's default radius, always sent and said: the API's own default is not the one the answer names.
   const radiusKm = num(args["radius_km"]) ?? CHARGING_RADIUS_KM;
   const around = aroundText(pos.label, pos.at);
-  const r = await ctx.api.get<T.ChargingSite[]>("listChargingOptions", {
+  const r = await sitesOf(ctx, {
     at: atParam(pos.at), radius_m: radiusKm * 1000, connector: str(args["connector"]), min_kw: num(args["min_power_kw"]), max_kw: num(args["max_power_kw"]), ...asArguments({ radius_m: "radius_km", min_kw: "min_power_kw", max_kw: "max_power_kw" }),
     operator: str(args["operator"]), conditions: strs(args["conditions"]), only_available: bool(args["only_available"]), limit: num(args["limit"]),
-    group: placeGrouping(args) ? "place" : undefined,
   });
   const words = filterWordsOf(args, language);
   const filterText = words.length === 0 ? "" : ` (${words.join(", ")})`;
@@ -266,8 +289,9 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     const label = placeName(s, siteNaming(), language);
     const op = s.operator?.trim() ?? "";
     const operator = s.name?.trim() && op !== "" && !label.includes(op) ? ` (${op})` : "";
+    const prices = s.place === undefined ? recordPrices(s, language, now) : [];
     const facts = s.place === undefined
-      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), ...recordPrices(s, language, now), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
+      ? [...(s.summary.maxPowerKw === null ? [] : [`${pick(language, { de: "bis", en: "up to", ru: `до`, bg: `до`, uk: `до`, ro: `până la`, tr: `en fazla` })} ${kw(s.summary.maxPowerKw, language)}`]), ...prices, ...termsText(s, prices.length > 0, language), placeStatusText(recordStatus(s, t), language, now), ...publishedText(s.sourceVersion, language)]
       : placeFacts(s, s.place, language, now);
     // The operator stands beside the name.
     const stated = statedFacts(s, { kind: "amenity=charging_station", whole: rows.length === 1, said: ["operator"] }, language, now);
@@ -278,7 +302,7 @@ export const findChargingStation: Handler = async (args, ctx): Promise<CallToolR
     structured: {
       place: around, radiusKm,
       sites: rows.map(({ s }) => ({
-        ...nameData(s, siteNaming(), language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw, ...factsData(s),
+        ...nameData(s, siteNaming(), language), operator: s.operator, distanceM: s.distanceM ?? null, lat: s.location.lat, lon: s.location.lon, maxPowerKw: s.summary.maxPowerKw, ...(s.terms === undefined ? {} : { terms: s.terms }), ...factsData(s),
         ...(s.place === undefined
           ? { siteId: s.id, ...feesData(pricesOfPoints(s.chargePoints ?? [])) }
           : { siteId: s.id, address: s.place.address, connectors: s.place.connectors, price: s.place.price, ...(s.place.furtherFee === undefined ? {} : { furtherFee: s.place.furtherFee }), ...feesData((s.place.priceWithFees ?? null) === null ? null : { prices: s.place.priceWithFees!, from: s.place.pricesDiffer === true, feesDiffer: s.place.feesDiffer === true }), status: s.place.status, fromRegister: s.place.fromRegister }),

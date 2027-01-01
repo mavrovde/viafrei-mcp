@@ -108,8 +108,11 @@ export type TimeFee = {
 };
 /** ChargePoint.prices: null values are not published; no time fee is none published, not "no further fee". */
 export type ChargingPrices = { perKwh: ChargingAmount | null; perMinute: ChargingAmount | null; perSession: ChargingAmount | null; timeFees: TimeFee[]; updatedAt: string | null };
+/** API 2.42.0: what a charging site states of its use; null: no point states it. */
+export type ChargeTerms = { open247: boolean | null; card: boolean | null; free: boolean | null; public: boolean | null };
 /** ChargingSite */
 export type ChargingSite = PlaceFacts & {
+  terms?: ChargeTerms;
   id: string; name: string | null; operator: string | null; location: LatLon; distanceM?: number; access: string;
   summary: { chargePoints: number; availableNow: number | null; maxPowerKw: number | null };
   /** Each point and its last report (null: none published, or one that says nothing). */
