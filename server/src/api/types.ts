@@ -108,7 +108,7 @@ export type TimeFee = {
 };
 /** ChargePoint.prices: null values are not published; no time fee is none published, not "no further fee". */
 export type ChargingPrices = { perKwh: ChargingAmount | null; perMinute: ChargingAmount | null; perSession: ChargingAmount | null; timeFees: TimeFee[]; updatedAt: string | null };
-/** API 2.42.0: what a charging site states of its use; null: no point states it. */
+/** API 2.42.0: what is stated of the use of a point (null: nothing); of a site, true where ONE point states it true, false where one states it false and none true. */
 export type ChargeTerms = { open247: boolean | null; card: boolean | null; free: boolean | null; public: boolean | null };
 /** ChargingSite */
 export type ChargingSite = PlaceFacts & {
@@ -116,7 +116,7 @@ export type ChargingSite = PlaceFacts & {
   id: string; name: string | null; operator: string | null; location: LatLon; distanceM?: number; access: string;
   summary: { chargePoints: number; availableNow: number | null; maxPowerKw: number | null };
   /** Each point and its last report (null: none published, or one that says nothing). */
-  chargePoints?: { id: string; current: string | null; maxPowerKw: number | null; availability: { state: string; observedAt: string } | null; /** API 2.28.0: null, the operator publishes no price. */ prices?: ChargingPrices | null }[];
+  chargePoints?: { id: string; current: string | null; maxPowerKw: number | null; availability: { state: string; observedAt: string } | null; /** API 2.42.0: what is stated of the point itself. */ terms?: ChargeTerms; /** API 2.28.0: null, the operator publishes no price. */ prices?: ChargingPrices | null }[];
   /** Only with group=place: the place the item stands for (its name is then the place's label: name and address). */
   place?: ChargingPlace;
   /** When the site's own data (not its live status) was published, as its source states it: a time, or a date alone. */
