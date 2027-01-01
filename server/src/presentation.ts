@@ -53,7 +53,9 @@ export function localDay(iso: string, language: Language, withYear: boolean): st
 
 const BERLIN = "Europe/Berlin";
 
-const wallClock = (d: Date): string => dateFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+function wallClock(d: Date): string {
+  return dateFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+}
 
 /**
  * In the night the clocks go back an hour of the clock comes twice, and "02:30 to 02:30" says neither which nor that an

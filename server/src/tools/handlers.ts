@@ -184,10 +184,14 @@ function municipalityWords(s: T.RoadSituation, language: Language): string | und
     : nearTown(town, language);
 }
 
-const nearTown = (town: string, language: Language): string => pick(language, { de: `in der Nähe von ${town}`, en: `near ${town}`, ru: `недалеко от ${town}`, bg: `близо до ${town}`, uk: `неподалік від ${town}`, ro: `în apropiere de ${town}`, tr: `${town} yakınında` });
+function nearTown(town: string, language: Language): string {
+  return pick(language, { de: `in der Nähe von ${town}`, en: `near ${town}`, ru: `недалеко от ${town}`, bg: `близо до ${town}`, uk: `неподалік від ${town}`, ro: `în apropiere de ${town}`, tr: `${town} yakınında` });
+}
 
 /** That municipality as data. */
-const municipalityData = ({ nearMunicipality: m }: T.RoadSituation): Record<string, unknown> => (m === undefined ? {} : { municipality: { name: m.name, district: m.district, inside: m.inside, distanceM: m.distanceM } });
+function municipalityData({ nearMunicipality: m }: T.RoadSituation): Record<string, unknown> {
+  return m === undefined ? {} : { municipality: { name: m.name, district: m.district, inside: m.inside, distanceM: m.distanceM } };
+}
 
 /**
  * Where an entry is whose publisher names no place: in or near the municipality the API gives, else near the town the API gives (the nearest of 10,000 people or more
